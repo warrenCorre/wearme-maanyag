@@ -491,13 +491,16 @@ class AssistantAgenticTurnService
             return ['status' => 'general_chat', 'message' => 'This chat has reached its 40-exchange public memory limit. Start a New Chat to keep chatting.', 'visit_context' => ['chat_topic' => 'thrift', 'chat_history' => $history]];
         }
 
+        $preferredLanguage = $this->namedReplyLanguage($turn) ?? $this->trustedPreferredLanguage($visitContext);
+        $languageContext = $preferredLanguage === null ? [] : ['preferred_language' => $preferredLanguage];
+
         if ($routingOnly) {
-            return ['status' => 'evaluation', 'message' => '', 'evaluation' => ['intent' => 'general_chat'], 'visit_context' => ['chat_topic' => 'thrift']];
+            return ['status' => 'evaluation', 'message' => '', 'evaluation' => ['intent' => 'general_chat'], 'visit_context' => ['chat_topic' => 'thrift', ...$languageContext]];
         }
 
         $history[] = ['turn' => $turn, 'reply' => $reply['reply']];
 
-        return ['status' => 'general_chat', 'message' => $reply['reply'], 'visit_context' => ['chat_topic' => 'thrift', 'chat_history' => $history]];
+        return ['status' => 'general_chat', 'message' => $reply['reply'], 'visit_context' => ['chat_topic' => 'thrift', 'chat_history' => $history, ...$languageContext]];
     }
 
     /** @param list<array<string, mixed>> $tools
@@ -706,9 +709,21 @@ class AssistantAgenticTurnService
     private function replyLanguageInstruction(string $turn, ?array $visitContext): string
     {
         $language = $this->currentReplyLanguage($turn);
+        $namedLanguage = $this->namedReplyLanguage($turn);
 
-        if ($language === 'en' && preg_match('/\benglish\b/iu', $turn) === 1) {
+        if ($namedLanguage === 'en') {
             return "\nThe Owner explicitly requested English. Reply entirely in English from the first word, without Cebuano or Tagalog acknowledgements.";
+        }
+
+        if ($namedLanguage === 'ceb') {
+            return "\nThe Owner explicitly requested Cebuano. Reply in Cebuano unless the current turn clearly requests a different language.";
+        }
+
+        $preferredLanguage = $this->trustedPreferredLanguage($visitContext);
+        if ($language === null && $preferredLanguage !== null) {
+            return $preferredLanguage === 'en'
+                ? "\nThe Owner previously chose English for this chat. Continue entirely in English unless they clearly switch languages."
+                : "\nThe Owner previously chose Cebuano for this chat. Continue in Cebuano unless they clearly switch languages.";
         }
 
         return match ($language) {
@@ -731,11 +746,9 @@ class AssistantAgenticTurnService
             return null;
         }
 
-        $namesEnglish = in_array('english', $words, true);
-        $namesCebuano = array_intersect($words, ['cebuano', 'bisaya']) !== [];
-
-        if ($namesEnglish !== $namesCebuano) {
-            return $namesEnglish ? 'en' : 'ceb';
+        $namedLanguage = $this->namedReplyLanguage($turn);
+        if ($namedLanguage !== null) {
+            return $namedLanguage;
         }
 
         $englishWords = ['can', 'could', 'did', 'do', 'does', 'give', 'how', 'is', 'me', 'our', 'please', 'show', 'the', 'this', 'we', 'what', 'when', 'where', 'which', 'would', 'you'];
@@ -753,6 +766,14 @@ class AssistantAgenticTurnService
         }
 
         return null;
+    }
+
+    private function namedReplyLanguage(string $turn): ?string
+    {
+        $mentionsEnglish = preg_match('/\benglish\b/iu', $turn) === 1;
+        $mentionsCebuano = preg_match('/\b(?:cebuano|bisaya)\b/iu', $turn) === 1;
+
+        return $mentionsEnglish === $mentionsCebuano ? null : ($mentionsEnglish ? 'en' : 'ceb');
     }
 
     private function correctScopeClarificationLanguage(string $turn, string $uncovered, string $language, int $deadline): ?string
@@ -844,6 +865,14 @@ class AssistantAgenticTurnService
         $language = $context['reply_language'] ?? null;
 
         return in_array($language, ['en', 'ceb', 'mixed'], true) ? $language : null;
+    }
+
+    /** @param array<string, mixed>|null $context */
+    private function trustedPreferredLanguage(?array $context): ?string
+    {
+        $language = $context['preferred_language'] ?? null;
+
+        return in_array($language, ['en', 'ceb'], true) ? $language : null;
     }
 
     /** @param array<string, mixed>|null $context */

@@ -46,6 +46,39 @@ class AssistantControllerTest extends TestCase
         Http::assertSentCount(1);
     }
 
+    public function test_named_chat_language_preference_survives_a_store_answer_and_resets_on_new_chat(): void
+    {
+        config([
+            'assistant.mode' => 'agentic', 'assistant.agentic_scope_audit' => false,
+            'assistant.send_store_results_to_gemini' => false,
+            'services.gemini.allow_conversation' => true, 'services.gemini.allow_store_data' => true,
+            'services.gemini.api_key' => 'fictional-key',
+        ]);
+        Http::preventStrayRequests();
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"kind":"chat","reply":"Sure, we can speak English."}']]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_inventory', 'name' => 'inventory_summary', 'arguments' => ['metric_evidence' => 'inventory']]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"kind":"chat","reply":"Sounds good."}']]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"kind":"chat","reply":"Hello again."}']]]]]);
+        $this->actingAs($this->createUser('store_owner'));
+
+        $this->postJson(route('assistant.ask'), ['question' => 'English sa ta ron'])
+            ->assertJsonPath('result.status', 'general_chat');
+        $this->postJson(route('assistant.ask'), ['question' => 'Show overall inventory'])
+            ->assertJsonPath('result.status', 'answered');
+        $this->postJson(route('assistant.ask'), ['question' => 'Okay'])
+            ->assertJsonPath('result.status', 'general_chat');
+        $this->get(route('assistant.index'))->assertOk();
+        $continued = $this->postJson(route('assistant.ask'), ['question' => 'Hello there']);
+        Http::assertSentCount(4);
+        $requests = Http::recorded()->map(fn (array $pair): Request => $pair[0]);
+        $this->assertSame('https://generativelanguage.googleapis.com/v1beta/interactions', $requests[3]->url());
+        $continued->assertJsonPath('result.status', 'general_chat');
+
+        $this->assertStringContainsString('previously chose English', $requests[2]['system_instruction']);
+        $this->assertStringNotContainsString('previously chose English', $requests[3]['system_instruction']);
+    }
+
     public function test_flagged_agentic_owner_can_chat_then_get_a_locally_verified_store_answer(): void
     {
         config([

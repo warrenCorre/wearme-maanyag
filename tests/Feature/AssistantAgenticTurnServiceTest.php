@@ -487,6 +487,26 @@ class AssistantAgenticTurnServiceTest extends TestCase
         $this->assertStringContainsString('Owner explicitly requested English', $requests[2]['system_instruction']);
     }
 
+    public function test_a_chat_language_preference_continues_until_the_owner_names_another_language(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"kind":"chat","reply":"Sure, we can speak English."}']]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"kind":"chat","reply":"Sounds good."}']]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"kind":"chat","reply":"Sige, Bisaya na ta."}']]]]]);
+        $service = app(AssistantAgenticTurnService::class);
+
+        $english = $service->answer('English sa ta ron');
+        $continued = $service->answer('Okay', visitContext: $english['visit_context']);
+        $cebuano = $service->answer('Bisaya ta ron', visitContext: $continued['visit_context']);
+
+        $this->assertSame('en', $english['visit_context']['preferred_language']);
+        $this->assertSame('en', $continued['visit_context']['preferred_language']);
+        $this->assertSame('ceb', $cebuano['visit_context']['preferred_language']);
+        $requests = Http::recorded()->map(fn (array $pair): Request => $pair[0]);
+        $this->assertStringContainsString('previously chose English', $requests[1]['system_instruction']);
+        $this->assertStringContainsString('explicitly requested Cebuano', $requests[2]['system_instruction']);
+    }
+
     public function test_a_sales_follow_up_cannot_assume_a_period_when_none_was_kept(): void
     {
         Http::fakeSequence()
