@@ -78,6 +78,31 @@ class AssistantScopeAuditServiceTest extends TestCase
             && ! str_contains($request['input'], 'total_sales'));
     }
 
+    public function test_sales_clarification_refinement_requires_an_exact_current_turn_quote(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [[
+                'type' => 'model_output', 'content' => [[
+                    'type' => 'text', 'text' => '{"pending":"sales_period","evidence":"sales","reply":"Which period for sales totals?"}',
+                ]],
+            ]]])
+            ->push(['status' => 'completed', 'steps' => [[
+                'type' => 'model_output', 'content' => [[
+                    'type' => 'text', 'text' => '{"pending":"sales_period","evidence":"totals","reply":"Which period would you like for those totals?"}',
+                ]],
+            ]]]);
+        $service = app(AssistantScopeAuditService::class);
+
+        $invented = $service->refineSalesClarification('Just the totals, please', 'Which store metric?', 'sales_goal', 7);
+        $supported = $service->refineSalesClarification('Just the totals, please', 'Which store metric?', 'sales_goal', 7);
+
+        $this->assertNull($invented);
+        $this->assertSame(['pending' => 'sales_period', 'reply' => 'Which period would you like for those totals?'], $supported);
+        Http::assertSent(fn (Request $request): bool => $request['store'] === false
+            && str_contains($request['input'], '"trusted_pending_clarification":"sales_goal"')
+            && ! str_contains($request['input'], 'PHP'));
+    }
+
     public function test_a_pending_store_period_is_sent_without_the_prior_question_or_store_facts(): void
     {
         Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
