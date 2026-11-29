@@ -302,6 +302,95 @@ class AssistantAgenticTurnServiceTest extends TestCase
             && str_contains($request['input'], '"trusted_pending_clarification":"sales_period"'));
     }
 
+    public function test_sales_clarification_keeps_its_validated_goal_and_period_across_three_turns(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"kind":"clarification","reply":"What would you like to know about the store?","pending":"scope_goal"}']]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"pending":"sales_goal","evidence":"Sales","reply":"Would you like overall sales totals or another sales result?"}']]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"kind":"clarification","reply":"Which store metric do you mean?","pending":"scope_goal"}']]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"pending":"sales_period","evidence":"totals","reply":"What reporting period would you like for those sales totals?"}']]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"kind":"clarification","reply":"Please restate the store question.","pending":"scope_goal"}']]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}']]]]]);
+        $service = app(AssistantAgenticTurnService::class);
+
+        $first = $service->answer('Sales?', routingOnly: true);
+        $second = $service->answer('Just the totals, please', visitContext: $first['visit_context'], routingOnly: true);
+        $third = $service->answer('Yesterday would be great', visitContext: $second['visit_context'], routingOnly: true);
+
+        $this->assertSame(['pending' => 'sales_goal'], $first['visit_context']);
+        $this->assertSame(['pending' => 'sales_period'], $second['visit_context']);
+        $this->assertSame(['tool' => 'sales_summary', 'args' => ['period' => 'yesterday']], $third['evaluation']);
+        Http::assertSentCount(6);
+        Http::assertSent(fn (Request $request): bool => is_string($request['input'] ?? null)
+            && str_contains($request['input'], '"trusted_pending_clarification":"sales_period"')
+            && ! str_contains($request['input'], 'PHP'));
+    }
+
+    public function test_rejected_guessed_sales_period_becomes_a_sales_question_without_reading_facts(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_sales', 'name' => 'sales_summary', 'arguments' => [
+                'period' => 'this_week', 'metric_evidence' => 'Sales', 'period_evidence' => 'Sales?',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"Sales?","clarification":"Please state a complete sales question.","offer_ungrouped":false,"language":"en"}']]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"pending":"sales_goal","evidence":"Sales","reply":"Which sales result would you like?"}']]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('Sales?', routingOnly: true);
+
+        $this->assertSame('clarification', $result['status']);
+        $this->assertSame('Which sales result would you like?', $result['message']);
+        $this->assertSame(['pending' => 'sales_goal'], $result['visit_context']);
+        Http::assertSentCount(3);
+    }
+
+    public function test_a_generic_total_quote_keeps_a_trusted_sales_period_when_the_period_is_missing(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_sales', 'name' => 'sales_summary', 'arguments' => [
+                'period' => 'yesterday', 'metric_evidence' => 'totals', 'period_evidence' => '',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"reply":"Which period would you like for those sales totals?"}']]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('Just the totals, please', visitContext: ['pending' => 'sales_period'], routingOnly: true);
+
+        $this->assertSame('clarification', $result['status']);
+        $this->assertSame('Which period would you like for those sales totals?', $result['message']);
+        $this->assertSame(['pending' => 'sales_period'], $result['visit_context']);
+        Http::assertSentCount(2);
+    }
+
+    public function test_a_guessed_period_does_not_erase_the_trusted_sales_measure_after_audit_rejection(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_sales', 'name' => 'sales_summary', 'arguments' => [
+                'period' => 'yesterday', 'metric_evidence' => 'totals', 'period_evidence' => 'totals',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"Just the totals, please","clarification":"Please give the reporting period.","offer_ungrouped":false,"language":"en"}']]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"pending":"sales_period","evidence":"totals","reply":"What period should I use for the sales totals?"}']]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('Just the totals, please', visitContext: ['pending' => 'sales_period'], routingOnly: true);
+
+        $this->assertSame('clarification', $result['status']);
+        $this->assertSame(['pending' => 'sales_period'], $result['visit_context']);
+        Http::assertSentCount(3);
+    }
+
+    public function test_sales_clarification_does_not_inherit_an_unsupported_filter(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"kind":"clarification","reply":"I cannot split sales by cashier.","pending":"scope_goal"}']]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"pending":"none","evidence":"","reply":""}']]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('Show sales by cashier', visitContext: ['pending' => 'sales_period'], routingOnly: true);
+
+        $this->assertSame('clarification', $result['status']);
+        $this->assertSame(['pending' => 'scope_goal'], $result['visit_context']);
+        Http::assertSentCount(2);
+    }
+
     public function test_a_new_reporting_period_reuses_only_an_answered_sales_summary(): void
     {
         config(['assistant.agentic_scope_audit' => true]);
