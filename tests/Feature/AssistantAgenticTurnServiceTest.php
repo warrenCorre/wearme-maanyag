@@ -469,19 +469,22 @@ class AssistantAgenticTurnServiceTest extends TestCase
         Http::assertSentCount(2);
     }
 
-    public function test_an_english_sales_command_gets_a_language_hint_without_forcing_english_on_taglish(): void
+    public function test_language_hints_respect_english_requests_without_forcing_english_on_taglish(): void
     {
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"kind":"clarification","reply":"Which sales period would you like?","pending":"sales_period"}']]]]])
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"kind":"clarification","reply":"Anong sales period ang gusto mo?","pending":"sales_period"}']]]]]);
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"kind":"clarification","reply":"Anong sales period ang gusto mo?","pending":"sales_period"}']]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"kind":"chat","reply":"Sure, we can speak English."}']]]]]);
         $service = app(AssistantAgenticTurnService::class);
 
         $this->assertSame('Which sales period would you like?', $service->answer('Show me total sales')['message']);
         $this->assertSame('Anong sales period ang gusto mo?', $service->answer('Show me po ang total sales')['message']);
+        $this->assertSame('Sure, we can speak English.', $service->answer('English sa ta ron')['message']);
 
         $requests = Http::recorded()->map(fn (array $pair): Request => $pair[0]);
         $this->assertStringContainsString('current Owner turn is in English', $requests[0]['system_instruction']);
         $this->assertStringNotContainsString('Reply in English only', $requests[1]['system_instruction']);
+        $this->assertStringContainsString('Owner explicitly requested English', $requests[2]['system_instruction']);
     }
 
     public function test_a_sales_follow_up_cannot_assume_a_period_when_none_was_kept(): void
