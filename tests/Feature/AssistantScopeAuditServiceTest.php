@@ -24,7 +24,7 @@ class AssistantScopeAuditServiceTest extends TestCase
         Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
             'status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
                 'type' => 'text',
-                'text' => '{"covered":false,"uncovered":"jacket category","clarification":"I cannot filter low stock by jacket yet. Want the overall list?","offer_ungrouped":true,"language":"en"}',
+                'text' => '{"covered":false,"uncovered":"jacket category","clarification":"I cannot filter low stock by jacket yet. Want the overall list?","offer_ungrouped":true,"language":"en","measure":"selected","measure_evidence":"running low"}',
             ]]]],
         ])]);
 
@@ -33,7 +33,7 @@ class AssistantScopeAuditServiceTest extends TestCase
             'Top ten low-stock products across all categories. No category filter.', null,
         );
 
-        $this->assertSame(['covered' => false, 'unavailable' => false, 'message' => 'I cannot filter low stock by jacket yet. Want the overall list?', 'uncovered' => 'jacket category', 'offer_ungrouped' => true, 'language' => 'en'], $result);
+        $this->assertSame(['covered' => false, 'unavailable' => false, 'message' => 'I cannot filter low stock by jacket yet. Want the overall list?', 'uncovered' => 'jacket category', 'offer_ungrouped' => true, 'language' => 'en', 'measure' => 'selected'], $result);
         Http::assertSentCount(1);
         Http::assertSent(fn (Request $request): bool => $request['store'] === false
             && str_contains($request['input'], 'jacket category')
@@ -46,7 +46,7 @@ class AssistantScopeAuditServiceTest extends TestCase
         Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
             'status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
                 'type' => 'text',
-                'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+                'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"sales"}',
             ]]]],
         ])]);
 
@@ -59,11 +59,51 @@ class AssistantScopeAuditServiceTest extends TestCase
         $this->assertNull($result['message']);
     }
 
+    public function test_a_broad_store_question_does_not_authorize_a_guessed_inventory_measure(): void
+    {
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
+            'status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text',
+                'text' => '{"measure":"unspecified","measure_evidence":"","covered":false,"uncovered":"our shop","clarification":"Which store area would you like to check?","offer_ungrouped":false,"language":"en"}',
+            ]]]],
+        ])]);
+
+        $result = app(AssistantScopeAuditService::class)->audit(
+            'How are things with our shop?', 'inventory_summary', [], 'Overall inventory quantity and value.', null,
+        );
+
+        $this->assertFalse($result['covered']);
+        $this->assertFalse($result['unavailable']);
+        $this->assertSame('unspecified', $result['measure']);
+        Http::assertSent(fn (Request $request): bool => $request['store'] === false
+            && str_contains($request['input'], 'How are things with our shop?')
+            && ! str_contains($request['input'], 'stock_value'));
+    }
+
+    public function test_an_inconsistent_measure_or_invented_evidence_fails_closed(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"unspecified","measure_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"inventory","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+        $service = app(AssistantScopeAuditService::class);
+
+        $contradictory = $service->audit('How is our shop?', 'inventory_summary', [], 'Overall inventory.', null);
+        $invented = $service->audit('How is our shop?', 'inventory_summary', [], 'Overall inventory.', null);
+
+        $this->assertTrue($contradictory['unavailable']);
+        $this->assertTrue($invented['unavailable']);
+        Http::assertSentCount(2);
+    }
+
     public function test_a_pending_sales_period_is_sent_without_store_facts(): void
     {
         Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
             'status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
-                'type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+                'type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":""}',
             ]]]],
         ])]);
 
@@ -107,7 +147,7 @@ class AssistantScopeAuditServiceTest extends TestCase
     {
         Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
             'status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
-                'type' => 'text', 'text' => '{"covered":false,"uncovered":"Sales","clarification":"Which sales measure would you like?","offer_ungrouped":false,"language":"en"}',
+                'type' => 'text', 'text' => '{"covered":false,"uncovered":"Sales","clarification":"Which sales measure would you like?","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"Sales"}',
             ]]]],
         ])]);
 
@@ -129,7 +169,7 @@ class AssistantScopeAuditServiceTest extends TestCase
     {
         Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
             'status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
-                'type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+                'type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"Sales totals"}',
             ]]]],
         ])]);
 
@@ -149,7 +189,7 @@ class AssistantScopeAuditServiceTest extends TestCase
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
                 'type' => 'text',
-                'text' => '{"covered":false,"uncovered":"customer Ana","clarification":"Ask without a customer name.","offer_ungrouped":false,"language":"en"}',
+                'text' => '{"covered":false,"uncovered":"customer Ana","clarification":"Ask without a customer name.","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"sales"}',
             ]]]]])
             ->push(['error' => ['message' => 'Synthetic failure']], 503)
             ->push(['error' => ['message' => 'Synthetic failure']], 503);
@@ -177,7 +217,7 @@ class AssistantScopeAuditServiceTest extends TestCase
         Http::fake(['generativelanguage.googleapis.com/*' => Http::sequence()
             ->push(['error' => ['message' => 'Synthetic outage']], 503)
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
-                'type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+                'type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"sales"}',
             ]]]]])]);
 
         $result = app(AssistantScopeAuditService::class)->audit(

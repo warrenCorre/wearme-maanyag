@@ -28,18 +28,20 @@ class AssistantScopeAuditService
     private const RESPONSE_SCHEMA = [
         'type' => 'object',
         'properties' => [
+            'measure' => ['type' => 'string', 'enum' => ['selected', 'different', 'unspecified']],
+            'measure_evidence' => ['type' => 'string'],
             'covered' => ['type' => 'boolean'],
             'uncovered' => ['type' => 'string'],
             'clarification' => ['type' => 'string'],
             'offer_ungrouped' => ['type' => 'boolean'],
             'language' => ['type' => 'string', 'enum' => ['en', 'ceb', 'mixed']],
         ],
-        'required' => ['covered', 'uncovered', 'clarification', 'offer_ungrouped', 'language'],
+        'required' => ['measure', 'measure_evidence', 'covered', 'uncovered', 'clarification', 'offer_ungrouped', 'language'],
     ];
 
     private const INSTRUCTION = <<<'INSTRUCTION'
-        You are Maanyag's separate request-coverage auditor. Another model selected a read-only tool; do not trust its choice. Compare the Owner's current screened turn and any trusted pending offer with the exact tool description and arguments. A trusted pending sales_period means the Owner already requested overall recorded sales and was asked to choose a reporting period. For that pending label, a current turn that selects the exact period in the proposed sales_summary call, without another material qualifier, is covered even when it does not repeat the word sales. Do not demand the sales measure again. This does not excuse a missing period, a different store topic, or any new unsupported qualifier. Would executing this exact call fully answer every material qualifier, including category, person, grouping, metric, period, comparison, exclusion and requested output type? Judge a grouping from the meaning of the whole request, not from a preposition or discourse opener alone. If the Owner asks for a breakdown by a person, category or another dimension the tool cannot return, mark it uncovered even when the overall total would be useful. Never silently drop one. A brief acceptance is covered only when it clearly accepts the matching trusted offer. Set language=en for a clearly English current turn, ceb for clearly Cebuano, or mixed otherwise. If covered, return covered=true and empty strings for uncovered and clarification, with offer_ungrouped=false. Otherwise return covered=false, an exact short quote of the unsupported or ambiguous part, and one short natural clarification in the Owner's current language. Set offer_ungrouped=true only if the reply explicitly asks whether the Owner wants this same public aggregate without its unsupported filter; do not offer a different period, private detail or write. Never claim a store fact or figure. Return only the required JSON fields.
-        A trusted pending store period means the Owner explicitly gave that period in the prior broad store question and was asked to choose a measure. If this turn chooses a measure, the selected tool may reuse the period only when its arguments match that exact period. A tool without that period cannot silently discard it. The pending period supplies no measure, filter or grouping. A trusted previous measure of sales_summary means Laravel verified sales totals and transaction count in the previous answer. It supplies that measure only if the current turn clearly continues it by selecting a new period. Check that the selected period matches the current request and reject any omitted filter or comparison. A new topic or a bare acknowledgement does not continue the measure.
+        You are Maanyag's separate request-coverage auditor. Another model selected a read-only tool; do not trust its choice. Decide measure and measure_evidence before deciding covered. Identify the store measure requested by the Owner's current screened turn without assuming the selected tool is correct. Return measure=selected only if the turn explicitly asks for that tool's measure or clearly continues a trusted matching offer, pending clarification or previous measure. Return measure=different if it asks for another measure, or measure=unspecified if it names no measure. A general question about the shop or business, a time period, a request for a big picture, or a generic quantity does not identify sales, inventory or another measure. A measure_evidence quote must be the smallest meaningful phrase that would identify the measure even if read without the rest of the turn or the candidate tool. If the quote could fit several store tools, the measure is unspecified. Do not infer a measure from the candidate tool. For measure=selected or different, quote the exact words that establish the measure in measure_evidence; leave it empty only when a trusted continuation supplies the selected measure. For measure=unspecified, use empty measure_evidence and covered=false. A previous measure is context, not permission to apply it to a new broad question. Compare the turn and any trusted pending offer with the exact tool description and arguments. A trusted pending sales_period means the Owner already requested overall recorded sales and was asked to choose a reporting period. For that pending label, a current turn that selects the exact period in the proposed sales_summary call, without another material qualifier, is covered even when it does not repeat the word sales. Do not demand the sales measure again. This does not excuse a missing period, a different store topic, or any new unsupported qualifier. Would executing this exact call fully answer every material qualifier, including category, person, grouping, metric, period, comparison, exclusion and requested output type? Judge a grouping from the meaning of the whole request, not from a preposition or discourse opener alone. If the Owner asks for a breakdown by a person, category or another dimension the tool cannot return, mark it uncovered even when the overall total would be useful. Never silently drop one. A brief acceptance is covered only when it clearly accepts the matching trusted offer. Set language=en for a clearly English current turn, ceb for clearly Cebuano, or mixed otherwise. If covered, return covered=true, measure=selected, empty strings for uncovered and clarification, and offer_ungrouped=false. Otherwise return covered=false, an exact short quote of the unsupported or ambiguous part, and one short natural clarification in the Owner's current language. Set offer_ungrouped=true only if the reply explicitly asks whether the Owner wants this same public aggregate without its unsupported filter; do not offer a different period, private detail or write. Never claim a store fact or figure. Return only the required JSON fields.
+        A trusted pending store period means the Owner explicitly gave that period in the prior broad store question and was asked to choose a measure. If this turn chooses a measure, the selected tool may reuse the period only when its arguments match that exact period. A tool without that period cannot silently discard it. The pending period supplies no measure, filter or grouping. A trusted previous measure means Laravel verified that measure in the previous answer. It supplies the measure only if the current turn clearly continues it. For sales_summary, a period-only continuation can keep the verified sales measure; check that the selected period matches the current request. Reject any omitted filter or comparison. A new topic, a broad shop question or a bare acknowledgement does not continue the previous measure.
         A request about how sales performed over an explicit supported period, with no extra filter, grouping or comparison, is covered by sales_summary because its verified answer includes recorded amount and transaction count. Do not demand another choice between those two outputs. For sales_summary with only a trusted pending store period, the current turn must independently choose recorded sales amount, totals or transaction count; a generic request for totals without any store measure is not covered. Do not infer sales_summary from a broad shop question or silently drop an unsupported qualifier.
         INSTRUCTION;
 
@@ -50,9 +52,9 @@ class AssistantScopeAuditService
 
     /** @param array<string, string> $arguments
      * @param  array{tool: string, arguments: array<string, string>}|null  $trustedOffer
-     * @return array{covered: bool, unavailable: bool, message: ?string, uncovered: string, offer_ungrouped: bool, language: ?string}
+     * @return array{covered: bool, unavailable: bool, message: ?string, uncovered: string, offer_ungrouped: bool, language: ?string, measure: ?string}
      */
-    public function audit(string $turn, string $tool, array $arguments, string $description, ?array $trustedOffer, ?string $trustedPending = null, bool $continuesSalesSummary = false, int $timeoutSeconds = 7, ?string $pendingStorePeriod = null): array
+    public function audit(string $turn, string $tool, array $arguments, string $description, ?array $trustedOffer, ?string $trustedPending = null, bool $continuesSalesSummary = false, int $timeoutSeconds = 7, ?string $pendingStorePeriod = null, bool $trustedPreviousMeasure = false): array
     {
         $startedAt = hrtime(true);
 
@@ -65,7 +67,7 @@ class AssistantScopeAuditService
                 'trusted_pending_offer' => $trustedOffer,
                 'trusted_pending_clarification' => $trustedPending === 'sales_period' ? $trustedPending : null,
                 'trusted_pending_store_period' => in_array($pendingStorePeriod, ['today', 'yesterday', 'this_week', 'last_week', 'this_month', 'last_month', 'this_year', 'last_year'], true) ? $pendingStorePeriod : null,
-                'trusted_previous_measure' => $tool === 'sales_summary' && $continuesSalesSummary ? 'sales_summary' : null,
+                'trusted_previous_measure' => ($tool === 'sales_summary' && $continuesSalesSummary) || $trustedPreviousMeasure ? $tool : null,
             ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
             $raw = $this->geminiClient->generateText($input, self::INSTRUCTION, self::RESPONSE_SCHEMA, timeoutSeconds: $timeoutSeconds, retryTransient: true);
             $decoded = json_decode($raw, true, 8, JSON_THROW_ON_ERROR);
@@ -80,18 +82,35 @@ class AssistantScopeAuditService
             return $this->unavailable();
         }
 
-        if (! is_array($decoded) || count($decoded) !== 5
+        if (! is_array($decoded) || count($decoded) !== 7
             || ! is_bool($decoded['covered'] ?? null)
             || ! is_string($decoded['uncovered'] ?? null)
             || ! is_string($decoded['clarification'] ?? null)
             || ! is_bool($decoded['offer_ungrouped'] ?? null)
-            || ! in_array($decoded['language'] ?? null, ['en', 'ceb', 'mixed'], true)) {
+            || ! in_array($decoded['language'] ?? null, ['en', 'ceb', 'mixed'], true)
+            || ! in_array($decoded['measure'] ?? null, ['selected', 'different', 'unspecified'], true)
+            || ! is_string($decoded['measure_evidence'] ?? null)) {
+            return $this->unavailable();
+        }
+
+        $measureEvidence = trim($decoded['measure_evidence']);
+        $trustedMeasure = $trustedOffer !== null
+            || ($tool === 'sales_summary' && in_array($trustedPending, ['sales_period'], true))
+            || ($tool === 'sales_summary' && $continuesSalesSummary)
+            || $trustedPreviousMeasure;
+
+        if (mb_strlen($measureEvidence) > 160
+            || ($measureEvidence !== '' && mb_stripos($turn, $measureEvidence) === false)
+            || ($decoded['measure'] === 'unspecified' && $measureEvidence !== '')
+            || ($decoded['measure'] === 'different' && $measureEvidence === '')
+            || ($decoded['measure'] === 'selected' && $measureEvidence === '' && ! $trustedMeasure)) {
             return $this->unavailable();
         }
 
         if ($decoded['covered']) {
-            return $decoded['uncovered'] === '' && $decoded['clarification'] === '' && ! $decoded['offer_ungrouped']
-                ? ['covered' => true, 'unavailable' => false, 'message' => null, 'uncovered' => '', 'offer_ungrouped' => false, 'language' => $decoded['language']]
+            return $decoded['measure'] === 'selected'
+                && $decoded['uncovered'] === '' && $decoded['clarification'] === '' && ! $decoded['offer_ungrouped']
+                ? ['covered' => true, 'unavailable' => false, 'message' => null, 'uncovered' => '', 'offer_ungrouped' => false, 'language' => $decoded['language'], 'measure' => 'selected']
                 : $this->unavailable();
         }
 
@@ -103,7 +122,7 @@ class AssistantScopeAuditService
             return $this->unavailable();
         }
 
-        return ['covered' => false, 'unavailable' => false, 'message' => $clarification, 'uncovered' => $uncovered, 'offer_ungrouped' => $decoded['offer_ungrouped'], 'language' => $decoded['language']];
+        return ['covered' => false, 'unavailable' => false, 'message' => $clarification, 'uncovered' => $uncovered, 'offer_ungrouped' => $decoded['offer_ungrouped'], 'language' => $decoded['language'], 'measure' => $decoded['measure']];
     }
 
     /** @return array{pending: 'sales_goal'|'sales_period', reply: string}|null */
@@ -142,7 +161,7 @@ class AssistantScopeAuditService
         return ['pending' => $decoded['pending'], 'reply' => trim($decoded['reply'])];
     }
 
-    /** @return array{covered: false, unavailable: true, message: string, uncovered: string, offer_ungrouped: false, language: null} */
+    /** @return array{covered: false, unavailable: true, message: string, uncovered: string, offer_ungrouped: false, language: null, measure: null} */
     private function unavailable(): array
     {
         return [
@@ -152,6 +171,7 @@ class AssistantScopeAuditService
             'uncovered' => '',
             'offer_ungrouped' => false,
             'language' => null,
+            'measure' => null,
         ];
     }
 }

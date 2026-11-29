@@ -214,13 +214,35 @@ class AssistantAgenticTurnService
                     ? $this->trustedPeriod($visitContext) : null;
                 $previousSalesMeasure = $name === 'sales_summary' && trim($suppliedArguments['metric_evidence']) === ''
                     && $matchingOffer === null && $this->continuesAnsweredSales($visitContext);
-                $audit = $this->scopeAuditService->audit($turn, $name, $arguments, $description, $matchingOffer, $pendingSalesPeriod, $previousSalesMeasure, timeoutSeconds: $timeout, pendingStorePeriod: $pendingStorePeriod);
+                $audit = $this->scopeAuditService->audit(
+                    $turn, $name, $arguments, $description, $matchingOffer, $pendingSalesPeriod, $previousSalesMeasure,
+                    timeoutSeconds: $timeout,
+                    pendingStorePeriod: $pendingStorePeriod,
+                    trustedPreviousMeasure: $this->trustedTopicSupportsTool($name, $visitContext),
+                );
 
                 if ($audit['unavailable']) {
                     return ['status' => 'unavailable', 'message' => $audit['message']];
                 }
 
                 if (! $audit['covered']) {
+                    if ($audit['measure'] === 'unspecified' && $matchingOffer === null) {
+                        $context = ['pending' => 'store_goal'];
+                        $period = $this->screenedPeriod($turn)
+                            ?? ($this->trustedPending($visitContext) === 'store_goal' ? $this->trustedPeriod($visitContext) : null);
+                        $replyLanguage = $this->currentReplyLanguage($turn) ?? $audit['language'];
+
+                        if ($period !== null) {
+                            $context['period'] = $period;
+                        }
+
+                        if ($replyLanguage !== null) {
+                            $context['reply_language'] = $replyLanguage;
+                        }
+
+                        return ['status' => 'clarification', 'message' => $audit['message'], 'visit_context' => $context];
+                    }
+
                     if ($pendingSalesPeriod !== null && $this->screenedPeriod($turn) === null
                         && ! $audit['offer_ungrouped']
                         && mb_strtolower(trim($audit['uncovered'], " \t\n\r\0\x0B?.!,")) === mb_strtolower(trim($turn, " \t\n\r\0\x0B?.!,"))
@@ -1081,8 +1103,30 @@ class AssistantAgenticTurnService
     {
         $screenedPeriod = $this->storeTurnScreen->screenNaturalIntent($turn, true, true)['period'] ?? null;
 
-        return is_string($screenedPeriod)
-            ? $this->trustedPeriod(['period' => str_replace(' ', '_', $screenedPeriod)]) : null;
+        if (is_string($screenedPeriod)) {
+            return $this->trustedPeriod(['period' => str_replace(' ', '_', $screenedPeriod)]);
+        }
+
+        $words = preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($turn), -1, PREG_SPLIT_NO_EMPTY);
+
+        if ($words === false) {
+            return null;
+        }
+
+        $periods = [];
+
+        foreach (array_keys($words) as $index) {
+            for ($length = 1; $length <= 3; $length++) {
+                $quote = implode(' ', array_slice($words, $index, $length));
+                $period = $this->storeTurnScreen->screenPeriodQuote($quote);
+
+                if ($period !== null) {
+                    $periods[$period] = true;
+                }
+            }
+        }
+
+        return count($periods) === 1 ? array_key_first($periods) : null;
     }
 
     /** @param array<string, mixed>|null $visitContext */
