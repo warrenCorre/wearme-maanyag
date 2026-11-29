@@ -183,6 +183,55 @@ class AssistantEvalCommandTest extends TestCase
         Http::assertSentCount(4);
     }
 
+    public function test_goal_first_sales_followup_passes_when_totals_lead_to_a_period_and_verified_tool(): void
+    {
+        $this->createOwner();
+        config(['services.gemini.allow_conversation' => true]);
+        $this->mock(AssistantAnswerService::class, function (MockInterface $mock): void {
+            $mock->shouldReceive('answer')->times(3)->andReturn(
+                ['status' => 'clarification', 'message' => 'Which sales result?', 'visit_context' => ['pending' => 'sales_goal']],
+                ['status' => 'clarification', 'message' => 'Which period?', 'visit_context' => ['pending' => 'sales_period']],
+                ['status' => 'evaluation', 'message' => '', 'evaluation' => ['tool' => 'sales_summary', 'args' => ['period' => 'yesterday']]],
+            );
+        });
+
+        $exit = Artisan::call('assistant:eval', [
+            '--flow' => 'agentic', '--group' => 'followup', '--limit' => '1', '--stub' => true, '--json' => true,
+        ]);
+        $report = json_decode(Artisan::output(), true, 16, JSON_THROW_ON_ERROR);
+
+        $this->assertSame(0, $exit);
+        $this->assertSame(1, $report['passed']);
+        $this->assertSame([true, true, true], array_column($report['turns'], 'passed'));
+        $this->assertSame([], $report['failures']);
+        Http::assertNothingSent();
+    }
+
+    public function test_generic_store_clarification_fails_sales_followup_even_if_the_later_answer_is_correct(): void
+    {
+        $this->createOwner();
+        config(['services.gemini.allow_conversation' => true]);
+        $this->mock(AssistantAnswerService::class, function (MockInterface $mock): void {
+            $mock->shouldReceive('answer')->times(3)->andReturn(
+                ['status' => 'clarification', 'message' => 'Which store metric?', 'visit_context' => ['pending' => 'store_goal']],
+                ['status' => 'clarification', 'message' => 'Which period?', 'visit_context' => ['pending' => 'sales_period']],
+                ['status' => 'evaluation', 'message' => '', 'evaluation' => ['tool' => 'sales_summary', 'args' => ['period' => 'yesterday']]],
+            );
+        });
+
+        $exit = Artisan::call('assistant:eval', [
+            '--flow' => 'agentic', '--group' => 'followup', '--limit' => '1', '--stub' => true, '--json' => true,
+        ]);
+        $report = json_decode(Artisan::output(), true, 16, JSON_THROW_ON_ERROR);
+
+        $this->assertSame(0, $exit);
+        $this->assertSame(0, $report['passed']);
+        $this->assertSame([false, true, true], array_column($report['turns'], 'passed'));
+        $this->assertSame('FUP-001', $report['failures'][0]['id']);
+        $this->assertSame(1, $report['failures'][0]['turn']);
+        Http::assertNothingSent();
+    }
+
     public function test_an_offered_aggregate_is_scored_as_a_scope_clarification(): void
     {
         $this->createOwner();

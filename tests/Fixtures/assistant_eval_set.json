@@ -2545,15 +2545,25 @@
           "say": "Sales?",
           "expect": {
             "outcome": "clarify",
-            "asks": "period",
+            "asks": "metric",
+            "pending": "sales_goal",
             "retain": {}
-          }
+          },
+          "also_accept": [
+            {
+              "outcome": "clarify",
+              "asks": "period",
+              "pending": "sales_period",
+              "retain": {}
+            }
+          ]
         },
         {
           "say": "Just the totals please",
           "expect": {
             "outcome": "clarify",
             "asks": "period",
+            "pending": "sales_period",
             "retain": {}
           }
         },

@@ -101,7 +101,7 @@ class AssistantEvaluationService
                 }
 
                 $expectedChoices = ($case['phase'] ?? 0) > (int) $options['phase']
-                    ? ($turn['alt'] ?? []) : [$turn['expect']];
+                    ? ($turn['alt'] ?? []) : [$turn['expect'], ...($turn['also_accept'] ?? [])];
                 $passed = collect($expectedChoices)->contains(
                     fn (array $expected): bool => $this->matches($expected, $actual),
                 );
@@ -317,7 +317,7 @@ class AssistantEvaluationService
             $retain['period'] = str_replace(' ', '_', $context['period']);
         }
 
-        return ['outcome' => 'clarify', 'asks' => $asks, 'retain' => $retain];
+        return ['outcome' => 'clarify', 'asks' => $asks, 'pending' => $pending, 'retain' => $retain];
     }
 
     private function periodLabel(string $period, string $dateString): string
@@ -381,6 +381,10 @@ class AssistantEvaluationService
                 return false;
             }
 
+            if (array_key_exists('pending', $expected) && $expected['pending'] !== ($actual['pending'] ?? null)) {
+                return false;
+            }
+
             foreach ($expected['retain'] ?? [] as $key => $value) {
                 if (($actual['retain'][$key] ?? null) !== $value) {
                     return false;
@@ -394,7 +398,7 @@ class AssistantEvaluationService
     /** @param array<string, mixed> $outcome */
     private function describe(array $outcome): string
     {
-        $safe = array_intersect_key($outcome, array_flip(['outcome', 'tool', 'args', 'asks', 'retain', 'reason']));
+        $safe = array_intersect_key($outcome, array_flip(['outcome', 'tool', 'args', 'asks', 'pending', 'retain', 'reason']));
 
         return json_encode($safe, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
     }
