@@ -996,7 +996,8 @@ class AssistantAgenticTurnService
 
         if (! is_string($periodEvidence) || mb_strlen($periodEvidence) > 160
             || (trim($periodEvidence) === '' && ! ($matchesOffer || $this->trustedPeriod($visitContext) === ($arguments['period'] ?? null)))
-            || (trim($periodEvidence) !== '' && mb_stripos($turn, trim($periodEvidence)) === false)) {
+            || (trim($periodEvidence) !== '' && (mb_stripos($turn, trim($periodEvidence)) === false
+                || $this->screenedPeriod($periodEvidence) !== ($arguments['period'] ?? null)))) {
             return 'missing_period_evidence';
         }
 

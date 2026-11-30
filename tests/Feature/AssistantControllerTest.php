@@ -158,6 +158,30 @@ class AssistantControllerTest extends TestCase
         Http::assertSentCount(2);
     }
 
+    public function test_agentic_owner_sees_a_question_when_gemini_invents_a_sales_period(): void
+    {
+        config([
+            'assistant.mode' => 'agentic', 'assistant.agentic_scope_audit' => true,
+            'assistant.send_store_results_to_gemini' => false,
+            'services.gemini.allow_conversation' => true, 'services.gemini.allow_store_data' => true,
+            'services.gemini.api_key' => 'fictional-key',
+        ]);
+        Http::preventStrayRequests();
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_sales', 'name' => 'sales_summary', 'arguments' => [
+                'period' => 'this_month', 'metric_evidence' => 'Sales', 'period_evidence' => 'Sales?',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"reply":"Which reporting period would you like for sales?"}']]]]]);
+        $this->actingAs($this->createUser('store_owner'));
+
+        $this->postJson(route('assistant.ask'), ['question' => 'Sales?'])
+            ->assertJsonPath('result.status', 'clarification')
+            ->assertJsonPath('result.message', 'Which reporting period would you like for sales?')
+            ->assertJsonMissingPath('result.sources.0');
+
+        Http::assertSentCount(2);
+    }
+
     public function test_agentic_clarification_keeps_the_explicit_period_across_http_turns(): void
     {
         config([
