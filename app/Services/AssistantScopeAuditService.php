@@ -55,8 +55,12 @@ class AssistantScopeAuditService
 
     private const INSTRUCTION = <<<'INSTRUCTION'
         You are Maanyag's separate request-coverage auditor. Another model selected a read-only tool; do not trust its choice. Decide measure and measure_evidence before deciding covered. Identify the store measure requested by the Owner's current screened turn without assuming the selected tool is correct. Return measure=selected only if the turn explicitly asks for that tool's measure or clearly continues a trusted matching offer, pending clarification or previous measure. Return measure=different if it asks for another measure, or measure=unspecified if it names no measure. A general question about the shop or business, a time period, a request for a big picture, or a generic quantity does not identify sales, inventory or another measure. A measure_evidence quote must be the smallest meaningful phrase that would identify the measure even if read without the rest of the turn or the candidate tool. If the quote could fit several store tools, the measure is unspecified. Do not infer a measure from the candidate tool. For measure=selected or different, quote the exact words that establish the measure in measure_evidence; leave it empty only when a trusted continuation supplies the selected measure. For measure=unspecified, use empty measure_evidence and covered=false. A previous measure is context, not permission to apply it to a new broad question. Compare the turn and any trusted pending offer with the exact tool description and arguments. A trusted pending sales_period means the Owner already requested overall recorded sales and was asked to choose a reporting period. For that pending label, a current turn that selects the exact period in the proposed sales_summary call, without another material qualifier, is covered even when it does not repeat the word sales. Do not demand the sales measure again. This does not excuse a missing period, a different store topic, or any new unsupported qualifier. Would executing this exact call fully answer every material qualifier, including category, person, grouping, metric, period, comparison, exclusion and requested output type? Judge a grouping from the meaning of the whole request, not from a preposition or discourse opener alone. If the Owner asks for a breakdown by a person, category or another dimension the tool cannot return, mark it uncovered even when the overall total would be useful. Never silently drop one. A brief acceptance is covered only when it clearly accepts the matching trusted offer. Set language=en for a clearly English current turn, ceb for clearly Cebuano, or mixed otherwise. If covered, return covered=true, measure=selected, empty strings for uncovered and clarification, and offer_ungrouped=false. Otherwise return covered=false, an exact short quote of the unsupported or ambiguous part, and one short natural clarification in the Owner's current language. Set offer_ungrouped=true only if the reply explicitly asks whether the Owner wants this same public aggregate without its unsupported filter; do not offer a different period, private detail or write. Never claim a store fact or figure. Return only the required JSON fields.
-        A trusted pending store period means the Owner explicitly gave that period in the prior broad store question and was asked to choose a measure. If this turn chooses a measure, the selected tool may reuse the period only when its arguments match that exact period. A tool without that period cannot silently discard it. The pending period supplies no measure, filter or grouping. A trusted previous measure means Laravel verified that measure in the previous answer. It supplies the measure only if the current turn clearly continues it. For sales_summary, a period-only continuation can keep the verified sales measure; check that the selected period matches the current request. Reject any omitted filter or comparison. A new topic, a broad shop question or a bare acknowledgement does not continue the previous measure.
+        A trusted pending store period means the Owner explicitly gave that period in the prior broad store question and was asked to choose a measure. If this turn chooses a measure, the selected tool may reuse the period only when its arguments match that exact period. A tool without that period cannot silently discard it. The pending period supplies no measure, filter or grouping. A trusted previous measure means Laravel verified that measure in the previous answer. It supplies the measure only if the current turn clearly continues it. For sales_summary, a period-only continuation can keep the verified sales measure; check that the selected period matches the current request. When a genuine continuation relies on this trusted measure without naming it again, set measure=selected and leave measure_evidence empty. Never use a period phrase or a word from the previous turn as current-turn measure evidence. Reject any omitted filter or comparison. A new topic, a broad shop question or a bare acknowledgement does not continue the previous measure.
         A request about how sales performed over an explicit supported period, with no extra filter, grouping or comparison, is covered by sales_summary because its verified answer includes recorded amount and transaction count. Do not demand another choice between those two outputs. For sales_summary with only a trusted pending store period, the current turn must independently choose recorded sales amount, totals or transaction count; a generic request for totals without any store measure is not covered. Do not infer sales_summary from a broad shop question or silently drop an unsupported qualifier.
+        INSTRUCTION;
+
+    private const EVIDENCE_REPAIR_INSTRUCTION = <<<'INSTRUCTION'
+        Recheck the current screened turn independently. The previous audit's measure evidence could not be validated. Do not assume the proposed tool is correct. Quote a measure only if the exact quote occurs in the current turn and identifies the measure on its own. If the current turn clearly continues the supplied trusted previous measure without naming it, use measure=selected with empty measure_evidence. A period alone does not establish the measure without a genuine continuation. Preserve every filter, grouping, comparison and output qualifier; if the tool cannot answer one, set covered=false and explain it. A new broad store question or changed topic must not inherit the previous measure. Return only the required JSON fields.
         INSTRUCTION;
 
     public function __construct(
@@ -119,6 +123,7 @@ class AssistantScopeAuditService
     public function audit(string $turn, string $tool, array $arguments, string $description, ?array $trustedOffer, ?string $trustedPending = null, bool $continuesSalesSummary = false, int $timeoutSeconds = 7, ?string $pendingStorePeriod = null, bool $trustedPreviousMeasure = false): array
     {
         $startedAt = hrtime(true);
+        $deadline = $startedAt + $timeoutSeconds * 1_000_000_000;
 
         try {
             $input = json_encode([
@@ -144,29 +149,47 @@ class AssistantScopeAuditService
             return $this->unavailable();
         }
 
-        if (! is_array($decoded) || count($decoded) !== 7
-            || ! is_bool($decoded['covered'] ?? null)
-            || ! is_string($decoded['uncovered'] ?? null)
-            || ! is_string($decoded['clarification'] ?? null)
-            || ! is_bool($decoded['offer_ungrouped'] ?? null)
-            || ! in_array($decoded['language'] ?? null, ['en', 'ceb', 'mixed'], true)
-            || ! in_array($decoded['measure'] ?? null, ['selected', 'different', 'unspecified'], true)
-            || ! is_string($decoded['measure_evidence'] ?? null)) {
+        if (! $this->validAuditShape($decoded)) {
             return $this->unavailable('invalid_shape', $startedAt);
         }
 
-        $measureEvidence = trim($decoded['measure_evidence']);
         $trustedMeasure = $trustedOffer !== null
             || ($tool === 'sales_summary' && in_array($trustedPending, ['sales_period'], true))
             || ($tool === 'sales_summary' && $continuesSalesSummary)
             || $trustedPreviousMeasure;
 
-        if (mb_strlen($measureEvidence) > 160
-            || ($measureEvidence !== '' && mb_stripos($turn, $measureEvidence) === false)
-            || ($decoded['measure'] === 'unspecified' && $measureEvidence !== '')
-            || ($decoded['measure'] === 'different' && $measureEvidence === '')
-            || ($decoded['measure'] === 'selected' && $measureEvidence === '' && ! $trustedMeasure)) {
-            return $this->unavailable('invalid_measure_evidence', $startedAt);
+        if (! $this->validMeasureEvidence($decoded, $turn, $trustedMeasure)) {
+            $remainingSeconds = intdiv($deadline - hrtime(true), 1_000_000_000);
+            $repairAttempted = $remainingSeconds >= 2;
+
+            if ($repairAttempted) {
+                $repairStartedAt = hrtime(true);
+
+                try {
+                    $repairRaw = $this->geminiClient->generateText(
+                        $input,
+                        self::INSTRUCTION."\n".self::EVIDENCE_REPAIR_INSTRUCTION,
+                        self::RESPONSE_SCHEMA,
+                        timeoutSeconds: $remainingSeconds,
+                    );
+                    $repair = json_decode($repairRaw, true, 8, JSON_THROW_ON_ERROR);
+
+                    if ($this->validAuditShape($repair) && $this->validMeasureEvidence($repair, $turn, $trustedMeasure)) {
+                        $decoded = $repair;
+                    }
+                } catch (ConnectionException|RequestException|RuntimeException|LogicException|JsonException $exception) {
+                    Log::warning('Assistant agentic provider failed', [
+                        'stage' => 'scope_audit_evidence_repair',
+                        'http_status' => $exception instanceof RequestException ? $exception->response->status() : null,
+                        'exception' => $exception::class,
+                        'latency_ms' => intdiv(hrtime(true) - $repairStartedAt, 1_000_000),
+                    ]);
+                }
+            }
+
+            if (! $this->validMeasureEvidence($decoded, $turn, $trustedMeasure)) {
+                return $this->unavailable($repairAttempted ? 'invalid_measure_evidence_after_repair' : 'invalid_measure_evidence', $startedAt);
+            }
         }
 
         if ($decoded['covered']) {
@@ -185,6 +208,30 @@ class AssistantScopeAuditService
         }
 
         return ['covered' => false, 'unavailable' => false, 'message' => $clarification, 'uncovered' => $uncovered, 'offer_ungrouped' => $decoded['offer_ungrouped'], 'language' => $decoded['language'], 'measure' => $decoded['measure']];
+    }
+
+    private function validAuditShape(mixed $decoded): bool
+    {
+        return is_array($decoded) && count($decoded) === 7
+            && is_bool($decoded['covered'] ?? null)
+            && is_string($decoded['uncovered'] ?? null)
+            && is_string($decoded['clarification'] ?? null)
+            && is_bool($decoded['offer_ungrouped'] ?? null)
+            && in_array($decoded['language'] ?? null, ['en', 'ceb', 'mixed'], true)
+            && in_array($decoded['measure'] ?? null, ['selected', 'different', 'unspecified'], true)
+            && is_string($decoded['measure_evidence'] ?? null);
+    }
+
+    /** @param array<string, mixed> $decoded */
+    private function validMeasureEvidence(array $decoded, string $turn, bool $trustedMeasure): bool
+    {
+        $measureEvidence = trim($decoded['measure_evidence']);
+
+        return mb_strlen($measureEvidence) <= 160
+            && ($measureEvidence === '' || mb_stripos($turn, $measureEvidence) !== false)
+            && ($decoded['measure'] !== 'unspecified' || $measureEvidence === '')
+            && ($decoded['measure'] !== 'different' || $measureEvidence !== '')
+            && ($decoded['measure'] !== 'selected' || $measureEvidence !== '' || $trustedMeasure);
     }
 
     /** @return array{pending: 'sales_goal'|'sales_period', reply: string}|null */
