@@ -789,6 +789,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
 
     public function test_an_invalid_recovery_reply_is_unavailable_without_store_facts(): void
     {
+        Log::spy();
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => 'Unstructured response']]]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"kind":"clarification","reply":123,"pending":"scope_goal"}']]]]]);
@@ -798,6 +799,14 @@ class AssistantAgenticTurnServiceTest extends TestCase
         $this->assertSame('unavailable', $result['status']);
         $this->assertSame('Sorry, I’m having trouble continuing our chat right now. Please try again in a moment.', $result['message']);
         Http::assertSentCount(2);
+        Log::shouldHaveReceived('warning')->once()->withArgs(function (string $message, array $context): bool {
+            return $message === 'Assistant agentic unavailable'
+                && array_keys($context) === ['stage', 'reason', 'http_status', 'turn_elapsed_ms']
+                && $context['stage'] === 'direct_reply'
+                && $context['reason'] === 'recovery_unavailable'
+                && $context['http_status'] === null
+                && is_int($context['turn_elapsed_ms']);
+        });
     }
 
     public function test_a_grouped_sales_offer_keeps_the_requested_period(): void

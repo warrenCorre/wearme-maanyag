@@ -15,6 +15,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Mockery\MockInterface;
 use Tests\Support\FakeGeminiClient;
 use Tests\TestCase;
@@ -44,6 +45,45 @@ class AssistantControllerTest extends TestCase
 
         $this->assertSame('agentic', config('assistant.mode'));
         Http::assertSentCount(1);
+    }
+
+    public function test_invalid_agentic_scope_audit_stays_unavailable_and_logs_only_failure_metadata(): void
+    {
+        config([
+            'assistant.mode' => 'agentic', 'assistant.agentic_scope_audit' => true,
+            'services.gemini.allow_conversation' => true, 'services.gemini.allow_store_data' => true,
+            'services.gemini.api_key' => 'fictional-key',
+        ]);
+        Http::preventStrayRequests();
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_sales', 'name' => 'sales_summary', 'arguments' => [
+                'period' => 'yesterday', 'metric_evidence' => 'sales', 'period_evidence' => 'yesterday',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true}']]]]]);
+        Log::spy();
+        $this->actingAs($this->createUser('store_owner'));
+
+        $this->postJson(route('assistant.ask'), ['question' => 'Show total sales for yesterday'])
+            ->assertJsonPath('result.status', 'unavailable')
+            ->assertJsonMissingPath('result.sources.0');
+
+        Http::assertSentCount(2);
+        Log::shouldHaveReceived('warning')->withArgs(function (string $message, array $context): bool {
+            return $message === 'Assistant agentic audit rejected'
+                && array_keys($context) === ['stage', 'reason', 'http_status', 'latency_ms']
+                && $context['stage'] === 'scope_audit'
+                && $context['reason'] === 'invalid_shape'
+                && $context['http_status'] === null
+                && is_int($context['latency_ms']);
+        })->once();
+        Log::shouldHaveReceived('warning')->withArgs(function (string $message, array $context): bool {
+            return $message === 'Assistant agentic unavailable'
+                && array_keys($context) === ['stage', 'reason', 'http_status', 'turn_elapsed_ms']
+                && $context['stage'] === 'scope_audit'
+                && $context['reason'] === 'audit_unavailable'
+                && $context['http_status'] === null
+                && is_int($context['turn_elapsed_ms']);
+        })->once();
     }
 
     public function test_named_chat_language_preference_survives_a_store_answer_and_resets_on_new_chat(): void

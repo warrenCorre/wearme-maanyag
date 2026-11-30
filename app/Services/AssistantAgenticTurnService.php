@@ -128,7 +128,7 @@ class AssistantAgenticTurnService
 
         $timeout = $this->remainingTimeout($deadline, self::ROUTING_TIMEOUT_SECONDS);
         if ($timeout === 0) {
-            return ['status' => 'unavailable', 'message' => AssistantSafeChatService::TEMPORARY_UNAVAILABLE_MESSAGE];
+            return $this->unavailable('tool_routing', 'budget_exhausted', $deadline);
         }
 
         $startedAt = hrtime(true);
@@ -191,7 +191,7 @@ class AssistantAgenticTurnService
 
                 $timeout = $this->remainingTimeout($deadline, self::FOLLOW_UP_TIMEOUT_SECONDS);
                 if (! is_string($description) || $timeout === 0) {
-                    return ['status' => 'unavailable', 'message' => AssistantSafeChatService::TEMPORARY_UNAVAILABLE_MESSAGE];
+                    return $this->unavailable('scope_audit', is_string($description) ? 'budget_exhausted' : 'tool_description_missing', $deadline);
                 }
 
                 $matchingOffer = $offer !== null && $offer['tool'] === $name && $offer['arguments'] == $arguments
@@ -222,7 +222,7 @@ class AssistantAgenticTurnService
                 );
 
                 if ($audit['unavailable']) {
-                    return ['status' => 'unavailable', 'message' => $audit['message']];
+                    return $this->unavailable('scope_audit', 'audit_unavailable', $deadline, $audit['message']);
                 }
 
                 if (! $audit['covered']) {
@@ -322,7 +322,7 @@ class AssistantAgenticTurnService
             try {
                 $executed = $this->toolRegistry->execute($name, $arguments, $referenceDate);
             } catch (Throwable) {
-                return ['status' => 'unavailable', 'message' => 'Sorry, I cannot verify those store records right now. Please try again in a moment.'];
+                return $this->unavailable('store_read', 'execution_failed', $deadline, 'Sorry, I cannot verify those store records right now. Please try again in a moment.');
             }
 
             if ($executed['local_only'] || ! config('assistant.send_store_results_to_gemini', false)
@@ -353,12 +353,12 @@ class AssistantAgenticTurnService
 
         $timeout = $this->remainingTimeout($deadline, self::FOLLOW_UP_TIMEOUT_SECONDS);
         if (! is_string($description) || $timeout === 0) {
-            return ['status' => 'unavailable', 'message' => AssistantSafeChatService::TEMPORARY_UNAVAILABLE_MESSAGE];
+            return $this->unavailable('offer_audit', is_string($description) ? 'budget_exhausted' : 'tool_description_missing', $deadline);
         }
 
         $audit = $this->scopeAuditService->audit($turn, $offer['tool'], $offer['arguments'], $description, $offer, timeoutSeconds: $timeout);
         if ($audit['unavailable']) {
-            return ['status' => 'unavailable', 'message' => $audit['message']];
+            return $this->unavailable('offer_audit', 'audit_unavailable', $deadline, $audit['message']);
         }
 
         if (! $audit['covered']) {
@@ -376,7 +376,7 @@ class AssistantAgenticTurnService
         try {
             $executed = $this->toolRegistry->execute($offer['tool'], $offer['arguments'], $referenceDate);
         } catch (Throwable) {
-            return ['status' => 'unavailable', 'message' => 'Sorry, I cannot verify those store records right now. Please try again in a moment.'];
+            return $this->unavailable('store_read', 'execution_failed', $deadline, 'Sorry, I cannot verify those store records right now. Please try again in a moment.');
         }
 
         return $executed['answer'];
@@ -506,7 +506,7 @@ class AssistantAgenticTurnService
         }
 
         if ($reply === null) {
-            return ['status' => 'unavailable', 'message' => AssistantSafeChatService::TEMPORARY_UNAVAILABLE_MESSAGE];
+            return $this->unavailable('direct_reply', 'recovery_unavailable', $deadline);
         }
 
         if ($reply['kind'] === 'clarification') {
@@ -527,7 +527,7 @@ class AssistantAgenticTurnService
                 ) : null;
 
                 if ($reviewed === null) {
-                    return ['status' => 'unavailable', 'message' => AssistantSafeChatService::TEMPORARY_UNAVAILABLE_MESSAGE];
+                    return $this->unavailable('direct_store_clarification_audit', $timeout === 0 ? 'budget_exhausted' : 'audit_unavailable', $deadline);
                 }
 
                 $reply = ['kind' => 'clarification', 'reply' => $reviewed['reply'], 'pending' => $reviewed['pending']];
@@ -1162,7 +1162,7 @@ class AssistantAgenticTurnService
             ->firstWhere('name', 'sales_summary')['description'] ?? null;
         $timeout = $this->remainingTimeout($deadline, self::FOLLOW_UP_TIMEOUT_SECONDS);
         if (! is_string($description) || $timeout === 0) {
-            return ['status' => 'unavailable', 'message' => AssistantSafeChatService::TEMPORARY_UNAVAILABLE_MESSAGE];
+            return $this->unavailable('known_period_scope_audit', is_string($description) ? 'budget_exhausted' : 'tool_description_missing', $deadline);
         }
 
         $arguments = ['period' => $period];
@@ -1173,7 +1173,7 @@ class AssistantAgenticTurnService
             pendingStorePeriod: $trustedSalesPeriod ? null : $period,
         );
         if ($audit['unavailable']) {
-            return ['status' => 'unavailable', 'message' => $audit['message']];
+            return $this->unavailable('known_period_scope_audit', 'audit_unavailable', $deadline, $audit['message']);
         }
 
         if (! $audit['covered']) {
@@ -1196,7 +1196,7 @@ class AssistantAgenticTurnService
         try {
             return $this->toolRegistry->execute('sales_summary', $arguments, $referenceDate)['answer'];
         } catch (Throwable) {
-            return ['status' => 'unavailable', 'message' => 'Sorry, I cannot verify those store records right now. Please try again in a moment.'];
+            return $this->unavailable('store_read', 'execution_failed', $deadline, 'Sorry, I cannot verify those store records right now. Please try again in a moment.');
         }
     }
 
@@ -1248,6 +1248,19 @@ class AssistantAgenticTurnService
     private function remainingTimeout(int $deadline, int $maximumSeconds): int
     {
         return max(0, min($maximumSeconds, intdiv($deadline - hrtime(true), 1_000_000_000)));
+    }
+
+    /** @return array{status: 'unavailable', message: string} */
+    private function unavailable(string $stage, string $reason, int $deadline, ?string $message = null): array
+    {
+        Log::warning('Assistant agentic unavailable', [
+            'stage' => $stage,
+            'reason' => $reason,
+            'http_status' => null,
+            'turn_elapsed_ms' => intdiv(hrtime(true) - ($deadline - self::TURN_BUDGET_SECONDS * 1_000_000_000), 1_000_000),
+        ]);
+
+        return ['status' => 'unavailable', 'message' => $message ?? AssistantSafeChatService::TEMPORARY_UNAVAILABLE_MESSAGE];
     }
 
     private function logProviderFailure(string $stage, Throwable $exception, int $startedAt): void
