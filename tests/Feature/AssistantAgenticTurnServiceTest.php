@@ -689,6 +689,60 @@ class AssistantAgenticTurnServiceTest extends TestCase
         $this->assertStringContainsString('explicitly requested Cebuano', $requests[2]['system_instruction']);
     }
 
+    public function test_model_language_labels_keep_neutral_replies_in_the_last_store_or_chat_language(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_sales', 'name' => 'sales_summary', 'arguments' => [
+                'period' => 'yesterday', 'metric_evidence' => 'sales', 'period_evidence' => 'yesterday',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"sales"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"chat","reply":"Glad that helped.","turn_language":"unclear"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"chat","reply":"Maayo ra, salamat!","turn_language":"ceb"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"chat","reply":"Sige, naa ra ko dinhi.","turn_language":"unclear"}',
+            ]]]]]);
+        $service = app(AssistantAgenticTurnService::class);
+
+        $sales = $service->answer('How much money came in from sales yesterday?');
+        $english = $service->answer('Alright, thanks', visitContext: $sales['visit_context']);
+        $cebuano = $service->answer('Kumusta ka karon?', visitContext: $english['visit_context']);
+        $continued = $service->answer('Got it', visitContext: $cebuano['visit_context']);
+
+        $this->assertSame('en', $sales['visit_context']['recent_language']);
+        $this->assertSame('en', $english['visit_context']['recent_language']);
+        $this->assertSame('ceb', $cebuano['visit_context']['recent_language']);
+        $this->assertSame('ceb', $continued['visit_context']['recent_language']);
+        $requests = Http::recorded()->map(fn (array $pair): Request => $pair[0]);
+        $this->assertStringContainsString('previous exchange used English', $requests[2]['system_instruction']);
+        $this->assertStringContainsString('previous exchange used Cebuano', $requests[4]['system_instruction']);
+        $this->assertStringContainsString('"recent_reply_language":"en"', $requests[2]['input'][0]['content'][0]['text']);
+        Http::assertSentCount(5);
+    }
+
+    public function test_invalid_model_language_label_is_not_kept_in_visit_context(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"chat","reply":"Hello there.","turn_language":"unsupported"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"chat","reply":"Hello there.","pending":"none"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('Hello there');
+
+        $this->assertSame('general_chat', $result['status']);
+        $this->assertSame('en', $result['visit_context']['recent_language']);
+        Http::assertSentCount(2);
+    }
+
     public function test_a_sales_follow_up_cannot_assume_a_period_when_none_was_kept(): void
     {
         Http::fakeSequence()

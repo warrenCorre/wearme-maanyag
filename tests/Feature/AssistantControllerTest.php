@@ -164,6 +164,55 @@ class AssistantControllerTest extends TestCase
         $this->assertStringNotContainsString('previously chose English', $requests[3]['system_instruction']);
     }
 
+    public function test_recent_language_flows_from_a_store_answer_through_varied_chat_turns_and_resets_on_new_chat(): void
+    {
+        config([
+            'assistant.mode' => 'agentic', 'assistant.agentic_scope_audit' => true,
+            'assistant.send_store_results_to_gemini' => false,
+            'services.gemini.allow_conversation' => true, 'services.gemini.allow_store_data' => true,
+            'services.gemini.api_key' => 'fictional-key',
+        ]);
+        Http::preventStrayRequests();
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_sales', 'name' => 'sales_summary', 'arguments' => [
+                'period' => 'yesterday', 'metric_evidence' => 'sales', 'period_evidence' => 'yesterday',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"sales"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"chat","reply":"Glad that helped.","turn_language":"unclear"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"chat","reply":"Maayo ra, salamat!","turn_language":"ceb"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"chat","reply":"Sige, naa ra ko dinhi.","turn_language":"unclear"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"chat","reply":"Hi there.","turn_language":"unclear"}',
+            ]]]]]);
+        $this->actingAs($this->createUser('store_owner'));
+
+        $this->postJson(route('assistant.ask'), ['question' => 'How much money came in from sales yesterday?'])
+            ->assertJsonPath('result.status', 'answered');
+        $this->postJson(route('assistant.ask'), ['question' => 'Alright, thanks'])
+            ->assertJsonPath('result.message', 'Glad that helped.');
+        $this->postJson(route('assistant.ask'), ['question' => 'Kumusta ka karon?'])
+            ->assertJsonPath('result.message', 'Maayo ra, salamat!');
+        $this->postJson(route('assistant.ask'), ['question' => 'Got it'])
+            ->assertJsonPath('result.message', 'Sige, naa ra ko dinhi.');
+        $this->get(route('assistant.index'))->assertOk();
+        $this->postJson(route('assistant.ask'), ['question' => 'All good'])
+            ->assertJsonPath('result.message', 'Hi there.');
+
+        $requests = Http::recorded()->map(fn (array $pair): Request => $pair[0]);
+        $this->assertStringContainsString('previous exchange used English', $requests[2]['system_instruction']);
+        $this->assertStringContainsString('previous exchange used Cebuano', $requests[4]['system_instruction']);
+        $this->assertStringNotContainsString('previous exchange used Cebuano', $requests[5]['system_instruction']);
+        Http::assertSentCount(6);
+    }
+
     public function test_flagged_agentic_owner_can_chat_then_get_a_locally_verified_store_answer(): void
     {
         config([

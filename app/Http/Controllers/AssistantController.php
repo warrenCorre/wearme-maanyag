@@ -37,6 +37,9 @@ class AssistantController extends Controller
             if (in_array($trustedPublicChat['preferred_language'] ?? null, ['en', 'ceb'], true)) {
                 $context['preferred_language'] = $trustedPublicChat['preferred_language'];
             }
+            if (in_array($trustedPublicChat['recent_language'] ?? null, ['en', 'ceb', 'mixed'], true)) {
+                $context['recent_language'] = $trustedPublicChat['recent_language'];
+            }
         }
 
         $result = $answerService->answer(
@@ -50,6 +53,10 @@ class AssistantController extends Controller
         if (! in_array($preferredLanguage, ['en', 'ceb'], true)) {
             $preferredLanguage = null;
         }
+        $recentLanguage = $result['visit_context']['recent_language'] ?? $trustedPublicChat['recent_language'] ?? null;
+        if (! in_array($recentLanguage, ['en', 'ceb', 'mixed'], true)) {
+            $recentLanguage = null;
+        }
 
         if (! config('services.gemini.allow_conversation', false)) {
             $request->session()->cache()->forget('assistant.public_chat_history');
@@ -59,6 +66,7 @@ class AssistantController extends Controller
                 'chat_history' => $result['visit_context']['chat_history'],
                 'store_topic' => null,
                 'preferred_language' => $preferredLanguage,
+                'recent_language' => $recentLanguage,
             ], now()->addMinutes(20));
         } elseif ($result['status'] === 'unavailable' && $trustedPublicChat !== null) {
             $request->session()->cache()->put('assistant.public_chat_history', $trustedPublicChat, now()->addMinutes(20));
@@ -79,6 +87,7 @@ class AssistantController extends Controller
                 'chat_history' => $trustedPublicChat['chat_history'] ?? [],
                 'store_topic' => $storeTopic,
                 'preferred_language' => $preferredLanguage,
+                'recent_language' => $recentLanguage,
             ], now()->addMinutes(20));
         }
 
