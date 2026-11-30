@@ -187,6 +187,82 @@ class AssistantAgenticTurnServiceTest extends TestCase
         $this->assertTrue($requests[1]['store'] === false);
     }
 
+    public function test_a_guessed_sales_period_for_broad_business_becomes_a_measure_question(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"clarification","reply":"Which sales period would you like?","pending":"sales_period"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"pending":"store_goal","evidence":"","reply":"Which store area would you like to check?"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer("How's business been lately?", routingOnly: true);
+
+        $this->assertSame('clarification', $result['status']);
+        $this->assertSame('Which store area would you like to check?', $result['message']);
+        $this->assertSame(['pending' => 'store_goal'], $result['visit_context']);
+        $this->assertArrayNotHasKey('evaluation', $result);
+        Http::assertSentCount(2);
+    }
+
+    public function test_a_generic_pending_label_cannot_keep_a_period_question_for_broad_business(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"clarification","reply":"Maayo ra pud! Which period would you like?","pending":"store_goal"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"pending":"store_goal","evidence":"","reply":"Would you like to check sales or inventory?"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer("How's business been lately?", routingOnly: true);
+
+        $this->assertSame('clarification', $result['status']);
+        $this->assertSame('Would you like to check sales or inventory?', $result['message']);
+        $this->assertSame(['pending' => 'store_goal'], $result['visit_context']);
+        Http::assertSentCount(2);
+    }
+
+    public function test_a_guessed_sales_period_does_not_drop_a_broad_questions_validated_period(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"clarification","reply":"Which sales period would you like?","pending":"sales_period"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"pending":"store_goal","evidence":"","reply":"Which store area would you like for last month?"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('How did the shop do last month?', routingOnly: true);
+
+        $this->assertSame('clarification', $result['status']);
+        $this->assertSame(['pending' => 'store_goal', 'period' => 'last_month'], $result['visit_context']);
+        Http::assertSentCount(2);
+    }
+
+    public function test_a_direct_sales_period_question_is_kept_when_the_measure_is_explicit(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"clarification","reply":"Which period for sales?","pending":"sales_period"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"pending":"sales_period","evidence":"total sales","reply":"Which reporting period would you like for those sales totals?"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('Show me total sales', routingOnly: true);
+
+        $this->assertSame('clarification', $result['status']);
+        $this->assertSame('Which reporting period would you like for those sales totals?', $result['message']);
+        $this->assertSame(['pending' => 'sales_period'], $result['visit_context']);
+        Http::assertSentCount(2);
+    }
+
     public function test_a_clear_sales_total_is_answerable_after_the_model_repeats_the_period_question(): void
     {
         Http::fakeSequence()
@@ -260,6 +336,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
         config(['assistant.agentic_scope_audit' => true]);
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"kind":"clarification","reply":"Which store measure would you like?","pending":"store_goal"}']]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"pending":"store_goal","evidence":"","reply":"Which store measure would you like for last month?"}']]]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_sales', 'name' => 'sales_summary', 'arguments' => ['period' => 'last_month', 'metric_evidence' => 'Sales', 'period_evidence' => '']]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"Sales"}']]]]]);
         $service = app(AssistantAgenticTurnService::class);
@@ -270,8 +347,8 @@ class AssistantAgenticTurnServiceTest extends TestCase
         $this->assertSame(['pending' => 'store_goal', 'period' => 'last_month'], $first['visit_context']);
         $this->assertSame(['tool' => 'sales_summary', 'args' => ['period' => 'last_month']], $second['evaluation']);
         $requests = Http::recorded()->map(fn (array $pair): Request => $pair[0]);
-        $this->assertStringContainsString('"trusted_pending_store_period":"last_month"', $requests[2]['input']);
-        Http::assertSentCount(3);
+        $this->assertStringContainsString('"trusted_pending_store_period":"last_month"', $requests[3]['input']);
+        Http::assertSentCount(4);
     }
 
     public function test_broad_store_clarification_does_not_trust_an_invented_model_period(): void

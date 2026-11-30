@@ -7,6 +7,7 @@ use Illuminate\Http\Client\Events\RequestSending;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
 use InvalidArgumentException;
 use JsonException;
 
@@ -23,7 +24,7 @@ class AssistantEvaluationService
     ) {}
 
     /**
-     * @param  array{group: mixed, lang: mixed, phase: mixed, flow: mixed, full: bool, stub: bool, limit: mixed}  $options
+     * @param  array{group: mixed, lang: mixed, phase: mixed, flow: mixed, full: bool, stub: bool, limit: mixed, pace_ms: mixed}  $options
      * @return array<string, mixed>
      */
     public function run(array $options): array
@@ -44,6 +45,7 @@ class AssistantEvaluationService
             throw new InvalidArgumentException('No fictional evaluation cases match those filters.');
         }
 
+        $paceMilliseconds = ! $options['stub'] && $options['flow'] === 'agentic' ? (int) $options['pace_ms'] : 0;
         $this->providerCalls = 0;
         $this->stubPayloads = [];
         $options['stub'] ? $this->installStub() : $this->countLiveCalls();
@@ -54,6 +56,7 @@ class AssistantEvaluationService
         $turns = [];
         $falseRefusals = 0;
         $shouldRespond = 0;
+        $hasRunTurn = false;
 
         foreach ($cases as $case) {
             $context = null;
@@ -61,6 +64,11 @@ class AssistantEvaluationService
             $lastTurnIndex = count($case['turns']) - 1;
 
             foreach ($case['turns'] as $turnIndex => $turn) {
+                if ($hasRunTurn && $paceMilliseconds > 0) {
+                    Sleep::for($paceMilliseconds)->milliseconds();
+                }
+
+                $hasRunTurn = true;
                 $callStart = $this->providerCalls;
                 $payloadStart = count($this->stubPayloads);
                 $startedAt = hrtime(true);
@@ -153,6 +161,7 @@ class AssistantEvaluationService
             'false_refusals' => $falseRefusals,
             'should_respond' => $shouldRespond,
             'provider_calls' => $this->providerCalls,
+            'pace_ms' => $paceMilliseconds,
             'latency_ms' => [
                 'p50' => $this->percentile($latencies, 0.50),
                 'p95' => $this->percentile($latencies, 0.95),
@@ -178,8 +187,9 @@ class AssistantEvaluationService
         }
 
         if (! ctype_digit((string) $options['phase'])
+            || ! ctype_digit((string) $options['pace_ms']) || (int) $options['pace_ms'] > 30_000
             || ($options['limit'] !== null && (! ctype_digit((string) $options['limit']) || (int) $options['limit'] < 1))) {
-            throw new InvalidArgumentException('Phase must be non-negative and limit must be positive.');
+            throw new InvalidArgumentException('Phase must be non-negative, limit must be positive, and pace-ms must be between 0 and 30000.');
         }
 
         if (! $options['stub'] && $options['group'] === 'privacy.canary') {

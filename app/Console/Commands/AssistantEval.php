@@ -10,7 +10,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Auth;
 use InvalidArgumentException;
 
-#[Signature('assistant:eval {--group=} {--lang=} {--phase=0} {--flow=legacy} {--full} {--json} {--stub} {--limit=}')]
+#[Signature('assistant:eval {--group=} {--lang=} {--phase=0} {--flow=legacy} {--full} {--json} {--stub} {--limit=} {--pace-ms=10000}')]
 #[Description('Measure legacy or agentic Assistant routing with reviewed fictional questions')]
 class AssistantEval extends Command
 {
@@ -38,6 +38,7 @@ class AssistantEval extends Command
                 'full' => (bool) $this->option('full'),
                 'stub' => (bool) $this->option('stub'),
                 'limit' => $this->option('limit'),
+                'pace_ms' => $this->option('pace-ms'),
             ]);
         } catch (InvalidArgumentException $exception) {
             $this->error($exception->getMessage());
