@@ -91,6 +91,8 @@ class AssistantScopeAuditService
             || ! in_array($decoded['pending'] ?? null, ['store_goal', 'sales_goal', 'sales_period'], true)
             || ! is_string($decoded['evidence'] ?? null)
             || ! is_string($decoded['reply'] ?? null)) {
+            $this->logRejectedAudit('direct_store_clarification_audit', 'invalid_shape', $startedAt);
+
             return null;
         }
 
@@ -102,6 +104,8 @@ class AssistantScopeAuditService
             || ($decoded['pending'] !== 'store_goal' && $evidence === '')
             || mb_strlen($reply) > 320
             || ! $this->responseValidator->isGroundedAgenticReply($reply)) {
+            $this->logRejectedAudit('direct_store_clarification_audit', 'invalid_evidence_or_reply', $startedAt);
+
             return null;
         }
 
@@ -148,7 +152,7 @@ class AssistantScopeAuditService
             || ! in_array($decoded['language'] ?? null, ['en', 'ceb', 'mixed'], true)
             || ! in_array($decoded['measure'] ?? null, ['selected', 'different', 'unspecified'], true)
             || ! is_string($decoded['measure_evidence'] ?? null)) {
-            return $this->unavailable();
+            return $this->unavailable('invalid_shape', $startedAt);
         }
 
         $measureEvidence = trim($decoded['measure_evidence']);
@@ -162,14 +166,14 @@ class AssistantScopeAuditService
             || ($decoded['measure'] === 'unspecified' && $measureEvidence !== '')
             || ($decoded['measure'] === 'different' && $measureEvidence === '')
             || ($decoded['measure'] === 'selected' && $measureEvidence === '' && ! $trustedMeasure)) {
-            return $this->unavailable();
+            return $this->unavailable('invalid_measure_evidence', $startedAt);
         }
 
         if ($decoded['covered']) {
             return $decoded['measure'] === 'selected'
                 && $decoded['uncovered'] === '' && $decoded['clarification'] === '' && ! $decoded['offer_ungrouped']
                 ? ['covered' => true, 'unavailable' => false, 'message' => null, 'uncovered' => '', 'offer_ungrouped' => false, 'language' => $decoded['language'], 'measure' => 'selected']
-                : $this->unavailable();
+                : $this->unavailable('inconsistent_covered_result', $startedAt);
         }
 
         $uncovered = trim($decoded['uncovered']);
@@ -177,7 +181,7 @@ class AssistantScopeAuditService
 
         if ($uncovered === '' || mb_strlen($uncovered) > 160 || mb_stripos($turn, $uncovered) === false
             || mb_strlen($clarification) > 320 || ! $this->responseValidator->isGroundedAgenticReply($clarification)) {
-            return $this->unavailable();
+            return $this->unavailable('invalid_clarification', $startedAt);
         }
 
         return ['covered' => false, 'unavailable' => false, 'message' => $clarification, 'uncovered' => $uncovered, 'offer_ungrouped' => $decoded['offer_ungrouped'], 'language' => $decoded['language'], 'measure' => $decoded['measure']];
@@ -213,6 +217,8 @@ class AssistantScopeAuditService
             || mb_strlen($decoded['evidence']) > 160 || mb_stripos($turn, trim($decoded['evidence'])) === false
             || ! is_string($decoded['reply'] ?? null)
             || ! $this->responseValidator->isGroundedAgenticReply($decoded['reply'])) {
+            $this->logRejectedAudit('sales_clarification', 'invalid_evidence_or_reply', $startedAt);
+
             return null;
         }
 
@@ -220,8 +226,12 @@ class AssistantScopeAuditService
     }
 
     /** @return array{covered: false, unavailable: true, message: string, uncovered: string, offer_ungrouped: false, language: null, measure: null} */
-    private function unavailable(): array
+    private function unavailable(?string $reason = null, ?int $startedAt = null): array
     {
+        if ($reason !== null && $startedAt !== null) {
+            $this->logRejectedAudit('scope_audit', $reason, $startedAt);
+        }
+
         return [
             'covered' => false,
             'unavailable' => true,
@@ -231,5 +241,15 @@ class AssistantScopeAuditService
             'language' => null,
             'measure' => null,
         ];
+    }
+
+    private function logRejectedAudit(string $stage, string $reason, int $startedAt): void
+    {
+        Log::warning('Assistant agentic audit rejected', [
+            'stage' => $stage,
+            'reason' => $reason,
+            'http_status' => null,
+            'latency_ms' => intdiv(hrtime(true) - $startedAt, 1_000_000),
+        ]);
     }
 }

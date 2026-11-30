@@ -40,6 +40,7 @@ class AssistantScopeAuditServiceTest extends TestCase
 
     public function test_direct_store_clarification_audit_requires_real_current_turn_evidence(): void
     {
+        Log::spy();
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
                 'type' => 'text', 'text' => '{"pending":"sales_period","evidence":"sales","reply":"Which period for sales totals?"}',
@@ -55,6 +56,14 @@ class AssistantScopeAuditServiceTest extends TestCase
         $this->assertNull($invented);
         $this->assertSame(['pending' => 'sales_period', 'reply' => 'Which period for those totals?'], $supported);
         Http::assertSentCount(2);
+        Log::shouldHaveReceived('warning')->withArgs(function (string $message, array $context): bool {
+            return $message === 'Assistant agentic audit rejected'
+                && array_keys($context) === ['stage', 'reason', 'http_status', 'latency_ms']
+                && $context['stage'] === 'direct_store_clarification_audit'
+                && $context['reason'] === 'invalid_evidence_or_reply'
+                && $context['http_status'] === null
+                && is_int($context['latency_ms']);
+        })->once();
     }
 
     public function test_a_missing_category_filter_is_flagged_without_retrieving_store_facts(): void
@@ -240,14 +249,22 @@ class AssistantScopeAuditServiceTest extends TestCase
         $this->assertTrue($failed['unavailable']);
         $this->assertFalse($failed['covered']);
         Http::assertSentCount(3);
-        Log::shouldHaveReceived('warning')->once()->withArgs(function (string $message, array $context): bool {
+        Log::shouldHaveReceived('warning')->withArgs(function (string $message, array $context): bool {
             return $message === 'Assistant agentic provider failed'
                 && array_keys($context) === ['stage', 'http_status', 'exception', 'latency_ms']
                 && $context['stage'] === 'scope_audit'
                 && $context['http_status'] === 503
                 && $context['exception'] === RequestException::class
                 && is_int($context['latency_ms']);
-        });
+        })->once();
+        Log::shouldHaveReceived('warning')->withArgs(function (string $message, array $context): bool {
+            return $message === 'Assistant agentic audit rejected'
+                && array_keys($context) === ['stage', 'reason', 'http_status', 'latency_ms']
+                && $context['stage'] === 'scope_audit'
+                && $context['reason'] === 'invalid_clarification'
+                && $context['http_status'] === null
+                && is_int($context['latency_ms']);
+        })->once();
     }
 
     public function test_fast_audit_failure_recovers_before_any_store_fact_is_read(): void

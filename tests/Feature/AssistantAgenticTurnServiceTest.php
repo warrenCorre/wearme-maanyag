@@ -411,15 +411,32 @@ class AssistantAgenticTurnServiceTest extends TestCase
             ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_sales', 'name' => 'sales_summary', 'arguments' => [
                 'period' => 'this_week', 'metric_evidence' => 'Sales', 'period_evidence' => 'Sales?',
             ]]]])
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"Sales?","clarification":"Please state a complete sales question.","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"Sales?"}']]]]])
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"pending":"sales_goal","evidence":"Sales","reply":"Which sales result would you like?"}']]]]]);
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"reply":"Which reporting period would you like for sales?"}']]]]]);
 
         $result = app(AssistantAgenticTurnService::class)->answer('Sales?', routingOnly: true);
 
         $this->assertSame('clarification', $result['status']);
-        $this->assertSame('Which sales result would you like?', $result['message']);
-        $this->assertSame(['pending' => 'sales_goal'], $result['visit_context']);
-        Http::assertSentCount(3);
+        $this->assertSame('Which reporting period would you like for sales?', $result['message']);
+        $this->assertSame(['pending' => 'sales_period'], $result['visit_context']);
+        Http::assertSentCount(2);
+        Http::assertSent(fn (Request $request): bool => is_string($request['input'] ?? null)
+            && str_contains($request['input'], '"missing":"period"')
+            && ! str_contains($request['input'], 'PHP'));
+    }
+
+    public function test_a_sales_tool_cannot_replace_the_explicit_period_with_another_period(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_sales', 'name' => 'sales_summary', 'arguments' => [
+                'period' => 'this_month', 'metric_evidence' => 'sales', 'period_evidence' => 'last month',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"reply":"I heard last month. Which sales result would you like?"}']]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('Show me sales for last month', routingOnly: true);
+
+        $this->assertSame('clarification', $result['status']);
+        $this->assertSame(['pending' => 'sales_period'], $result['visit_context']);
+        Http::assertSentCount(2);
     }
 
     public function test_a_generic_total_quote_keeps_a_trusted_sales_period_when_the_period_is_missing(): void
@@ -438,21 +455,20 @@ class AssistantAgenticTurnServiceTest extends TestCase
         Http::assertSentCount(2);
     }
 
-    public function test_a_guessed_period_does_not_erase_the_trusted_sales_measure_after_audit_rejection(): void
+    public function test_a_guessed_period_does_not_erase_the_trusted_sales_measure_when_evidence_is_rejected(): void
     {
         config(['assistant.agentic_scope_audit' => true]);
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_sales', 'name' => 'sales_summary', 'arguments' => [
                 'period' => 'yesterday', 'metric_evidence' => 'totals', 'period_evidence' => 'totals',
             ]]]])
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"Just the totals, please","clarification":"Please give the reporting period.","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":""}']]]]])
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"pending":"sales_period","evidence":"totals","reply":"What period should I use for the sales totals?"}']]]]]);
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"reply":"What period should I use for the sales totals?"}']]]]]);
 
         $result = app(AssistantAgenticTurnService::class)->answer('Just the totals, please', visitContext: ['pending' => 'sales_period'], routingOnly: true);
 
         $this->assertSame('clarification', $result['status']);
         $this->assertSame(['pending' => 'sales_period'], $result['visit_context']);
-        Http::assertSentCount(3);
+        Http::assertSentCount(2);
     }
 
     public function test_sales_clarification_does_not_inherit_an_unsupported_filter(): void
@@ -773,6 +789,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
 
     public function test_an_invalid_recovery_reply_is_unavailable_without_store_facts(): void
     {
+        Log::spy();
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => 'Unstructured response']]]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"kind":"clarification","reply":123,"pending":"scope_goal"}']]]]]);
@@ -782,6 +799,14 @@ class AssistantAgenticTurnServiceTest extends TestCase
         $this->assertSame('unavailable', $result['status']);
         $this->assertSame('Sorry, I’m having trouble continuing our chat right now. Please try again in a moment.', $result['message']);
         Http::assertSentCount(2);
+        Log::shouldHaveReceived('warning')->once()->withArgs(function (string $message, array $context): bool {
+            return $message === 'Assistant agentic unavailable'
+                && array_keys($context) === ['stage', 'reason', 'http_status', 'turn_elapsed_ms']
+                && $context['stage'] === 'direct_reply'
+                && $context['reason'] === 'recovery_unavailable'
+                && $context['http_status'] === null
+                && is_int($context['turn_elapsed_ms']);
+        });
     }
 
     public function test_a_grouped_sales_offer_keeps_the_requested_period(): void
