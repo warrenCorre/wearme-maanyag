@@ -135,6 +135,9 @@ class AssistantScopeAuditServiceTest extends TestCase
             ]]]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
                 'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"inventory","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"inventory","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
             ]]]]]);
         $service = app(AssistantScopeAuditService::class);
 
@@ -143,7 +146,90 @@ class AssistantScopeAuditServiceTest extends TestCase
 
         $this->assertTrue($contradictory['unavailable']);
         $this->assertTrue($invented['unavailable']);
+        Http::assertSentCount(3);
+    }
+
+    public function test_invalid_follow_up_measure_quote_gets_one_independent_recheck_without_store_facts(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sales","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantScopeAuditService::class)->audit(
+            'Could you show the previous month too?', 'sales_summary', ['period' => 'last_month'],
+            'Recorded sales count and total for one Philippine-time period.', null,
+            trustedPreviousMeasure: true,
+        );
+
+        $this->assertTrue($result['covered']);
         Http::assertSentCount(2);
+        $requests = Http::recorded()->map(fn (array $pair): Request => $pair[0]);
+        $this->assertSame($requests[0]['input'], $requests[1]['input']);
+        $this->assertStringContainsString('Recheck the current screened turn independently', $requests[1]['system_instruction']);
+        foreach ($requests as $request) {
+            $this->assertFalse($request['store']);
+            $this->assertStringContainsString('"trusted_previous_measure":"sales_summary"', $request['input']);
+            $this->assertStringNotContainsString('total_sales', $request['input']);
+        }
+    }
+
+    public function test_recheck_keeps_a_new_broad_question_and_cashier_filter_uncovered(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sales","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"unspecified","measure_evidence":"","covered":false,"uncovered":"our shop","clarification":"Which store area would you like to check?","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sales","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"","covered":false,"uncovered":"by cashier","clarification":"I cannot split this by cashier. Want the overall sales total?","offer_ungrouped":true,"language":"en"}',
+            ]]]]]);
+        $service = app(AssistantScopeAuditService::class);
+
+        $broad = $service->audit('How is our shop?', 'sales_summary', ['period' => 'this_month'], 'Overall sales.', null, trustedPreviousMeasure: true);
+        $filtered = $service->audit('Could you show the previous month by cashier?', 'sales_summary', ['period' => 'last_month'], 'Overall sales.', null, trustedPreviousMeasure: true);
+
+        $this->assertFalse($broad['covered']);
+        $this->assertSame('unspecified', $broad['measure']);
+        $this->assertFalse($filtered['covered']);
+        $this->assertSame('by cashier', $filtered['uncovered']);
+        Http::assertSentCount(4);
+    }
+
+    public function test_a_second_invalid_measure_quote_stops_after_one_recheck(): void
+    {
+        Log::spy();
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sales","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sales","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantScopeAuditService::class)->audit(
+            'Could you show the previous month too?', 'sales_summary', ['period' => 'last_month'],
+            'Recorded sales count and total.', null, trustedPreviousMeasure: true,
+        );
+
+        $this->assertTrue($result['unavailable']);
+        Http::assertSentCount(2);
+        Log::shouldHaveReceived('warning')->withArgs(function (string $message, array $context): bool {
+            return $message === 'Assistant agentic audit rejected'
+                && array_keys($context) === ['stage', 'reason', 'http_status', 'latency_ms']
+                && $context['stage'] === 'scope_audit'
+                && $context['reason'] === 'invalid_measure_evidence_after_repair'
+                && $context['http_status'] === null
+                && is_int($context['latency_ms']);
+        })->once();
     }
 
     public function test_a_pending_sales_period_is_sent_without_store_facts(): void

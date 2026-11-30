@@ -1024,6 +1024,32 @@ class AssistantAgenticTurnServiceTest extends TestCase
         Http::assertSentCount(2);
     }
 
+    public function test_scope_audit_rechecks_invented_measure_evidence_for_a_verified_sales_follow_up(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_sales', 'name' => 'sales_summary', 'arguments' => [
+                'period' => 'last_month', 'metric_evidence' => '', 'period_evidence' => 'previous month',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"sales"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":""}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer(
+            'Could you show the previous month too?', visitContext: ['intent' => 'sales_summary'], routingOnly: true,
+        );
+
+        $this->assertSame(['tool' => 'sales_summary', 'args' => ['period' => 'last_month']], $result['evaluation']);
+        Http::assertSentCount(3);
+        $requests = Http::recorded()->map(fn (array $pair): Request => $pair[0]);
+        $this->assertStringContainsString('"trusted_previous_measure":"sales_summary"', $requests[1]['input']);
+        $this->assertSame($requests[1]['input'], $requests[2]['input']);
+        $this->assertFalse($requests[2]['store']);
+    }
+
     public function test_a_guessed_tool_for_a_broad_shop_question_becomes_a_measure_clarification(): void
     {
         config(['assistant.agentic_scope_audit' => true]);
