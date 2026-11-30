@@ -167,6 +167,7 @@ class AssistantEvalCommandTest extends TestCase
         Http::preventStrayRequests();
         Http::fakeSequence('generativelanguage.googleapis.com/*')
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"kind":"clarification","reply":"What period would you like for sales?","pending":"sales_period"}']]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"pending":"sales_period","evidence":"Sales","reply":"What period would you like for sales?"}']]]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"kind":"clarification","reply":"Which reporting period would you like?","pending":"sales_period"}']]]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_sales', 'name' => 'sales_summary', 'arguments' => ['period' => 'yesterday', 'metric_evidence' => '', 'period_evidence' => 'Yesterday']]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}']]]]]);
@@ -180,7 +181,7 @@ class AssistantEvalCommandTest extends TestCase
         $this->assertSame(1, $report['passed']);
         $this->assertSame([], $report['failures']);
         $this->assertCount(3, $report['turns']);
-        Http::assertSentCount(4);
+        Http::assertSentCount(5);
     }
 
     public function test_goal_first_sales_followup_passes_when_totals_lead_to_a_period_and_verified_tool(): void

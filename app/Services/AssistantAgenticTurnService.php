@@ -519,6 +519,20 @@ class AssistantAgenticTurnService
                 return $this->answerKnownPeriodSalesSummary($turn, $knownPeriod, $deadline, $referenceDate, $routingOnly);
             }
 
+            if (in_array($reply['pending'], ['store_goal', 'sales_period'], true) && config('assistant.agentic_scope_audit', true)
+                && $this->trustedPending($visitContext) === null) {
+                $timeout = $this->remainingTimeout($deadline, self::FOLLOW_UP_TIMEOUT_SECONDS);
+                $reviewed = $timeout > 0 ? $this->scopeAuditService->auditDirectStoreClarification(
+                    $turn, $reply['reply'], $timeout,
+                ) : null;
+
+                if ($reviewed === null) {
+                    return ['status' => 'unavailable', 'message' => AssistantSafeChatService::TEMPORARY_UNAVAILABLE_MESSAGE];
+                }
+
+                $reply = ['kind' => 'clarification', 'reply' => $reviewed['reply'], 'pending' => $reviewed['pending']];
+            }
+
             $offered = ! $routingOnly && $reply['pending'] === 'scope_goal'
                 ? $this->reconcileClarificationOffer($turn, $reply['reply'], $tools, $deadline) : null;
 

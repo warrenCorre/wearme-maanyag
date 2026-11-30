@@ -19,6 +19,44 @@ class AssistantScopeAuditServiceTest extends TestCase
         Http::preventStrayRequests();
     }
 
+    public function test_direct_store_clarification_audit_keeps_a_broad_turn_measure_free(): void
+    {
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
+            'status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"pending":"store_goal","evidence":"","reply":"Which store area would you like to check?"}',
+            ]]]],
+        ])]);
+
+        $result = app(AssistantScopeAuditService::class)->auditDirectStoreClarification(
+            "How's business been lately?", 'Which sales period would you like?', 7,
+        );
+
+        $this->assertSame(['pending' => 'store_goal', 'reply' => 'Which store area would you like to check?'], $result);
+        Http::assertSent(fn (Request $request): bool => $request['store'] === false
+            && str_contains($request['input'], "How's business been lately?")
+            && ! str_contains($request['input'], 'PHP')
+            && ! isset($request['tools']));
+    }
+
+    public function test_direct_store_clarification_audit_requires_real_current_turn_evidence(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"pending":"sales_period","evidence":"sales","reply":"Which period for sales totals?"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"pending":"sales_period","evidence":"total sales","reply":"Which period for those totals?"}',
+            ]]]]]);
+        $service = app(AssistantScopeAuditService::class);
+
+        $invented = $service->auditDirectStoreClarification("How's business been lately?", 'Which period?', 7);
+        $supported = $service->auditDirectStoreClarification('Show me total sales', 'Which period?', 7);
+
+        $this->assertNull($invented);
+        $this->assertSame(['pending' => 'sales_period', 'reply' => 'Which period for those totals?'], $supported);
+        Http::assertSentCount(2);
+    }
+
     public function test_a_missing_category_filter_is_flagged_without_retrieving_store_facts(): void
     {
         Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
