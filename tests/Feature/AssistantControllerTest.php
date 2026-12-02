@@ -47,6 +47,33 @@ class AssistantControllerTest extends TestCase
         Http::assertSentCount(1);
     }
 
+    public function test_owner_receives_a_sourced_period_best_seller_result_without_all_time_substitution(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-11-15 12:00:00', 'Asia/Manila'));
+        config([
+            'assistant.mode' => 'agentic', 'assistant.agentic_scope_audit' => true,
+            'services.gemini.allow_conversation' => true, 'services.gemini.allow_store_data' => true,
+            'services.gemini.api_key' => 'fictional-key',
+        ]);
+        Http::preventStrayRequests();
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_best', 'name' => 'best_sellers', 'arguments' => [
+                'period' => 'this_month', 'metric_evidence' => 'sold best', 'period_evidence' => 'this month',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sold best","time_scope":"this_month","time_evidence":"this month","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+        $this->actingAs($this->createUser('store_owner'));
+
+        $this->postJson(route('assistant.ask'), ['question' => 'Which products sold best this month?'])
+            ->assertOk()
+            ->assertJsonPath('result.status', 'answered')
+            ->assertJsonPath('result.message', 'No recorded paid sales to rank for November 2026.')
+            ->assertJsonPath('result.sources.0.type', 'best_sellers');
+
+        Http::assertSentCount(2);
+    }
+
     public function test_invalid_agentic_scope_audit_stays_unavailable_and_logs_only_failure_metadata(): void
     {
         config([

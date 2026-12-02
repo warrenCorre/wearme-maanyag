@@ -31,7 +31,7 @@ class AssistantToolRegistry
             'sales_summary' => ['description' => 'Recorded overall sales count and total for one supported Philippine-time period. No grouping, comparison, customer or product filter. Ask which period if missing or vague.', 'properties' => ['period' => $period], 'required' => ['period'], 'time_scope' => 'period', 'local_only' => false],
             'inventory_summary' => ['description' => 'Current aggregate product count, units and stock value. No historical period, trend, grouping or individual product lookup.', 'properties' => [], 'required' => [], 'time_scope' => 'snapshot', 'local_only' => false],
             'low_stock' => ['description' => 'Current top ten active products at or below their stock threshold. No historical period, trend, category or product filter.', 'properties' => [], 'required' => [], 'time_scope' => 'snapshot', 'local_only' => false],
-            'best_sellers' => ['description' => 'Top five products by units across all recorded paid sales. No period, trend, comparison, limit or category filter.', 'properties' => [], 'required' => [], 'time_scope' => 'all_time', 'local_only' => false],
+            'best_sellers' => ['description' => 'Top five products by units from recorded paid sales, either all-time or in one supported Philippine-time period. No trend, comparison, custom limit or category filter. Supply period only when the Owner requests one.', 'properties' => ['period' => $period], 'required' => [], 'time_scope' => 'optional_period', 'local_only' => false],
             'collection_dates' => ['description' => 'Ten most recently collected active products with recorded collection dates. No user-specified date window, trend or grouping.', 'properties' => [], 'required' => [], 'time_scope' => 'fixed_recent', 'local_only' => false],
             'unpaid_aggregate' => ['description' => 'Current snapshot of aggregate pending-sale count and total outstanding balance, regardless of when each sale began. No historical period, recent-window trend, grouping, customer or individual sale filter.', 'properties' => [], 'required' => [], 'time_scope' => 'snapshot', 'local_only' => false],
             'recent_activity' => ['description' => 'Recorded store activity today in Philippine time only. No other period, grouping or individual record detail.', 'properties' => ['period' => ['type' => 'string', 'enum' => ['today']]], 'required' => ['period'], 'time_scope' => 'today', 'local_only' => false],
@@ -51,6 +51,8 @@ class AssistantToolRegistry
 
         return match ($capability) {
             'period', 'today' => ($arguments['period'] ?? null) === $requestedTime,
+            'optional_period' => isset($arguments['period'])
+                ? $arguments['period'] === $requestedTime : $requestedTime === 'current',
             'snapshot', 'all_time' => $requestedTime === 'current',
             'fixed_recent' => $requestedTime === 'fixed_recent',
             default => false,
@@ -73,9 +75,11 @@ class AssistantToolRegistry
             if (array_key_exists('period', $definition['properties']) && $name !== 'recent_activity') {
                 $properties['period_evidence'] = [
                     'type' => 'string',
-                    'description' => 'Exact quote from the current screened turn naming this period. Use an empty string only when the trusted pending clarification period supplies it.',
+                    'description' => 'Exact quote from the current screened turn naming this period when period is supplied. Use an empty string only when no period is requested or a trusted pending clarification supplies it.',
                 ];
-                $required[] = 'period_evidence';
+                if (in_array('period', $definition['required'], true)) {
+                    $required[] = 'period_evidence';
+                }
             }
 
             $tools[] = [
@@ -159,7 +163,7 @@ class AssistantToolRegistry
         }
 
         [$period, $date] = $this->period($arguments['period'] ?? 'this_month', $today);
-        $context = $this->contextService->build($period, $date);
+        $context = $this->contextService->build($period, $date, $name === 'best_sellers' && isset($arguments['period']) ? $period : null);
         $intent = $name === 'unpaid_aggregate' ? 'unpaid_summary' : $name;
         $facts = match ($intent) {
             'sales_summary' => ['sales' => $context['sales'], 'as_of' => ['sales' => $context['as_of']['sales']]],
@@ -170,7 +174,12 @@ class AssistantToolRegistry
             default => ['unpaid_summary' => $context['unpaid_summary'], 'as_of' => ['unpaid_summary' => $context['as_of']['unpaid_summary']]],
         };
         $sources = $this->responseValidator->allowedSourcesFor($intent, $context);
-        $answer = $this->verifiedFallback->answer(['intent' => $intent, 'period' => $period, 'date' => $date->toDateString()], $facts, $sources);
+        $answer = $this->verifiedFallback->answer([
+            'intent' => $intent,
+            'period' => $period,
+            'date' => $date->toDateString(),
+            'best_sellers_period' => $name === 'best_sellers' ? ($arguments['period'] ?? null) : null,
+        ], $facts, $sources);
 
         if ($answer === null) {
             throw new RuntimeException('Verified local tool answer is unavailable.');

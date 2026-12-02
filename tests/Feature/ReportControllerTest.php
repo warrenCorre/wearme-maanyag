@@ -60,7 +60,7 @@ class ReportControllerTest extends TestCase
                 'total_amount' => $total,
                 'payment_status' => 'paid',
                 'recorded_by' => $owner->id,
-                'transaction_date' => $date,
+                'transaction_date' => CarbonImmutable::parse($date, 'Asia/Manila')->utc(),
             ]);
         }
 
@@ -95,7 +95,7 @@ class ReportControllerTest extends TestCase
                 'total_amount' => $total,
                 'payment_status' => 'paid',
                 'recorded_by' => $owner->id,
-                'transaction_date' => $date,
+                'transaction_date' => CarbonImmutable::parse($date, 'Asia/Manila')->utc(),
             ]);
         }
 
@@ -134,6 +134,21 @@ class ReportControllerTest extends TestCase
         $this->assertSame(40.0, $response['report']['chart']['totals'][0]);
         $this->assertSame(60.0, $response['report']['chart']['totals'][23]);
         $this->assertSame(0.0, $response['report']['chart']['totals'][1]);
+    }
+
+    public function test_sales_ranges_use_philippine_dates_against_utc_stored_timestamps(): void
+    {
+        $reportService = app(ReportService::class);
+        $reference = CarbonImmutable::parse('2026-11-14 12:00:00', 'Asia/Manila');
+
+        $this->assertSame(
+            ['2026-11-13 16:00:00', '2026-11-14 16:00:00'],
+            $reportService->salesRangeUtc('daily', $reference),
+        );
+        $this->assertSame(
+            ['2026-10-31 16:00:00', '2026-11-30 16:00:00'],
+            $reportService->salesRangeUtc('monthly', $reference),
+        );
     }
 
     public function test_weekly_report_includes_monday_through_sunday_only(): void
@@ -386,7 +401,7 @@ class ReportControllerTest extends TestCase
                 'total_amount' => '100.00',
                 'payment_status' => $status,
                 'recorded_by' => $owner->id,
-                'transaction_date' => '2026-11-14 09:00:00',
+                'transaction_date' => CarbonImmutable::parse('2026-11-14 09:00:00', 'Asia/Manila')->utc(),
             ]);
         }
 
@@ -406,7 +421,7 @@ class ReportControllerTest extends TestCase
             'total_amount' => '100.00',
             'payment_status' => 'unpaid',
             'recorded_by' => $owner->id,
-            'transaction_date' => '2026-11-14 09:00:00',
+            'transaction_date' => CarbonImmutable::parse('2026-11-14 09:00:00', 'Asia/Manila')->utc(),
         ]);
 
         $this->actingAs($owner)->get(route('reports.index', ['period' => 'daily', 'date' => '2026-11-14']))
@@ -942,7 +957,7 @@ class ReportControllerTest extends TestCase
             'total_amount' => $total,
             'payment_status' => 'paid',
             'recorded_by' => $owner->id,
-            'transaction_date' => $date,
+            'transaction_date' => CarbonImmutable::parse($date, 'Asia/Manila')->utc(),
         ]);
     }
 

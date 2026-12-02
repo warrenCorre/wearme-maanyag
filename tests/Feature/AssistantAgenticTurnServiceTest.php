@@ -1320,6 +1320,52 @@ class AssistantAgenticTurnServiceTest extends TestCase
         Http::assertSentCount(6);
     }
 
+    public function test_a_period_best_seller_question_runs_only_the_validated_period_ranking(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_best', 'name' => 'best_sellers', 'arguments' => [
+                'period' => 'this_month', 'metric_evidence' => 'sold best', 'period_evidence' => 'this month',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sold best","time_scope":"this_month","time_evidence":"this month","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer(
+            'Which products sold best this month?', CarbonImmutable::parse('2026-11-15 12:00:00', 'Asia/Manila'),
+        );
+
+        $this->assertSame('answered', $result['status']);
+        $this->assertSame('No recorded paid sales to rank for November 2026.', $result['message']);
+        $this->assertSame('best_sellers', $result['sources'][0]['type']);
+        Http::assertSentCount(2);
+        Http::assertSent(fn (Request $request): bool => $request['store'] === false
+            && ! str_contains(json_encode($request->data()), 'Synthetic Customer'));
+    }
+
+    public function test_a_period_only_follow_up_can_continue_a_verified_best_seller_answer(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_best', 'name' => 'best_sellers', 'arguments' => [
+                'period' => 'last_month', 'metric_evidence' => '', 'period_evidence' => 'last month',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"","time_scope":"last_month","time_evidence":"last month","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer(
+            'What about last month?', visitContext: ['intent' => 'best_sellers'], routingOnly: true,
+        );
+
+        $this->assertSame(['tool' => 'best_sellers', 'args' => ['period' => 'last_month']], $result['evaluation']);
+        $requests = Http::recorded()->map(fn (array $pair): Request => $pair[0]);
+        $this->assertStringContainsString('"previous_store_topic":"best_sellers"', $requests[0]['input'][0]['content'][0]['text']);
+        $this->assertStringContainsString('period-only follow-up to best_sellers', $requests[0]['system_instruction']);
+        $this->assertStringContainsString('"trusted_previous_measure":"best_sellers"', $requests[1]['input']);
+        Http::assertSentCount(2);
+    }
+
     public function test_invalid_tool_arguments_receive_one_structured_error_and_no_store_result(): void
     {
         Http::fakeSequence()

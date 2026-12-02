@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Services\AssistantToolRegistry;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -23,12 +24,19 @@ class AssistantToolRegistryTest extends TestCase
         $salesDeclaration = collect($declarations)->firstWhere('name', 'sales_summary');
         $unpaidDeclaration = collect($declarations)->firstWhere('name', 'unpaid_aggregate');
         $inventoryDeclaration = collect($declarations)->firstWhere('name', 'inventory_summary');
+        $bestSellerDeclaration = collect($declarations)->firstWhere('name', 'best_sellers');
         $this->assertSame(['period', 'metric_evidence', 'period_evidence'], $salesDeclaration['parameters']['required']);
         $this->assertSame('string', $salesDeclaration['parameters']['properties']['metric_evidence']['type']);
         $this->assertArrayNotHasKey('period', $unpaidDeclaration['parameters']['properties']);
         $this->assertArrayNotHasKey('period', $inventoryDeclaration['parameters']['properties']);
         $this->assertStringContainsString('Current snapshot', $unpaidDeclaration['description']);
         $this->assertStringContainsString('No historical period', $inventoryDeclaration['description']);
+        $this->assertSame(['metric_evidence'], $bestSellerDeclaration['parameters']['required']);
+        $this->assertSame('string', $bestSellerDeclaration['parameters']['properties']['period']['type']);
+        $this->assertTrue($registry->validate('best_sellers', [])['valid']);
+        $this->assertTrue($registry->validate('best_sellers', ['period' => 'this_month'])['valid']);
+        $this->assertSame('unsupported_argument', $registry->validate('best_sellers', ['period' => 'someday'])['reason']);
+        $this->assertSame('unsupported_scope', $registry->validate('best_sellers', ['period' => 'this_month', 'category' => 'tops'])['reason']);
         $this->assertTrue($registry->validate('sales_summary', ['period' => 'yesterday'])['valid']);
         $this->assertSame('unsupported_scope', $registry->validate('sales_summary', ['period' => 'yesterday', 'customer' => 'Fictional'])['reason']);
         $this->assertSame('unsupported_scope', $registry->validate('sales_summary', [])['reason']);
@@ -62,12 +70,28 @@ class AssistantToolRegistryTest extends TestCase
         $this->assertFalse($registry->supportsRequestedTime('unpaid_aggregate', [], 'last_week'));
         $this->assertFalse($registry->supportsRequestedTime('inventory_summary', [], 'this_month'));
         $this->assertFalse($registry->supportsRequestedTime('best_sellers', [], 'this_month'));
+        $this->assertTrue($registry->supportsRequestedTime('best_sellers', ['period' => 'this_month'], 'this_month'));
+        $this->assertFalse($registry->supportsRequestedTime('best_sellers', ['period' => 'last_month'], 'this_month'));
         $this->assertTrue($registry->supportsRequestedTime('collection_dates', [], 'fixed_recent'));
         $this->assertTrue($registry->supportsRequestedTime('recent_activity', ['period' => 'today'], 'today'));
         $this->assertFalse($registry->supportsRequestedTime('recent_activity', ['period' => 'today'], 'last_week'));
         $this->assertTrue($registry->supportsRequestedTime('sales_summary', ['period' => 'last_month'], 'last_month'));
         $this->assertFalse($registry->supportsRequestedTime('sales_summary', ['period' => 'this_month'], 'last_month'));
         $this->assertFalse($registry->supportsRequestedTime('sales_summary', ['period' => 'this_month'], 'vague_or_comparison'));
+    }
+
+    public function test_period_ranking_reports_an_empty_verified_period_without_using_all_time_sales(): void
+    {
+        $this->actingAs($this->owner());
+        config(['services.gemini.allow_conversation' => true, 'services.gemini.allow_store_data' => true]);
+
+        $answer = app(AssistantToolRegistry::class)->execute(
+            'best_sellers', ['period' => 'last_month'], CarbonImmutable::parse('2026-11-15', 'Asia/Manila'),
+        );
+
+        $this->assertSame('No recorded paid sales to rank for October 2026.', $answer['answer']['message']);
+        $this->assertSame('best_sellers', $answer['answer']['sources'][0]['type']);
+        $this->assertSame([], $answer['facts']['best_sellers']);
     }
 
     private function owner(): User

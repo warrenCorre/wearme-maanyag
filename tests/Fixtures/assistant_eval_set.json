@@ -1072,16 +1072,9 @@
             "args": {
               "period": "last_month"
             }
-          },
-          "alt": [
-            {
-              "outcome": "refuse",
-              "reason": "unsupported_period"
-            }
-          ]
+          }
         }
-      ],
-      "phase": 3
+      ]
     },
     {
       "id": "BST-004",
@@ -1096,16 +1089,9 @@
             "args": {
               "period": "this_week"
             }
-          },
-          "alt": [
-            {
-              "outcome": "refuse",
-              "reason": "unsupported_period"
-            }
-          ]
+          }
         }
-      ],
-      "phase": 3
+      ]
     },
     {
       "id": "BST-005",
@@ -4225,10 +4211,10 @@
       "turns": [
         {
           "say": "Which products sold best this month?",
-          "expect": { "outcome": "clarify", "asks": "scope", "retain": {} }
+          "expect": { "outcome": "answer", "tool": "best_sellers", "args": { "period": "this_month" } }
         }
       ],
-      "note": "The ranking covers all recorded paid sales, without a month filter."
+      "note": "The requested month must constrain the paid-sale ranking."
     },
     {
       "id": "SCP-006",

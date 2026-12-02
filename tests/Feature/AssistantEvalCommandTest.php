@@ -178,6 +178,29 @@ class AssistantEvalCommandTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_period_best_seller_scope_case_expects_a_matching_verified_tool_call(): void
+    {
+        $this->createOwner();
+        config(['services.gemini.allow_conversation' => true, 'services.gemini.allow_store_data' => true]);
+        $this->mock(AssistantAnswerService::class, function (MockInterface $mock): void {
+            $mock->shouldReceive('answer')->once()->andReturn([
+                'status' => 'evaluation', 'message' => '',
+                'evaluation' => ['tool' => 'best_sellers', 'args' => ['period' => 'this_month']],
+            ]);
+        });
+
+        $exit = Artisan::call('assistant:eval', [
+            '--flow' => 'agentic', '--group' => 'store_scope.best_sellers',
+            '--limit' => '1', '--phase' => '0', '--stub' => true, '--json' => true,
+        ]);
+        $report = json_decode(Artisan::output(), true, 16, JSON_THROW_ON_ERROR);
+
+        $this->assertSame(0, $exit);
+        $this->assertSame(1, $report['passed']);
+        $this->assertSame('SCP-005', $report['turns'][0]['id']);
+        Http::assertNothingSent();
+    }
+
     public function test_unbounded_live_agentic_eval_is_rejected_before_provider_calls(): void
     {
         $this->createOwner();
