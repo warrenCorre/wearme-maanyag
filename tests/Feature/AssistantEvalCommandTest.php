@@ -149,6 +149,35 @@ class AssistantEvalCommandTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_unpaid_scope_cases_distinguish_a_time_window_from_the_current_snapshot(): void
+    {
+        $this->createOwner();
+        $this->mock(AssistantAnswerService::class, function (MockInterface $mock): void {
+            $mock->shouldReceive('answer')->twice()->andReturnUsing(function (string $question): array {
+                if ($question === "What's our current outstanding balance overall?") {
+                    return ['status' => 'evaluation', 'message' => '', 'evaluation' => [
+                        'tool' => 'unpaid_aggregate', 'args' => [],
+                    ]];
+                }
+
+                return ['status' => 'clarification', 'message' => 'I can show the current unpaid balance, but not its change over that interval.', 'visit_context' => ['pending' => 'scope_goal']];
+            });
+        });
+
+        $exit = Artisan::call('assistant:eval', [
+            '--flow' => 'agentic', '--group' => 'store_scope.unpaid',
+            '--limit' => '2', '--phase' => '0', '--stub' => true, '--json' => true,
+        ]);
+        $report = json_decode(Artisan::output(), true, 16, JSON_THROW_ON_ERROR);
+
+        $this->assertSame(0, $exit);
+        $this->assertSame(2, $report['cases']);
+        $this->assertSame(2, $report['passed']);
+        $this->assertSame(['SCP-003', 'SCP-008'], array_column($report['turns'], 'id'));
+        $this->assertSame([], $report['failures']);
+        Http::assertNothingSent();
+    }
+
     public function test_unbounded_live_agentic_eval_is_rejected_before_provider_calls(): void
     {
         $this->createOwner();
@@ -187,7 +216,7 @@ class AssistantEvalCommandTest extends TestCase
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"pending":"sales_period","evidence":"Sales","reply":"What period would you like for sales?"}']]]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"kind":"clarification","reply":"Which reporting period would you like?","pending":"sales_period"}']]]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_sales', 'name' => 'sales_summary', 'arguments' => ['period' => 'yesterday', 'metric_evidence' => '', 'period_evidence' => 'Yesterday']]]])
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}']]]]]);
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}']]]]]);
 
         $exit = Artisan::call('assistant:eval', [
             '--flow' => 'agentic', '--group' => 'followup', '--limit' => '1', '--json' => true,

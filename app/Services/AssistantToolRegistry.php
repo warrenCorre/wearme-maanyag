@@ -22,22 +22,39 @@ class AssistantToolRegistry
         private AssistantLatestUnpaidSaleService $latestUnpaidSaleService,
     ) {}
 
-    /** @return array<string, array{description: string, properties: array<string, array<string, mixed>>, required: list<string>, local_only: bool}> */
+    /** @return array<string, array{description: string, properties: array<string, array<string, mixed>>, required: list<string>, time_scope: string, local_only: bool}> */
     private function definitions(): array
     {
         $period = ['type' => 'string', 'enum' => self::PERIODS];
 
         return [
-            'sales_summary' => ['description' => 'Recorded sales count and total for one Philippine-time period. Ask which period if missing.', 'properties' => ['period' => $period], 'required' => ['period'], 'local_only' => false],
-            'inventory_summary' => ['description' => 'Current aggregate product count, units and stock value. No individual product lookup.', 'properties' => [], 'required' => [], 'local_only' => false],
-            'low_stock' => ['description' => 'Current top ten active products at or below their stock threshold. No category filter.', 'properties' => [], 'required' => [], 'local_only' => false],
-            'best_sellers' => ['description' => 'Top five products by units across all recorded paid sales. No period, limit or category filter.', 'properties' => [], 'required' => [], 'local_only' => false],
-            'collection_dates' => ['description' => 'Ten most recently collected active products with recorded collection dates. No date filter.', 'properties' => [], 'required' => [], 'local_only' => false],
-            'unpaid_aggregate' => ['description' => 'Current aggregate count and total outstanding balance of pending sales. No customer or individual sale filter.', 'properties' => [], 'required' => [], 'local_only' => false],
-            'recent_activity' => ['description' => 'Recorded store activity today in Philippine time only.', 'properties' => ['period' => ['type' => 'string', 'enum' => ['today']]], 'required' => ['period'], 'local_only' => false],
-            'adjustment_totals' => ['description' => 'Aggregate non-sales stock or damaged-item adjustments for a period. Reasons and product details stay local.', 'properties' => ['kind' => ['type' => 'string', 'enum' => ['stock', 'damaged']], 'period' => $period], 'required' => ['kind', 'period'], 'local_only' => true],
-            'latest_unpaid_sale' => ['description' => 'Latest individual pending unpaid sale. Private details are rendered locally and never returned to Gemini.', 'properties' => [], 'required' => [], 'local_only' => true],
+            'sales_summary' => ['description' => 'Recorded overall sales count and total for one supported Philippine-time period. No grouping, comparison, customer or product filter. Ask which period if missing or vague.', 'properties' => ['period' => $period], 'required' => ['period'], 'time_scope' => 'period', 'local_only' => false],
+            'inventory_summary' => ['description' => 'Current aggregate product count, units and stock value. No historical period, trend, grouping or individual product lookup.', 'properties' => [], 'required' => [], 'time_scope' => 'snapshot', 'local_only' => false],
+            'low_stock' => ['description' => 'Current top ten active products at or below their stock threshold. No historical period, trend, category or product filter.', 'properties' => [], 'required' => [], 'time_scope' => 'snapshot', 'local_only' => false],
+            'best_sellers' => ['description' => 'Top five products by units across all recorded paid sales. No period, trend, comparison, limit or category filter.', 'properties' => [], 'required' => [], 'time_scope' => 'all_time', 'local_only' => false],
+            'collection_dates' => ['description' => 'Ten most recently collected active products with recorded collection dates. No user-specified date window, trend or grouping.', 'properties' => [], 'required' => [], 'time_scope' => 'fixed_recent', 'local_only' => false],
+            'unpaid_aggregate' => ['description' => 'Current snapshot of aggregate pending-sale count and total outstanding balance, regardless of when each sale began. No historical period, recent-window trend, grouping, customer or individual sale filter.', 'properties' => [], 'required' => [], 'time_scope' => 'snapshot', 'local_only' => false],
+            'recent_activity' => ['description' => 'Recorded store activity today in Philippine time only. No other period, grouping or individual record detail.', 'properties' => ['period' => ['type' => 'string', 'enum' => ['today']]], 'required' => ['period'], 'time_scope' => 'today', 'local_only' => false],
+            'adjustment_totals' => ['description' => 'Aggregate non-sales stock or damaged-item adjustment totals for one supported period. No grouping or product filter; reasons and product details stay local.', 'properties' => ['kind' => ['type' => 'string', 'enum' => ['stock', 'damaged']], 'period' => $period], 'required' => ['kind', 'period'], 'time_scope' => 'period', 'local_only' => true],
+            'latest_unpaid_sale' => ['description' => 'Latest individual pending unpaid sale, regardless of requested period or customer. No customer, date-window or status filter. Private details are rendered locally and never returned to Gemini.', 'properties' => [], 'required' => [], 'time_scope' => 'fixed_recent', 'local_only' => true],
         ];
+    }
+
+    /** @param array<string, string> $arguments */
+    public function supportsRequestedTime(string $name, array $arguments, string $requestedTime): bool
+    {
+        if ($requestedTime === 'none') {
+            return true;
+        }
+
+        $capability = $this->definitions()[$name]['time_scope'] ?? null;
+
+        return match ($capability) {
+            'period', 'today' => ($arguments['period'] ?? null) === $requestedTime,
+            'snapshot', 'all_time' => $requestedTime === 'current',
+            'fixed_recent' => $requestedTime === 'fixed_recent',
+            default => false,
+        };
     }
 
     /** @return list<array<string, mixed>> */
