@@ -542,6 +542,51 @@ class AssistantScopeAuditServiceTest extends TestCase
         Http::assertSentCount(1);
     }
 
+    public function test_a_model_time_label_may_refer_to_the_validated_pending_period_only_when_the_tool_matches(): void
+    {
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
+            'status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"Sales totals","time_scope":"last_month","time_evidence":"last month"}',
+            ]]]],
+        ])]);
+
+        $matching = app(AssistantScopeAuditService::class)->audit(
+            'Sales totals, then', 'sales_summary', ['period' => 'last_month'], 'Sales by period.', null,
+            pendingStorePeriod: 'last_month',
+        );
+        $mismatched = app(AssistantScopeAuditService::class)->audit(
+            'Sales totals, then', 'sales_summary', ['period' => 'this_month'], 'Sales by period.', null,
+            pendingStorePeriod: 'last_month',
+        );
+
+        $this->assertTrue($matching['covered']);
+        $this->assertFalse($mismatched['covered']);
+        $this->assertTrue($mismatched['unavailable']);
+        Http::assertSentCount(2);
+    }
+
+    public function test_a_pending_period_cannot_be_dropped_for_a_current_only_tool_or_changed_silently(): void
+    {
+        $coveredWithoutTime = '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"inventory","time_scope":"none","time_evidence":""}';
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => $coveredWithoutTime]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => str_replace('inventory', 'sales', $coveredWithoutTime)]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"inventory","time_scope":"current","time_evidence":"current"}']]]]]);
+        $service = app(AssistantScopeAuditService::class);
+
+        $inventory = $service->audit('Inventory, please', 'inventory_summary', [], 'Current inventory only.', null, pendingStorePeriod: 'last_month');
+        $wrongSalesPeriod = $service->audit('Sales, please', 'sales_summary', ['period' => 'this_month'], 'Sales by period.', null, pendingStorePeriod: 'last_month');
+        $explicitCurrent = $service->audit('Current inventory, please', 'inventory_summary', [], 'Current inventory only.', null, pendingStorePeriod: 'last_month');
+
+        $this->assertFalse($inventory['covered']);
+        $this->assertFalse($inventory['unavailable']);
+        $this->assertStringContainsString('last month', $inventory['message']);
+        $this->assertFalse($wrongSalesPeriod['covered']);
+        $this->assertStringContainsString('last month', $wrongSalesPeriod['message']);
+        $this->assertTrue($explicitCurrent['covered']);
+        Http::assertSentCount(3);
+    }
+
     public function test_an_invented_qualifier_or_provider_failure_fails_closed(): void
     {
         Log::spy();

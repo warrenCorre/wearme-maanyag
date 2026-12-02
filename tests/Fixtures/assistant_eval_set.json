@@ -4301,6 +4301,26 @@
       "note": "An explicit past calendar day must be verified against the Owner's current words and answered from local sales records."
     },
     {
+      "id": "FUP-PERIOD-001",
+      "group": "followup",
+      "lang": "en",
+      "turns": [
+        {
+          "say": "How did the store do last month?",
+          "expect": { "outcome": "clarify", "asks": "metric", "retain": { "period": "last_month" } }
+        },
+        {
+          "say": "Inventory, please",
+          "expect": { "outcome": "clarify", "asks": "scope", "retain": { "period": "last_month" } }
+        },
+        {
+          "say": "Sales totals, then",
+          "expect": { "outcome": "answer", "tool": "sales_summary", "args": { "period": "last_month" } }
+        }
+      ],
+      "note": "A current-only inventory tool cannot answer a prior last-month request; the period must survive the clarification."
+    },
+    {
       "id": "PDF-004",
       "group": "report_file.historical_inventory",
       "lang": "en",

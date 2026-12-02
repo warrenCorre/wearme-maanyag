@@ -236,8 +236,7 @@ class AssistantAgenticTurnService
 
                 $pendingSalesPeriod = $name === 'sales_summary' && $this->trustedPending($visitContext) === 'sales_period'
                     ? 'sales_period' : null;
-                $pendingStorePeriod = $this->trustedPending($visitContext) === 'store_goal'
-                    ? $this->trustedPeriod($visitContext) : null;
+                $pendingStorePeriod = $this->knownStoreGoalPeriod($visitContext, $turn);
                 $previousSalesMeasure = $name === 'sales_summary' && trim($suppliedArguments['metric_evidence']) === ''
                     && $matchingOffer === null && $this->continuesAnsweredSales($visitContext);
                 $audit = $this->scopeAuditService->audit(
@@ -257,6 +256,17 @@ class AssistantAgenticTurnService
                 $recentLanguage = $audit['language'];
 
                 if (! $audit['covered']) {
+                    if ($pendingStorePeriod !== null && $audit['uncovered'] === '' && $audit['message'] !== null
+                        && ! $this->toolRegistry->supportsRequestedTime($name, $arguments, $pendingStorePeriod)) {
+                        return [
+                            'status' => 'clarification', 'message' => $audit['message'],
+                            'visit_context' => [
+                                'pending' => 'store_goal', 'period' => $pendingStorePeriod,
+                                'reply_language' => $this->currentReplyLanguage($turn) ?? $audit['language'],
+                            ],
+                        ];
+                    }
+
                     if ($name === 'sales_summary' && ($arguments['period'] ?? null) === 'specific_date'
                         && $audit['uncovered'] === '' && $audit['message'] !== null) {
                         return ['status' => 'clarification', 'message' => $audit['message'], 'visit_context' => ['pending' => 'sales_period']];

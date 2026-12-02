@@ -641,6 +641,22 @@ class AssistantAgenticTurnServiceTest extends TestCase
             && str_contains($request['input'], '"trusted_pending_store_period":"last_month"'));
     }
 
+    public function test_current_inventory_cannot_answer_a_pending_last_month_store_question(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_inventory', 'name' => 'inventory_summary', 'arguments' => ['metric_evidence' => 'Inventory']]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"Inventory","time_scope":"none","time_evidence":""}']]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('Inventory, please', visitContext: ['pending' => 'store_goal', 'period' => 'last_month'], routingOnly: true);
+
+        $this->assertSame('clarification', $result['status']);
+        $this->assertStringContainsString('last month', $result['message']);
+        $this->assertSame('store_goal', $result['visit_context']['pending']);
+        $this->assertSame('last_month', $result['visit_context']['period']);
+        Http::assertSentCount(2);
+    }
+
     public function test_scope_audit_cannot_rescue_a_quantity_only_turn_without_a_store_measure(): void
     {
         config(['assistant.agentic_scope_audit' => true]);

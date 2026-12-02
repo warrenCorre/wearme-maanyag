@@ -206,7 +206,7 @@ class AssistantScopeAuditService
             }
         }
 
-        if (! $this->validTimeEvidence($decoded, $turn, $tool, $arguments, $trustedPreviousPeriod, $currentTurnPeriod)) {
+        if (! $this->validTimeEvidence($decoded, $turn, $tool, $arguments, $trustedPreviousPeriod, $currentTurnPeriod, $pendingStorePeriod)) {
             if ($tool === 'sales_summary' && ($arguments['period'] ?? null) === 'specific_date') {
                 return [
                     'covered' => false, 'unavailable' => false,
@@ -217,6 +217,19 @@ class AssistantScopeAuditService
             }
 
             return $this->unavailable('invalid_time_evidence', $startedAt);
+        }
+
+        if ($decoded['covered'] && $decoded['time_scope'] === 'none' && $pendingStorePeriod !== null
+            && ! $this->toolRegistry->supportsRequestedTime($tool, $arguments, $pendingStorePeriod)) {
+            $message = $decoded['language'] === 'ceb'
+                ? 'Dili nako ma-verify kana para sa gihisgutan nimong panahon. Pangayoa ang karong view niini o pagpili og laing bahin para sa mao gihapong panahon.'
+                : 'I can’t verify that measure for '.str_replace('_', ' ', $pendingStorePeriod).'. Please ask for its current view or choose another measure for that period.';
+
+            return [
+                'covered' => false, 'unavailable' => false,
+                'message' => $message, 'uncovered' => '', 'offer_ungrouped' => false,
+                'language' => $decoded['language'], 'measure' => $decoded['measure'],
+            ];
         }
 
         if ($decoded['covered'] && ! $this->toolRegistry->supportsRequestedTime($tool, $arguments, $decoded['time_scope'])) {
@@ -265,7 +278,7 @@ class AssistantScopeAuditService
     }
 
     /** @param array<string, mixed> $decoded */
-    private function validTimeEvidence(array $decoded, string $turn, string $tool, array $arguments, ?string $trustedPreviousPeriod, ?string $currentTurnPeriod): bool
+    private function validTimeEvidence(array $decoded, string $turn, string $tool, array $arguments, ?string $trustedPreviousPeriod, ?string $currentTurnPeriod, ?string $pendingStorePeriod): bool
     {
         $evidence = trim($decoded['time_evidence']);
 
@@ -280,6 +293,11 @@ class AssistantScopeAuditService
             && $trustedPreviousPeriod !== null && $trustedPreviousPeriod === ($arguments['period'] ?? null)
             && $decoded['time_scope'] === $trustedPreviousPeriod) {
             return true;
+        }
+
+        if ($decoded['covered'] && $pendingStorePeriod !== null && $decoded['time_scope'] === $pendingStorePeriod
+            && $this->toolRegistry->supportsRequestedTime($tool, $arguments, $pendingStorePeriod)) {
+            return mb_strlen($evidence) <= 160;
         }
 
         return mb_strlen($evidence) <= 160
