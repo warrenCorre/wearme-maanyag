@@ -11,6 +11,27 @@ use Tests\TestCase;
 
 class AssistantScopeAuditServiceTest extends TestCase
 {
+    public function test_store_pdf_audit_accepts_only_the_current_whole_store_scope(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"whole store","time_scope":"current","time_evidence":"right now","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"whole store","time_scope":"last_month","time_evidence":"last month","covered":false,"uncovered":"last month","clarification":"I can prepare a current store overview PDF, but I cannot reconstruct the whole store as it was last month. Would you like the current overview?","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+        $service = app(AssistantScopeAuditService::class);
+        $description = 'Current whole-store overview PDF with separately labeled periods.';
+
+        $current = $service->audit('Make me a PDF overview of the whole store right now', 'store_overview_pdf', [], $description, null);
+        $historical = $service->audit('Make me a PDF overview of the whole store last month', 'store_overview_pdf', [], $description, null);
+
+        $this->assertTrue($current['covered']);
+        $this->assertFalse($historical['covered']);
+        $this->assertFalse($historical['unavailable']);
+        Http::assertSentCount(2);
+    }
+
     public function test_pdf_follow_up_accepts_only_the_matching_trusted_prior_period_in_the_time_audit(): void
     {
         $auditReply = ['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[

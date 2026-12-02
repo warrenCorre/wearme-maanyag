@@ -4263,6 +4263,18 @@
         }
       ],
       "note": "The requested PDF and period must both be explicit; the generated store report remains local."
+    },
+    {
+      "id": "PDF-002",
+      "group": "report_file.store",
+      "lang": "en",
+      "turns": [
+        {
+          "say": "Make me a PDF overview of the whole store right now.",
+          "expect": { "outcome": "answer", "tool": "store_overview_pdf", "args": {} }
+        }
+      ],
+      "note": "A current whole-store PDF labels each section's time scope and keeps the verified report local."
     }
   ]
 }

@@ -1391,6 +1391,29 @@ class AssistantAgenticTurnServiceTest extends TestCase
             && ! str_contains(json_encode($request->data()), 'sales-report-monthly-2026-11-02.pdf'));
     }
 
+    public function test_a_whole_store_pdf_request_returns_a_local_link_without_sending_store_results_to_gemini(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_store_pdf', 'name' => 'store_overview_pdf', 'arguments' => [
+                'metric_evidence' => 'whole store', 'format_evidence' => 'PDF',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"whole store","time_scope":"current","time_evidence":"right now","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('Make me a PDF overview of the whole store right now.');
+
+        $this->assertSame('answered', $result['status']);
+        $this->assertSame('file', $result['answer_type']);
+        $this->assertStringStartsWith('/assistant/store-overview.pdf?', $result['download']);
+        $this->assertSame('current_activity', $result['visit_context']['intent']);
+        $this->assertArrayNotHasKey('sources', $result);
+        Http::assertSentCount(2);
+        Http::assertSent(fn (Request $request): bool => $request['store'] === false
+            && ! str_contains(json_encode($request->data()), 'outstanding_balance'));
+    }
+
     public function test_a_pdf_follow_up_uses_only_the_verified_sales_period(): void
     {
         config(['assistant.agentic_scope_audit' => true]);

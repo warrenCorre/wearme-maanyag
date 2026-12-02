@@ -8,6 +8,8 @@ use App\Models\InventoryAdjustment;
 use App\Models\Product;
 use App\Models\SalesTransaction;
 use App\Models\User;
+use App\Services\AssistantContextService;
+use App\Services\AssistantCurrentActivityService;
 use App\Services\ReportChartImage;
 use App\Services\ReportService;
 use Carbon\CarbonImmutable;
@@ -21,6 +23,44 @@ use ZipArchive;
 class ReportControllerTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_assistant_store_overview_pdf_is_signed_owner_only_and_labels_mixed_time_scopes(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-02 12:00:00', 'Asia/Manila'));
+        [$owner] = $this->createProductsWithRecordedAndUnknownDates();
+        $date = CarbonImmutable::parse('2026-12-02', 'Asia/Manila');
+        $url = URL::temporarySignedRoute('assistant.store.pdf', now()->addMinutes(20), [
+            'date' => $date->toDateString(), 'owner' => $owner->id,
+        ], absolute: false);
+
+        $response = $this->actingAs($owner)->get($url);
+
+        $response->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', $response->getContent());
+        $this->assertStringContainsString('private', $response->headers->get('Cache-Control'));
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+
+        $html = view('reports.exports.store-overview', [
+            'date' => $date->toDateString(),
+            'context' => app(AssistantContextService::class)->build('daily', $date),
+            'activity' => app(AssistantCurrentActivityService::class)->answer($date),
+        ])->render();
+        $this->assertStringContainsString('Current inventory and unpaid balances', $html);
+        $this->assertStringContainsString('All-time best sellers by paid units', $html);
+        $this->assertStringContainsString('Scheduled collection dates', $html);
+        $this->assertStringContainsString('Recorded activity for 2026-12-02', $html);
+        $this->assertStringContainsString('not a historical inventory or unpaid-balance report', $html);
+
+        $otherOwner = User::query()->create([
+            'name' => 'Other Synthetic Owner', 'email' => 'other-store-owner@example.test', 'password' => 'synthetic-password',
+            'phone' => '0000000002', 'address' => 'Synthetic address', 'role' => 'store_owner',
+            'profile_image' => '', 'status' => 'active',
+        ]);
+        $this->actingAs($otherOwner)->get($url)->assertForbidden();
+        $this->actingAs($owner)->get(str_replace('2026-12-02', '2026-12-01', $url))->assertForbidden();
+        $this->travel(21)->minutes();
+        $this->get($url)->assertForbidden();
+    }
 
     public function test_assistant_sales_pdf_is_a_single_period_owner_only_signed_export(): void
     {

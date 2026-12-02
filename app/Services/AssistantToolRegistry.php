@@ -31,6 +31,7 @@ class AssistantToolRegistry
         return [
             'sales_summary' => ['description' => 'Recorded overall sales count and total for one supported Philippine-time period. No grouping, comparison, customer or product filter. Ask which period if missing or vague.', 'properties' => ['period' => $period], 'required' => ['period'], 'time_scope' => 'period', 'local_only' => false],
             'sales_report_pdf' => ['description' => 'Create an Owner-only PDF file of the overall recorded sales report for exactly one supported Philippine-time period. Use only when the Owner explicitly requests a PDF file, either with a complete sales request or as a continuation of a verified sales summary for the same period. No Excel, DOCX, comparison, grouping, customer, product, or individual-sale filter. Ask for the measure, format, or period when missing.', 'properties' => ['period' => $period], 'required' => ['period'], 'time_scope' => 'period', 'local_only' => true],
+            'store_overview_pdf' => ['description' => 'Create an Owner-only PDF of the whole store current overview. It shows today\'s recorded sales and activity in Philippine time, current inventory and low-stock items, current aggregate unpaid balances, scheduled collection dates, and all-time paid best sellers. Each section labels its own scope. No historical whole-store snapshot, selected past period, filter, comparison, individual sale/customer, Excel or DOCX. Use only when the Owner explicitly requests a PDF of the overall store; a broad store question alone is not a file request.', 'properties' => [], 'required' => [], 'time_scope' => 'snapshot', 'local_only' => true],
             'inventory_summary' => ['description' => 'Current aggregate product count, units and stock value. No historical period, trend, grouping or individual product lookup.', 'properties' => [], 'required' => [], 'time_scope' => 'snapshot', 'local_only' => false],
             'low_stock' => ['description' => 'Current top ten active products at or below their stock threshold. No historical period, trend, category or product filter.', 'properties' => [], 'required' => [], 'time_scope' => 'snapshot', 'local_only' => false],
             'best_sellers' => ['description' => 'Top five products by units from recorded paid sales, either all-time or in one supported Philippine-time period. No trend, comparison, custom limit or category filter. Supply period only when the Owner requests one.', 'properties' => ['period' => $period], 'required' => [], 'time_scope' => 'optional_period', 'local_only' => false],
@@ -84,7 +85,7 @@ class AssistantToolRegistry
                 }
             }
 
-            if ($name === 'sales_report_pdf') {
+            if (in_array($name, ['sales_report_pdf', 'store_overview_pdf'], true)) {
                 $properties['format_evidence'] = [
                     'type' => 'string',
                     'description' => 'Exact quote PDF from the current screened turn. A generic file request without PDF does not authorize this format.',
@@ -184,6 +185,22 @@ class AssistantToolRegistry
                     ], absolute: false),
                     'answer_type' => 'file',
                     'visit_context' => ['intent' => 'sales_summary', 'period' => $arguments['period']],
+                ],
+                'facts' => [],
+                'local_only' => true,
+            ];
+        }
+
+        if ($name === 'store_overview_pdf') {
+            return [
+                'answer' => [
+                    'status' => 'answered',
+                    'message' => 'Your store overview PDF is ready. It labels today\'s activity and sales, current balances and stock, and all-time best sellers separately.',
+                    'download' => URL::temporarySignedRoute('assistant.store.pdf', now()->addMinutes(20), [
+                        'date' => $asOf, 'owner' => Auth::id(),
+                    ], absolute: false),
+                    'answer_type' => 'file',
+                    'visit_context' => ['intent' => 'current_activity'],
                 ],
                 'facts' => [],
                 'local_only' => true,

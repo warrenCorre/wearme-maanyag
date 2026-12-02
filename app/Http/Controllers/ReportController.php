@@ -82,4 +82,19 @@ class ReportController extends Controller
 
         return $response;
     }
+
+    public function assistantStorePdf(Request $request, ReportExportService $exportService): Response
+    {
+        $validated = $request->validate([
+            'date' => ['required', 'date_format:Y-m-d'],
+            'owner' => ['required', 'integer'],
+        ]);
+
+        abort_unless((int) $validated['owner'] === $request->user()->id, 403);
+
+        $response = $exportService->storeOverviewPdf(CarbonImmutable::parse($validated['date'], 'Asia/Manila'));
+        $response->headers->set('Cache-Control', 'private, no-store');
+
+        return $response;
+    }
 }
