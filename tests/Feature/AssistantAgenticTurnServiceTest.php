@@ -1221,15 +1221,69 @@ class AssistantAgenticTurnServiceTest extends TestCase
         config(['assistant.agentic_scope_audit' => true]);
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_low', 'name' => 'low_stock', 'arguments' => ['metric_evidence' => 'almost sold out']]]])
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"tops","clarification":"Would you like me to filter the low stock items by tops?","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"almost sold out","time_scope":"none","time_evidence":""}']]]]]);
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"tops","clarification":"Would you like the low stock items filtered by tops?","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"almost sold out","time_scope":"none","time_evidence":""}']]]]]);
 
         $result = app(AssistantAgenticTurnService::class)->answer('Which tops are almost sold out?', routingOnly: true);
 
         $this->assertSame('clarification', $result['status']);
         $this->assertSame(['pending' => 'scope_goal', 'reply_language' => 'en'], $result['visit_context']);
         $this->assertSame('I cannot verify “tops” with this store summary. Please restate the full question for an overall view.', $result['message']);
-        $this->assertStringNotContainsString('Would you like me to filter', $result['message']);
+        $this->assertStringNotContainsString('filtered by tops', $result['message']);
         Http::assertSentCount(2);
+    }
+
+    public function test_varied_ambiguous_store_wording_gets_a_natural_question_without_an_unverified_result(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        $cases = [
+            [
+                'turn' => "What's up with the inventory recntly?",
+                'tool' => 'inventory_summary', 'metric' => 'inventory', 'uncovered' => 'recntly',
+                'clarification' => 'What inventory time frame did you mean?', 'language' => 'en',
+            ],
+            [
+                'turn' => 'How have unpaid balances shifted these days?',
+                'tool' => 'unpaid_aggregate', 'metric' => 'unpaid balances', 'uncovered' => 'these days',
+                'clarification' => 'Which time frame are you asking about for unpaid balances?', 'language' => 'en',
+            ],
+            [
+                'turn' => 'Unsa man ang nahitabo sa inventory bag-ohay?',
+                'tool' => 'inventory_summary', 'metric' => 'inventory', 'uncovered' => 'bag-ohay',
+                'clarification' => 'Unsa nga panahon sa inventory ang imong pasabot?', 'language' => 'ceb',
+            ],
+        ];
+        $responses = Http::sequence();
+
+        foreach ($cases as $case) {
+            $responses->push(['status' => 'completed', 'steps' => [[
+                'type' => 'function_call', 'id' => 'call_store', 'name' => $case['tool'],
+                'arguments' => ['metric_evidence' => $case['metric']],
+            ]]]);
+            $responses->push(['status' => 'completed', 'steps' => [[
+                'type' => 'model_output', 'content' => [[
+                    'type' => 'text', 'text' => json_encode([
+                        'covered' => false, 'uncovered' => $case['uncovered'],
+                        'clarification' => $case['clarification'], 'offer_ungrouped' => false,
+                        'language' => $case['language'], 'measure' => 'selected',
+                        'measure_evidence' => $case['metric'], 'time_scope' => 'vague_or_comparison',
+                        'time_evidence' => $case['uncovered'],
+                    ], JSON_THROW_ON_ERROR),
+                ]],
+            ]]]);
+        }
+
+        Http::fake(['generativelanguage.googleapis.com/*' => $responses]);
+
+        foreach ($cases as $case) {
+            $result = app(AssistantAgenticTurnService::class)->answer($case['turn'], routingOnly: true);
+
+            $this->assertSame('clarification', $result['status']);
+            $this->assertSame($case['clarification'], $result['message']);
+            $this->assertSame(['pending' => 'scope_goal', 'reply_language' => $case['language']], $result['visit_context']);
+            $this->assertArrayNotHasKey('evaluation', $result);
+        }
+
+        Http::assertSentCount(6);
     }
 
     public function test_unsupported_scope_fallback_uses_cebuano_without_promising_the_filter(): void

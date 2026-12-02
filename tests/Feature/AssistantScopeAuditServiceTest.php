@@ -235,6 +235,7 @@ class AssistantScopeAuditServiceTest extends TestCase
         $this->assertSame('Compare', $sales['uncovered']);
         Http::assertSentCount(3);
         Http::assertSent(fn (Request $request): bool => str_contains($request['system_instruction'], 'compare each requested constraint')
+            && str_contains($request['system_instruction'], 'likely misspellings by meaning')
             && ! str_contains($request['input'], 'outstanding_balance'));
     }
 

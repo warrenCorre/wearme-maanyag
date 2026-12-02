@@ -4321,6 +4321,46 @@
       "note": "A current-only inventory tool cannot answer a prior last-month request; the period must survive the clarification."
     },
     {
+      "id": "SCOPE-VAR-001",
+      "group": "clarification.varied_store_scope",
+      "lang": "en",
+      "turns": [
+        {
+          "say": "What's up with inventory recntly?",
+          "expect": { "outcome": "clarify", "asks": "scope", "retain": {} }
+        },
+        {
+          "say": "Just the current inventory totals, please.",
+          "expect": { "outcome": "answer", "tool": "inventory_summary", "args": {} }
+        }
+      ],
+      "note": "A likely typo and vague time expression should prompt a natural scope question; a clear current-totals follow-up selects the fact tool, not a PDF file."
+    },
+    {
+      "id": "SCOPE-VAR-002",
+      "group": "clarification.varied_store_scope",
+      "lang": "en",
+      "turns": [
+        {
+          "say": "How have unpaid balances shifted these days?",
+          "expect": { "outcome": "clarify", "asks": "scope", "retain": {} }
+        }
+      ],
+      "note": "A casual change-over-time request needs clarification because only the current aggregate balance is available."
+    },
+    {
+      "id": "SCOPE-VAR-003",
+      "group": "clarification.varied_store_scope",
+      "lang": "ceb",
+      "turns": [
+        {
+          "say": "Unsa man ang nahitabo sa inventory bag-ohay?",
+          "expect": { "outcome": "clarify", "asks": "scope", "retain": {} }
+        }
+      ],
+      "note": "A casual Cebuano time expression should be interpreted by meaning without guessing a current or historical stock view."
+    },
+    {
       "id": "PDF-004",
       "group": "report_file.historical_inventory",
       "lang": "en",
