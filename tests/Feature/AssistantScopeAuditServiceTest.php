@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Services\AssistantScopeAuditService;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
@@ -11,6 +12,75 @@ use Tests\TestCase;
 
 class AssistantScopeAuditServiceTest extends TestCase
 {
+    public function test_dated_inventory_audit_accepts_the_exact_requested_day_but_rejects_a_mismatched_day(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-04 10:00:00', 'Asia/Manila'));
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"inventory","time_scope":"yesterday","time_evidence":"yesterday","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"inventory","time_scope":"yesterday","time_evidence":"yesterday","covered":false,"uncovered":"yesterday","clarification":"That date differs from the one requested. Which day should I use?","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+        $service = app(AssistantScopeAuditService::class);
+        $description = 'Recorded end-of-day inventory PDF.';
+        $arguments = ['format' => 'pdf', 'sections' => ['inventory_totals', 'active_products', 'low_stock', 'collection_dates'], 'as_of' => '2026-12-03'];
+
+        $valid = $service->audit('Make an inventory PDF for yesterday', 'assistant_report', $arguments, $description, null);
+        $mismatch = $service->audit('Make an inventory PDF for yesterday', 'assistant_report', [...$arguments, 'as_of' => '2026-12-02'], $description, null);
+
+        $this->assertTrue($valid['covered']);
+        $this->assertFalse($mismatch['covered']);
+    }
+
+    public function test_store_pdf_audit_accepts_only_the_current_whole_store_scope(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"whole store","time_scope":"current","time_evidence":"right now","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"whole store","time_scope":"last_month","time_evidence":"last month","covered":false,"uncovered":"last month","clarification":"I can prepare a current store overview PDF, but I cannot reconstruct the whole store as it was last month. Would you like the current overview?","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+        $service = app(AssistantScopeAuditService::class);
+        $description = 'Current whole-store overview PDF with separately labeled periods.';
+
+        $current = $service->audit('Make me a PDF overview of the whole store right now', 'store_overview_pdf', [], $description, null);
+        $historical = $service->audit('Make me a PDF overview of the whole store last month', 'store_overview_pdf', [], $description, null);
+
+        $this->assertTrue($current['covered']);
+        $this->assertFalse($historical['covered']);
+        $this->assertFalse($historical['unavailable']);
+        Http::assertSentCount(2);
+    }
+
+    public function test_custom_report_audit_requires_every_requested_section_and_rejects_past_inventory(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"Products/Inventory","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"inventory","time_scope":"last_month","time_evidence":"last month","covered":false,"uncovered":"last month","clarification":"I cannot reconstruct inventory as it was last month. Would you like a current report?","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"stock","time_scope":"current","time_evidence":"current","covered":false,"uncovered":"low-stock products","clarification":"I can include the low-stock products too. Would you like the complete current report?","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+        $service = app(AssistantScopeAuditService::class);
+        $sections = ['format' => 'pdf', 'sections' => ['inventory_totals', 'active_products', 'low_stock', 'collection_dates']];
+        $description = 'PDF containing current inventory totals, all active products, low stock and collection dates.';
+
+        $valid = $service->audit('Make me a Products/Inventory PDF', 'assistant_report', $sections, $description, null);
+        $historical = $service->audit('Make me an inventory PDF for last month', 'assistant_report', $sections, $description, null);
+        $incomplete = $service->audit('PDF of current stock and low-stock products', 'assistant_report', ['format' => 'pdf', 'sections' => ['inventory_totals']], $description, null);
+
+        $this->assertTrue($valid['covered']);
+        $this->assertFalse($historical['covered']);
+        $this->assertFalse($historical['unavailable']);
+        $this->assertFalse($incomplete['covered']);
+        Http::assertSentCount(3);
+    }
+
     public function test_pdf_follow_up_accepts_only_the_matching_trusted_prior_period_in_the_time_audit(): void
     {
         $auditReply = ['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[

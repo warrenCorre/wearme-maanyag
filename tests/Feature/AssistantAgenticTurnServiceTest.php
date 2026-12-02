@@ -1391,6 +1391,92 @@ class AssistantAgenticTurnServiceTest extends TestCase
             && ! str_contains(json_encode($request->data()), 'sales-report-monthly-2026-11-02.pdf'));
     }
 
+    public function test_a_whole_store_pdf_request_returns_a_local_link_without_sending_store_results_to_gemini(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_store_pdf', 'name' => 'store_overview_pdf', 'arguments' => [
+                'metric_evidence' => 'whole store', 'format_evidence' => 'PDF',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"whole store","time_scope":"current","time_evidence":"right now","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('Make me a PDF overview of the whole store right now.');
+
+        $this->assertSame('answered', $result['status']);
+        $this->assertSame('file', $result['answer_type']);
+        $this->assertStringStartsWith('/assistant/store-overview.pdf?', $result['download']);
+        $this->assertSame('current_activity', $result['visit_context']['intent']);
+        $this->assertArrayNotHasKey('sources', $result);
+        Http::assertSentCount(2);
+        Http::assertSent(fn (Request $request): bool => $request['store'] === false
+            && ! str_contains(json_encode($request->data()), 'outstanding_balance'));
+    }
+
+    public function test_a_natural_inventory_pdf_request_selects_local_sections_without_sending_report_data_to_gemini(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_report', 'name' => 'assistant_report', 'arguments' => [
+                'format' => 'pdf', 'sections' => ['inventory_totals', 'active_products', 'low_stock', 'collection_dates'],
+                'metric_evidence' => 'Products/Inventory',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"Products/Inventory","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('Uhm can you perhaps generate me a Products/Inventory pdf?');
+
+        $this->assertSame('answered', $result['status']);
+        $this->assertSame('file', $result['answer_type']);
+        $this->assertStringStartsWith('/assistant/report?', $result['download']);
+        $this->assertSame('assistant_report', $result['visit_context']['intent']);
+        $this->assertArrayNotHasKey('sources', $result);
+        Http::assertSentCount(2);
+        foreach (Http::recorded() as [$request]) {
+            $this->assertStringNotContainsString('stock_value', json_encode($request->data()));
+        }
+    }
+
+    public function test_a_generic_inventory_file_request_cannot_be_silently_converted_to_pdf(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_report', 'name' => 'assistant_report', 'arguments' => [
+                'format' => 'pdf', 'sections' => ['inventory_totals', 'active_products', 'low_stock', 'collection_dates'],
+                'metric_evidence' => 'inventory',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"clarification","reply":"Which file format would you like for the inventory report?","pending":"scope_goal","turn_language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('Could you create an inventory file?');
+
+        $this->assertSame('clarification', $result['status']);
+        $this->assertArrayNotHasKey('download', $result);
+        Http::assertSentCount(2);
+    }
+
+    public function test_a_yesterday_inventory_pdf_request_keeps_its_historical_date(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-04 10:00:00', 'Asia/Manila'));
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_historical_report', 'name' => 'assistant_report', 'arguments' => [
+                'format' => 'pdf', 'sections' => ['inventory_totals', 'active_products', 'low_stock', 'collection_dates'],
+                'as_of' => '2026-12-03', 'metric_evidence' => 'Products/Inventory',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"Products/Inventory","time_scope":"yesterday","time_evidence":"yesterday","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer("Could you make a PDF for yesterday's Products/Inventory?");
+
+        $this->assertSame('answered', $result['status']);
+        $this->assertStringContainsString('as_of=2026-12-03', $result['download']);
+        Http::assertSentCount(2);
+    }
+
     public function test_a_pdf_follow_up_uses_only_the_verified_sales_period(): void
     {
         config(['assistant.agentic_scope_audit' => true]);

@@ -12,7 +12,12 @@ use Symfony\Component\HttpFoundation\Response;
 
 class ReportExportService
 {
-    public function __construct(private ReportService $reportService, private ReportChartImage $chartImage) {}
+    public function __construct(
+        private ReportService $reportService,
+        private ReportChartImage $chartImage,
+        private AssistantContextService $assistantContextService,
+        private AssistantCurrentActivityService $currentActivityService,
+    ) {}
 
     public function salesReport(CarbonInterface $date, string $format): Response
     {
@@ -50,6 +55,17 @@ class ReportExportService
                 $report['chart']['labels'], $report['chart']['totals'], 'PHP',
             )],
         ])->stream('sales-report-'.$period.'-'.$date->toDateString().'.pdf');
+    }
+
+    public function storeOverviewPdf(CarbonInterface $date): Response
+    {
+        $context = $this->assistantContextService->build('daily', $date);
+
+        return Pdf::loadView('reports.exports.store-overview', [
+            'date' => $date->toDateString(),
+            'context' => $context,
+            'activity' => $this->currentActivityService->answer($date),
+        ])->stream('store-overview-'.$date->toDateString().'.pdf');
     }
 
     public function inventoryReport(string $format): Response

@@ -2,12 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AssistantReportPdfRenderer;
+use App\Services\AssistantReportService;
+use App\Services\AssistantReportSpec;
 use App\Services\ReportExportService;
 use App\Services\ReportService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use InvalidArgumentException;
 use Symfony\Component\HttpFoundation\Response;
 
 class ReportController extends Controller
@@ -78,6 +82,50 @@ class ReportController extends Controller
             $reportPeriod, CarbonImmutable::parse($validated['date'], 'Asia/Manila'),
         );
 
+        $response->headers->set('Cache-Control', 'private, no-store');
+
+        return $response;
+    }
+
+    public function assistantStorePdf(Request $request, ReportExportService $exportService): Response
+    {
+        $validated = $request->validate([
+            'date' => ['required', 'date_format:Y-m-d'],
+            'owner' => ['required', 'integer'],
+        ]);
+
+        abort_unless((int) $validated['owner'] === $request->user()->id, 403);
+
+        $response = $exportService->storeOverviewPdf(CarbonImmutable::parse($validated['date'], 'Asia/Manila'));
+        $response->headers->set('Cache-Control', 'private, no-store');
+
+        return $response;
+    }
+
+    public function assistantReport(Request $request, AssistantReportService $reportService, AssistantReportPdfRenderer $renderer): Response
+    {
+        $validated = $request->validate([
+            'format' => ['required', Rule::in(['pdf'])],
+            'sections' => ['required', 'string', 'max:180'],
+            'as_of' => ['sometimes', 'date_format:Y-m-d'],
+            'date' => ['required', 'date_format:Y-m-d'],
+            'owner' => ['required', 'integer'],
+        ]);
+
+        abort_unless((int) $validated['owner'] === $request->user()->id, 403);
+
+        try {
+            $spec = AssistantReportSpec::fromEncoded($validated['format'], $validated['sections'], $validated['as_of'] ?? null);
+        } catch (InvalidArgumentException) {
+            abort(422, 'Unsupported report specification.');
+        }
+
+        try {
+            $report = $reportService->build($spec, CarbonImmutable::parse($validated['date'], 'Asia/Manila'));
+        } catch (InvalidArgumentException) {
+            abort(422, 'A complete inventory snapshot is not available for that date.');
+        }
+        $response = $renderer->render($spec, $report);
         $response->headers->set('Cache-Control', 'private, no-store');
 
         return $response;

@@ -6,11 +6,28 @@ use App\Models\User;
 use App\Services\AssistantToolRegistry;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class AssistantToolRegistryTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_historical_inventory_before_recording_began_returns_no_pdf_link(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-04 10:00:00', 'Asia/Manila'));
+        DB::table('product_inventory_revisions')->whereNull('product_id')->update(['recorded_at' => '2026-12-02 14:00:00']);
+        $this->actingAs($this->owner());
+        config(['services.gemini.allow_conversation' => true, 'services.gemini.allow_store_data' => true]);
+
+        $result = app(AssistantToolRegistry::class)->execute('assistant_report', [
+            'format' => 'pdf', 'sections' => ['inventory_totals', 'active_products'], 'as_of' => '2026-12-01',
+        ]);
+
+        $this->assertSame('clarification', $result['answer']['status']);
+        $this->assertStringContainsString('2026-12-03', $result['answer']['message']);
+        $this->assertArrayNotHasKey('download', $result['answer']);
+    }
 
     public function test_declarations_and_validation_share_an_exact_read_only_scope(): void
     {
@@ -26,6 +43,8 @@ class AssistantToolRegistryTest extends TestCase
         $inventoryDeclaration = collect($declarations)->firstWhere('name', 'inventory_summary');
         $bestSellerDeclaration = collect($declarations)->firstWhere('name', 'best_sellers');
         $pdfDeclaration = collect($declarations)->firstWhere('name', 'sales_report_pdf');
+        $storePdfDeclaration = collect($declarations)->firstWhere('name', 'store_overview_pdf');
+        $reportDeclaration = collect($declarations)->firstWhere('name', 'assistant_report');
         $this->assertSame(['period', 'metric_evidence', 'period_evidence'], $salesDeclaration['parameters']['required']);
         $this->assertSame('string', $salesDeclaration['parameters']['properties']['metric_evidence']['type']);
         $this->assertArrayNotHasKey('period', $unpaidDeclaration['parameters']['properties']);
@@ -35,6 +54,19 @@ class AssistantToolRegistryTest extends TestCase
         $this->assertSame(['metric_evidence'], $bestSellerDeclaration['parameters']['required']);
         $this->assertSame('string', $bestSellerDeclaration['parameters']['properties']['period']['type']);
         $this->assertSame(['period', 'metric_evidence', 'period_evidence', 'format_evidence'], $pdfDeclaration['parameters']['required']);
+        $this->assertSame(['metric_evidence', 'format_evidence'], $storePdfDeclaration['parameters']['required']);
+        $this->assertSame(['format', 'sections', 'metric_evidence'], $reportDeclaration['parameters']['required']);
+        $this->assertSame('array', $reportDeclaration['parameters']['properties']['sections']['type']);
+        $this->assertArrayHasKey('as_of', $reportDeclaration['parameters']['properties']);
+        $this->assertTrue($registry->validate('assistant_report', ['format' => 'pdf', 'sections' => ['inventory_totals', 'active_products']])['valid']);
+        $this->assertTrue($registry->validate('assistant_report', ['format' => 'pdf', 'sections' => ['low_stock']])['local_only']);
+        $this->assertSame('unsupported_scope', $registry->validate('assistant_report', ['format' => 'docx', 'sections' => ['low_stock']])['reason']);
+        $this->assertSame('unsupported_scope', $registry->validate('assistant_report', ['format' => 'pdf', 'sections' => ['low_stock'], 'customer' => 'Synthetic'])['reason']);
+        $this->assertTrue($registry->validate('assistant_report', ['format' => 'pdf', 'sections' => ['low_stock'], 'as_of' => '2026-12-01'])['valid']);
+        $this->assertSame('unsupported_scope', $registry->validate('assistant_report', ['format' => 'pdf', 'sections' => ['unpaid_balances'], 'as_of' => '2026-12-01'])['reason']);
+        $this->assertTrue($registry->validate('store_overview_pdf', [])['valid']);
+        $this->assertTrue($registry->validate('store_overview_pdf', [])['local_only']);
+        $this->assertSame('unsupported_scope', $registry->validate('store_overview_pdf', ['period' => 'last_month'])['reason']);
         $this->assertTrue($registry->validate('sales_report_pdf', ['period' => 'last_month'])['valid']);
         $this->assertTrue($registry->validate('sales_report_pdf', ['period' => 'last_month'])['local_only']);
         $this->assertSame('unsupported_scope', $registry->validate('sales_report_pdf', ['period' => 'last_month', 'customer' => 'Synthetic'])['reason']);
@@ -85,6 +117,12 @@ class AssistantToolRegistryTest extends TestCase
         $this->assertFalse($registry->supportsRequestedTime('sales_summary', ['period' => 'this_month'], 'vague_or_comparison'));
         $this->assertTrue($registry->supportsRequestedTime('sales_report_pdf', ['period' => 'last_month'], 'last_month'));
         $this->assertFalse($registry->supportsRequestedTime('sales_report_pdf', ['period' => 'last_month'], 'this_month'));
+        $this->assertTrue($registry->supportsRequestedTime('store_overview_pdf', [], 'current'));
+        $this->assertFalse($registry->supportsRequestedTime('store_overview_pdf', [], 'last_month'));
+        $this->assertTrue($registry->supportsRequestedTime('assistant_report', ['format' => 'pdf', 'sections' => ['inventory_totals']], 'current'));
+        $this->assertFalse($registry->supportsRequestedTime('assistant_report', ['format' => 'pdf', 'sections' => ['inventory_totals']], 'last_month'));
+        $this->assertTrue($registry->supportsRequestedTime('assistant_report', ['format' => 'pdf', 'sections' => ['sales_today', 'activity_today']], 'today'));
+        $this->assertFalse($registry->supportsRequestedTime('assistant_report', ['format' => 'pdf', 'sections' => ['inventory_totals']], 'today'));
     }
 
     public function test_period_ranking_reports_an_empty_verified_period_without_using_all_time_sales(): void

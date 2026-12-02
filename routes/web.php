@@ -138,6 +138,14 @@ Route::get('/assistant/sales-report.pdf', [ReportController::class, 'assistantSa
     ->middleware(['auth', 'role:store_owner', 'signed:relative'])
     ->name('assistant.sales.pdf');
 
+Route::get('/assistant/store-overview.pdf', [ReportController::class, 'assistantStorePdf'])
+    ->middleware(['auth', 'role:store_owner', 'signed:relative'])
+    ->name('assistant.store.pdf');
+
+Route::get('/assistant/report', [ReportController::class, 'assistantReport'])
+    ->middleware(['auth', 'role:store_owner', 'signed:relative'])
+    ->name('assistant.report');
+
 Route::get('/sales', [SalesTransactionController::class, 'index'])
     ->middleware(['auth', 'role:store_owner,cashier'])
     ->name('sales');
