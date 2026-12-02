@@ -818,6 +818,35 @@ class AssistantControllerTest extends TestCase
         Http::assertSentCount(4);
     }
 
+    public function test_agentic_wrong_file_tool_is_corrected_before_answering_inventory_facts(): void
+    {
+        config([
+            'assistant.mode' => 'agentic', 'assistant.agentic_scope_audit' => true,
+            'assistant.send_store_results_to_gemini' => false,
+            'services.gemini.allow_conversation' => true, 'services.gemini.allow_store_data' => true,
+            'services.gemini.api_key' => 'fictional-key',
+        ]);
+        Http::preventStrayRequests();
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'wrong_file', 'name' => 'assistant_report', 'arguments' => [
+                'format' => 'pdf', 'sections' => ['inventory_totals'], 'metric_evidence' => 'inventory totals',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'correct_fact', 'name' => 'inventory_summary', 'arguments' => [
+                'metric_evidence' => 'inventory totals',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"inventory totals","time_scope":"current","time_evidence":"current","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+        $this->actingAs($this->createUser('store_owner'));
+
+        $this->postJson(route('assistant.ask'), ['question' => 'Just the current inventory totals, please.'])
+            ->assertJsonPath('result.status', 'answered')
+            ->assertJsonPath('result.sources.0.type', 'inventory')
+            ->assertJsonMissingPath('result.report');
+
+        Http::assertSentCount(3);
+    }
+
     public function test_agentic_short_follow_up_keeps_the_previous_clarification_language(): void
     {
         config([

@@ -26,6 +26,10 @@ class AssistantAgenticTurnService
 
     private const FOLLOW_UP_TIMEOUT_SECONDS = 7;
 
+    private const TOOL_RESELECTION_TIMEOUT_SECONDS = 4;
+
+    private const SCOPE_AUDIT_RESERVE_SECONDS = 3;
+
     private const INVALID_CALL_CLARIFICATION_SCHEMA = [
         'type' => 'object',
         'properties' => ['reply' => ['type' => 'string']],
@@ -173,6 +177,7 @@ class AssistantAgenticTurnService
 
         if ($calls !== []) {
             $recentLanguage = null;
+            $toolInput = $input;
             $call = $calls[0];
             $name = $call['name'] ?? null;
             $id = $call['id'] ?? null;
@@ -182,27 +187,40 @@ class AssistantAgenticTurnService
             }
 
             $suppliedArguments = $call['arguments'] ?? null;
-            $arguments = is_array($suppliedArguments)
-                ? array_diff_key($suppliedArguments, array_flip(['metric_evidence', 'period_evidence', 'format_evidence']))
-                : $suppliedArguments;
-            $validation = $this->toolRegistry->validate($name, $arguments);
-
-            if ($screen['status'] === 'redacted') {
-                $validation = ['valid' => false, 'reason' => 'private_qualifier_removed', 'local_only' => false];
-            }
-
-            if ($validation['valid']) {
-                $evidenceProblem = $this->evidenceProblem($name, $suppliedArguments, $arguments, $turn, $visitContext, $referenceDate);
-
-                if ($evidenceProblem !== null) {
-                    $validation = ['valid' => false, 'reason' => $evidenceProblem, 'local_only' => false];
-                }
-            }
+            ['arguments' => $arguments, 'validation' => $validation] = $this->validateProposedToolCall(
+                $name, $suppliedArguments, $turn, $visitContext, $referenceDate, $screen['status'],
+            );
 
             if (! $validation['valid']) {
                 Log::warning('Assistant agentic tool call rejected', ['tool' => $name, 'reason' => $validation['reason']]);
 
-                return $this->explainInvalidCall($input, $steps, $tools, $name, $id, $arguments, $validation['reason'], $systemInstruction, $deadline, $turn, $visitContext, $referenceDate, $routingOnly);
+                if (! $this->shouldRetryToolSelection($validation['reason'], $screen['status'], $tools)) {
+                    return $this->explainInvalidCall($input, $steps, $tools, $name, $id, $arguments, $validation['reason'], $systemInstruction, $deadline, $turn, $visitContext, $referenceDate, $routingOnly);
+                }
+
+                $correction = $this->retryToolSelection($input, $steps, $tools, $name, $id, $validation['reason'], $systemInstruction, $deadline);
+                if ($correction === null) {
+                    return $this->toolReselectionFallback($turn, $visitContext);
+                }
+
+                $toolInput = $correction['input'];
+                $steps = $correction['steps'];
+                $call = $correction['call'];
+                $name = $call['name'] ?? null;
+                $id = $call['id'] ?? null;
+                if (! is_string($name) || ! is_string($id) || mb_strlen($name) > 80 || mb_strlen($id) > 120) {
+                    return $this->toolReselectionFallback($turn, $visitContext);
+                }
+
+                $suppliedArguments = $call['arguments'] ?? null;
+                ['arguments' => $arguments, 'validation' => $validation] = $this->validateProposedToolCall(
+                    $name, $suppliedArguments, $turn, $visitContext, $referenceDate, $screen['status'],
+                );
+                if (! $validation['valid']) {
+                    Log::warning('Assistant corrected tool call rejected', ['tool' => $name, 'reason' => $validation['reason']]);
+
+                    return $this->toolReselectionFallback($turn, $visitContext);
+                }
             }
 
             if (config('assistant.agentic_scope_audit', true)) {
@@ -378,7 +396,7 @@ class AssistantAgenticTurnService
                 return $this->withRecentLanguage($executed['answer'], $recentLanguage);
             }
 
-            return $this->withRecentLanguage($this->phraseVerifiedResult($input, $steps, $tools, $name, $id, $executed, $deadline), $recentLanguage);
+            return $this->withRecentLanguage($this->phraseVerifiedResult($toolInput, $steps, $tools, $name, $id, $executed, $deadline), $recentLanguage);
         }
 
         return $this->directReply($steps, $history, $turn, $tools, $routingOnly, $visitContext, $deadline, $referenceDate);
@@ -428,6 +446,88 @@ class AssistantAgenticTurnService
         }
 
         return $this->withRecentLanguage($executed['answer'], $audit['language']);
+    }
+
+    /** @param array<string, mixed>|null $visitContext
+     * @return array{arguments: mixed, validation: array{valid: bool, reason: ?string, local_only: bool}}
+     */
+    private function validateProposedToolCall(string $name, mixed $suppliedArguments, string $turn, ?array $visitContext, ?CarbonInterface $referenceDate, string $screenStatus): array
+    {
+        $arguments = is_array($suppliedArguments)
+            ? array_diff_key($suppliedArguments, array_flip(['metric_evidence', 'period_evidence', 'format_evidence']))
+            : $suppliedArguments;
+        $validation = $this->toolRegistry->validate($name, $arguments);
+
+        if ($screenStatus === 'redacted') {
+            $validation = ['valid' => false, 'reason' => 'private_qualifier_removed', 'local_only' => false];
+        }
+
+        if ($validation['valid']) {
+            $evidenceProblem = $this->evidenceProblem($name, $suppliedArguments, $arguments, $turn, $visitContext, $referenceDate);
+
+            if ($evidenceProblem !== null) {
+                $validation = ['valid' => false, 'reason' => $evidenceProblem, 'local_only' => false];
+            }
+        }
+
+        return ['arguments' => $arguments, 'validation' => $validation];
+    }
+
+    /** @param list<array<string, mixed>> $tools */
+    private function shouldRetryToolSelection(?string $reason, string $screenStatus, array $tools): bool
+    {
+        return $screenStatus === 'safe' && $tools !== []
+            && $reason === 'missing_format_evidence';
+    }
+
+    /** @param list<array<string, mixed>> $input
+     * @param  list<array<string, mixed>>  $steps
+     * @param  list<array<string, mixed>>  $tools
+     * @return array{input: list<array<string, mixed>>, steps: list<array<string, mixed>>, call: array<string, mixed>}|null
+     */
+    private function retryToolSelection(array $input, array $steps, array $tools, string $name, string $id, ?string $reason, string $systemInstruction, int $deadline): ?array
+    {
+        $timeout = $this->remainingTimeout($deadline - self::SCOPE_AUDIT_RESERVE_SECONDS * 1_000_000_000, self::TOOL_RESELECTION_TIMEOUT_SECONDS);
+        if ($timeout < 2) {
+            return null;
+        }
+
+        $correctionInput = [...$input, ...$steps, $this->functionResult($name, $id, [
+            'error' => $reason,
+            'instruction' => 'Reconsider the Owner’s screened request. Select one declared read-only function only if it fully matches the requested measure, scope and output type; otherwise return a clarification. Do not invent evidence, facts or a file request.',
+        ])];
+        $startedAt = hrtime(true);
+
+        try {
+            $correctedSteps = $this->geminiClient->interactWithTools(
+                $correctionInput, $tools, $systemInstruction, timeoutSeconds: $timeout,
+            );
+        } catch (ConnectionException|RequestException|RuntimeException|LogicException $exception) {
+            $this->logProviderFailure('tool_reselection', $exception, $startedAt);
+
+            return null;
+        }
+
+        $calls = array_values(array_filter($correctedSteps, fn (array $step): bool => $step['type'] === 'function_call'));
+        if (count($calls) !== 1) {
+            Log::warning('Assistant tool reselection rejected', ['reason' => 'expected_one_call']);
+
+            return null;
+        }
+
+        return ['input' => $correctionInput, 'steps' => $correctedSteps, 'call' => $calls[0]];
+    }
+
+    /** @param array<string, mixed>|null $visitContext
+     * @return array<string, mixed>
+     */
+    private function toolReselectionFallback(string $turn, ?array $visitContext): array
+    {
+        return [
+            'status' => 'clarification',
+            'message' => 'I could not confirm a supported store view for that request. Could you restate what you want to check?',
+            'visit_context' => $this->clarificationContext(['pending' => 'scope_goal'], $turn, $visitContext),
+        ];
     }
 
     /** @param list<array<string, mixed>> $input

@@ -1616,6 +1616,86 @@ class AssistantAgenticTurnServiceTest extends TestCase
             && ! str_contains(json_encode($request['input']), 'outstanding_balance'));
     }
 
+    public function test_a_wrong_pdf_tool_can_be_reselected_as_a_verified_inventory_fact(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        $responses = Http::sequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'wrong_file', 'name' => 'assistant_report', 'arguments' => [
+                'format' => 'pdf', 'sections' => ['inventory_totals'], 'metric_evidence' => 'inventory totals',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'correct_fact', 'name' => 'inventory_summary', 'arguments' => [
+                'metric_evidence' => 'inventory totals',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"inventory totals","time_scope":"current","time_evidence":"current","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+        $timeouts = [];
+        Http::fake(['generativelanguage.googleapis.com/*' => function (Request $request, array $options) use ($responses, &$timeouts) {
+            $timeouts[] = $options['timeout'];
+
+            return $responses($request);
+        }]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('Just the current inventory totals, please.', routingOnly: true);
+
+        $this->assertSame(['tool' => 'inventory_summary', 'args' => []], $result['evaluation']);
+        $requests = Http::recorded()->map(fn (array $pair): Request => $pair[0]);
+        $this->assertSame('auto', $requests[1]['generation_config']['tool_choice']);
+        $this->assertStringContainsString('missing_format_evidence', json_encode($requests[1]['input'], JSON_THROW_ON_ERROR));
+        $this->assertStringNotContainsString('stock_value', json_encode($requests[1]['input'], JSON_THROW_ON_ERROR));
+        $this->assertSame([18, 4, 7], $timeouts);
+        Http::assertSentCount(3);
+    }
+
+    public function test_a_second_invalid_tool_choice_stops_without_a_store_read_or_another_provider_call(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'wrong_file', 'name' => 'assistant_report', 'arguments' => [
+                'format' => 'pdf', 'sections' => ['inventory_totals'], 'metric_evidence' => 'inventory totals',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'still_wrong', 'name' => 'assistant_report', 'arguments' => [
+                'format' => 'pdf', 'sections' => ['inventory_totals'], 'metric_evidence' => 'inventory totals',
+            ]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('Just the current inventory totals, please.');
+
+        $this->assertSame('clarification', $result['status']);
+        $this->assertArrayNotHasKey('sources', $result);
+        Http::assertSentCount(2);
+    }
+
+    public function test_a_failed_tool_reselection_stops_with_a_local_clarification(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'wrong_file', 'name' => 'assistant_report', 'arguments' => [
+                'format' => 'pdf', 'sections' => ['inventory_totals'], 'metric_evidence' => 'inventory totals',
+            ]]]])
+            ->push('Service unavailable', 503);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('Just the current inventory totals, please.');
+
+        $this->assertSame('clarification', $result['status']);
+        $this->assertArrayNotHasKey('sources', $result);
+        Http::assertSentCount(2);
+    }
+
+    public function test_a_tool_reselection_without_one_function_call_stops_locally(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'wrong_file', 'name' => 'assistant_report', 'arguments' => [
+                'format' => 'pdf', 'sections' => ['inventory_totals'], 'metric_evidence' => 'inventory totals',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"clarification","reply":"Which inventory view would you like?","pending":"scope_goal"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('Just the current inventory totals, please.');
+
+        $this->assertSame('clarification', $result['status']);
+        $this->assertArrayNotHasKey('sources', $result);
+        Http::assertSentCount(2);
+    }
+
     public function test_local_only_adjustment_tool_never_returns_its_result_to_gemini(): void
     {
         config(['assistant.send_store_results_to_gemini' => true]);
