@@ -10,6 +10,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\Client\RequestException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
@@ -35,6 +36,40 @@ class AssistantAgenticTurnServiceTest extends TestCase
             'profile_image' => '', 'status' => 'active',
         ]));
         Http::preventStrayRequests();
+    }
+
+    public function test_calendar_day_sales_call_requires_a_matching_current_turn_date_quote(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-02 10:00:00', 'Asia/Manila'));
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'sales_day', 'name' => 'sales_summary', 'arguments' => [
+                'period' => 'specific_date', 'date' => '2026-11-25', 'metric_evidence' => 'Sales', 'period_evidence' => 'November 25',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'wrong_day', 'name' => 'sales_summary', 'arguments' => [
+                'period' => 'specific_date', 'date' => '2026-11-24', 'metric_evidence' => 'Sales', 'period_evidence' => 'November 25',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"reply":"Which calendar day would you like me to check?"}']]]]]);
+        $service = app(AssistantAgenticTurnService::class);
+
+        $valid = $service->answer('What about November 25 Sales I mean?', routingOnly: true);
+        $mismatch = $service->answer('What about November 25 Sales I mean?', routingOnly: true);
+
+        $this->assertSame(['tool' => 'sales_summary', 'args' => ['period' => 'specific_date', 'date' => '2026-11-25']], $valid['evaluation']);
+        $this->assertSame('clarification', $mismatch['status']);
+        $this->assertSame('sales_period', $mismatch['visit_context']['pending']);
+    }
+
+    public function test_malformed_recovery_reply_asks_for_rephrasing_instead_of_claiming_an_outage(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => 'unstructured']]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"kind":"clarification","reply":"Which day?","pending":"unexpected"}']]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('What about November 25 Sales I mean?');
+
+        $this->assertSame('clarification', $result['status']);
+        $this->assertStringContainsString('rephrase', $result['message']);
+        $this->assertSame('scope_goal', $result['visit_context']['pending']);
     }
 
     public function test_chat_reply_uses_screened_history_and_no_store_facts(): void
@@ -871,7 +906,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
         Http::assertSentCount(2);
     }
 
-    public function test_an_invalid_recovery_reply_is_unavailable_without_store_facts(): void
+    public function test_an_invalid_recovery_reply_clarifies_without_store_facts(): void
     {
         Log::spy();
         Http::fakeSequence()
@@ -880,16 +915,12 @@ class AssistantAgenticTurnServiceTest extends TestCase
 
         $result = app(AssistantAgenticTurnService::class)->answer('Show sales by cashier this month?', routingOnly: true);
 
-        $this->assertSame('unavailable', $result['status']);
-        $this->assertSame('Sorry, I’m having trouble continuing our chat right now. Please try again in a moment.', $result['message']);
+        $this->assertSame('clarification', $result['status']);
+        $this->assertStringContainsString('rephrase', $result['message']);
         Http::assertSentCount(2);
-        Log::shouldHaveReceived('warning')->once()->withArgs(function (string $message, array $context): bool {
-            return $message === 'Assistant agentic unavailable'
-                && array_keys($context) === ['stage', 'reason', 'http_status', 'turn_elapsed_ms']
-                && $context['stage'] === 'direct_reply'
-                && $context['reason'] === 'recovery_unavailable'
-                && $context['http_status'] === null
-                && is_int($context['turn_elapsed_ms']);
+        Log::shouldHaveReceived('warning')->atLeast()->once()->withArgs(function (string $message, array $context): bool {
+            return $message === 'Assistant agentic reply rejected'
+                && $context === ['stage' => 'direct_reply_recovery', 'reason' => 'invalid_reply'];
         });
     }
 
@@ -1460,6 +1491,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
     public function test_a_yesterday_inventory_pdf_request_keeps_its_historical_date(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-04 10:00:00', 'Asia/Manila'));
+        DB::table('product_inventory_revisions')->whereNull('product_id')->update(['recorded_at' => '2026-12-02 14:00:00']);
         config(['assistant.agentic_scope_audit' => true]);
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_historical_report', 'name' => 'assistant_report', 'arguments' => [

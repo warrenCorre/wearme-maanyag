@@ -4289,6 +4289,18 @@
       "note": "A natural inventory file request selects complete current sections without sending the report to Gemini."
     },
     {
+      "id": "SAL-DATE-001",
+      "group": "sales.calendar_date",
+      "lang": "en",
+      "turns": [
+        {
+          "say": "What about sales on November 25, 2026?",
+          "expect": { "outcome": "answer", "tool": "sales_summary", "args": { "period": "specific_date", "date": "2026-11-25" } }
+        }
+      ],
+      "note": "An explicit past calendar day must be verified against the Owner's current words and answered from local sales records."
+    },
+    {
       "id": "PDF-004",
       "group": "report_file.historical_inventory",
       "lang": "en",

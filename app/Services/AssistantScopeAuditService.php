@@ -64,6 +64,7 @@ class AssistantScopeAuditService
         A trusted pending store period means the Owner explicitly gave that period in the prior broad store question and was asked to choose a measure. If this turn chooses a measure, the selected tool may reuse the period only when its arguments match that exact period. A tool without that period cannot silently discard it. The pending period supplies no measure, filter or grouping. A trusted previous measure means Laravel verified that measure in the previous answer. It supplies the measure only if the current turn clearly continues it. For sales_summary, a period-only continuation can keep the verified sales measure; check that the selected period matches the current request. For sales_report_pdf, a short request to turn the previous verified sales summary into a PDF may keep its trusted previous sales period only when the selected period matches it and the current turn explicitly asks for PDF. This is a file action, not a new sales measure or permission to infer a different period. A request for another report, format, filter or comparison is not covered by this shortcut. When a genuine continuation relies on this trusted measure without naming it again, set measure=selected and leave measure_evidence empty. Never use a period phrase or a word from the previous turn as current-turn measure evidence. Reject any omitted filter or comparison. A new topic, a broad shop question or a bare acknowledgement does not continue the previous measure.
         A request about how sales performed over an explicit supported period, with no extra filter, grouping or comparison, is covered by sales_summary because its verified answer includes recorded amount and transaction count. Do not demand another choice between those two outputs. For sales_summary with only a trusted pending store period, the current turn must independently choose recorded sales amount, totals or transaction count; a generic request for totals without any store measure is not covered. Do not infer sales_summary from a broad shop question or silently drop an unsupported qualifier.
         Before marking any tool call covered, independently restate the complete information requested by the current turn in your reasoning, then compare each requested constraint with the selected tool's description and exact arguments. Check time meaning, filters, grouping, comparisons, status, requested output and whether the Owner wants a current snapshot, activity over an interval, or a change over time. Do this for every tool, including tools without arguments. A tool's current snapshot does not answer a request about a past or vaguely recent interval, and a tool's fixed recent list does not accept an arbitrary time window. A supported measure does not make an unsupported qualifier disappear. If any material constraint is unsupported or ambiguous, set covered=false, quote that constraint exactly in uncovered, and ask one natural clarification that states the available scope without presenting a different result as though it answered the request. Do not infer a reporting period from an imprecise time expression. If every requested constraint is supported by this exact call, mark covered=true. These checks concern the meaning of the Owner's whole turn, not particular trigger words.
+        For sales_summary only, a single explicit calendar day is supported with period specific_date and a YYYY-MM-DD date. Compare that selected date to the current-turn date quote and today_philippine. For an omitted year, select the most recent occurrence on or before today_philippine. Reject a date mismatch, invalid date, future date, or extra comparison. Do not extend this date support to sales_report_pdf or other tools.
         Independently report the Owner's temporal request in time_scope, even when the selected tool has no time argument. Use none only when the current turn has no time condition; current for a present-state snapshot; fixed_recent for a built-in latest list without a specified window; specific_date for an explicit calendar date; an exact supported period label including yesterday when requested; and vague_or_comparison for an imprecise interval, change over time, or comparison. For assistant_report with as_of, compare the chosen date with today_philippine and the current-turn date phrase. Set time_evidence to the shortest exact quote from the current turn that shows this time request, or empty only for none. A prior trusted period without a current time phrase remains time_scope=none here and is checked separately. Do not label a monthly request as none just because the selected tool is all-time. Do not treat a present-tense question as a historical period without actual time meaning. Your covered decision must agree with this independent time classification and the tool's supported scope.
         INSTRUCTION;
 
@@ -75,6 +76,7 @@ class AssistantScopeAuditService
         private GeminiClient $geminiClient,
         private AssistantResponseValidator $responseValidator,
         private AssistantToolRegistry $toolRegistry,
+        private AssistantSalesCalendarDate $salesCalendarDate,
     ) {}
 
     /** @return array{pending: 'store_goal'|'sales_goal'|'sales_period', reply: string}|null */
@@ -205,6 +207,15 @@ class AssistantScopeAuditService
         }
 
         if (! $this->validTimeEvidence($decoded, $turn, $tool, $arguments, $trustedPreviousPeriod, $currentTurnPeriod)) {
+            if ($tool === 'sales_summary' && ($arguments['period'] ?? null) === 'specific_date') {
+                return [
+                    'covered' => false, 'unavailable' => false,
+                    'message' => 'Which exact calendar day would you like me to check for sales?',
+                    'uncovered' => '', 'offer_ungrouped' => false,
+                    'language' => $decoded['language'], 'measure' => $decoded['measure'],
+                ];
+            }
+
             return $this->unavailable('invalid_time_evidence', $startedAt);
         }
 
@@ -257,6 +268,13 @@ class AssistantScopeAuditService
     private function validTimeEvidence(array $decoded, string $turn, string $tool, array $arguments, ?string $trustedPreviousPeriod, ?string $currentTurnPeriod): bool
     {
         $evidence = trim($decoded['time_evidence']);
+
+        if ($tool === 'sales_summary' && ($arguments['period'] ?? null) === 'specific_date') {
+            return $decoded['time_scope'] === 'specific_date'
+                && $evidence !== ''
+                && mb_stripos($turn, $evidence) !== false
+                && $this->salesCalendarDate->dateFromEvidence($evidence, now('Asia/Manila')) === ($arguments['date'] ?? null);
+        }
 
         if ($tool === 'sales_report_pdf' && $decoded['covered'] && $currentTurnPeriod === null
             && $trustedPreviousPeriod !== null && $trustedPreviousPeriod === ($arguments['period'] ?? null)

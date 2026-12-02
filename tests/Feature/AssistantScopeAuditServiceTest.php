@@ -12,6 +12,27 @@ use Tests\TestCase;
 
 class AssistantScopeAuditServiceTest extends TestCase
 {
+    public function test_specific_day_sales_audit_checks_the_calendar_day_against_the_current_turn(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-02 10:00:00', 'Asia/Manila'));
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sales","time_scope":"specific_date","time_evidence":"November 25","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sales","time_scope":"specific_date","time_evidence":"November 25","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+        $service = app(AssistantScopeAuditService::class);
+        $description = 'Overall recorded sales for one exact calendar day.';
+
+        $valid = $service->audit('Show sales on November 25', 'sales_summary', ['period' => 'specific_date', 'date' => '2026-11-25'], $description, null);
+        $mismatch = $service->audit('Show sales on November 25', 'sales_summary', ['period' => 'specific_date', 'date' => '2026-11-24'], $description, null);
+
+        $this->assertTrue($valid['covered']);
+        $this->assertFalse($mismatch['covered']);
+        $this->assertFalse($mismatch['unavailable']);
+    }
+
     public function test_dated_inventory_audit_accepts_the_exact_requested_day_but_rejects_a_mismatched_day(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-04 10:00:00', 'Asia/Manila'));

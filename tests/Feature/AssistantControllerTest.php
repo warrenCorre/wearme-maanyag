@@ -3115,6 +3115,31 @@ class AssistantControllerTest extends TestCase
         $this->assertSame([null, ['owner_id' => $owner->id, 'intent' => 'sales_summary']], $receivedContexts);
     }
 
+    public function test_verified_calendar_day_sales_context_survives_a_follow_up_without_exposing_it_in_json(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-02 10:00:00', 'Asia/Manila'));
+        $owner = $this->createUser('store_owner');
+        $receivedContexts = [];
+
+        $this->mock(AssistantAnswerService::class, function (MockInterface $mock) use (&$receivedContexts): void {
+            $mock->shouldReceive('answer')->twice()->andReturnUsing(function (string $question, mixed $date, ?array $context) use (&$receivedContexts): array {
+                $receivedContexts[] = $context;
+
+                return ['status' => 'answered', 'message' => 'Synthetic verified sales answer.', 'visit_context' => [
+                    'intent' => 'sales_summary', 'period' => 'specific_date',
+                    'date' => $question === 'Show sales on November 25' ? '2026-11-25' : '2026-11-26',
+                ]];
+            });
+        });
+
+        $first = $this->actingAs($owner)->postJson(route('assistant.ask'), ['question' => 'Show sales on November 25']);
+        $second = $this->postJson(route('assistant.ask'), ['question' => 'What about November 26?']);
+
+        $first->assertJsonMissingPath('result.visit_context');
+        $second->assertJsonMissingPath('result.visit_context');
+        $this->assertSame(['owner_id' => $owner->id, 'intent' => 'sales_summary', 'period' => 'specific_date', 'date' => '2026-11-25'], $receivedContexts[1]);
+    }
+
     public function test_two_real_answer_requests_retrieve_fresh_skill_context_without_sharing_previous_turns(): void
     {
         $this->travelTo(now()->setDate(2026, 11, 7)->startOfDay());
