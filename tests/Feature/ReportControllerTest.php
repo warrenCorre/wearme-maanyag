@@ -14,6 +14,7 @@ use App\Services\ReportChartImage;
 use App\Services\ReportService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
@@ -23,6 +24,27 @@ use ZipArchive;
 class ReportControllerTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_historical_inventory_pdf_requires_a_complete_recorded_day_and_a_signed_owner_link(): void
+    {
+        DB::table('product_inventory_revisions')->whereNull('product_id')->update(['recorded_at' => '2026-11-30 14:00:00']);
+        $this->travelTo(CarbonImmutable::parse('2026-12-01 12:00:00', 'Asia/Manila'));
+        [$owner] = $this->createProductsWithRecordedAndUnknownDates();
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 12:00:00', 'Asia/Manila'));
+        $arguments = [
+            'format' => 'pdf', 'sections' => 'inventory_totals,active_products',
+            'as_of' => '2026-12-01', 'date' => '2026-12-03', 'owner' => $owner->id,
+        ];
+        $url = URL::temporarySignedRoute('assistant.report', now()->addMinutes(20), $arguments, absolute: false);
+
+        $this->actingAs($owner)->get($url)->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->get(str_replace('2026-12-01', '2026-12-02', $url))->assertForbidden();
+
+        $beforeHistory = URL::temporarySignedRoute('assistant.report', now()->addMinutes(20), [
+            ...$arguments, 'as_of' => '2026-11-30',
+        ], absolute: false);
+        $this->get($beforeHistory)->assertUnprocessable();
+    }
 
     public function test_maanyag_custom_report_is_signed_owner_only_and_streams_a_local_pdf(): void
     {

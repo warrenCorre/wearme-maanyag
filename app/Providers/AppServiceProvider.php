@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Models\Product;
+use App\Observers\ProductInventoryObserver;
 use App\Services\GeminiClient;
 use Illuminate\Support\ServiceProvider;
 use LogicException;
@@ -30,6 +32,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        Product::observe(ProductInventoryObserver::class);
     }
 }

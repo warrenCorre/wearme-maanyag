@@ -1457,6 +1457,26 @@ class AssistantAgenticTurnServiceTest extends TestCase
         Http::assertSentCount(2);
     }
 
+    public function test_a_yesterday_inventory_pdf_request_keeps_its_historical_date(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-04 10:00:00', 'Asia/Manila'));
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_historical_report', 'name' => 'assistant_report', 'arguments' => [
+                'format' => 'pdf', 'sections' => ['inventory_totals', 'active_products', 'low_stock', 'collection_dates'],
+                'as_of' => '2026-12-03', 'metric_evidence' => 'Products/Inventory',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"Products/Inventory","time_scope":"yesterday","time_evidence":"yesterday","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer("Could you make a PDF for yesterday's Products/Inventory?");
+
+        $this->assertSame('answered', $result['status']);
+        $this->assertStringContainsString('as_of=2026-12-03', $result['download']);
+        Http::assertSentCount(2);
+    }
+
     public function test_a_pdf_follow_up_uses_only_the_verified_sales_period(): void
     {
         config(['assistant.agentic_scope_audit' => true]);

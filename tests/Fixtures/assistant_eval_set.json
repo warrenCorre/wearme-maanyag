@@ -4287,6 +4287,18 @@
         }
       ],
       "note": "A natural inventory file request selects complete current sections without sending the report to Gemini."
+    },
+    {
+      "id": "PDF-004",
+      "group": "report_file.historical_inventory",
+      "lang": "en",
+      "turns": [
+        {
+          "say": "Could you make a Products/Inventory PDF as of 2026-12-01?",
+          "expect": { "outcome": "answer", "tool": "assistant_report", "args": { "format": "pdf", "sections": ["inventory_totals", "active_products", "low_stock", "collection_dates"], "as_of": "2026-12-01" } }
+        }
+      ],
+      "note": "A dated inventory file request selects the recorded date; history availability is checked locally before a file is offered."
     }
   ]
 }

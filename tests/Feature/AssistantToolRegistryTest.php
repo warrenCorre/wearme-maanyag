@@ -6,11 +6,28 @@ use App\Models\User;
 use App\Services\AssistantToolRegistry;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class AssistantToolRegistryTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_historical_inventory_before_recording_began_returns_no_pdf_link(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-04 10:00:00', 'Asia/Manila'));
+        DB::table('product_inventory_revisions')->whereNull('product_id')->update(['recorded_at' => '2026-12-02 14:00:00']);
+        $this->actingAs($this->owner());
+        config(['services.gemini.allow_conversation' => true, 'services.gemini.allow_store_data' => true]);
+
+        $result = app(AssistantToolRegistry::class)->execute('assistant_report', [
+            'format' => 'pdf', 'sections' => ['inventory_totals', 'active_products'], 'as_of' => '2026-12-01',
+        ]);
+
+        $this->assertSame('clarification', $result['answer']['status']);
+        $this->assertStringContainsString('2026-12-03', $result['answer']['message']);
+        $this->assertArrayNotHasKey('download', $result['answer']);
+    }
 
     public function test_declarations_and_validation_share_an_exact_read_only_scope(): void
     {
@@ -40,10 +57,13 @@ class AssistantToolRegistryTest extends TestCase
         $this->assertSame(['metric_evidence', 'format_evidence'], $storePdfDeclaration['parameters']['required']);
         $this->assertSame(['format', 'sections', 'metric_evidence'], $reportDeclaration['parameters']['required']);
         $this->assertSame('array', $reportDeclaration['parameters']['properties']['sections']['type']);
+        $this->assertArrayHasKey('as_of', $reportDeclaration['parameters']['properties']);
         $this->assertTrue($registry->validate('assistant_report', ['format' => 'pdf', 'sections' => ['inventory_totals', 'active_products']])['valid']);
         $this->assertTrue($registry->validate('assistant_report', ['format' => 'pdf', 'sections' => ['low_stock']])['local_only']);
         $this->assertSame('unsupported_scope', $registry->validate('assistant_report', ['format' => 'docx', 'sections' => ['low_stock']])['reason']);
         $this->assertSame('unsupported_scope', $registry->validate('assistant_report', ['format' => 'pdf', 'sections' => ['low_stock'], 'customer' => 'Synthetic'])['reason']);
+        $this->assertTrue($registry->validate('assistant_report', ['format' => 'pdf', 'sections' => ['low_stock'], 'as_of' => '2026-12-01'])['valid']);
+        $this->assertSame('unsupported_scope', $registry->validate('assistant_report', ['format' => 'pdf', 'sections' => ['unpaid_balances'], 'as_of' => '2026-12-01'])['reason']);
         $this->assertTrue($registry->validate('store_overview_pdf', [])['valid']);
         $this->assertTrue($registry->validate('store_overview_pdf', [])['local_only']);
         $this->assertSame('unsupported_scope', $registry->validate('store_overview_pdf', ['period' => 'last_month'])['reason']);

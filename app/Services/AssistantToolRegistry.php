@@ -21,6 +21,7 @@ class AssistantToolRegistry
         private AssistantStockAdjustmentService $stockAdjustmentService,
         private AssistantDamagedAdjustmentService $damagedAdjustmentService,
         private AssistantLatestUnpaidSaleService $latestUnpaidSaleService,
+        private AssistantHistoricalInventoryService $historicalInventory,
     ) {}
 
     /** @return array<string, array{description: string, properties: array<string, array<string, mixed>>, required: list<string>, time_scope: string, local_only: bool}> */
@@ -32,9 +33,10 @@ class AssistantToolRegistry
             'sales_summary' => ['description' => 'Recorded overall sales count and total for one supported Philippine-time period. No grouping, comparison, customer or product filter. Ask which period if missing or vague.', 'properties' => ['period' => $period], 'required' => ['period'], 'time_scope' => 'period', 'local_only' => false],
             'sales_report_pdf' => ['description' => 'Create an Owner-only PDF file of the overall recorded sales report for exactly one supported Philippine-time period. Use only when the Owner explicitly requests a PDF file, either with a complete sales request or as a continuation of a verified sales summary for the same period. No Excel, DOCX, comparison, grouping, customer, product, or individual-sale filter. Ask for the measure, format, or period when missing.', 'properties' => ['period' => $period], 'required' => ['period'], 'time_scope' => 'period', 'local_only' => true],
             'store_overview_pdf' => ['description' => 'Create an Owner-only PDF of the whole store current overview. It shows today\'s recorded sales and activity in Philippine time, current inventory and low-stock items, current aggregate unpaid balances, scheduled collection dates, and all-time paid best sellers. Each section labels its own scope. No historical whole-store snapshot, selected past period, filter, comparison, individual sale/customer, Excel or DOCX. Use only when the Owner explicitly requests a PDF of the overall store; a broad store question alone is not a file request.', 'properties' => [], 'required' => [], 'time_scope' => 'snapshot', 'local_only' => true],
-            'assistant_report' => ['description' => 'Create a custom Owner-only PDF from selected verified store sections. Available sections: inventory_totals (current product count, units and stock value), active_products (all current active products with code, category, quantity, price and collection date), low_stock (up to ten current low-stock products), collection_dates (up to ten scheduled collection dates), sales_today (recorded sales today in Philippine time), unpaid_balances (current aggregate), best_sellers (all-time top five paid products), activity_today (recorded activity today in Philippine time). Select every section the Owner asked for, and no unrelated sections. A broad current products/inventory PDF includes inventory_totals, active_products, low_stock and collection_dates. Do not use for past inventory, custom filters, grouped breakdowns, comparison, individual sale/customer detail, adjustment reasons, or a format other than explicit PDF. Ask for unsupported scope instead of silently omitting it.', 'properties' => [
+            'assistant_report' => ['description' => 'Create a custom Owner-only PDF from selected verified store sections. Current sections: inventory_totals, active_products, low_stock, collection_dates, sales_today, unpaid_balances, best_sellers, activity_today. For a past inventory PDF only, supply as_of (YYYY-MM-DD Philippine date) and select only inventory_totals, active_products, low_stock, collection_dates as requested. A broad products/inventory PDF selects all four. Past inventory is available only for complete days after product-history recording began; before that, Laravel explains the limit without creating a file. Historical product rows omit category names. Do not silently drop a requested section, period, filter, comparison, private detail or output format. No historical unpaid balances or whole-store snapshot.', 'properties' => [
                 'format' => ['type' => 'string', 'enum' => ['pdf']],
                 'sections' => ['type' => 'array', 'items' => ['type' => 'string', 'enum' => AssistantReportSpec::SECTIONS], 'minItems' => 1, 'maxItems' => count(AssistantReportSpec::SECTIONS)],
+                'as_of' => ['type' => 'string', 'description' => 'Optional past Philippine calendar date YYYY-MM-DD for historical inventory sections only. Use today_philippine from the supplied input to resolve yesterday.'],
             ], 'required' => ['format', 'sections'], 'time_scope' => 'snapshot', 'local_only' => true],
             'inventory_summary' => ['description' => 'Current aggregate product count, units and stock value. No historical period, trend, grouping or individual product lookup.', 'properties' => [], 'required' => [], 'time_scope' => 'snapshot', 'local_only' => false],
             'low_stock' => ['description' => 'Current top ten active products at or below their stock threshold. No historical period, trend, category or product filter.', 'properties' => [], 'required' => [], 'time_scope' => 'snapshot', 'local_only' => false],
@@ -55,6 +57,11 @@ class AssistantToolRegistry
         }
 
         if ($name === 'assistant_report') {
+            if (isset($arguments['as_of'])) {
+                return $requestedTime === 'specific_date'
+                    || ($requestedTime === 'yesterday' && $arguments['as_of'] === CarbonImmutable::now('Asia/Manila')->subDay()->toDateString());
+            }
+
             return $requestedTime === 'current'
                 || ($requestedTime === 'today' && array_intersect($arguments['sections'] ?? [], ['sales_today', 'activity_today']) !== []);
         }
@@ -229,13 +236,29 @@ class AssistantToolRegistry
         if ($name === 'assistant_report') {
             $spec = AssistantReportSpec::fromArguments($arguments);
 
+            if ($spec->asOf !== null && ! $this->historicalInventory->canReport(CarbonImmutable::parse($spec->asOf, 'Asia/Manila'))) {
+                $firstDay = $this->historicalInventory->firstCompleteDay();
+
+                return [
+                    'answer' => [
+                        'status' => 'clarification',
+                        'message' => $firstDay === null
+                            ? 'I cannot verify inventory for that date yet. Product history has not started.'
+                            : 'I cannot verify inventory for that date. Complete recorded inventory history starts on '.$firstDay->toDateString().' Philippine time.',
+                    ],
+                    'facts' => [], 'local_only' => true,
+                ];
+            }
+
             return [
                 'answer' => [
                     'status' => 'answered',
-                    'message' => 'Your Maanyag report PDF is ready to open. Each section labels its time scope.',
+                    'message' => $spec->asOf === null
+                        ? 'Your Maanyag report PDF is ready to open. Each section labels its time scope.'
+                        : 'Your inventory PDF for '.$spec->asOf.' is ready to open.',
                     'download' => URL::temporarySignedRoute('assistant.report', now()->addMinutes(20), [
                         'format' => $spec->format, 'sections' => $spec->encodedSections(),
-                        'date' => $asOf, 'owner' => Auth::id(),
+                        'date' => $asOf, 'owner' => Auth::id(), ...($spec->asOf === null ? [] : ['as_of' => $spec->asOf]),
                     ], absolute: false),
                     'answer_type' => 'file',
                     'visit_context' => ['intent' => 'assistant_report'],

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Services\AssistantScopeAuditService;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
@@ -11,6 +12,27 @@ use Tests\TestCase;
 
 class AssistantScopeAuditServiceTest extends TestCase
 {
+    public function test_dated_inventory_audit_accepts_the_exact_requested_day_but_rejects_a_mismatched_day(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-04 10:00:00', 'Asia/Manila'));
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"inventory","time_scope":"yesterday","time_evidence":"yesterday","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"inventory","time_scope":"yesterday","time_evidence":"yesterday","covered":false,"uncovered":"yesterday","clarification":"That date differs from the one requested. Which day should I use?","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+        $service = app(AssistantScopeAuditService::class);
+        $description = 'Recorded end-of-day inventory PDF.';
+        $arguments = ['format' => 'pdf', 'sections' => ['inventory_totals', 'active_products', 'low_stock', 'collection_dates'], 'as_of' => '2026-12-03'];
+
+        $valid = $service->audit('Make an inventory PDF for yesterday', 'assistant_report', $arguments, $description, null);
+        $mismatch = $service->audit('Make an inventory PDF for yesterday', 'assistant_report', [...$arguments, 'as_of' => '2026-12-02'], $description, null);
+
+        $this->assertTrue($valid['covered']);
+        $this->assertFalse($mismatch['covered']);
+    }
+
     public function test_store_pdf_audit_accepts_only_the_current_whole_store_scope(): void
     {
         Http::fakeSequence()

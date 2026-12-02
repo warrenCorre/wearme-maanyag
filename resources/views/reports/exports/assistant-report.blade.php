@@ -31,7 +31,7 @@
     </table>
 
     <p class="context-line"><span class="label">Report scope</span><br>
-        Selected verified store sections. Each section states its own time scope. Current stock and unpaid balances are not historical snapshots.
+        Selected verified store sections. Each section states its own time scope. Historical inventory requires a complete recorded day; current balances are not historical snapshots.
     </p>
 
     @foreach ($sections as $section)

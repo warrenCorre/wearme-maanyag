@@ -71,4 +71,30 @@ class AssistantReportServiceTest extends TestCase
         $this->assertSame([['Synthetic Jacket', 1, 2]], $report['sections'][2]['rows']);
         $this->assertCount(3, $report['sections']);
     }
+
+    public function test_historical_report_spec_rejects_other_store_areas_and_future_or_invalid_dates(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 10:00:00', 'Asia/Manila'));
+        $valid = AssistantReportSpec::fromArguments([
+            'format' => 'pdf', 'sections' => ['active_products', 'inventory_totals'], 'as_of' => '2026-12-01',
+        ]);
+        $this->assertSame('2026-12-01', $valid->asOf);
+        $this->assertSame($valid->sections, AssistantReportSpec::fromEncoded('pdf', $valid->encodedSections(), '2026-12-01')->sections);
+
+        foreach (['2026-12-03', '2026-12-04', '2026-02-30'] as $date) {
+            try {
+                AssistantReportSpec::fromArguments(['format' => 'pdf', 'sections' => ['active_products'], 'as_of' => $date]);
+                $this->fail('Unsupported historical date was accepted.');
+            } catch (InvalidArgumentException) {
+                $this->assertTrue(true);
+            }
+        }
+
+        try {
+            AssistantReportSpec::fromArguments(['format' => 'pdf', 'sections' => ['active_products', 'unpaid_balances'], 'as_of' => '2026-12-01']);
+            $this->fail('Current unpaid balances were mixed into a historical report.');
+        } catch (InvalidArgumentException) {
+            $this->assertTrue(true);
+        }
+    }
 }

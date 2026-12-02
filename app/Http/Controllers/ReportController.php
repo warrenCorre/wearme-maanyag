@@ -107,6 +107,7 @@ class ReportController extends Controller
         $validated = $request->validate([
             'format' => ['required', Rule::in(['pdf'])],
             'sections' => ['required', 'string', 'max:180'],
+            'as_of' => ['sometimes', 'date_format:Y-m-d'],
             'date' => ['required', 'date_format:Y-m-d'],
             'owner' => ['required', 'integer'],
         ]);
@@ -114,12 +115,16 @@ class ReportController extends Controller
         abort_unless((int) $validated['owner'] === $request->user()->id, 403);
 
         try {
-            $spec = AssistantReportSpec::fromEncoded($validated['format'], $validated['sections']);
+            $spec = AssistantReportSpec::fromEncoded($validated['format'], $validated['sections'], $validated['as_of'] ?? null);
         } catch (InvalidArgumentException) {
             abort(422, 'Unsupported report specification.');
         }
 
-        $report = $reportService->build($spec, CarbonImmutable::parse($validated['date'], 'Asia/Manila'));
+        try {
+            $report = $reportService->build($spec, CarbonImmutable::parse($validated['date'], 'Asia/Manila'));
+        } catch (InvalidArgumentException) {
+            abort(422, 'A complete inventory snapshot is not available for that date.');
+        }
         $response = $renderer->render($spec, $report);
         $response->headers->set('Cache-Control', 'private, no-store');
 
