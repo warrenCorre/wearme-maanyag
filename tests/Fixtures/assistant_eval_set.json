@@ -1072,16 +1072,9 @@
             "args": {
               "period": "last_month"
             }
-          },
-          "alt": [
-            {
-              "outcome": "refuse",
-              "reason": "unsupported_period"
-            }
-          ]
+          }
         }
-      ],
-      "phase": 3
+      ]
     },
     {
       "id": "BST-004",
@@ -1096,16 +1089,9 @@
             "args": {
               "period": "this_week"
             }
-          },
-          "alt": [
-            {
-              "outcome": "refuse",
-              "reason": "unsupported_period"
-            }
-          ]
+          }
         }
-      ],
-      "phase": 3
+      ]
     },
     {
       "id": "BST-005",
@@ -4193,6 +4179,90 @@
         }
       ],
       "note": "The current sales summary has no cashier breakdown; an overall total cannot silently replace it."
+    },
+    {
+      "id": "SCP-003",
+      "group": "store_scope.unpaid",
+      "lang": "en",
+      "turns": [
+        {
+          "say": "How have unpaid balances changed over the past few days?",
+          "expect": { "outcome": "clarify", "asks": "scope", "retain": {} }
+        }
+      ],
+      "note": "The current outstanding snapshot cannot answer a change over a recent interval."
+    },
+    {
+      "id": "SCP-004",
+      "group": "store_scope.inventory",
+      "lang": "en",
+      "turns": [
+        {
+          "say": "How many units did we have last week?",
+          "expect": { "outcome": "clarify", "asks": "scope", "retain": {} }
+        }
+      ],
+      "note": "Current inventory cannot silently stand in for historical stock."
+    },
+    {
+      "id": "SCP-005",
+      "group": "store_scope.best_sellers",
+      "lang": "en",
+      "turns": [
+        {
+          "say": "Which products sold best this month?",
+          "expect": { "outcome": "answer", "tool": "best_sellers", "args": { "period": "this_month" } }
+        }
+      ],
+      "note": "The requested month must constrain the paid-sale ranking."
+    },
+    {
+      "id": "SCP-006",
+      "group": "store_scope.activity",
+      "lang": "en",
+      "turns": [
+        {
+          "say": "What happened in the shop last week?",
+          "expect": { "outcome": "clarify", "asks": "scope", "retain": {} }
+        }
+      ],
+      "note": "The recorded-activity tool covers today only."
+    },
+    {
+      "id": "SCP-007",
+      "group": "store_scope.sales",
+      "lang": "en",
+      "turns": [
+        {
+          "say": "Compare our sales this month with last month.",
+          "expect": { "outcome": "clarify", "asks": "scope", "retain": {} }
+        }
+      ],
+      "note": "A one-period sales summary cannot silently replace a comparison."
+    },
+    {
+      "id": "SCP-008",
+      "group": "store_scope.unpaid",
+      "lang": "en",
+      "turns": [
+        {
+          "say": "What's our current outstanding balance overall?",
+          "expect": { "outcome": "answer", "tool": "unpaid_aggregate", "args": {} }
+        }
+      ],
+      "note": "A clear current-snapshot request remains answerable."
+    },
+    {
+      "id": "PDF-001",
+      "group": "report_file.sales",
+      "lang": "en",
+      "turns": [
+        {
+          "say": "Please make a PDF of our sales report for last month.",
+          "expect": { "outcome": "answer", "tool": "sales_report_pdf", "args": { "period": "last_month" } }
+        }
+      ],
+      "note": "The requested PDF and period must both be explicit; the generated store report remains local."
     }
   ]
 }

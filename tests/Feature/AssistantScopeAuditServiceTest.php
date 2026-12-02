@@ -11,6 +11,36 @@ use Tests\TestCase;
 
 class AssistantScopeAuditServiceTest extends TestCase
 {
+    public function test_pdf_follow_up_accepts_only_the_matching_trusted_prior_period_in_the_time_audit(): void
+    {
+        $auditReply = ['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+            'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"","time_scope":"last_month","time_evidence":"last month","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+        ]]]]];
+        Http::fakeSequence()->push($auditReply)->push($auditReply)->push($auditReply);
+        $service = app(AssistantScopeAuditService::class);
+
+        $valid = $service->audit(
+            'Can you make that a PDF?', 'sales_report_pdf', ['period' => 'last_month'],
+            'One-period sales PDF.', null, trustedPreviousMeasure: true,
+            trustedPreviousPeriod: 'last_month', currentTurnPeriod: null,
+        );
+        $mismatchedPrevious = $service->audit(
+            'Can you make that a PDF?', 'sales_report_pdf', ['period' => 'last_month'],
+            'One-period sales PDF.', null, trustedPreviousMeasure: true,
+            trustedPreviousPeriod: 'last_week', currentTurnPeriod: null,
+        );
+        $changedCurrent = $service->audit(
+            'Can you make that a PDF for this week?', 'sales_report_pdf', ['period' => 'last_month'],
+            'One-period sales PDF.', null, trustedPreviousMeasure: true,
+            trustedPreviousPeriod: 'last_month', currentTurnPeriod: 'this_week',
+        );
+
+        $this->assertTrue($valid['covered']);
+        $this->assertTrue($mismatchedPrevious['unavailable']);
+        $this->assertTrue($changedCurrent['unavailable']);
+        Http::assertSentCount(3);
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -71,7 +101,7 @@ class AssistantScopeAuditServiceTest extends TestCase
         Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
             'status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
                 'type' => 'text',
-                'text' => '{"covered":false,"uncovered":"jacket category","clarification":"I cannot filter low stock by jacket yet. Want the overall list?","offer_ungrouped":true,"language":"en","measure":"selected","measure_evidence":"running low"}',
+                'text' => '{"covered":false,"uncovered":"jacket category","clarification":"I cannot filter low stock by jacket yet. Want the overall list?","offer_ungrouped":true,"language":"en","measure":"selected","measure_evidence":"running low","time_scope":"none","time_evidence":""}',
             ]]]],
         ])]);
 
@@ -88,12 +118,117 @@ class AssistantScopeAuditServiceTest extends TestCase
             && ! str_contains($request['input'], 'total_sales'));
     }
 
+    public function test_scope_audit_checks_entire_request_against_tools_with_different_time_capabilities(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"unpaid balances","time_scope":"vague_or_comparison","time_evidence":"over the past few days","covered":false,"uncovered":"over the past few days","clarification":"I can show the current unpaid balance, but not its change over that interval. Would you like the current total?","offer_ungrouped":true,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"units","time_scope":"last_week","time_evidence":"last week","covered":false,"uncovered":"last week","clarification":"I can show current inventory, but not the stock count from last week. Would you like the current total?","offer_ungrouped":true,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sales","time_scope":"vague_or_comparison","time_evidence":"Compare","covered":false,"uncovered":"Compare","clarification":"I can show sales for one period at a time. Which period would you like first?","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+        $service = app(AssistantScopeAuditService::class);
+
+        $unpaid = $service->audit('How have unpaid balances changed over the past few days?', 'unpaid_aggregate', [], 'Current outstanding snapshot. No historical interval.', null);
+        $inventory = $service->audit('How many units did we have last week?', 'inventory_summary', [], 'Current stock units. No historical period.', null);
+        $sales = $service->audit('Compare our sales this month with last month.', 'sales_summary', ['period' => 'this_month'], 'Overall sales for one period. No comparison.', null);
+
+        $this->assertFalse($unpaid['covered']);
+        $this->assertSame('over the past few days', $unpaid['uncovered']);
+        $this->assertFalse($inventory['covered']);
+        $this->assertSame('last week', $inventory['uncovered']);
+        $this->assertFalse($sales['covered']);
+        $this->assertSame('Compare', $sales['uncovered']);
+        Http::assertSentCount(3);
+        Http::assertSent(fn (Request $request): bool => str_contains($request['system_instruction'], 'compare each requested constraint')
+            && ! str_contains($request['input'], 'outstanding_balance'));
+    }
+
+    public function test_a_time_scope_mismatch_blocks_a_fact_even_if_the_model_marks_the_tool_covered(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sold best","time_scope":"this_month","time_evidence":"this month","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"units","time_scope":"last_week","time_evidence":"last week","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+        $service = app(AssistantScopeAuditService::class);
+
+        $ranking = $service->audit('Which products sold best this month?', 'best_sellers', [], 'All-time best sellers, no period.', null);
+        $inventory = $service->audit('How many units did we have last week?', 'inventory_summary', [], 'Current inventory, no history.', null);
+
+        $this->assertFalse($ranking['covered']);
+        $this->assertFalse($ranking['unavailable']);
+        $this->assertSame('this month', $ranking['uncovered']);
+        $this->assertFalse($inventory['covered']);
+        $this->assertSame('last week', $inventory['uncovered']);
+        Http::assertSentCount(2);
+    }
+
+    public function test_a_validated_best_seller_period_is_covered_only_by_the_matching_period_call(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sold best","time_scope":"this_month","time_evidence":"this month","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sold best","time_scope":"this_month","time_evidence":"this month","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $service = app(AssistantScopeAuditService::class);
+        $matched = $service->audit('Which products sold best this month?', 'best_sellers', ['period' => 'this_month'], 'Paid ranking for this month.', null);
+        $dropped = $service->audit('Which products sold best this month?', 'best_sellers', [], 'All-time paid ranking.', null);
+
+        $this->assertTrue($matched['covered']);
+        $this->assertFalse($dropped['covered']);
+        $this->assertSame('this month', $dropped['uncovered']);
+        Http::assertSentCount(2);
+    }
+
+    public function test_a_time_mismatch_uses_the_validated_time_quote_when_the_model_blames_the_wrong_span(): void
+    {
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
+            'status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"units","time_scope":"last_week","time_evidence":"last week","covered":false,"uncovered":"How many units did we have","clarification":"Could you ask for current inventory instead?","offer_ungrouped":true,"language":"en"}',
+            ]]]],
+        ])]);
+
+        $result = app(AssistantScopeAuditService::class)->audit(
+            'How many units did we have last week?', 'inventory_summary', [],
+            'Current inventory, no history.', null,
+        );
+
+        $this->assertFalse($result['covered']);
+        $this->assertFalse($result['unavailable']);
+        $this->assertSame('last week', $result['uncovered']);
+        $this->assertTrue($result['offer_ungrouped']);
+        Http::assertSentCount(1);
+    }
+
+    public function test_invented_time_evidence_fails_closed(): void
+    {
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
+            'status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"inventory","time_scope":"last_week","time_evidence":"last week","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]],
+        ])]);
+
+        $result = app(AssistantScopeAuditService::class)->audit('Show current inventory', 'inventory_summary', [], 'Current inventory.', null);
+
+        $this->assertTrue($result['unavailable']);
+        Http::assertSentCount(1);
+    }
+
     public function test_a_complete_periodic_tool_call_passes_the_scope_audit(): void
     {
         Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
             'status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
                 'type' => 'text',
-                'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"sales"}',
+                'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"sales","time_scope":"none","time_evidence":""}',
             ]]]],
         ])]);
 
@@ -111,7 +246,7 @@ class AssistantScopeAuditServiceTest extends TestCase
         Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
             'status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
                 'type' => 'text',
-                'text' => '{"measure":"unspecified","measure_evidence":"","covered":false,"uncovered":"our shop","clarification":"Which store area would you like to check?","offer_ungrouped":false,"language":"en"}',
+                'text' => '{"measure":"unspecified","measure_evidence":"","time_scope":"none","time_evidence":"","covered":false,"uncovered":"our shop","clarification":"Which store area would you like to check?","offer_ungrouped":false,"language":"en"}',
             ]]]],
         ])]);
 
@@ -131,13 +266,13 @@ class AssistantScopeAuditServiceTest extends TestCase
     {
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
-                'type' => 'text', 'text' => '{"measure":"unspecified","measure_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+                'type' => 'text', 'text' => '{"measure":"unspecified","measure_evidence":"","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
             ]]]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
-                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"inventory","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"inventory","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
             ]]]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
-                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"inventory","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"inventory","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
             ]]]]]);
         $service = app(AssistantScopeAuditService::class);
 
@@ -153,10 +288,10 @@ class AssistantScopeAuditServiceTest extends TestCase
     {
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
-                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sales","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sales","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
             ]]]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
-                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
             ]]]]]);
 
         $result = app(AssistantScopeAuditService::class)->audit(
@@ -181,16 +316,16 @@ class AssistantScopeAuditServiceTest extends TestCase
     {
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
-                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sales","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sales","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
             ]]]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
-                'type' => 'text', 'text' => '{"measure":"unspecified","measure_evidence":"","covered":false,"uncovered":"our shop","clarification":"Which store area would you like to check?","offer_ungrouped":false,"language":"en"}',
+                'type' => 'text', 'text' => '{"measure":"unspecified","measure_evidence":"","time_scope":"none","time_evidence":"","covered":false,"uncovered":"our shop","clarification":"Which store area would you like to check?","offer_ungrouped":false,"language":"en"}',
             ]]]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
-                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sales","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sales","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
             ]]]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
-                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"","covered":false,"uncovered":"by cashier","clarification":"I cannot split this by cashier. Want the overall sales total?","offer_ungrouped":true,"language":"en"}',
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"","time_scope":"none","time_evidence":"","covered":false,"uncovered":"by cashier","clarification":"I cannot split this by cashier. Want the overall sales total?","offer_ungrouped":true,"language":"en"}',
             ]]]]]);
         $service = app(AssistantScopeAuditService::class);
 
@@ -209,10 +344,10 @@ class AssistantScopeAuditServiceTest extends TestCase
         Log::spy();
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
-                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sales","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sales","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
             ]]]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
-                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sales","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sales","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
             ]]]]]);
 
         $result = app(AssistantScopeAuditService::class)->audit(
@@ -236,7 +371,7 @@ class AssistantScopeAuditServiceTest extends TestCase
     {
         Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
             'status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
-                'type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":""}',
+                'type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"","time_scope":"none","time_evidence":""}',
             ]]]],
         ])]);
 
@@ -280,7 +415,7 @@ class AssistantScopeAuditServiceTest extends TestCase
     {
         Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
             'status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
-                'type' => 'text', 'text' => '{"covered":false,"uncovered":"Sales","clarification":"Which sales measure would you like?","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"Sales"}',
+                'type' => 'text', 'text' => '{"covered":false,"uncovered":"Sales","clarification":"Which sales measure would you like?","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"Sales","time_scope":"none","time_evidence":""}',
             ]]]],
         ])]);
 
@@ -302,7 +437,7 @@ class AssistantScopeAuditServiceTest extends TestCase
     {
         Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
             'status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
-                'type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"Sales totals"}',
+                'type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"Sales totals","time_scope":"none","time_evidence":""}',
             ]]]],
         ])]);
 
@@ -322,7 +457,7 @@ class AssistantScopeAuditServiceTest extends TestCase
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
                 'type' => 'text',
-                'text' => '{"covered":false,"uncovered":"customer Ana","clarification":"Ask without a customer name.","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"sales"}',
+                'text' => '{"covered":false,"uncovered":"customer Ana","clarification":"Ask without a customer name.","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"sales","time_scope":"none","time_evidence":""}',
             ]]]]])
             ->push(['error' => ['message' => 'Synthetic failure']], 503)
             ->push(['error' => ['message' => 'Synthetic failure']], 503);
@@ -358,7 +493,7 @@ class AssistantScopeAuditServiceTest extends TestCase
         Http::fake(['generativelanguage.googleapis.com/*' => Http::sequence()
             ->push(['error' => ['message' => 'Synthetic outage']], 503)
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
-                'type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"sales"}',
+                'type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"sales","time_scope":"none","time_evidence":""}',
             ]]]]])]);
 
         $result = app(AssistantScopeAuditService::class)->audit(

@@ -182,6 +182,49 @@ class AssistantContextServiceTest extends TestCase
         $this->assertArrayNotHasKey('customer_contact', $context['unpaid_summary']);
     }
 
+    public function test_best_sellers_rank_only_paid_sales_inside_the_requested_philippine_month(): void
+    {
+        $ownerId = DB::table('tbl_users')->insertGetId([
+            'name' => 'Synthetic Owner', 'email' => 'owner@example.test',
+            'password' => 'synthetic-password', 'phone' => '0000000000',
+            'address' => 'Synthetic address', 'role' => 'store_owner',
+            'profile_image' => '', 'status' => 'active',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $categoryId = Category::query()->create(['category_name' => 'Synthetic clothing', 'status' => 'active'])->id;
+        $jacket = $this->createProduct($ownerId, $categoryId, 'Synthetic Jacket', 10, 1);
+        $shirt = $this->createProduct($ownerId, $categoryId, 'Synthetic Shirt', 10, 1);
+
+        foreach ([
+            ['SYN-OCT', $jacket, 5, 'paid', '2026-10-31 15:59:59'],
+            ['SYN-NOV-START', $shirt, 3, 'paid', '2026-10-31 16:00:00'],
+            ['SYN-NOV-END', $jacket, 2, 'paid', '2026-11-30 15:59:59'],
+            ['SYN-DEC', $shirt, 10, 'paid', '2026-11-30 16:00:00'],
+            ['SYN-UNPAID', $shirt, 20, 'unpaid', '2026-11-10 08:00:00'],
+        ] as [$number, $product, $units, $status, $timestamp]) {
+            $sale = SalesTransaction::query()->create([
+                'transaction_no' => $number, 'sale_type' => 'walk_in', 'online_platform' => 'N/A',
+                'total_amount' => $units * 10, 'payment_status' => $status,
+                'recorded_by' => $ownerId, 'transaction_date' => $timestamp,
+            ]);
+            SalesTransactionItem::query()->create([
+                'transaction_id' => $sale->id, 'product_id' => $product->id,
+                'quantity' => $units, 'unit_price' => 10, 'subtotal' => $units * 10,
+            ]);
+        }
+
+        $date = CarbonImmutable::parse('2026-11-15 12:00:00', 'Asia/Manila');
+        $monthly = app(AssistantContextService::class)->build('monthly', $date, 'monthly');
+        $allTime = app(AssistantContextService::class)->build('monthly', $date);
+
+        $this->assertSame([
+            ['product_name' => 'Synthetic Shirt', 'units_sold' => 3, 'sales_total' => 30.0],
+            ['product_name' => 'Synthetic Jacket', 'units_sold' => 2, 'sales_total' => 20.0],
+        ], $monthly['best_sellers']);
+        $this->assertSame('Paid sales transactions only in the selected Philippine-time period.', $monthly['scopes']['best_sellers']);
+        $this->assertSame(13, $allTime['best_sellers'][0]['units_sold']);
+    }
+
     public function test_it_lists_only_the_ten_latest_active_products_with_recorded_collection_dates(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-11-02 10:00:00'));

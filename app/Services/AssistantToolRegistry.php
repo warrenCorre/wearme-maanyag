@@ -5,6 +5,7 @@ namespace App\Services;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\URL;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -22,22 +23,42 @@ class AssistantToolRegistry
         private AssistantLatestUnpaidSaleService $latestUnpaidSaleService,
     ) {}
 
-    /** @return array<string, array{description: string, properties: array<string, array<string, mixed>>, required: list<string>, local_only: bool}> */
+    /** @return array<string, array{description: string, properties: array<string, array<string, mixed>>, required: list<string>, time_scope: string, local_only: bool}> */
     private function definitions(): array
     {
         $period = ['type' => 'string', 'enum' => self::PERIODS];
 
         return [
-            'sales_summary' => ['description' => 'Recorded sales count and total for one Philippine-time period. Ask which period if missing.', 'properties' => ['period' => $period], 'required' => ['period'], 'local_only' => false],
-            'inventory_summary' => ['description' => 'Current aggregate product count, units and stock value. No individual product lookup.', 'properties' => [], 'required' => [], 'local_only' => false],
-            'low_stock' => ['description' => 'Current top ten active products at or below their stock threshold. No category filter.', 'properties' => [], 'required' => [], 'local_only' => false],
-            'best_sellers' => ['description' => 'Top five products by units across all recorded paid sales. No period, limit or category filter.', 'properties' => [], 'required' => [], 'local_only' => false],
-            'collection_dates' => ['description' => 'Ten most recently collected active products with recorded collection dates. No date filter.', 'properties' => [], 'required' => [], 'local_only' => false],
-            'unpaid_aggregate' => ['description' => 'Current aggregate count and total outstanding balance of pending sales. No customer or individual sale filter.', 'properties' => [], 'required' => [], 'local_only' => false],
-            'recent_activity' => ['description' => 'Recorded store activity today in Philippine time only.', 'properties' => ['period' => ['type' => 'string', 'enum' => ['today']]], 'required' => ['period'], 'local_only' => false],
-            'adjustment_totals' => ['description' => 'Aggregate non-sales stock or damaged-item adjustments for a period. Reasons and product details stay local.', 'properties' => ['kind' => ['type' => 'string', 'enum' => ['stock', 'damaged']], 'period' => $period], 'required' => ['kind', 'period'], 'local_only' => true],
-            'latest_unpaid_sale' => ['description' => 'Latest individual pending unpaid sale. Private details are rendered locally and never returned to Gemini.', 'properties' => [], 'required' => [], 'local_only' => true],
+            'sales_summary' => ['description' => 'Recorded overall sales count and total for one supported Philippine-time period. No grouping, comparison, customer or product filter. Ask which period if missing or vague.', 'properties' => ['period' => $period], 'required' => ['period'], 'time_scope' => 'period', 'local_only' => false],
+            'sales_report_pdf' => ['description' => 'Create an Owner-only PDF file of the overall recorded sales report for exactly one supported Philippine-time period. Use only when the Owner explicitly requests a PDF file, either with a complete sales request or as a continuation of a verified sales summary for the same period. No Excel, DOCX, comparison, grouping, customer, product, or individual-sale filter. Ask for the measure, format, or period when missing.', 'properties' => ['period' => $period], 'required' => ['period'], 'time_scope' => 'period', 'local_only' => true],
+            'inventory_summary' => ['description' => 'Current aggregate product count, units and stock value. No historical period, trend, grouping or individual product lookup.', 'properties' => [], 'required' => [], 'time_scope' => 'snapshot', 'local_only' => false],
+            'low_stock' => ['description' => 'Current top ten active products at or below their stock threshold. No historical period, trend, category or product filter.', 'properties' => [], 'required' => [], 'time_scope' => 'snapshot', 'local_only' => false],
+            'best_sellers' => ['description' => 'Top five products by units from recorded paid sales, either all-time or in one supported Philippine-time period. No trend, comparison, custom limit or category filter. Supply period only when the Owner requests one.', 'properties' => ['period' => $period], 'required' => [], 'time_scope' => 'optional_period', 'local_only' => false],
+            'collection_dates' => ['description' => 'Ten most recently collected active products with recorded collection dates. No user-specified date window, trend or grouping.', 'properties' => [], 'required' => [], 'time_scope' => 'fixed_recent', 'local_only' => false],
+            'unpaid_aggregate' => ['description' => 'Current snapshot of aggregate pending-sale count and total outstanding balance, regardless of when each sale began. No historical period, recent-window trend, grouping, customer or individual sale filter.', 'properties' => [], 'required' => [], 'time_scope' => 'snapshot', 'local_only' => false],
+            'recent_activity' => ['description' => 'Recorded store activity today in Philippine time only. No other period, grouping or individual record detail.', 'properties' => ['period' => ['type' => 'string', 'enum' => ['today']]], 'required' => ['period'], 'time_scope' => 'today', 'local_only' => false],
+            'adjustment_totals' => ['description' => 'Aggregate non-sales stock or damaged-item adjustment totals for one supported period. No grouping or product filter; reasons and product details stay local.', 'properties' => ['kind' => ['type' => 'string', 'enum' => ['stock', 'damaged']], 'period' => $period], 'required' => ['kind', 'period'], 'time_scope' => 'period', 'local_only' => true],
+            'latest_unpaid_sale' => ['description' => 'Latest individual pending unpaid sale, regardless of requested period or customer. No customer, date-window or status filter. Private details are rendered locally and never returned to Gemini.', 'properties' => [], 'required' => [], 'time_scope' => 'fixed_recent', 'local_only' => true],
         ];
+    }
+
+    /** @param array<string, string> $arguments */
+    public function supportsRequestedTime(string $name, array $arguments, string $requestedTime): bool
+    {
+        if ($requestedTime === 'none') {
+            return true;
+        }
+
+        $capability = $this->definitions()[$name]['time_scope'] ?? null;
+
+        return match ($capability) {
+            'period', 'today' => ($arguments['period'] ?? null) === $requestedTime,
+            'optional_period' => isset($arguments['period'])
+                ? $arguments['period'] === $requestedTime : $requestedTime === 'current',
+            'snapshot', 'all_time' => $requestedTime === 'current',
+            'fixed_recent' => $requestedTime === 'fixed_recent',
+            default => false,
+        };
     }
 
     /** @return list<array<string, mixed>> */
@@ -56,9 +77,19 @@ class AssistantToolRegistry
             if (array_key_exists('period', $definition['properties']) && $name !== 'recent_activity') {
                 $properties['period_evidence'] = [
                     'type' => 'string',
-                    'description' => 'Exact quote from the current screened turn naming this period. Use an empty string only when the trusted pending clarification period supplies it.',
+                    'description' => 'Exact quote from the current screened turn naming this period when period is supplied. Use an empty string only when no period is requested or a trusted pending clarification supplies it.',
                 ];
-                $required[] = 'period_evidence';
+                if (in_array('period', $definition['required'], true)) {
+                    $required[] = 'period_evidence';
+                }
+            }
+
+            if ($name === 'sales_report_pdf') {
+                $properties['format_evidence'] = [
+                    'type' => 'string',
+                    'description' => 'Exact quote PDF from the current screened turn. A generic file request without PDF does not authorize this format.',
+                ];
+                $required[] = 'format_evidence';
             }
 
             $tools[] = [
@@ -141,8 +172,26 @@ class AssistantToolRegistry
             return ['answer' => $this->localAnswer($message, $damaged ? 'damaged_adjustments' : 'stock_adjustments', 'inventory_adjustments', $damaged ? 'Recorded damaged-item adjustments' : 'Recorded non-sales stock adjustments', $asOf), 'facts' => [], 'local_only' => true];
         }
 
+        if ($name === 'sales_report_pdf') {
+            [, $date] = $this->period($arguments['period'], $today);
+
+            return [
+                'answer' => [
+                    'status' => 'answered',
+                    'message' => 'Your sales PDF for '.str_replace('_', ' ', $arguments['period']).' is ready to open.',
+                    'download' => URL::temporarySignedRoute('assistant.sales.pdf', now()->addMinutes(20), [
+                        'period' => $arguments['period'], 'date' => $date->toDateString(), 'owner' => Auth::id(),
+                    ], absolute: false),
+                    'answer_type' => 'file',
+                    'visit_context' => ['intent' => 'sales_summary', 'period' => $arguments['period']],
+                ],
+                'facts' => [],
+                'local_only' => true,
+            ];
+        }
+
         [$period, $date] = $this->period($arguments['period'] ?? 'this_month', $today);
-        $context = $this->contextService->build($period, $date);
+        $context = $this->contextService->build($period, $date, $name === 'best_sellers' && isset($arguments['period']) ? $period : null);
         $intent = $name === 'unpaid_aggregate' ? 'unpaid_summary' : $name;
         $facts = match ($intent) {
             'sales_summary' => ['sales' => $context['sales'], 'as_of' => ['sales' => $context['as_of']['sales']]],
@@ -153,10 +202,19 @@ class AssistantToolRegistry
             default => ['unpaid_summary' => $context['unpaid_summary'], 'as_of' => ['unpaid_summary' => $context['as_of']['unpaid_summary']]],
         };
         $sources = $this->responseValidator->allowedSourcesFor($intent, $context);
-        $answer = $this->verifiedFallback->answer(['intent' => $intent, 'period' => $period, 'date' => $date->toDateString()], $facts, $sources);
+        $answer = $this->verifiedFallback->answer([
+            'intent' => $intent,
+            'period' => $period,
+            'date' => $date->toDateString(),
+            'best_sellers_period' => $name === 'best_sellers' ? ($arguments['period'] ?? null) : null,
+        ], $facts, $sources);
 
         if ($answer === null) {
             throw new RuntimeException('Verified local tool answer is unavailable.');
+        }
+
+        if ($name === 'sales_summary') {
+            $answer['visit_context']['period'] = $arguments['period'];
         }
 
         return ['answer' => $answer, 'facts' => $facts, 'local_only' => false];

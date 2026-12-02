@@ -25,10 +25,12 @@
 
     <p class="context-line">
         <span class="label">Reference date</span><br>
-        {{ $date }} &middot; Daily, weekly, monthly, and yearly reports
+        {{ $date }} &middot; {{ count($reports) === 1 ? ucfirst(array_key_first($reports)).' report' : 'Daily, weekly, monthly, and yearly reports' }}
     </p>
 
-    <p class="context-line">These periods overlap; do not add their totals together.</p>
+    @if (count($reports) > 1)
+        <p class="context-line">These periods overlap; do not add their totals together.</p>
+    @endif
 
     @foreach ($reports as $period => $report)
         <div class="report-section" @if (! $loop->first) style="page-break-before: always;" @endif>
@@ -95,7 +97,7 @@
 
     <p class="footer">
         This report was generated automatically by Wear Me Maanyag &middot;
-        {{ now()->format('M j, Y H:i') }} &middot; All four periods
+        {{ now()->format('M j, Y H:i') }} &middot; {{ count($reports) === 1 ? 'Selected period' : 'All four periods' }}
     </p>
 </body>
 </html>

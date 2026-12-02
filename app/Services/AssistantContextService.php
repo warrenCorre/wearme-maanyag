@@ -27,9 +27,9 @@ class AssistantContextService
      *     scopes: array{sales: string, best_sellers: string, collection_dates: string, unpaid_summary: string}
      * }
      */
-    public function build(string $period, CarbonInterface $date): array
+    public function build(string $period, CarbonInterface $date, ?string $bestSellerPeriod = null): array
     {
-        $asOf = now()->toDateString();
+        $asOf = now('Asia/Manila')->toDateString();
         $salesReport = $this->reportService->salesReport($period, $date);
         $lowStockProducts = $this->reportService->lowStockProducts(10);
         $unpaidSummary = UnpaidPayment::query()
@@ -54,7 +54,7 @@ class AssistantContextService
                     ])
                     ->all(),
             ],
-            'best_sellers' => $this->bestSellers(),
+            'best_sellers' => $this->bestSellers($bestSellerPeriod, $date),
             'collection_dates' => $this->recentCollectionDates(),
             'unpaid_summary' => [
                 'pending_transaction_count' => (int) $unpaidSummary->pending_transaction_count,
@@ -69,7 +69,9 @@ class AssistantContextService
             ],
             'scopes' => [
                 'sales' => 'All recorded sales transactions, including paid, unpaid, and partially paid.',
-                'best_sellers' => 'Paid sales transactions only, all-time; not limited to the selected sales period.',
+                'best_sellers' => $bestSellerPeriod === null
+                    ? 'Paid sales transactions only, all-time; not limited to the selected sales period.'
+                    : 'Paid sales transactions only in the selected Philippine-time period.',
                 'collection_dates' => 'Up to 10 active products with recorded collection dates, newest first; excludes archived products and unknown dates.',
                 'unpaid_summary' => 'One pending balance per sale; excludes settled balances.',
             ],
@@ -98,12 +100,20 @@ class AssistantContextService
     /**
      * @return array<int, array{product_name: string, units_sold: int, sales_total: float}>
      */
-    private function bestSellers(): array
+    private function bestSellers(?string $period, CarbonInterface $date): array
     {
-        return SalesTransactionItem::query()
+        $query = SalesTransactionItem::query()
             ->join('tbl_sales_transactions as transactions', 'transactions.id', '=', 'tbl_sales_transaction_items.transaction_id')
             ->join('tbl_products as products', 'products.id', '=', 'tbl_sales_transaction_items.product_id')
-            ->where('transactions.payment_status', 'paid')
+            ->where('transactions.payment_status', 'paid');
+
+        if ($period !== null) {
+            [$start, $end] = $this->reportService->salesRangeUtc($period, $date);
+            $query->where('transactions.transaction_date', '>=', $start)
+                ->where('transactions.transaction_date', '<', $end);
+        }
+
+        return $query
             ->select('products.product_name')
             ->selectRaw('SUM(tbl_sales_transaction_items.quantity) as units_sold')
             ->selectRaw('SUM(tbl_sales_transaction_items.subtotal) as sales_total')

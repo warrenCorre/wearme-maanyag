@@ -20,10 +20,11 @@ class ReportService
     public function salesReport(string $period, CarbonInterface $date): array
     {
         [$start, $end] = $this->resolveRange($period, $date);
+        [$utcStart, $utcEnd] = $this->salesRangeUtc($period, $date);
 
         $summary = SalesTransaction::query()
-            ->where('transaction_date', '>=', $start)
-            ->where('transaction_date', '<', $end)
+            ->where('transaction_date', '>=', $utcStart)
+            ->where('transaction_date', '<', $utcEnd)
             ->selectRaw('COUNT(*) as transaction_count')
             ->selectRaw('COALESCE(SUM(total_amount), 0) as total_sales')
             ->selectRaw('COALESCE(AVG(total_amount), 0) as average_sale')
@@ -41,6 +42,14 @@ class ReportService
             'chart' => $this->salesSeries($period, $start, $end),
             'rows' => $this->salesRows($period, $start, $end),
         ];
+    }
+
+    /** @return array{0: string, 1: string} inclusive UTC start, exclusive UTC end */
+    public function salesRangeUtc(string $period, CarbonInterface $date): array
+    {
+        [$start, $end] = $this->resolveRange($period, $date);
+
+        return [$start->utc()->format('Y-m-d H:i:s'), $end->utc()->format('Y-m-d H:i:s')];
     }
 
     public function inventoryProducts(): Collection
@@ -95,7 +104,7 @@ class ReportService
      */
     private function resolveRange(string $period, CarbonInterface $date): array
     {
-        $date = CarbonImmutable::instance($date);
+        $date = CarbonImmutable::instance($date)->setTimezone('Asia/Manila');
 
         return match ($period) {
             'daily' => [$date->startOfDay(), $date->addDay()->startOfDay()],
@@ -113,10 +122,12 @@ class ReportService
      */
     private function salesSeries(string $period, CarbonImmutable $start, CarbonImmutable $end): array
     {
+        [$utcStart, $utcEnd] = $this->salesRangeUtc($period, $start);
+
         if ($period === 'daily') {
             $rows = SalesTransaction::query()
-                ->where('transaction_date', '>=', $start)
-                ->where('transaction_date', '<', $end)
+                ->where('transaction_date', '>=', $utcStart)
+                ->where('transaction_date', '<', $utcEnd)
                 ->selectRaw($this->hourBucketExpression().' as sale_hour')
                 ->selectRaw('SUM(total_amount) as hour_total')
                 ->groupBy('sale_hour')
@@ -130,8 +141,8 @@ class ReportService
 
         if ($period === 'yearly') {
             $rows = SalesTransaction::query()
-                ->where('transaction_date', '>=', $start)
-                ->where('transaction_date', '<', $end)
+                ->where('transaction_date', '>=', $utcStart)
+                ->where('transaction_date', '<', $utcEnd)
                 ->selectRaw($this->monthBucketExpression().' as sale_month')
                 ->selectRaw('SUM(total_amount) as month_total')
                 ->groupBy('sale_month')
@@ -147,9 +158,9 @@ class ReportService
         }
 
         $rows = SalesTransaction::query()
-            ->where('transaction_date', '>=', $start)
-            ->where('transaction_date', '<', $end)
-            ->selectRaw('DATE(transaction_date) as sale_day')
+            ->where('transaction_date', '>=', $utcStart)
+            ->where('transaction_date', '<', $utcEnd)
+            ->selectRaw('DATE('.$this->manilaTransactionDateExpression().') as sale_day')
             ->selectRaw('SUM(total_amount) as day_total')
             ->groupBy('sale_day')
             ->pluck('day_total', 'sale_day');
@@ -172,15 +183,16 @@ class ReportService
      */
     private function salesRows(string $period, CarbonImmutable $start, CarbonImmutable $end): array
     {
+        [$utcStart, $utcEnd] = $this->salesRangeUtc($period, $start);
         $groupBy = match ($period) {
             'daily' => $this->hourBucketExpression(),
             'yearly' => $this->monthBucketExpression(),
-            default => 'DATE(transaction_date)',
+            default => 'DATE('.$this->manilaTransactionDateExpression().')',
         };
 
         $rows = SalesTransaction::query()
-            ->where('transaction_date', '>=', $start)
-            ->where('transaction_date', '<', $end)
+            ->where('transaction_date', '>=', $utcStart)
+            ->where('transaction_date', '<', $utcEnd)
             ->selectRaw("{$groupBy} as bucket")
             ->selectRaw('COUNT(*) as transaction_count')
             ->selectRaw('SUM(total_amount) as bucket_total')
@@ -206,14 +218,21 @@ class ReportService
     private function hourBucketExpression(): string
     {
         return DB::connection()->getDriverName() === 'sqlite'
-            ? "CAST(strftime('%H', transaction_date) AS INTEGER)"
-            : 'HOUR(transaction_date)';
+            ? "CAST(strftime('%H', ".$this->manilaTransactionDateExpression().') AS INTEGER)'
+            : 'HOUR('.$this->manilaTransactionDateExpression().')';
     }
 
     private function monthBucketExpression(): string
     {
         return DB::connection()->getDriverName() === 'sqlite'
-            ? "CAST(strftime('%m', transaction_date) AS INTEGER)"
-            : 'MONTH(transaction_date)';
+            ? "CAST(strftime('%m', ".$this->manilaTransactionDateExpression().') AS INTEGER)'
+            : 'MONTH('.$this->manilaTransactionDateExpression().')';
+    }
+
+    private function manilaTransactionDateExpression(): string
+    {
+        return DB::connection()->getDriverName() === 'sqlite'
+            ? "datetime(transaction_date, '+8 hours')"
+            : 'DATE_ADD(transaction_date, INTERVAL 8 HOUR)';
     }
 }

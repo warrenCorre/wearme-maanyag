@@ -12,6 +12,7 @@ use App\Services\ReportChartImage;
 use App\Services\ReportService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\URL;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use Tests\TestCase;
@@ -20,6 +21,40 @@ use ZipArchive;
 class ReportControllerTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_assistant_sales_pdf_is_a_single_period_owner_only_signed_export(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-02 12:00:00', 'Asia/Manila'));
+        [$owner] = $this->createProductsWithRecordedAndUnknownDates();
+        $this->createReportSale($owner, 'SYN-NOVEMBER', '250.00', '2026-11-15 10:00:00');
+        $this->createReportSale($owner, 'SYN-OCTOBER', '750.00', '2026-10-15 10:00:00');
+        $url = URL::temporarySignedRoute('assistant.sales.pdf', now()->addMinutes(20), [
+            'period' => 'last_month', 'date' => '2026-11-02', 'owner' => $owner->id,
+        ], absolute: false);
+
+        $response = $this->actingAs($owner)->get($url);
+
+        $response->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', $response->getContent());
+        $this->assertStringContainsString('private', $response->headers->get('Cache-Control'));
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+
+        $cashier = User::query()->create([
+            'name' => 'Synthetic Cashier', 'email' => 'cashier@example.test', 'password' => 'synthetic-password',
+            'phone' => '0000000001', 'address' => 'Synthetic address', 'role' => 'cashier',
+            'profile_image' => '', 'status' => 'active',
+        ]);
+        $this->actingAs($cashier)->get($url)->assertForbidden();
+        $otherOwner = User::query()->create([
+            'name' => 'Other Synthetic Owner', 'email' => 'other-owner@example.test', 'password' => 'synthetic-password',
+            'phone' => '0000000002', 'address' => 'Synthetic address', 'role' => 'store_owner',
+            'profile_image' => '', 'status' => 'active',
+        ]);
+        $this->actingAs($otherOwner)->get($url)->assertForbidden();
+        $this->actingAs($owner)->get(str_replace('last_month', 'this_month', $url))->assertForbidden();
+        $this->travel(21)->minutes();
+        $this->get($url)->assertForbidden();
+    }
 
     public function test_owner_sees_recorded_and_unknown_collection_dates_in_the_inventory_report(): void
     {
@@ -60,7 +95,7 @@ class ReportControllerTest extends TestCase
                 'total_amount' => $total,
                 'payment_status' => 'paid',
                 'recorded_by' => $owner->id,
-                'transaction_date' => $date,
+                'transaction_date' => CarbonImmutable::parse($date, 'Asia/Manila')->utc(),
             ]);
         }
 
@@ -95,7 +130,7 @@ class ReportControllerTest extends TestCase
                 'total_amount' => $total,
                 'payment_status' => 'paid',
                 'recorded_by' => $owner->id,
-                'transaction_date' => $date,
+                'transaction_date' => CarbonImmutable::parse($date, 'Asia/Manila')->utc(),
             ]);
         }
 
@@ -134,6 +169,21 @@ class ReportControllerTest extends TestCase
         $this->assertSame(40.0, $response['report']['chart']['totals'][0]);
         $this->assertSame(60.0, $response['report']['chart']['totals'][23]);
         $this->assertSame(0.0, $response['report']['chart']['totals'][1]);
+    }
+
+    public function test_sales_ranges_use_philippine_dates_against_utc_stored_timestamps(): void
+    {
+        $reportService = app(ReportService::class);
+        $reference = CarbonImmutable::parse('2026-11-14 12:00:00', 'Asia/Manila');
+
+        $this->assertSame(
+            ['2026-11-13 16:00:00', '2026-11-14 16:00:00'],
+            $reportService->salesRangeUtc('daily', $reference),
+        );
+        $this->assertSame(
+            ['2026-10-31 16:00:00', '2026-11-30 16:00:00'],
+            $reportService->salesRangeUtc('monthly', $reference),
+        );
     }
 
     public function test_weekly_report_includes_monday_through_sunday_only(): void
@@ -386,7 +436,7 @@ class ReportControllerTest extends TestCase
                 'total_amount' => '100.00',
                 'payment_status' => $status,
                 'recorded_by' => $owner->id,
-                'transaction_date' => '2026-11-14 09:00:00',
+                'transaction_date' => CarbonImmutable::parse('2026-11-14 09:00:00', 'Asia/Manila')->utc(),
             ]);
         }
 
@@ -406,7 +456,7 @@ class ReportControllerTest extends TestCase
             'total_amount' => '100.00',
             'payment_status' => 'unpaid',
             'recorded_by' => $owner->id,
-            'transaction_date' => '2026-11-14 09:00:00',
+            'transaction_date' => CarbonImmutable::parse('2026-11-14 09:00:00', 'Asia/Manila')->utc(),
         ]);
 
         $this->actingAs($owner)->get(route('reports.index', ['period' => 'daily', 'date' => '2026-11-14']))
@@ -435,6 +485,26 @@ class ReportControllerTest extends TestCase
             $this->assertStringContainsString($period.' Sales', $html);
         }
         $this->assertStringContainsString('These periods overlap; do not add their totals together.', $html);
+    }
+
+    public function test_assistant_sales_pdf_view_shows_only_the_selected_period(): void
+    {
+        $report = [
+            'start' => CarbonImmutable::parse('2026-11-01'),
+            'end' => CarbonImmutable::parse('2026-11-30 23:59:59'),
+            'summary' => ['transaction_count' => 1, 'total_sales' => 250.0, 'average_sale' => 250.0],
+            'rows' => [['label' => 'Nov', 'transactions' => 1, 'total' => 250.0]],
+        ];
+
+        $html = view('reports.exports.sales', [
+            'reports' => ['monthly' => $report], 'date' => '2026-11-02',
+        ])->render();
+
+        $this->assertStringContainsString('Monthly Sales', $html);
+        $this->assertStringContainsString('PHP 250.00', $html);
+        $this->assertStringContainsString('Selected period', $html);
+        $this->assertStringNotContainsString('These periods overlap', $html);
+        $this->assertStringNotContainsString('Yearly Sales', $html);
     }
 
     public function test_pdf_export_headers_show_a_readable_generation_timestamp(): void
@@ -942,7 +1012,7 @@ class ReportControllerTest extends TestCase
             'total_amount' => $total,
             'payment_status' => 'paid',
             'recorded_by' => $owner->id,
-            'transaction_date' => $date,
+            'transaction_date' => CarbonImmutable::parse($date, 'Asia/Manila')->utc(),
         ]);
     }
 

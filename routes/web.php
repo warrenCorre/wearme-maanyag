@@ -134,6 +134,10 @@ Route::post('/assistant', [AssistantController::class, 'ask'])
     ->middleware(['auth', 'role:store_owner'])
     ->name('assistant.ask');
 
+Route::get('/assistant/sales-report.pdf', [ReportController::class, 'assistantSalesPdf'])
+    ->middleware(['auth', 'role:store_owner', 'signed:relative'])
+    ->name('assistant.sales.pdf');
+
 Route::get('/sales', [SalesTransactionController::class, 'index'])
     ->middleware(['auth', 'role:store_owner,cashier'])
     ->name('sales');

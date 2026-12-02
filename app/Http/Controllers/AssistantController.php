@@ -97,6 +97,9 @@ class AssistantController extends Controller
             $request->session()->cache()->put('assistant.visit_context', [
                 'owner_id' => $request->user()->id,
                 'intent' => $result['visit_context']['intent'],
+                ...(($result['visit_context']['intent'] === 'sales_summary'
+                    && in_array($result['visit_context']['period'] ?? null, ['today', 'yesterday', 'this_week', 'last_week', 'this_month', 'last_month', 'this_year', 'last_year'], true))
+                    ? ['period' => $result['visit_context']['period']] : []),
             ], now()->addMinutes(20));
         } elseif ($result['status'] === 'clarification' && in_array($result['visit_context']['pending'] ?? null, [
             'sales_goal', 'sales_period', 'unpaid_goal', 'latest_pending_sale_confirmation', 'store_goal', 'scope_goal', 'offered_tool',

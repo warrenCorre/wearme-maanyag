@@ -173,7 +173,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
     {
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"kind":"clarification","reply":"Which period?","pending":"sales_period"}']]]]])
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"Sales","clarification":"Which sales measure would you like for last month?","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"Sales"}']]]]]);
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"Sales","clarification":"Which sales measure would you like for last month?","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"Sales","time_scope":"none","time_evidence":""}']]]]]);
 
         $result = app(AssistantAgenticTurnService::class)->answer('Sales, please', visitContext: ['pending' => 'store_goal', 'period' => 'last_month']);
 
@@ -267,7 +267,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
     {
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"kind":"clarification","reply":"Which period?","pending":"sales_period"}']]]]])
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"Sales totals"}']]]]]);
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"Sales totals","time_scope":"none","time_evidence":""}']]]]]);
 
         $result = app(AssistantAgenticTurnService::class)->answer('Sales totals, please', visitContext: ['pending' => 'store_goal', 'period' => 'last_month'], routingOnly: true);
 
@@ -279,7 +279,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
     {
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"kind":"clarification","reply":"Which period?","pending":"sales_period"}']]]]])
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"Sales totals"}']]]]]);
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"Sales totals","time_scope":"none","time_evidence":""}']]]]]);
 
         $result = app(AssistantAgenticTurnService::class)->answer('Sales totals, please', CarbonImmutable::parse('2026-11-22', 'Asia/Manila'), ['pending' => 'store_goal', 'period' => 'last_month']);
 
@@ -294,7 +294,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
     {
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"kind":"clarification","reply":"Which period?","pending":"sales_period"}']]]]])
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"by cashier","clarification":"I cannot split those sales by cashier. Please ask for an overall total instead.","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"Sales totals"}']]]]]);
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"by cashier","clarification":"I cannot split those sales by cashier. Please ask for an overall total instead.","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"Sales totals","time_scope":"none","time_evidence":""}']]]]]);
 
         $result = app(AssistantAgenticTurnService::class)->answer('Sales totals by cashier, please', visitContext: ['pending' => 'store_goal', 'period' => 'last_month']);
 
@@ -308,7 +308,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
     {
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"kind":"clarification","reply":"Which period?","pending":"sales_period"}']]]]])
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"by cashier","clarification":"I cannot split sales by cashier. Want the overall total for last month?","offer_ungrouped":true,"language":"en","measure":"selected","measure_evidence":"Sales totals"}']]]]]);
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"by cashier","clarification":"I cannot split sales by cashier. Want the overall total for last month?","offer_ungrouped":true,"language":"en","measure":"selected","measure_evidence":"Sales totals","time_scope":"none","time_evidence":""}']]]]]);
 
         $result = app(AssistantAgenticTurnService::class)->answer('Sales totals by cashier, please', visitContext: ['pending' => 'store_goal', 'period' => 'last_month']);
 
@@ -321,7 +321,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
     {
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_sales', 'name' => 'sales_summary', 'arguments' => ['period' => 'this_month', 'metric_evidence' => 'Sales', 'period_evidence' => '']]]])
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"Sales","clarification":"Did you mean sales totals or another sales measure for last month?","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"Sales"}']]]]]);
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"Sales","clarification":"Did you mean sales totals or another sales measure for last month?","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"Sales","time_scope":"none","time_evidence":""}']]]]]);
 
         $result = app(AssistantAgenticTurnService::class)->answer('Sales, please', visitContext: ['pending' => 'store_goal', 'period' => 'last_month']);
 
@@ -338,7 +338,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"kind":"clarification","reply":"Which store measure would you like?","pending":"store_goal"}']]]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"pending":"store_goal","evidence":"","reply":"Which store measure would you like for last month?"}']]]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_sales', 'name' => 'sales_summary', 'arguments' => ['period' => 'last_month', 'metric_evidence' => 'Sales', 'period_evidence' => '']]]])
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"Sales"}']]]]]);
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"Sales","time_scope":"none","time_evidence":""}']]]]]);
         $service = app(AssistantAgenticTurnService::class);
 
         $first = $service->answer('How did we do last month?', routingOnly: true);
@@ -367,7 +367,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
         config(['assistant.agentic_scope_audit' => true]);
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_sales', 'name' => 'sales_summary', 'arguments' => ['period' => 'yesterday', 'metric_evidence' => '', 'period_evidence' => 'Yesterday']]]])
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":""}']]]]]);
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"","time_scope":"none","time_evidence":""}']]]]]);
 
         $result = app(AssistantAgenticTurnService::class)->answer(
             'Yesterday would be great', visitContext: ['pending' => 'sales_period'], routingOnly: true,
@@ -388,7 +388,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"kind":"clarification","reply":"Which store metric do you mean?","pending":"scope_goal"}']]]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"pending":"sales_period","evidence":"totals","reply":"What reporting period would you like for those sales totals?"}']]]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"kind":"clarification","reply":"Please restate the store question.","pending":"scope_goal"}']]]]])
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":""}']]]]]);
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"","time_scope":"none","time_evidence":""}']]]]]);
         $service = app(AssistantAgenticTurnService::class);
 
         $first = $service->answer('Sales?', routingOnly: true);
@@ -492,7 +492,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
         ]]]];
         Http::fakeSequence()
             ->push($call)
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":""}']]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"","time_scope":"none","time_evidence":""}']]]]])
             ->push($call)
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"reply":"Which store measure do you want for that period?"}']]]]]);
         $service = app(AssistantAgenticTurnService::class);
@@ -596,7 +596,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
         config(['assistant.agentic_scope_audit' => true]);
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_sales', 'name' => 'sales_summary', 'arguments' => ['period' => 'last_month', 'metric_evidence' => '', 'period_evidence' => '']]]])
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"Sales totals"}']]]]]);
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"Sales totals","time_scope":"none","time_evidence":""}']]]]]);
 
         $result = app(AssistantAgenticTurnService::class)->answer('Sales totals, please', visitContext: ['pending' => 'store_goal', 'period' => 'last_month'], routingOnly: true);
 
@@ -697,7 +697,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
                 'period' => 'yesterday', 'metric_evidence' => 'sales', 'period_evidence' => 'yesterday',
             ]]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
-                'type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"sales"}',
+                'type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"sales","time_scope":"none","time_evidence":""}',
             ]]]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
                 'type' => 'text', 'text' => '{"kind":"chat","reply":"Glad that helped.","turn_language":"unclear"}',
@@ -720,8 +720,8 @@ class AssistantAgenticTurnServiceTest extends TestCase
         $this->assertSame('ceb', $cebuano['visit_context']['recent_language']);
         $this->assertSame('ceb', $continued['visit_context']['recent_language']);
         $requests = Http::recorded()->map(fn (array $pair): Request => $pair[0]);
-        $this->assertStringContainsString('previous exchange used English', $requests[2]['system_instruction']);
-        $this->assertStringContainsString('previous exchange used Cebuano', $requests[4]['system_instruction']);
+        $this->assertStringContainsString('latest validated exchange used English', $requests[2]['system_instruction']);
+        $this->assertStringContainsString('latest validated exchange used Cebuano', $requests[4]['system_instruction']);
         $this->assertStringContainsString('"recent_reply_language":"en"', $requests[2]['input'][0]['content'][0]['text']);
         Http::assertSentCount(5);
     }
@@ -741,6 +741,36 @@ class AssistantAgenticTurnServiceTest extends TestCase
         $this->assertSame('general_chat', $result['status']);
         $this->assertSame('en', $result['visit_context']['recent_language']);
         Http::assertSentCount(2);
+    }
+
+    public function test_language_repair_uses_the_current_sentence_then_the_latest_store_language_for_a_short_reply(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"chat","reply":"Naa ra ko dinhi kung unsa imong gusto sa tindahan.","turn_language":"unclear"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"turn_language":"en","reply":"Sounds good, bro. I am here."}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"chat","reply":"Naa ra ko dinhi kung unsa imong gusto sa tindahan.","turn_language":"unclear"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"turn_language":"unclear","reply":"I am here if you need me."}',
+            ]]]]]);
+        $service = app(AssistantAgenticTurnService::class);
+
+        $english = $service->answer("Okay bro, that's cool", visitContext: ['recent_language' => 'ceb']);
+        $continued = $service->answer('Okay', visitContext: ['recent_language' => 'en', 'chat_history' => $english['visit_context']['chat_history']]);
+
+        $this->assertSame('Sounds good, bro. I am here.', $english['message']);
+        $this->assertSame('en', $english['visit_context']['recent_language']);
+        $this->assertSame('I am here if you need me.', $continued['message']);
+        $this->assertSame('en', $continued['visit_context']['recent_language']);
+        $requests = Http::recorded()->map(fn (array $pair): Request => $pair[0]);
+        $this->assertStringContainsString('draft may be in the wrong language', $requests[1]['system_instruction']);
+        $this->assertStringContainsString('"latest_validated_language":"en"', $requests[3]['input']);
+        Http::assertSentCount(4);
     }
 
     public function test_a_sales_follow_up_cannot_assume_a_period_when_none_was_kept(): void
@@ -778,7 +808,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
         config(['assistant.agentic_scope_audit' => true]);
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_sales', 'name' => 'sales_summary', 'arguments' => ['period' => 'this_month', 'metric_evidence' => 'sales', 'period_evidence' => 'this month']]]])
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"sales"}']]]]]);
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"sales","time_scope":"none","time_evidence":""}']]]]]);
 
         $result = app(AssistantAgenticTurnService::class)->answer('By the way, how have sales been this month?', routingOnly: true);
 
@@ -794,7 +824,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
         config(['assistant.agentic_scope_audit' => true]);
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_sales', 'name' => 'sales_summary', 'arguments' => ['period' => 'this_month', 'metric_evidence' => 'sales', 'period_evidence' => 'this month']]]])
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"by cashier","clarification":"I cannot split sales by cashier, but I can show the total this month. Want that?","offer_ungrouped":true,"language":"en","measure":"selected","measure_evidence":"sales"}']]]]]);
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"by cashier","clarification":"I cannot split sales by cashier, but I can show the total this month. Want that?","offer_ungrouped":true,"language":"en","measure":"selected","measure_evidence":"sales","time_scope":"none","time_evidence":""}']]]]]);
 
         $result = app(AssistantAgenticTurnService::class)->answer('Show sales by cashier this month?', routingOnly: true);
 
@@ -868,7 +898,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
         config(['assistant.agentic_scope_audit' => true]);
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_sales', 'name' => 'sales_summary', 'arguments' => ['period' => 'this_month', 'metric_evidence' => 'sales', 'period_evidence' => 'this month']]]])
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"by cashier","clarification":"I cannot split sales by cashier. Want the overall total this month?","offer_ungrouped":true,"language":"en","measure":"selected","measure_evidence":"sales"}']]]]]);
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"by cashier","clarification":"I cannot split sales by cashier. Want the overall total this month?","offer_ungrouped":true,"language":"en","measure":"selected","measure_evidence":"sales","time_scope":"none","time_evidence":""}']]]]]);
 
         $result = app(AssistantAgenticTurnService::class)->answer('Show sales by cashier this month?');
 
@@ -896,7 +926,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
         config(['assistant.agentic_scope_audit' => true]);
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_low', 'name' => 'low_stock', 'arguments' => ['metric_evidence' => 'running low']]]])
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"jacket category","clarification":"I cannot narrow low stock to jackets. Want the overall list?","offer_ungrouped":true,"language":"en","measure":"selected","measure_evidence":"running low"}']]]]]);
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"jacket category","clarification":"I cannot narrow low stock to jackets. Want the overall list?","offer_ungrouped":true,"language":"en","measure":"selected","measure_evidence":"running low","time_scope":"none","time_evidence":""}']]]]]);
 
         $result = app(AssistantAgenticTurnService::class)->answer('What is running low in the jacket category?', routingOnly: true);
 
@@ -910,7 +940,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
         config(['assistant.agentic_scope_audit' => true]);
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_sales', 'name' => 'sales_summary', 'arguments' => ['period' => 'this_month', 'metric_evidence' => 'sales', 'period_evidence' => 'this month']]]])
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"by cashier","clarification":"Dili namo makita ang sales kada cashier karon. Gusto ba nimo tan-awon ang kinatibuk-ang sales karong bulana?","offer_ungrouped":true,"language":"ceb","measure":"selected","measure_evidence":"sales"}']]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"by cashier","clarification":"Dili namo makita ang sales kada cashier karon. Gusto ba nimo tan-awon ang kinatibuk-ang sales karong bulana?","offer_ungrouped":true,"language":"ceb","measure":"selected","measure_evidence":"sales","time_scope":"none","time_evidence":""}']]]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"reply":"I cannot break sales down by cashier. Would you like the overall sales total this month?"}']]]]]);
 
         $result = app(AssistantAgenticTurnService::class)->answer('Show sales by cashier this month?');
@@ -931,7 +961,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
     {
         config(['assistant.agentic_scope_audit' => true]);
         Http::fakeSequence()
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":""}']]]]]);
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"","time_scope":"none","time_evidence":""}']]]]]);
 
         $result = app(AssistantAgenticTurnService::class)->answer('Yes, please.', visitContext: [
             'pending' => 'offered_tool',
@@ -953,7 +983,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"kind":"clarification","reply":"I cannot split sales by cashier, but I can show the overall sales summary for this month. Want that instead?","pending":"scope_goal"}']]]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"tool":"sales_summary","evidence":"overall sales summary for this month","period_evidence":"this month"}']]]]])
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":""}']]]]]);
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"","time_scope":"none","time_evidence":""}']]]]]);
         $service = app(AssistantAgenticTurnService::class);
 
         $first = $service->answer('Show sales by cashier this month?');
@@ -1015,7 +1045,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
     {
         config(['assistant.agentic_scope_audit' => true]);
         Http::fakeSequence()
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"by cashier","clarification":"I cannot provide a cashier breakdown.","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":""}']]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"by cashier","clarification":"I cannot provide a cashier breakdown.","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"","time_scope":"none","time_evidence":""}']]]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"kind":"clarification","reply":"I cannot break that down by cashier. Would you like the overall total?","pending":"scope_goal"}']]]]]);
 
         $result = app(AssistantAgenticTurnService::class)->answer('Yes, please, but by cashier.', visitContext: [
@@ -1047,7 +1077,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
         config(['assistant.agentic_scope_audit' => true]);
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_sales', 'name' => 'sales_summary', 'arguments' => ['period' => 'this_month', 'metric_evidence' => 'sales', 'period_evidence' => 'this month']]]])
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"by cashier","clarification":"Dili namo makita ang sales kada cashier karon. Gusto ba nimo tan-awon ang kinatibuk-ang sales karong bulana?","offer_ungrouped":true,"language":"ceb","measure":"selected","measure_evidence":"sales"}']]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"by cashier","clarification":"Dili namo makita ang sales kada cashier karon. Gusto ba nimo tan-awon ang kinatibuk-ang sales karong bulana?","offer_ungrouped":true,"language":"ceb","measure":"selected","measure_evidence":"sales","time_scope":"none","time_evidence":""}']]]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"reply":"Dili namo makita ang sales kada cashier karon."}']]]]]);
 
         $result = app(AssistantAgenticTurnService::class)->answer('Show sales by cashier this month?', routingOnly: true);
@@ -1063,7 +1093,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
         config(['assistant.agentic_scope_audit' => true]);
         $responses = Http::sequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_sales', 'name' => 'sales_summary', 'arguments' => ['period' => 'this_month', 'metric_evidence' => 'sales', 'period_evidence' => 'this month']]]])
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"sales"}']]]]]);
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"sales","time_scope":"none","time_evidence":""}']]]]]);
         $timeouts = [];
         Http::fake(['generativelanguage.googleapis.com/*' => function (Request $request, array $options) use ($responses, &$timeouts) {
             $timeouts[] = $options['timeout'];
@@ -1086,10 +1116,10 @@ class AssistantAgenticTurnServiceTest extends TestCase
                 'period' => 'last_month', 'metric_evidence' => '', 'period_evidence' => 'previous month',
             ]]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
-                'type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"sales"}',
+                'type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"sales","time_scope":"none","time_evidence":""}',
             ]]]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
-                'type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":""}',
+                'type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"","time_scope":"none","time_evidence":""}',
             ]]]]]);
 
         $result = app(AssistantAgenticTurnService::class)->answer(
@@ -1110,7 +1140,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_inventory', 'name' => 'inventory_summary', 'arguments' => ['metric_evidence' => 'shop']]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
-                'type' => 'text', 'text' => '{"measure":"unspecified","measure_evidence":"","covered":false,"uncovered":"shop","clarification":"Which store area would you like to check?","offer_ungrouped":false,"language":"en"}',
+                'type' => 'text', 'text' => '{"measure":"unspecified","measure_evidence":"","time_scope":"none","time_evidence":"","covered":false,"uncovered":"shop","clarification":"Which store area would you like to check?","offer_ungrouped":false,"language":"en"}',
             ]]]]]);
 
         $result = app(AssistantAgenticTurnService::class)->answer('How are things with our shop?', routingOnly: true);
@@ -1128,7 +1158,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_sales', 'name' => 'sales_summary', 'arguments' => ['period' => 'last_month', 'metric_evidence' => 'shop', 'period_evidence' => 'last month']]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
-                'type' => 'text', 'text' => '{"measure":"unspecified","measure_evidence":"","covered":false,"uncovered":"big picture","clarification":"Which store measure would you like for last month?","offer_ungrouped":false,"language":"en"}',
+                'type' => 'text', 'text' => '{"measure":"unspecified","measure_evidence":"","time_scope":"none","time_evidence":"","covered":false,"uncovered":"big picture","clarification":"Which store measure would you like for last month?","offer_ungrouped":false,"language":"en"}',
             ]]]]]);
 
         $result = app(AssistantAgenticTurnService::class)->answer('Give me the big picture on how the shop did last month', routingOnly: true);
@@ -1144,7 +1174,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
         config(['assistant.agentic_scope_audit' => true]);
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_low', 'name' => 'low_stock', 'arguments' => ['metric_evidence' => 'almost sold out']]]])
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"tops","clarification":"Would you like me to filter the low stock items by tops?","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"almost sold out"}']]]]]);
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"tops","clarification":"Would you like me to filter the low stock items by tops?","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"almost sold out","time_scope":"none","time_evidence":""}']]]]]);
 
         $result = app(AssistantAgenticTurnService::class)->answer('Which tops are almost sold out?', routingOnly: true);
 
@@ -1160,7 +1190,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
         config(['assistant.agentic_scope_audit' => true]);
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_low', 'name' => 'low_stock', 'arguments' => ['metric_evidence' => 'hapit mahurot']]]])
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"jacket","clarification":"Would you like me to filter by jacket?","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"hapit mahurot"}']]]]]);
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"jacket","clarification":"Would you like me to filter by jacket?","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"hapit mahurot","time_scope":"none","time_evidence":""}']]]]]);
 
         $result = app(AssistantAgenticTurnService::class)->answer('Unsa nga jacket ang hapit mahurot?', routingOnly: true);
 
@@ -1184,7 +1214,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_low', 'name' => 'low_stock', 'arguments' => ['metric_evidence' => 'low-stock']]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_low', 'name' => 'low_stock', 'arguments' => ['metric_evidence' => 'low-stock']]]])
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"low-stock"}']]]]]);
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"low-stock","time_scope":"none","time_evidence":""}']]]]]);
         $service = app(AssistantAgenticTurnService::class);
 
         $filtered = $service->answer('Pila ka low-stock nga jacket karon sa tindahan?', routingOnly: true);
@@ -1200,9 +1230,9 @@ class AssistantAgenticTurnServiceTest extends TestCase
     {
         config(['assistant.agentic_scope_audit' => true]);
         Http::fakeSequence()
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"sales","clarification":"You asked about sales instead.","offer_ungrouped":false,"language":"en","measure":"different","measure_evidence":"sales"}']]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"sales","clarification":"You asked about sales instead.","offer_ungrouped":false,"language":"en","measure":"different","measure_evidence":"sales","time_scope":"none","time_evidence":""}']]]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_sales', 'name' => 'sales_summary', 'arguments' => ['period' => 'this_month', 'metric_evidence' => 'sales', 'period_evidence' => 'this month']]]])
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"sales"}']]]]]);
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"sales","time_scope":"none","time_evidence":""}']]]]]);
 
         $result = app(AssistantAgenticTurnService::class)->answer(
             'Show me total sales for this month, please.',
@@ -1255,6 +1285,132 @@ class AssistantAgenticTurnServiceTest extends TestCase
         $this->assertSame('unpaid_summary', $result['sources'][0]['type']);
         Http::assertSentCount(1);
         Http::assertSent(fn (Request $request): bool => ! str_contains(json_encode($request->data()), 'outstanding_balance'));
+    }
+
+    public function test_incomplete_scope_clarifies_across_different_store_tools_without_reading_facts(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_unpaid', 'name' => 'unpaid_aggregate', 'arguments' => ['metric_evidence' => 'unpaid balances']]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"unpaid balances","time_scope":"vague_or_comparison","time_evidence":"over the past few days","covered":false,"uncovered":"over the past few days","clarification":"I can show the current unpaid balance, but not its change over that interval. Would you like the current total?","offer_ungrouped":true,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_inventory', 'name' => 'inventory_summary', 'arguments' => ['metric_evidence' => 'units']]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"units","time_scope":"last_week","time_evidence":"last week","covered":false,"uncovered":"last week","clarification":"I can show current inventory, but not last week’s stock. Would you like the current total?","offer_ungrouped":true,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_best', 'name' => 'best_sellers', 'arguments' => ['metric_evidence' => 'sold best']]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sold best","time_scope":"this_month","time_evidence":"this month","covered":false,"uncovered":"this month","clarification":"I can show the all-time ranking, but not a ranking for that month. Would you like the all-time list?","offer_ungrouped":true,"language":"en"}',
+            ]]]]]);
+        $service = app(AssistantAgenticTurnService::class);
+
+        $unpaid = $service->answer('How have unpaid balances changed over the past few days?');
+        $inventory = $service->answer('How many units did we have last week?');
+        $bestSellers = $service->answer('Which products sold best this month?');
+
+        foreach ([$unpaid, $inventory, $bestSellers] as $result) {
+            $this->assertSame('clarification', $result['status']);
+            $this->assertSame('offered_tool', $result['visit_context']['pending']);
+            $this->assertArrayNotHasKey('sources', $result);
+        }
+        $this->assertSame('unpaid_aggregate', $unpaid['visit_context']['offer']['tool']);
+        $this->assertSame('inventory_summary', $inventory['visit_context']['offer']['tool']);
+        $this->assertSame('best_sellers', $bestSellers['visit_context']['offer']['tool']);
+        Http::assertSentCount(6);
+    }
+
+    public function test_a_period_best_seller_question_runs_only_the_validated_period_ranking(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_best', 'name' => 'best_sellers', 'arguments' => [
+                'period' => 'this_month', 'metric_evidence' => 'sold best', 'period_evidence' => 'this month',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sold best","time_scope":"this_month","time_evidence":"this month","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer(
+            'Which products sold best this month?', CarbonImmutable::parse('2026-11-15 12:00:00', 'Asia/Manila'),
+        );
+
+        $this->assertSame('answered', $result['status']);
+        $this->assertSame('No recorded paid sales to rank for November 2026.', $result['message']);
+        $this->assertSame('best_sellers', $result['sources'][0]['type']);
+        Http::assertSentCount(2);
+        Http::assertSent(fn (Request $request): bool => $request['store'] === false
+            && ! str_contains(json_encode($request->data()), 'Synthetic Customer'));
+    }
+
+    public function test_a_period_only_follow_up_can_continue_a_verified_best_seller_answer(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_best', 'name' => 'best_sellers', 'arguments' => [
+                'period' => 'last_month', 'metric_evidence' => '', 'period_evidence' => 'last month',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"","time_scope":"last_month","time_evidence":"last month","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer(
+            'What about last month?', visitContext: ['intent' => 'best_sellers'], routingOnly: true,
+        );
+
+        $this->assertSame(['tool' => 'best_sellers', 'args' => ['period' => 'last_month']], $result['evaluation']);
+        $requests = Http::recorded()->map(fn (array $pair): Request => $pair[0]);
+        $this->assertStringContainsString('"previous_store_topic":"best_sellers"', $requests[0]['input'][0]['content'][0]['text']);
+        $this->assertStringContainsString('period-only follow-up to best_sellers', $requests[0]['system_instruction']);
+        $this->assertStringContainsString('"trusted_previous_measure":"best_sellers"', $requests[1]['input']);
+        Http::assertSentCount(2);
+    }
+
+    public function test_a_direct_sales_pdf_request_returns_only_a_local_owner_download_link(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_pdf', 'name' => 'sales_report_pdf', 'arguments' => [
+                'period' => 'last_month', 'metric_evidence' => 'sales report', 'period_evidence' => 'last month', 'format_evidence' => 'PDF',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sales report","time_scope":"last_month","time_evidence":"last month","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer(
+            'Make a PDF sales report for last month', CarbonImmutable::parse('2026-12-02', 'Asia/Manila'),
+        );
+
+        $this->assertSame('answered', $result['status']);
+        $this->assertSame('file', $result['answer_type']);
+        $this->assertStringStartsWith('/assistant/sales-report.pdf?', $result['download']);
+        $this->assertSame('sales_summary', $result['visit_context']['intent']);
+        $this->assertSame('last_month', $result['visit_context']['period']);
+        Http::assertSentCount(2);
+        Http::assertSent(fn (Request $request): bool => $request['store'] === false
+            && ! str_contains(json_encode($request->data()), 'sales-report-monthly-2026-11-02.pdf'));
+    }
+
+    public function test_a_pdf_follow_up_uses_only_the_verified_sales_period(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_pdf', 'name' => 'sales_report_pdf', 'arguments' => [
+                'period' => 'last_month', 'metric_evidence' => '', 'period_evidence' => '', 'format_evidence' => 'PDF',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"","time_scope":"last_month","time_evidence":"last month","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer(
+            'Can you make that a PDF?', visitContext: ['intent' => 'sales_summary', 'period' => 'last_month'], routingOnly: true,
+        );
+
+        $this->assertSame(['tool' => 'sales_report_pdf', 'args' => ['period' => 'last_month']], $result['evaluation']);
+        $requests = Http::recorded()->map(fn (array $pair): Request => $pair[0]);
+        $this->assertStringContainsString('"previous_sales_period":"last_month"', $requests[0]['input'][0]['content'][0]['text']);
+        $this->assertStringContainsString('"trusted_previous_period":"last_month"', $requests[1]['input']);
+        Http::assertSentCount(2);
     }
 
     public function test_invalid_tool_arguments_receive_one_structured_error_and_no_store_result(): void

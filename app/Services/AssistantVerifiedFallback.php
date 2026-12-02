@@ -19,12 +19,22 @@ class AssistantVerifiedFallback
         }
 
         $intent = $decision['intent'] ?? '';
+        $bestSellerPeriod = $decision['best_sellers_period'] ?? null;
+        $bestSellerPeriodLabel = $intent === 'best_sellers' && $bestSellerPeriod !== null
+            ? $this->periodLabel($decision['period'] ?? null, $decision['date'] ?? null) : null;
+        if ($intent === 'best_sellers' && $bestSellerPeriod !== null
+            && (! in_array($bestSellerPeriod, ['today', 'yesterday', 'this_week', 'last_week', 'this_month', 'last_month', 'this_year', 'last_year'], true)
+                || $bestSellerPeriodLabel === null)) {
+            return null;
+        }
+
         $message = match ($intent) {
             'sales_summary' => $this->salesMessage($decision, $context['sales'] ?? []),
             'inventory_summary' => $this->inventoryMessage($context['inventory']['stats'] ?? null),
             'unpaid_summary' => $this->unpaidMessage($context['unpaid_summary'] ?? null),
             'low_stock' => $this->listMessage($intent, $context['inventory']['low_stock_products'] ?? null),
-            'best_sellers', 'collection_dates' => $this->listMessage($intent, $context[$intent] ?? null),
+            'best_sellers' => $this->listMessage($intent, $context[$intent] ?? null, $bestSellerPeriodLabel),
+            'collection_dates' => $this->listMessage($intent, $context[$intent] ?? null),
             default => null,
         };
 
@@ -53,20 +63,31 @@ class AssistantVerifiedFallback
             return null;
         }
 
-        $dateValue = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+        $periodLabel = $this->periodLabel($period, $date);
+        if ($periodLabel === null) {
+            return null;
+        }
 
+        return 'Recorded sales for '.$periodLabel.': '.$count.' '.($count === 1 ? 'transaction' : 'transactions').' totaling '.$this->money($total).'.';
+    }
+
+    private function periodLabel(mixed $period, mixed $date): ?string
+    {
+        if (! in_array($period, ['daily', 'weekly', 'monthly', 'yearly'], true) || ! is_string($date)) {
+            return null;
+        }
+
+        $dateValue = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
         if ($dateValue === false || $dateValue->format('Y-m-d') !== $date) {
             return null;
         }
 
-        $periodLabel = match ($period) {
+        return match ($period) {
             'daily' => $dateValue->format('F j, Y'),
             'weekly' => 'the week starting '.$dateValue->modify('-'.($dateValue->format('N') - 1).' days')->format('F j, Y'),
             'monthly' => $dateValue->format('F Y'),
             'yearly' => $dateValue->format('Y'),
         };
-
-        return 'Recorded sales for '.$periodLabel.': '.$count.' '.($count === 1 ? 'transaction' : 'transactions').' totaling '.$this->money($total).'.';
     }
 
     private function inventoryMessage(mixed $stats): ?string
@@ -97,7 +118,7 @@ class AssistantVerifiedFallback
         return 'Recorded aggregate unpaid balances: '.$count.' pending '.($count === 1 ? 'sale' : 'sales').' with '.$this->money($balance).' outstanding.';
     }
 
-    private function listMessage(string $intent, mixed $rows): ?string
+    private function listMessage(string $intent, mixed $rows, ?string $bestSellerPeriodLabel = null): ?string
     {
         if (! is_array($rows) || ! array_is_list($rows) || count($rows) > ($intent === 'best_sellers' ? 5 : 10)) {
             return null;
@@ -106,7 +127,9 @@ class AssistantVerifiedFallback
         if ($rows === []) {
             return match ($intent) {
                 'low_stock' => 'No active products are at or below their low-stock threshold.',
-                'best_sellers' => 'No best-selling products can be ranked from recorded paid sales yet.',
+                'best_sellers' => $bestSellerPeriodLabel === null
+                    ? 'No best-selling products can be ranked from recorded paid sales yet.'
+                    : 'No recorded paid sales to rank for '.$bestSellerPeriodLabel.'.',
                 'collection_dates' => 'No active products have a recorded collection date.',
             };
         }
@@ -137,7 +160,9 @@ class AssistantVerifiedFallback
 
         $heading = match ($intent) {
             'low_stock' => 'Products at or below their stock threshold',
-            'best_sellers' => 'Best sellers by units from all recorded paid sales',
+            'best_sellers' => $bestSellerPeriodLabel === null
+                ? 'Best sellers by units from all recorded paid sales'
+                : 'Best sellers by units from recorded paid sales for '.$bestSellerPeriodLabel,
             'collection_dates' => 'Most recently collected active products with recorded dates',
         };
 
