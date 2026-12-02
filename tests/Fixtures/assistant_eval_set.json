@@ -4289,6 +4289,78 @@
       "note": "A natural inventory file request selects complete current sections without sending the report to Gemini."
     },
     {
+      "id": "SAL-DATE-001",
+      "group": "sales.calendar_date",
+      "lang": "en",
+      "turns": [
+        {
+          "say": "What about sales on November 25, 2026?",
+          "expect": { "outcome": "answer", "tool": "sales_summary", "args": { "period": "specific_date", "date": "2026-11-25" } }
+        }
+      ],
+      "note": "An explicit past calendar day must be verified against the Owner's current words and answered from local sales records."
+    },
+    {
+      "id": "FUP-PERIOD-001",
+      "group": "followup",
+      "lang": "en",
+      "turns": [
+        {
+          "say": "How did the store do last month?",
+          "expect": { "outcome": "clarify", "asks": "metric", "retain": { "period": "last_month" } }
+        },
+        {
+          "say": "Inventory, please",
+          "expect": { "outcome": "clarify", "asks": "scope", "retain": { "period": "last_month" } }
+        },
+        {
+          "say": "Sales totals, then",
+          "expect": { "outcome": "answer", "tool": "sales_summary", "args": { "period": "last_month" } }
+        }
+      ],
+      "note": "A current-only inventory tool cannot answer a prior last-month request; the period must survive the clarification."
+    },
+    {
+      "id": "SCOPE-VAR-001",
+      "group": "clarification.varied_store_scope",
+      "lang": "en",
+      "turns": [
+        {
+          "say": "What's up with inventory recntly?",
+          "expect": { "outcome": "clarify", "asks": "scope", "retain": {} }
+        },
+        {
+          "say": "Just the current inventory totals, please.",
+          "expect": { "outcome": "answer", "tool": "inventory_summary", "args": {} }
+        }
+      ],
+      "note": "A likely typo and vague time expression should prompt a natural scope question; a clear current-totals follow-up selects the fact tool, not a PDF file."
+    },
+    {
+      "id": "SCOPE-VAR-002",
+      "group": "clarification.varied_store_scope",
+      "lang": "en",
+      "turns": [
+        {
+          "say": "How have unpaid balances shifted these days?",
+          "expect": { "outcome": "clarify", "asks": "scope", "retain": {} }
+        }
+      ],
+      "note": "A casual change-over-time request needs clarification because only the current aggregate balance is available."
+    },
+    {
+      "id": "SCOPE-VAR-003",
+      "group": "clarification.varied_store_scope",
+      "lang": "ceb",
+      "turns": [
+        {
+          "say": "Unsa man ang nahitabo sa inventory bag-ohay?",
+          "expect": { "outcome": "clarify", "asks": "scope", "retain": {} }
+        }
+      ],
+      "note": "A casual Cebuano time expression should be interpreted by meaning without guessing a current or historical stock view."
+    },
+    {
       "id": "PDF-004",
       "group": "report_file.historical_inventory",
       "lang": "en",

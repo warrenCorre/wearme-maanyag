@@ -47,6 +47,8 @@ class AssistantToolRegistryTest extends TestCase
         $reportDeclaration = collect($declarations)->firstWhere('name', 'assistant_report');
         $this->assertSame(['period', 'metric_evidence', 'period_evidence'], $salesDeclaration['parameters']['required']);
         $this->assertSame('string', $salesDeclaration['parameters']['properties']['metric_evidence']['type']);
+        $this->assertContains('specific_date', $salesDeclaration['parameters']['properties']['period']['enum']);
+        $this->assertArrayHasKey('date', $salesDeclaration['parameters']['properties']);
         $this->assertArrayNotHasKey('period', $unpaidDeclaration['parameters']['properties']);
         $this->assertArrayNotHasKey('period', $inventoryDeclaration['parameters']['properties']);
         $this->assertStringContainsString('Current snapshot', $unpaidDeclaration['description']);
@@ -75,6 +77,10 @@ class AssistantToolRegistryTest extends TestCase
         $this->assertSame('unsupported_argument', $registry->validate('best_sellers', ['period' => 'someday'])['reason']);
         $this->assertSame('unsupported_scope', $registry->validate('best_sellers', ['period' => 'this_month', 'category' => 'tops'])['reason']);
         $this->assertTrue($registry->validate('sales_summary', ['period' => 'yesterday'])['valid']);
+        $this->assertTrue($registry->validate('sales_summary', ['period' => 'specific_date', 'date' => '2026-11-25'])['valid']);
+        $this->assertSame('unsupported_scope', $registry->validate('sales_summary', ['period' => 'specific_date'])['reason']);
+        $this->assertSame('unsupported_scope', $registry->validate('sales_summary', ['period' => 'yesterday', 'date' => '2026-11-25'])['reason']);
+        $this->assertSame('unsupported_scope', $registry->validate('sales_summary', ['period' => 'specific_date', 'date' => '2026-02-29'])['reason']);
         $this->assertSame('unsupported_scope', $registry->validate('sales_summary', ['period' => 'yesterday', 'customer' => 'Fictional'])['reason']);
         $this->assertSame('unsupported_scope', $registry->validate('sales_summary', [])['reason']);
         $this->assertSame('unsupported_argument', $registry->validate('sales_summary', ['period' => '2030'])['reason']);
@@ -113,6 +119,8 @@ class AssistantToolRegistryTest extends TestCase
         $this->assertTrue($registry->supportsRequestedTime('recent_activity', ['period' => 'today'], 'today'));
         $this->assertFalse($registry->supportsRequestedTime('recent_activity', ['period' => 'today'], 'last_week'));
         $this->assertTrue($registry->supportsRequestedTime('sales_summary', ['period' => 'last_month'], 'last_month'));
+        $this->assertTrue($registry->supportsRequestedTime('sales_summary', ['period' => 'specific_date', 'date' => '2026-11-25'], 'specific_date'));
+        $this->assertFalse($registry->supportsRequestedTime('sales_report_pdf', ['period' => 'specific_date', 'date' => '2026-11-25'], 'specific_date'));
         $this->assertFalse($registry->supportsRequestedTime('sales_summary', ['period' => 'this_month'], 'last_month'));
         $this->assertFalse($registry->supportsRequestedTime('sales_summary', ['period' => 'this_month'], 'vague_or_comparison'));
         $this->assertTrue($registry->supportsRequestedTime('sales_report_pdf', ['period' => 'last_month'], 'last_month'));

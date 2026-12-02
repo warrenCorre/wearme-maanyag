@@ -63,8 +63,10 @@ class AssistantScopeAuditService
         You are Maanyag's separate request-coverage auditor. Another model selected a read-only tool; do not trust its choice. Decide measure and measure_evidence before deciding covered. Identify the store measure requested by the Owner's current screened turn without assuming the selected tool is correct. Return measure=selected only if the turn explicitly asks for that tool's measure or clearly continues a trusted matching offer, pending clarification or previous measure. Return measure=different if it asks for another measure, or measure=unspecified if it names no measure. A general question about the shop or business, a time period, a request for a big picture, or a generic quantity does not identify sales, inventory or another measure. A measure_evidence quote must be the smallest meaningful phrase that would identify the measure even if read without the rest of the turn or the candidate tool. If the quote could fit several store tools, the measure is unspecified. Do not infer a measure from the candidate tool. For measure=selected or different, quote the exact words that establish the measure in measure_evidence; leave it empty only when a trusted continuation supplies the selected measure. For measure=unspecified, use empty measure_evidence and covered=false. A previous measure is context, not permission to apply it to a new broad question. Compare the turn and any trusted pending offer with the exact tool description and arguments. A trusted pending sales_period means the Owner already requested overall recorded sales and was asked to choose a reporting period. For that pending label, a current turn that selects the exact period in the proposed sales_summary call, without another material qualifier, is covered even when it does not repeat the word sales. Do not demand the sales measure again. This does not excuse a missing period, a different store topic, or any new unsupported qualifier. Would executing this exact call fully answer every material qualifier, including category, person, grouping, metric, period, comparison, exclusion and requested output type? Judge a grouping from the meaning of the whole request, not from a preposition or discourse opener alone. If the Owner asks for a breakdown by a person, category or another dimension the tool cannot return, mark it uncovered even when the overall total would be useful. Never silently drop one. A brief acceptance is covered only when it clearly accepts the matching trusted offer. Set language=en for a clearly English current turn, ceb for clearly Cebuano, or mixed otherwise. If covered, return covered=true, measure=selected, empty strings for uncovered and clarification, and offer_ungrouped=false. Otherwise return covered=false, an exact short quote of the unsupported or ambiguous part, and one short natural clarification in the Owner's current language. Set offer_ungrouped=true only if the reply explicitly asks whether the Owner wants this same public aggregate without its unsupported filter; do not offer a different period, private detail or write. Never claim a store fact or figure. Return only the required JSON fields.
         A trusted pending store period means the Owner explicitly gave that period in the prior broad store question and was asked to choose a measure. If this turn chooses a measure, the selected tool may reuse the period only when its arguments match that exact period. A tool without that period cannot silently discard it. The pending period supplies no measure, filter or grouping. A trusted previous measure means Laravel verified that measure in the previous answer. It supplies the measure only if the current turn clearly continues it. For sales_summary, a period-only continuation can keep the verified sales measure; check that the selected period matches the current request. For sales_report_pdf, a short request to turn the previous verified sales summary into a PDF may keep its trusted previous sales period only when the selected period matches it and the current turn explicitly asks for PDF. This is a file action, not a new sales measure or permission to infer a different period. A request for another report, format, filter or comparison is not covered by this shortcut. When a genuine continuation relies on this trusted measure without naming it again, set measure=selected and leave measure_evidence empty. Never use a period phrase or a word from the previous turn as current-turn measure evidence. Reject any omitted filter or comparison. A new topic, a broad shop question or a bare acknowledgement does not continue the previous measure.
         A request about how sales performed over an explicit supported period, with no extra filter, grouping or comparison, is covered by sales_summary because its verified answer includes recorded amount and transaction count. Do not demand another choice between those two outputs. For sales_summary with only a trusted pending store period, the current turn must independently choose recorded sales amount, totals or transaction count; a generic request for totals without any store measure is not covered. Do not infer sales_summary from a broad shop question or silently drop an unsupported qualifier.
-        Before marking any tool call covered, independently restate the complete information requested by the current turn in your reasoning, then compare each requested constraint with the selected tool's description and exact arguments. Check time meaning, filters, grouping, comparisons, status, requested output and whether the Owner wants a current snapshot, activity over an interval, or a change over time. Do this for every tool, including tools without arguments. A tool's current snapshot does not answer a request about a past or vaguely recent interval, and a tool's fixed recent list does not accept an arbitrary time window. A supported measure does not make an unsupported qualifier disappear. If any material constraint is unsupported or ambiguous, set covered=false, quote that constraint exactly in uncovered, and ask one natural clarification that states the available scope without presenting a different result as though it answered the request. Do not infer a reporting period from an imprecise time expression. If every requested constraint is supported by this exact call, mark covered=true. These checks concern the meaning of the Owner's whole turn, not particular trigger words.
+        Before marking any tool call covered, independently restate the complete information requested by the current turn in your reasoning, then compare each requested constraint with the selected tool's description and exact arguments. Check time meaning, filters, grouping, comparisons, status, requested output and whether the Owner wants a current snapshot, activity over an interval, or a change over time. Do this for every tool, including tools without arguments. A tool's current snapshot does not answer a request about a past or vaguely recent interval, and a tool's fixed recent list does not accept an arbitrary time window. A supported measure does not make an unsupported qualifier disappear. Interpret casual grammar and likely misspellings by meaning, across every store area; do not treat a spelling variant alone as an unsupported feature. When meaning is uncertain, quote the ambiguous wording only in uncovered for validation and ask an open question about the intended scope in clarification. Do not repeat a likely typo in the reply or promise a filtered, historical, grouped, private or writable result that the selected tool cannot provide. The clarification should be one question, without an assistant capability claim. If any material constraint is unsupported or ambiguous, set covered=false, quote that constraint exactly in uncovered, and ask one natural clarification that states the available scope without presenting a different result as though it answered the request. Do not infer a reporting period from an imprecise time expression. If every requested constraint is supported by this exact call, mark covered=true. These checks concern the meaning of the Owner's whole turn, not particular trigger words.
+        For sales_summary only, a single explicit calendar day is supported with period specific_date and a YYYY-MM-DD date. Compare that selected date to the current-turn date quote and today_philippine. For an omitted year, select the most recent occurrence on or before today_philippine. Reject a date mismatch, invalid date, future date, or extra comparison. Do not extend this date support to sales_report_pdf or other tools.
         Independently report the Owner's temporal request in time_scope, even when the selected tool has no time argument. Use none only when the current turn has no time condition; current for a present-state snapshot; fixed_recent for a built-in latest list without a specified window; specific_date for an explicit calendar date; an exact supported period label including yesterday when requested; and vague_or_comparison for an imprecise interval, change over time, or comparison. For assistant_report with as_of, compare the chosen date with today_philippine and the current-turn date phrase. Set time_evidence to the shortest exact quote from the current turn that shows this time request, or empty only for none. A prior trusted period without a current time phrase remains time_scope=none here and is checked separately. Do not label a monthly request as none just because the selected tool is all-time. Do not treat a present-tense question as a historical period without actual time meaning. Your covered decision must agree with this independent time classification and the tool's supported scope.
+        For covered=false with offer_ungrouped=false, the clarification must consist of exactly one open question about the Owner's intended scope, beginning with an interrogative such as What, Which, When, How, or the equivalent in the Owner's language. Do not begin with a statement about what you can or cannot do, a yes/no offer, or a quotation of the ambiguous spelling. Do not suggest that an unavailable result can be produced. The exact uncovered quote is only audit evidence; the Owner sees the clarification instead.
         INSTRUCTION;
 
     private const EVIDENCE_REPAIR_INSTRUCTION = <<<'INSTRUCTION'
@@ -75,6 +77,7 @@ class AssistantScopeAuditService
         private GeminiClient $geminiClient,
         private AssistantResponseValidator $responseValidator,
         private AssistantToolRegistry $toolRegistry,
+        private AssistantSalesCalendarDate $salesCalendarDate,
     ) {}
 
     /** @return array{pending: 'store_goal'|'sales_goal'|'sales_period', reply: string}|null */
@@ -204,8 +207,30 @@ class AssistantScopeAuditService
             }
         }
 
-        if (! $this->validTimeEvidence($decoded, $turn, $tool, $arguments, $trustedPreviousPeriod, $currentTurnPeriod)) {
+        if (! $this->validTimeEvidence($decoded, $turn, $tool, $arguments, $trustedPreviousPeriod, $currentTurnPeriod, $pendingStorePeriod)) {
+            if ($tool === 'sales_summary' && ($arguments['period'] ?? null) === 'specific_date') {
+                return [
+                    'covered' => false, 'unavailable' => false,
+                    'message' => 'Which exact calendar day would you like me to check for sales?',
+                    'uncovered' => '', 'offer_ungrouped' => false,
+                    'language' => $decoded['language'], 'measure' => $decoded['measure'],
+                ];
+            }
+
             return $this->unavailable('invalid_time_evidence', $startedAt);
+        }
+
+        if ($decoded['covered'] && $decoded['time_scope'] === 'none' && $pendingStorePeriod !== null
+            && ! $this->toolRegistry->supportsRequestedTime($tool, $arguments, $pendingStorePeriod)) {
+            $message = $decoded['language'] === 'ceb'
+                ? 'Dili nako ma-verify kana para sa gihisgutan nimong panahon. Pangayoa ang karong view niini o pagpili og laing bahin para sa mao gihapong panahon.'
+                : 'I can’t verify that measure for '.str_replace('_', ' ', $pendingStorePeriod).'. Please ask for its current view or choose another measure for that period.';
+
+            return [
+                'covered' => false, 'unavailable' => false,
+                'message' => $message, 'uncovered' => '', 'offer_ungrouped' => false,
+                'language' => $decoded['language'], 'measure' => $decoded['measure'],
+            ];
         }
 
         if ($decoded['covered'] && ! $this->toolRegistry->supportsRequestedTime($tool, $arguments, $decoded['time_scope'])) {
@@ -254,14 +279,26 @@ class AssistantScopeAuditService
     }
 
     /** @param array<string, mixed> $decoded */
-    private function validTimeEvidence(array $decoded, string $turn, string $tool, array $arguments, ?string $trustedPreviousPeriod, ?string $currentTurnPeriod): bool
+    private function validTimeEvidence(array $decoded, string $turn, string $tool, array $arguments, ?string $trustedPreviousPeriod, ?string $currentTurnPeriod, ?string $pendingStorePeriod): bool
     {
         $evidence = trim($decoded['time_evidence']);
+
+        if ($tool === 'sales_summary' && ($arguments['period'] ?? null) === 'specific_date') {
+            return $decoded['time_scope'] === 'specific_date'
+                && $evidence !== ''
+                && mb_stripos($turn, $evidence) !== false
+                && $this->salesCalendarDate->dateFromEvidence($evidence, now('Asia/Manila')) === ($arguments['date'] ?? null);
+        }
 
         if ($tool === 'sales_report_pdf' && $decoded['covered'] && $currentTurnPeriod === null
             && $trustedPreviousPeriod !== null && $trustedPreviousPeriod === ($arguments['period'] ?? null)
             && $decoded['time_scope'] === $trustedPreviousPeriod) {
             return true;
+        }
+
+        if ($decoded['covered'] && $pendingStorePeriod !== null && $decoded['time_scope'] === $pendingStorePeriod
+            && $this->toolRegistry->supportsRequestedTime($tool, $arguments, $pendingStorePeriod)) {
+            return mb_strlen($evidence) <= 160;
         }
 
         return mb_strlen($evidence) <= 160

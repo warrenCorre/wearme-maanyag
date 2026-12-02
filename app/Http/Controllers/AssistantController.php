@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\AssistantRequest;
 use App\Services\AssistantAnswerService;
+use App\Services\AssistantSalesCalendarDate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -18,7 +19,7 @@ class AssistantController extends Controller
         return view('assistant.index');
     }
 
-    public function ask(AssistantRequest $request, AssistantAnswerService $answerService): View|JsonResponse
+    public function ask(AssistantRequest $request, AssistantAnswerService $answerService, AssistantSalesCalendarDate $salesCalendarDate): View|JsonResponse
     {
         /** @var array{question: string} $validated */
         $validated = $request->validated();
@@ -100,6 +101,10 @@ class AssistantController extends Controller
                 ...(($result['visit_context']['intent'] === 'sales_summary'
                     && in_array($result['visit_context']['period'] ?? null, ['today', 'yesterday', 'this_week', 'last_week', 'this_month', 'last_month', 'this_year', 'last_year'], true))
                     ? ['period' => $result['visit_context']['period']] : []),
+                ...(($result['visit_context']['intent'] === 'sales_summary'
+                    && ($result['visit_context']['period'] ?? null) === 'specific_date'
+                    && $salesCalendarDate->validDate($result['visit_context']['date'] ?? null, now('Asia/Manila')))
+                    ? ['period' => 'specific_date', 'date' => $result['visit_context']['date']] : []),
             ], now()->addMinutes(20));
         } elseif ($result['status'] === 'clarification' && in_array($result['visit_context']['pending'] ?? null, [
             'sales_goal', 'sales_period', 'unpaid_goal', 'latest_pending_sale_confirmation', 'store_goal', 'scope_goal', 'offered_tool',

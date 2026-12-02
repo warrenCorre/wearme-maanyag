@@ -552,7 +552,41 @@ class AssistantControllerTest extends TestCase
             ->assertJsonPath('result.sources.0.type', 'sales');
 
         Http::assertSentCount(2);
-        Http::assertSent(fn (Request $request): bool => str_contains($request['input'][0]['content'][0]['text'], '"pending_clarification_period":"last_month"'));
+        Http::assertSent(fn (Request $request): bool => is_array($request['input'] ?? null)
+            && str_contains($request['input'][0]['content'][0]['text'], '"pending_clarification_period":"last_month"'));
+    }
+
+    public function test_pending_last_month_inventory_is_clarified_and_the_period_survives_for_sales(): void
+    {
+        config([
+            'assistant.mode' => 'agentic', 'assistant.agentic_scope_audit' => true,
+            'assistant.send_store_results_to_gemini' => false,
+            'services.gemini.allow_conversation' => true, 'services.gemini.allow_store_data' => true,
+            'services.gemini.api_key' => 'fictional-key',
+        ]);
+        Http::preventStrayRequests();
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"kind":"clarification","reply":"Which store area would you like for last month?","pending":"store_goal","period":"last_month"}']]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"pending":"store_goal","evidence":"","reply":"Which store area would you like for last month?"}']]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_inventory', 'name' => 'inventory_summary', 'arguments' => ['metric_evidence' => 'Inventory']]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"Inventory","time_scope":"none","time_evidence":""}']]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_sales', 'name' => 'sales_summary', 'arguments' => ['period' => 'last_month', 'metric_evidence' => 'Sales totals', 'period_evidence' => '']]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"Sales totals","time_scope":"last_month","time_evidence":"last month"}']]]]]);
+        $this->actingAs($this->createUser('store_owner'));
+
+        $this->postJson(route('assistant.ask'), ['question' => 'How did the store do last month?'])
+            ->assertJsonPath('result.status', 'clarification');
+        $inventory = $this->postJson(route('assistant.ask'), ['question' => 'Inventory, please'])
+            ->assertJsonPath('result.status', 'clarification')
+            ->assertJsonMissingPath('result.sources.0');
+        $this->assertStringContainsString('last month', $inventory->json('result.message'));
+        $this->postJson(route('assistant.ask'), ['question' => 'Sales totals, then'])
+            ->assertJsonPath('result.status', 'answered')
+            ->assertJsonPath('result.sources.0.type', 'sales');
+
+        Http::assertSentCount(6);
+        Http::assertSent(fn (Request $request): bool => is_array($request['input'] ?? null)
+            && str_contains($request['input'][0]['content'][0]['text'], '"pending_clarification_period":"last_month"'));
     }
 
     public function test_agentic_sales_period_reply_uses_the_pending_sales_measure_across_http_turns(): void
@@ -755,6 +789,33 @@ class AssistantControllerTest extends TestCase
         Http::assertSentCount(4);
         Http::assertSent(fn (Request $request): bool => is_array($request['input'])
             && str_contains($request['input'][0]['content'][0]['text'] ?? '', '"pending_clarification":"scope_goal"'));
+    }
+
+    public function test_agentic_inventory_typo_clarifies_then_answers_a_supported_current_view(): void
+    {
+        config([
+            'assistant.mode' => 'agentic', 'assistant.agentic_scope_audit' => true,
+            'assistant.send_store_results_to_gemini' => false,
+            'services.gemini.allow_conversation' => true, 'services.gemini.allow_store_data' => true,
+            'services.gemini.api_key' => 'fictional-key',
+        ]);
+        Http::preventStrayRequests();
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_inventory', 'name' => 'inventory_summary', 'arguments' => ['metric_evidence' => 'inventory']]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"recntly","clarification":"What inventory time frame did you mean?","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"inventory","time_scope":"vague_or_comparison","time_evidence":"recntly"}']]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_inventory', 'name' => 'inventory_summary', 'arguments' => ['metric_evidence' => 'inventory']]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"inventory","time_scope":"current","time_evidence":"current"}']]]]]);
+        $this->actingAs($this->createUser('store_owner'));
+
+        $this->postJson(route('assistant.ask'), ['question' => "What's up with the inventory recntly?"])
+            ->assertJsonPath('result.status', 'clarification')
+            ->assertJsonPath('result.message', 'What inventory time frame did you mean?')
+            ->assertJsonMissingPath('result.sources');
+        $this->postJson(route('assistant.ask'), ['question' => 'Just the current inventory totals, please.'])
+            ->assertJsonPath('result.status', 'answered')
+            ->assertJsonPath('result.sources.0.type', 'inventory');
+
+        Http::assertSentCount(4);
     }
 
     public function test_agentic_short_follow_up_keeps_the_previous_clarification_language(): void
@@ -3113,6 +3174,31 @@ class AssistantControllerTest extends TestCase
         $first->assertExactJson(['result' => ['status' => 'answered', 'message' => 'Synthetic answer for Show me sales for this month']]);
         $second->assertExactJson(['result' => ['status' => 'answered', 'message' => 'Synthetic answer for What about inventory?']]);
         $this->assertSame([null, ['owner_id' => $owner->id, 'intent' => 'sales_summary']], $receivedContexts);
+    }
+
+    public function test_verified_calendar_day_sales_context_survives_a_follow_up_without_exposing_it_in_json(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-02 10:00:00', 'Asia/Manila'));
+        $owner = $this->createUser('store_owner');
+        $receivedContexts = [];
+
+        $this->mock(AssistantAnswerService::class, function (MockInterface $mock) use (&$receivedContexts): void {
+            $mock->shouldReceive('answer')->twice()->andReturnUsing(function (string $question, mixed $date, ?array $context) use (&$receivedContexts): array {
+                $receivedContexts[] = $context;
+
+                return ['status' => 'answered', 'message' => 'Synthetic verified sales answer.', 'visit_context' => [
+                    'intent' => 'sales_summary', 'period' => 'specific_date',
+                    'date' => $question === 'Show sales on November 25' ? '2026-11-25' : '2026-11-26',
+                ]];
+            });
+        });
+
+        $first = $this->actingAs($owner)->postJson(route('assistant.ask'), ['question' => 'Show sales on November 25']);
+        $second = $this->postJson(route('assistant.ask'), ['question' => 'What about November 26?']);
+
+        $first->assertJsonMissingPath('result.visit_context');
+        $second->assertJsonMissingPath('result.visit_context');
+        $this->assertSame(['owner_id' => $owner->id, 'intent' => 'sales_summary', 'period' => 'specific_date', 'date' => '2026-11-25'], $receivedContexts[1]);
     }
 
     public function test_two_real_answer_requests_retrieve_fresh_skill_context_without_sharing_previous_turns(): void
