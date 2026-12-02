@@ -1414,6 +1414,49 @@ class AssistantAgenticTurnServiceTest extends TestCase
             && ! str_contains(json_encode($request->data()), 'outstanding_balance'));
     }
 
+    public function test_a_natural_inventory_pdf_request_selects_local_sections_without_sending_report_data_to_gemini(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_report', 'name' => 'assistant_report', 'arguments' => [
+                'format' => 'pdf', 'sections' => ['inventory_totals', 'active_products', 'low_stock', 'collection_dates'],
+                'metric_evidence' => 'Products/Inventory',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"Products/Inventory","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('Uhm can you perhaps generate me a Products/Inventory pdf?');
+
+        $this->assertSame('answered', $result['status']);
+        $this->assertSame('file', $result['answer_type']);
+        $this->assertStringStartsWith('/assistant/report?', $result['download']);
+        $this->assertSame('assistant_report', $result['visit_context']['intent']);
+        $this->assertArrayNotHasKey('sources', $result);
+        Http::assertSentCount(2);
+        foreach (Http::recorded() as [$request]) {
+            $this->assertStringNotContainsString('stock_value', json_encode($request->data()));
+        }
+    }
+
+    public function test_a_generic_inventory_file_request_cannot_be_silently_converted_to_pdf(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_report', 'name' => 'assistant_report', 'arguments' => [
+                'format' => 'pdf', 'sections' => ['inventory_totals', 'active_products', 'low_stock', 'collection_dates'],
+                'metric_evidence' => 'inventory',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"clarification","reply":"Which file format would you like for the inventory report?","pending":"scope_goal","turn_language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('Could you create an inventory file?');
+
+        $this->assertSame('clarification', $result['status']);
+        $this->assertArrayNotHasKey('download', $result);
+        Http::assertSentCount(2);
+    }
+
     public function test_a_pdf_follow_up_uses_only_the_verified_sales_period(): void
     {
         config(['assistant.agentic_scope_audit' => true]);

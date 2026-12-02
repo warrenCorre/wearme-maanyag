@@ -32,6 +32,33 @@ class AssistantScopeAuditServiceTest extends TestCase
         Http::assertSentCount(2);
     }
 
+    public function test_custom_report_audit_requires_every_requested_section_and_rejects_past_inventory(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"Products/Inventory","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"inventory","time_scope":"last_month","time_evidence":"last month","covered":false,"uncovered":"last month","clarification":"I cannot reconstruct inventory as it was last month. Would you like a current report?","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"stock","time_scope":"current","time_evidence":"current","covered":false,"uncovered":"low-stock products","clarification":"I can include the low-stock products too. Would you like the complete current report?","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+        $service = app(AssistantScopeAuditService::class);
+        $sections = ['format' => 'pdf', 'sections' => ['inventory_totals', 'active_products', 'low_stock', 'collection_dates']];
+        $description = 'PDF containing current inventory totals, all active products, low stock and collection dates.';
+
+        $valid = $service->audit('Make me a Products/Inventory PDF', 'assistant_report', $sections, $description, null);
+        $historical = $service->audit('Make me an inventory PDF for last month', 'assistant_report', $sections, $description, null);
+        $incomplete = $service->audit('PDF of current stock and low-stock products', 'assistant_report', ['format' => 'pdf', 'sections' => ['inventory_totals']], $description, null);
+
+        $this->assertTrue($valid['covered']);
+        $this->assertFalse($historical['covered']);
+        $this->assertFalse($historical['unavailable']);
+        $this->assertFalse($incomplete['covered']);
+        Http::assertSentCount(3);
+    }
+
     public function test_pdf_follow_up_accepts_only_the_matching_trusted_prior_period_in_the_time_audit(): void
     {
         $auditReply = ['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[

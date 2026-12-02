@@ -24,6 +24,38 @@ class ReportControllerTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_maanyag_custom_report_is_signed_owner_only_and_streams_a_local_pdf(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-02 12:00:00', 'Asia/Manila'));
+        [$owner] = $this->createProductsWithRecordedAndUnknownDates();
+        $url = URL::temporarySignedRoute('assistant.report', now()->addMinutes(20), [
+            'format' => 'pdf', 'sections' => 'inventory_totals,active_products,low_stock,collection_dates',
+            'date' => '2026-12-02', 'owner' => $owner->id,
+        ], absolute: false);
+
+        $response = $this->actingAs($owner)->get($url);
+        $response->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', $response->getContent());
+        $this->assertStringContainsString('private', $response->headers->get('Cache-Control'));
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+
+        $cashier = User::query()->create([
+            'name' => 'Synthetic Cashier', 'email' => 'report-cashier@example.test', 'password' => 'synthetic-password',
+            'phone' => '0000000001', 'address' => 'Synthetic address', 'role' => 'cashier',
+            'profile_image' => '', 'status' => 'active',
+        ]);
+        $otherOwner = User::query()->create([
+            'name' => 'Other Synthetic Owner', 'email' => 'other-report-owner@example.test', 'password' => 'synthetic-password',
+            'phone' => '0000000002', 'address' => 'Synthetic address', 'role' => 'store_owner',
+            'profile_image' => '', 'status' => 'active',
+        ]);
+        $this->actingAs($cashier)->get($url)->assertForbidden();
+        $this->actingAs($otherOwner)->get($url)->assertForbidden();
+        $this->actingAs($owner)->get(str_replace('active_products', 'activity_today', $url))->assertForbidden();
+        $this->travel(21)->minutes();
+        $this->get($url)->assertForbidden();
+    }
+
     public function test_assistant_store_overview_pdf_is_signed_owner_only_and_labels_mixed_time_scopes(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-02 12:00:00', 'Asia/Manila'));

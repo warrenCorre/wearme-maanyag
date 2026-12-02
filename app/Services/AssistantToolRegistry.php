@@ -32,6 +32,10 @@ class AssistantToolRegistry
             'sales_summary' => ['description' => 'Recorded overall sales count and total for one supported Philippine-time period. No grouping, comparison, customer or product filter. Ask which period if missing or vague.', 'properties' => ['period' => $period], 'required' => ['period'], 'time_scope' => 'period', 'local_only' => false],
             'sales_report_pdf' => ['description' => 'Create an Owner-only PDF file of the overall recorded sales report for exactly one supported Philippine-time period. Use only when the Owner explicitly requests a PDF file, either with a complete sales request or as a continuation of a verified sales summary for the same period. No Excel, DOCX, comparison, grouping, customer, product, or individual-sale filter. Ask for the measure, format, or period when missing.', 'properties' => ['period' => $period], 'required' => ['period'], 'time_scope' => 'period', 'local_only' => true],
             'store_overview_pdf' => ['description' => 'Create an Owner-only PDF of the whole store current overview. It shows today\'s recorded sales and activity in Philippine time, current inventory and low-stock items, current aggregate unpaid balances, scheduled collection dates, and all-time paid best sellers. Each section labels its own scope. No historical whole-store snapshot, selected past period, filter, comparison, individual sale/customer, Excel or DOCX. Use only when the Owner explicitly requests a PDF of the overall store; a broad store question alone is not a file request.', 'properties' => [], 'required' => [], 'time_scope' => 'snapshot', 'local_only' => true],
+            'assistant_report' => ['description' => 'Create a custom Owner-only PDF from selected verified store sections. Available sections: inventory_totals (current product count, units and stock value), active_products (all current active products with code, category, quantity, price and collection date), low_stock (up to ten current low-stock products), collection_dates (up to ten scheduled collection dates), sales_today (recorded sales today in Philippine time), unpaid_balances (current aggregate), best_sellers (all-time top five paid products), activity_today (recorded activity today in Philippine time). Select every section the Owner asked for, and no unrelated sections. A broad current products/inventory PDF includes inventory_totals, active_products, low_stock and collection_dates. Do not use for past inventory, custom filters, grouped breakdowns, comparison, individual sale/customer detail, adjustment reasons, or a format other than explicit PDF. Ask for unsupported scope instead of silently omitting it.', 'properties' => [
+                'format' => ['type' => 'string', 'enum' => ['pdf']],
+                'sections' => ['type' => 'array', 'items' => ['type' => 'string', 'enum' => AssistantReportSpec::SECTIONS], 'minItems' => 1, 'maxItems' => count(AssistantReportSpec::SECTIONS)],
+            ], 'required' => ['format', 'sections'], 'time_scope' => 'snapshot', 'local_only' => true],
             'inventory_summary' => ['description' => 'Current aggregate product count, units and stock value. No historical period, trend, grouping or individual product lookup.', 'properties' => [], 'required' => [], 'time_scope' => 'snapshot', 'local_only' => false],
             'low_stock' => ['description' => 'Current top ten active products at or below their stock threshold. No historical period, trend, category or product filter.', 'properties' => [], 'required' => [], 'time_scope' => 'snapshot', 'local_only' => false],
             'best_sellers' => ['description' => 'Top five products by units from recorded paid sales, either all-time or in one supported Philippine-time period. No trend, comparison, custom limit or category filter. Supply period only when the Owner requests one.', 'properties' => ['period' => $period], 'required' => [], 'time_scope' => 'optional_period', 'local_only' => false],
@@ -43,11 +47,16 @@ class AssistantToolRegistry
         ];
     }
 
-    /** @param array<string, string> $arguments */
+    /** @param array<string, mixed> $arguments */
     public function supportsRequestedTime(string $name, array $arguments, string $requestedTime): bool
     {
         if ($requestedTime === 'none') {
             return true;
+        }
+
+        if ($name === 'assistant_report') {
+            return $requestedTime === 'current'
+                || ($requestedTime === 'today' && array_intersect($arguments['sections'] ?? [], ['sales_today', 'activity_today']) !== []);
         }
 
         $capability = $this->definitions()[$name]['time_scope'] ?? null;
@@ -127,6 +136,16 @@ class AssistantToolRegistry
             return ['valid' => false, 'reason' => 'invalid_arguments', 'local_only' => $definition['local_only']];
         }
 
+        if ($name === 'assistant_report') {
+            try {
+                AssistantReportSpec::fromArguments($arguments);
+
+                return ['valid' => true, 'reason' => null, 'local_only' => true];
+            } catch (InvalidArgumentException) {
+                return ['valid' => false, 'reason' => 'unsupported_scope', 'local_only' => true];
+            }
+        }
+
         $keys = array_keys($arguments);
 
         if (array_diff($keys, array_keys($definition['properties'])) !== [] || array_diff($definition['required'], $keys) !== []) {
@@ -143,7 +162,7 @@ class AssistantToolRegistry
     }
 
     /**
-     * @param  array<string, string>  $arguments
+     * @param  array<string, mixed>  $arguments
      * @return array{answer: array<string, mixed>, facts: array<string, mixed>, local_only: bool}
      */
     public function execute(string $name, array $arguments, ?CarbonInterface $referenceDate = null): array
@@ -201,6 +220,25 @@ class AssistantToolRegistry
                     ], absolute: false),
                     'answer_type' => 'file',
                     'visit_context' => ['intent' => 'current_activity'],
+                ],
+                'facts' => [],
+                'local_only' => true,
+            ];
+        }
+
+        if ($name === 'assistant_report') {
+            $spec = AssistantReportSpec::fromArguments($arguments);
+
+            return [
+                'answer' => [
+                    'status' => 'answered',
+                    'message' => 'Your Maanyag report PDF is ready to open. Each section labels its time scope.',
+                    'download' => URL::temporarySignedRoute('assistant.report', now()->addMinutes(20), [
+                        'format' => $spec->format, 'sections' => $spec->encodedSections(),
+                        'date' => $asOf, 'owner' => Auth::id(),
+                    ], absolute: false),
+                    'answer_type' => 'file',
+                    'visit_context' => ['intent' => 'assistant_report'],
                 ],
                 'facts' => [],
                 'local_only' => true,

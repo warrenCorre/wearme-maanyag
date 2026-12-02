@@ -4275,6 +4275,18 @@
         }
       ],
       "note": "A current whole-store PDF labels each section's time scope and keeps the verified report local."
+    },
+    {
+      "id": "PDF-003",
+      "group": "report_file.custom",
+      "lang": "en",
+      "turns": [
+        {
+          "say": "Could you make a Products/Inventory PDF for me?",
+          "expect": { "outcome": "answer", "tool": "assistant_report", "args": { "format": "pdf", "sections": ["inventory_totals", "active_products", "low_stock", "collection_dates"] } }
+        }
+      ],
+      "note": "A natural inventory file request selects complete current sections without sending the report to Gemini."
     }
   ]
 }
