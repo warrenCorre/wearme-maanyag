@@ -25,6 +25,7 @@ class AssistantToolRegistryTest extends TestCase
         $unpaidDeclaration = collect($declarations)->firstWhere('name', 'unpaid_aggregate');
         $inventoryDeclaration = collect($declarations)->firstWhere('name', 'inventory_summary');
         $bestSellerDeclaration = collect($declarations)->firstWhere('name', 'best_sellers');
+        $pdfDeclaration = collect($declarations)->firstWhere('name', 'sales_report_pdf');
         $this->assertSame(['period', 'metric_evidence', 'period_evidence'], $salesDeclaration['parameters']['required']);
         $this->assertSame('string', $salesDeclaration['parameters']['properties']['metric_evidence']['type']);
         $this->assertArrayNotHasKey('period', $unpaidDeclaration['parameters']['properties']);
@@ -33,6 +34,10 @@ class AssistantToolRegistryTest extends TestCase
         $this->assertStringContainsString('No historical period', $inventoryDeclaration['description']);
         $this->assertSame(['metric_evidence'], $bestSellerDeclaration['parameters']['required']);
         $this->assertSame('string', $bestSellerDeclaration['parameters']['properties']['period']['type']);
+        $this->assertSame(['period', 'metric_evidence', 'period_evidence', 'format_evidence'], $pdfDeclaration['parameters']['required']);
+        $this->assertTrue($registry->validate('sales_report_pdf', ['period' => 'last_month'])['valid']);
+        $this->assertTrue($registry->validate('sales_report_pdf', ['period' => 'last_month'])['local_only']);
+        $this->assertSame('unsupported_scope', $registry->validate('sales_report_pdf', ['period' => 'last_month', 'customer' => 'Synthetic'])['reason']);
         $this->assertTrue($registry->validate('best_sellers', [])['valid']);
         $this->assertTrue($registry->validate('best_sellers', ['period' => 'this_month'])['valid']);
         $this->assertSame('unsupported_argument', $registry->validate('best_sellers', ['period' => 'someday'])['reason']);
@@ -78,6 +83,8 @@ class AssistantToolRegistryTest extends TestCase
         $this->assertTrue($registry->supportsRequestedTime('sales_summary', ['period' => 'last_month'], 'last_month'));
         $this->assertFalse($registry->supportsRequestedTime('sales_summary', ['period' => 'this_month'], 'last_month'));
         $this->assertFalse($registry->supportsRequestedTime('sales_summary', ['period' => 'this_month'], 'vague_or_comparison'));
+        $this->assertTrue($registry->supportsRequestedTime('sales_report_pdf', ['period' => 'last_month'], 'last_month'));
+        $this->assertFalse($registry->supportsRequestedTime('sales_report_pdf', ['period' => 'last_month'], 'this_month'));
     }
 
     public function test_period_ranking_reports_an_empty_verified_period_without_using_all_time_sales(): void

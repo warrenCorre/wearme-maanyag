@@ -1366,6 +1366,53 @@ class AssistantAgenticTurnServiceTest extends TestCase
         Http::assertSentCount(2);
     }
 
+    public function test_a_direct_sales_pdf_request_returns_only_a_local_owner_download_link(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_pdf', 'name' => 'sales_report_pdf', 'arguments' => [
+                'period' => 'last_month', 'metric_evidence' => 'sales report', 'period_evidence' => 'last month', 'format_evidence' => 'PDF',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sales report","time_scope":"last_month","time_evidence":"last month","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer(
+            'Make a PDF sales report for last month', CarbonImmutable::parse('2026-12-02', 'Asia/Manila'),
+        );
+
+        $this->assertSame('answered', $result['status']);
+        $this->assertSame('file', $result['answer_type']);
+        $this->assertStringStartsWith('/assistant/sales-report.pdf?', $result['download']);
+        $this->assertSame('sales_summary', $result['visit_context']['intent']);
+        $this->assertSame('last_month', $result['visit_context']['period']);
+        Http::assertSentCount(2);
+        Http::assertSent(fn (Request $request): bool => $request['store'] === false
+            && ! str_contains(json_encode($request->data()), 'sales-report-monthly-2026-11-02.pdf'));
+    }
+
+    public function test_a_pdf_follow_up_uses_only_the_verified_sales_period(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_pdf', 'name' => 'sales_report_pdf', 'arguments' => [
+                'period' => 'last_month', 'metric_evidence' => '', 'period_evidence' => '', 'format_evidence' => 'PDF',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"","time_scope":"last_month","time_evidence":"last month","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer(
+            'Can you make that a PDF?', visitContext: ['intent' => 'sales_summary', 'period' => 'last_month'], routingOnly: true,
+        );
+
+        $this->assertSame(['tool' => 'sales_report_pdf', 'args' => ['period' => 'last_month']], $result['evaluation']);
+        $requests = Http::recorded()->map(fn (array $pair): Request => $pair[0]);
+        $this->assertStringContainsString('"previous_sales_period":"last_month"', $requests[0]['input'][0]['content'][0]['text']);
+        $this->assertStringContainsString('"trusted_previous_period":"last_month"', $requests[1]['input']);
+        Http::assertSentCount(2);
+    }
+
     public function test_invalid_tool_arguments_receive_one_structured_error_and_no_store_result(): void
     {
         Http::fakeSequence()

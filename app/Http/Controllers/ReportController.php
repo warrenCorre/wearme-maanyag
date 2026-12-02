@@ -56,4 +56,30 @@ class ReportController extends Controller
 
         return $exportService->inventoryReport($validated['format']);
     }
+
+    public function assistantSalesPdf(Request $request, ReportExportService $exportService): Response
+    {
+        $validated = $request->validate([
+            'period' => ['required', Rule::in(['today', 'yesterday', 'this_week', 'last_week', 'this_month', 'last_month', 'this_year', 'last_year'])],
+            'date' => ['required', 'date_format:Y-m-d'],
+            'owner' => ['required', 'integer'],
+        ]);
+
+        abort_unless((int) $validated['owner'] === $request->user()->id, 403);
+
+        $reportPeriod = match ($validated['period']) {
+            'today', 'yesterday' => 'daily',
+            'this_week', 'last_week' => 'weekly',
+            'this_month', 'last_month' => 'monthly',
+            'this_year', 'last_year' => 'yearly',
+        };
+
+        $response = $exportService->salesPeriodPdf(
+            $reportPeriod, CarbonImmutable::parse($validated['date'], 'Asia/Manila'),
+        );
+
+        $response->headers->set('Cache-Control', 'private, no-store');
+
+        return $response;
+    }
 }

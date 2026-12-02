@@ -24,6 +24,50 @@ class AssistantControllerTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_sales_answer_can_become_a_pdf_on_a_natural_follow_up_without_sending_store_facts_to_gemini(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-02 12:00:00', 'Asia/Manila'));
+        config([
+            'assistant.mode' => 'agentic', 'assistant.agentic_scope_audit' => true,
+            'assistant.send_store_results_to_gemini' => false,
+            'services.gemini.allow_conversation' => true, 'services.gemini.allow_store_data' => true,
+            'services.gemini.api_key' => 'fictional-key',
+        ]);
+        Http::preventStrayRequests();
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_sales', 'name' => 'sales_summary', 'arguments' => [
+                'period' => 'last_month', 'metric_evidence' => 'sales', 'period_evidence' => 'last month',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sales","time_scope":"last_month","time_evidence":"last month","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_pdf', 'name' => 'sales_report_pdf', 'arguments' => [
+                'period' => 'last_month', 'metric_evidence' => '', 'period_evidence' => '', 'format_evidence' => 'PDF',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"","time_scope":"last_month","time_evidence":"last month","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+        $this->actingAs($this->createUser('store_owner'));
+
+        $this->postJson(route('assistant.ask'), ['question' => 'Show total sales for last month'])
+            ->assertJsonPath('result.status', 'answered')
+            ->assertJsonPath('result.sources.0.type', 'sales');
+        $pdf = $this->postJson(route('assistant.ask'), ['question' => 'Can you make that a PDF?'])
+            ->assertJsonPath('result.status', 'answered')
+            ->assertJsonPath('result.answer_type', 'file')
+            ->assertJsonMissingPath('result.sources.0')
+            ->assertJsonMissingPath('result.visit_context');
+
+        $this->assertStringStartsWith('/assistant/sales-report.pdf?', $pdf->json('result.download'));
+        $requests = Http::recorded()->map(fn (array $pair): Request => $pair[0]);
+        $this->assertStringContainsString('"previous_sales_period":"last_month"', $requests[2]['input'][0]['content'][0]['text']);
+        foreach ($requests as $request) {
+            $this->assertFalse($request['store']);
+            $this->assertStringNotContainsString('total_sales', json_encode($request->data()));
+        }
+        Http::assertSentCount(4);
+    }
+
     public function test_normal_mode_defaults_to_agentic_chat_with_existing_sharing_consent(): void
     {
         config([

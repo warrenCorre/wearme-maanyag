@@ -11,6 +11,36 @@ use Tests\TestCase;
 
 class AssistantScopeAuditServiceTest extends TestCase
 {
+    public function test_pdf_follow_up_accepts_only_the_matching_trusted_prior_period_in_the_time_audit(): void
+    {
+        $auditReply = ['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+            'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"","time_scope":"last_month","time_evidence":"last month","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+        ]]]]];
+        Http::fakeSequence()->push($auditReply)->push($auditReply)->push($auditReply);
+        $service = app(AssistantScopeAuditService::class);
+
+        $valid = $service->audit(
+            'Can you make that a PDF?', 'sales_report_pdf', ['period' => 'last_month'],
+            'One-period sales PDF.', null, trustedPreviousMeasure: true,
+            trustedPreviousPeriod: 'last_month', currentTurnPeriod: null,
+        );
+        $mismatchedPrevious = $service->audit(
+            'Can you make that a PDF?', 'sales_report_pdf', ['period' => 'last_month'],
+            'One-period sales PDF.', null, trustedPreviousMeasure: true,
+            trustedPreviousPeriod: 'last_week', currentTurnPeriod: null,
+        );
+        $changedCurrent = $service->audit(
+            'Can you make that a PDF for this week?', 'sales_report_pdf', ['period' => 'last_month'],
+            'One-period sales PDF.', null, trustedPreviousMeasure: true,
+            trustedPreviousPeriod: 'last_month', currentTurnPeriod: 'this_week',
+        );
+
+        $this->assertTrue($valid['covered']);
+        $this->assertTrue($mismatchedPrevious['unavailable']);
+        $this->assertTrue($changedCurrent['unavailable']);
+        Http::assertSentCount(3);
+    }
+
     protected function setUp(): void
     {
         parent::setUp();

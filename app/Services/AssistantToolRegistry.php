@@ -5,6 +5,7 @@ namespace App\Services;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\URL;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -29,6 +30,7 @@ class AssistantToolRegistry
 
         return [
             'sales_summary' => ['description' => 'Recorded overall sales count and total for one supported Philippine-time period. No grouping, comparison, customer or product filter. Ask which period if missing or vague.', 'properties' => ['period' => $period], 'required' => ['period'], 'time_scope' => 'period', 'local_only' => false],
+            'sales_report_pdf' => ['description' => 'Create an Owner-only PDF file of the overall recorded sales report for exactly one supported Philippine-time period. Use only when the Owner explicitly requests a PDF file, either with a complete sales request or as a continuation of a verified sales summary for the same period. No Excel, DOCX, comparison, grouping, customer, product, or individual-sale filter. Ask for the measure, format, or period when missing.', 'properties' => ['period' => $period], 'required' => ['period'], 'time_scope' => 'period', 'local_only' => true],
             'inventory_summary' => ['description' => 'Current aggregate product count, units and stock value. No historical period, trend, grouping or individual product lookup.', 'properties' => [], 'required' => [], 'time_scope' => 'snapshot', 'local_only' => false],
             'low_stock' => ['description' => 'Current top ten active products at or below their stock threshold. No historical period, trend, category or product filter.', 'properties' => [], 'required' => [], 'time_scope' => 'snapshot', 'local_only' => false],
             'best_sellers' => ['description' => 'Top five products by units from recorded paid sales, either all-time or in one supported Philippine-time period. No trend, comparison, custom limit or category filter. Supply period only when the Owner requests one.', 'properties' => ['period' => $period], 'required' => [], 'time_scope' => 'optional_period', 'local_only' => false],
@@ -80,6 +82,14 @@ class AssistantToolRegistry
                 if (in_array('period', $definition['required'], true)) {
                     $required[] = 'period_evidence';
                 }
+            }
+
+            if ($name === 'sales_report_pdf') {
+                $properties['format_evidence'] = [
+                    'type' => 'string',
+                    'description' => 'Exact quote PDF from the current screened turn. A generic file request without PDF does not authorize this format.',
+                ];
+                $required[] = 'format_evidence';
             }
 
             $tools[] = [
@@ -162,6 +172,24 @@ class AssistantToolRegistry
             return ['answer' => $this->localAnswer($message, $damaged ? 'damaged_adjustments' : 'stock_adjustments', 'inventory_adjustments', $damaged ? 'Recorded damaged-item adjustments' : 'Recorded non-sales stock adjustments', $asOf), 'facts' => [], 'local_only' => true];
         }
 
+        if ($name === 'sales_report_pdf') {
+            [, $date] = $this->period($arguments['period'], $today);
+
+            return [
+                'answer' => [
+                    'status' => 'answered',
+                    'message' => 'Your sales PDF for '.str_replace('_', ' ', $arguments['period']).' is ready to open.',
+                    'download' => URL::temporarySignedRoute('assistant.sales.pdf', now()->addMinutes(20), [
+                        'period' => $arguments['period'], 'date' => $date->toDateString(), 'owner' => Auth::id(),
+                    ], absolute: false),
+                    'answer_type' => 'file',
+                    'visit_context' => ['intent' => 'sales_summary', 'period' => $arguments['period']],
+                ],
+                'facts' => [],
+                'local_only' => true,
+            ];
+        }
+
         [$period, $date] = $this->period($arguments['period'] ?? 'this_month', $today);
         $context = $this->contextService->build($period, $date, $name === 'best_sellers' && isset($arguments['period']) ? $period : null);
         $intent = $name === 'unpaid_aggregate' ? 'unpaid_summary' : $name;
@@ -183,6 +211,10 @@ class AssistantToolRegistry
 
         if ($answer === null) {
             throw new RuntimeException('Verified local tool answer is unavailable.');
+        }
+
+        if ($name === 'sales_summary') {
+            $answer['visit_context']['period'] = $arguments['period'];
         }
 
         return ['answer' => $answer, 'facts' => $facts, 'local_only' => false];

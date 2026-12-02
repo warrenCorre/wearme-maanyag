@@ -4251,6 +4251,18 @@
         }
       ],
       "note": "A clear current-snapshot request remains answerable."
+    },
+    {
+      "id": "PDF-001",
+      "group": "report_file.sales",
+      "lang": "en",
+      "turns": [
+        {
+          "say": "Please make a PDF of our sales report for last month.",
+          "expect": { "outcome": "answer", "tool": "sales_report_pdf", "args": { "period": "last_month" } }
+        }
+      ],
+      "note": "The requested PDF and period must both be explicit; the generated store report remains local."
     }
   ]
 }

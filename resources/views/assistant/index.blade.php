@@ -123,6 +123,9 @@
                                     <p class="mt-4 border-t border-current/20 pt-3 text-xs font-semibold">Source: {{ $source['label'] }} · As of {{ $source['as_of'] }}</p>
                                 @endforeach
                             @endif
+                            @if ($result['status'] === 'answered' && isset($result['download']))
+                                <a class="mt-4 inline-flex rounded-xl border-2 border-emerald-800 bg-white px-4 py-2 text-xs font-black text-emerald-950 hover:bg-emerald-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" href="{{ $result['download'] }}" target="_blank" rel="noopener noreferrer">Open sales PDF</a>
+                            @endif
                         </div>
                     </div>
                 @else
@@ -242,6 +245,17 @@
                     line.textContent = `Source: ${source.label} · As of ${source.as_of}`;
                     sources.appendChild(line);
                 }
+            }
+
+            if (result.status === 'answered' && typeof result.download === 'string'
+                && result.download.startsWith('/assistant/sales-report.pdf?')) {
+                const link = document.createElement('a');
+                link.className = 'mt-4 inline-flex rounded-xl border-2 border-emerald-800 bg-white px-4 py-2 text-xs font-black text-emerald-950 hover:bg-emerald-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500';
+                link.href = result.download;
+                link.target = '_blank';
+                link.rel = 'noopener noreferrer';
+                link.textContent = 'Open sales PDF';
+                exchange.querySelector('[data-assistant-sources]').appendChild(link);
             }
 
             document.getElementById('assistant-welcome')?.remove();

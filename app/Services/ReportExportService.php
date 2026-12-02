@@ -39,6 +39,19 @@ class ReportExportService
         return Excel::download(new SalesReportExport($reports, $date->toDateString()), $filename.'.xlsx');
     }
 
+    public function salesPeriodPdf(string $period, CarbonInterface $date): Response
+    {
+        $report = $this->reportService->salesReport($period, $date);
+
+        return Pdf::loadView('reports.exports.sales', [
+            'reports' => [$period => $report],
+            'date' => $date->toDateString(),
+            'chartImages' => [$period => $this->chartImage->verticalBars(
+                $report['chart']['labels'], $report['chart']['totals'], 'PHP',
+            )],
+        ])->stream('sales-report-'.$period.'-'.$date->toDateString().'.pdf');
+    }
+
     public function inventoryReport(string $format): Response
     {
         $products = $this->reportService->inventoryProducts();
