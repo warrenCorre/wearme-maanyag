@@ -775,6 +775,7 @@ class AssistantControllerTest extends TestCase
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_low', 'name' => 'low_stock', 'arguments' => ['metric_evidence' => 'almost sold out']]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"tops","clarification":"I cannot filter this to tops. Could you restate a supported request?","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"almost sold out","time_scope":"none","time_evidence":""}']]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"tool":"none","evidence":"","period_evidence":""}']]]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_inventory', 'name' => 'inventory_summary', 'arguments' => ['metric_evidence' => 'inventory']]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"inventory","time_scope":"none","time_evidence":""}']]]]]);
         $this->actingAs($this->createUser('store_owner'));
@@ -786,7 +787,7 @@ class AssistantControllerTest extends TestCase
             ->assertJsonPath('result.status', 'answered')
             ->assertJsonPath('result.sources.0.type', 'inventory');
 
-        Http::assertSentCount(4);
+        Http::assertSentCount(5);
         Http::assertSent(fn (Request $request): bool => is_array($request['input'])
             && str_contains($request['input'][0]['content'][0]['text'] ?? '', '"pending_clarification":"scope_goal"'));
     }
@@ -802,20 +803,19 @@ class AssistantControllerTest extends TestCase
         Http::preventStrayRequests();
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_inventory', 'name' => 'inventory_summary', 'arguments' => ['metric_evidence' => 'inventory']]]])
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"recntly","clarification":"What inventory time frame did you mean?","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"inventory","time_scope":"vague_or_comparison","time_evidence":"recntly"}']]]]])
-            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_inventory', 'name' => 'inventory_summary', 'arguments' => ['metric_evidence' => 'inventory']]]])
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"inventory","time_scope":"current","time_evidence":"current"}']]]]]);
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"recntly","clarification":"I cannot verify inventory changes lately. Would the current inventory summary help instead?","offer_ungrouped":true,"language":"en","measure":"selected","measure_evidence":"inventory","time_scope":"vague_or_comparison","time_evidence":"recntly"}']]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"","time_scope":"none","time_evidence":""}']]]]]);
         $this->actingAs($this->createUser('store_owner'));
 
         $this->postJson(route('assistant.ask'), ['question' => "What's up with the inventory recntly?"])
             ->assertJsonPath('result.status', 'clarification')
-            ->assertJsonPath('result.message', 'What inventory time frame did you mean?')
+            ->assertJsonPath('result.message', 'I cannot verify inventory changes lately. Would the current inventory summary help instead?')
             ->assertJsonMissingPath('result.sources');
-        $this->postJson(route('assistant.ask'), ['question' => 'Just the current inventory totals, please.'])
+        $this->postJson(route('assistant.ask'), ['question' => 'Yes, please.'])
             ->assertJsonPath('result.status', 'answered')
             ->assertJsonPath('result.sources.0.type', 'inventory');
 
-        Http::assertSentCount(4);
+        Http::assertSentCount(3);
     }
 
     public function test_agentic_wrong_file_tool_is_corrected_before_answering_inventory_facts(): void
@@ -858,6 +858,7 @@ class AssistantControllerTest extends TestCase
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_low', 'name' => 'low_stock', 'arguments' => ['metric_evidence' => 'almost sold out']]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"tops","clarification":"I cannot filter this to tops.","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"almost sold out","time_scope":"none","time_evidence":""}']]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"tool":"none","evidence":"","period_evidence":""}']]]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"kind":"clarification","reply":"Please restate the full store question.","pending":"scope_goal"}']]]]]);
         $this->actingAs($this->createUser('store_owner'));
 
@@ -866,7 +867,7 @@ class AssistantControllerTest extends TestCase
         $this->postJson(route('assistant.ask'), ['question' => 'Yes, please'])
             ->assertJsonPath('result.status', 'clarification');
 
-        Http::assertSentCount(3);
+        Http::assertSentCount(4);
         Http::assertSent(fn (Request $request): bool => str_contains($request['system_instruction'] ?? '', 'previous clarification was in English'));
     }
 

@@ -1048,6 +1048,70 @@ class AssistantAgenticTurnServiceTest extends TestCase
             && $request['store'] === false);
     }
 
+    public function test_a_vague_inventory_time_can_offer_the_current_view_without_answering_the_vague_request(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"kind":"clarification","reply":"I cannot verify how stock changed lately. Would the current inventory summary help?","pending":"scope_goal"}']]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"tool":"inventory_summary","evidence":"current inventory summary","period_evidence":""}']]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"","time_scope":"none","time_evidence":""}']]]]]);
+        $service = app(AssistantAgenticTurnService::class);
+
+        $clarification = $service->answer("How's our stok looking latley?");
+        $answer = $service->answer('Yes, the current view please.', visitContext: $clarification['visit_context']);
+
+        $this->assertSame('clarification', $clarification['status']);
+        $this->assertSame('offered_tool', $clarification['visit_context']['pending']);
+        $this->assertSame(['tool' => 'inventory_summary', 'arguments' => []], $clarification['visit_context']['offer']);
+        $this->assertArrayNotHasKey('sources', $clarification);
+        $this->assertSame('answered', $answer['status']);
+        $this->assertSame('inventory', $answer['sources'][0]['type']);
+        Http::assertSentCount(3);
+    }
+
+    public function test_a_scope_audit_can_offer_current_stock_after_rejecting_a_vague_time_view(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_inventory', 'name' => 'inventory_summary', 'arguments' => ['metric_evidence' => 'stok']]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"stok","time_scope":"vague_or_comparison","time_evidence":"latley","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}']]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"stok","time_scope":"vague_or_comparison","time_evidence":"latley","covered":false,"uncovered":"latley","clarification":"I cannot verify how stock changed lately. Would the current inventory summary help instead?","offer_ungrouped":true,"language":"en"}']]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"","time_scope":"none","time_evidence":""}']]]]]);
+        $service = app(AssistantAgenticTurnService::class);
+
+        $clarification = $service->answer("How's our stok looking latley?");
+        $answer = $service->answer('Yes, current stock please.', visitContext: $clarification['visit_context']);
+
+        $this->assertSame('clarification', $clarification['status']);
+        $this->assertSame(['pending' => 'offered_tool', 'offer' => ['tool' => 'inventory_summary', 'arguments' => []], 'reply_language' => 'en'], $clarification['visit_context']);
+        $this->assertArrayNotHasKey('sources', $clarification);
+        $this->assertSame('answered', $answer['status']);
+        $this->assertSame('inventory', $answer['sources'][0]['type']);
+        Http::assertSentCount(4);
+    }
+
+    public function test_a_current_view_offer_is_reconciled_when_auditor_uses_a_yes_no_question(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_low', 'name' => 'low_stock', 'arguments' => ['metric_evidence' => 'low stock']]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"low stock","time_scope":"none","time_evidence":"","covered":false,"uncovered":"jackets","clarification":"I cannot filter low stock by jackets. Would the overall low-stock list help instead?","offer_ungrouped":false,"language":"en"}']]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"tool":"low_stock","evidence":"overall low-stock list","period_evidence":""}']]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"","time_scope":"none","time_evidence":""}']]]]]);
+        $service = app(AssistantAgenticTurnService::class);
+
+        $clarification = $service->answer('Which jackets are low stock?');
+        $answer = $service->answer('Yes, please.', visitContext: $clarification['visit_context']);
+
+        $this->assertSame('clarification', $clarification['status']);
+        $this->assertStringContainsString('overall low-stock list', $clarification['message']);
+        $this->assertSame(['pending' => 'offered_tool', 'offer' => ['tool' => 'low_stock', 'arguments' => []], 'reply_language' => 'en'], $clarification['visit_context']);
+        $this->assertArrayNotHasKey('sources', $clarification);
+        $this->assertSame('answered', $answer['status']);
+        $this->assertSame('inventory', $answer['sources'][0]['type']);
+        Http::assertSentCount(4);
+    }
+
     public function test_a_cebuano_period_in_a_direct_offer_is_kept_for_a_confirmation(): void
     {
         Http::fakeSequence()
@@ -1232,24 +1296,27 @@ class AssistantAgenticTurnServiceTest extends TestCase
         Http::assertSentCount(2);
     }
 
-    public function test_varied_ambiguous_store_wording_gets_a_natural_question_without_an_unverified_result(): void
+    public function test_varied_vague_time_wording_can_offer_a_current_view_without_an_unverified_result(): void
     {
         config(['assistant.agentic_scope_audit' => true]);
         $cases = [
             [
                 'turn' => "What's up with the inventory recntly?",
                 'tool' => 'inventory_summary', 'metric' => 'inventory', 'uncovered' => 'recntly',
-                'clarification' => 'What inventory time frame did you mean?', 'language' => 'en',
+                'clarification' => 'What would you like to check in the current inventory view?', 'language' => 'en',
+                'offer' => 'I cannot verify inventory changes over that time. Would the current inventory view help?',
             ],
             [
                 'turn' => 'How have unpaid balances shifted these days?',
                 'tool' => 'unpaid_aggregate', 'metric' => 'unpaid balances', 'uncovered' => 'these days',
-                'clarification' => 'Which time frame are you asking about for unpaid balances?', 'language' => 'en',
+                'clarification' => 'What would you like to know from the current unpaid balance instead?', 'language' => 'en',
+                'offer' => 'I cannot verify changes over those days. Would the current unpaid balance help?',
             ],
             [
                 'turn' => 'Unsa man ang nahitabo sa inventory bag-ohay?',
                 'tool' => 'inventory_summary', 'metric' => 'inventory', 'uncovered' => 'bag-ohay',
-                'clarification' => 'Unsa nga panahon sa inventory ang imong pasabot?', 'language' => 'ceb',
+                'clarification' => 'Unsa nga kasamtangang impormasyon sa inventory ang gusto nimong tan-awon?', 'language' => 'ceb',
+                'offer' => 'Dili nako ma-verify ang kausaban sa bag-ohay nga panahon. Gusto ba nimo ang kasamtangang inventory?',
             ],
         ];
         $responses = Http::sequence();
@@ -1270,6 +1337,17 @@ class AssistantAgenticTurnServiceTest extends TestCase
                     ], JSON_THROW_ON_ERROR),
                 ]],
             ]]]);
+            $responses->push(['status' => 'completed', 'steps' => [[
+                'type' => 'model_output', 'content' => [[
+                    'type' => 'text', 'text' => json_encode([
+                        'covered' => false, 'uncovered' => $case['uncovered'],
+                        'clarification' => $case['offer'], 'offer_ungrouped' => true,
+                        'language' => $case['language'], 'measure' => 'selected',
+                        'measure_evidence' => $case['metric'], 'time_scope' => 'vague_or_comparison',
+                        'time_evidence' => $case['uncovered'],
+                    ], JSON_THROW_ON_ERROR),
+                ]],
+            ]]]);
         }
 
         Http::fake(['generativelanguage.googleapis.com/*' => $responses]);
@@ -1278,12 +1356,12 @@ class AssistantAgenticTurnServiceTest extends TestCase
             $result = app(AssistantAgenticTurnService::class)->answer($case['turn'], routingOnly: true);
 
             $this->assertSame('clarification', $result['status']);
-            $this->assertSame($case['clarification'], $result['message']);
-            $this->assertSame(['pending' => 'scope_goal', 'reply_language' => $case['language']], $result['visit_context']);
+            $this->assertSame($case['offer'], $result['message']);
+            $this->assertSame(['pending' => 'offered_tool', 'offer' => ['tool' => $case['tool'], 'arguments' => []], 'reply_language' => $case['language']], $result['visit_context']);
             $this->assertArrayNotHasKey('evaluation', $result);
         }
 
-        Http::assertSentCount(6);
+        Http::assertSentCount(9);
     }
 
     public function test_unsupported_scope_fallback_uses_cebuano_without_promising_the_filter(): void
@@ -1291,14 +1369,15 @@ class AssistantAgenticTurnServiceTest extends TestCase
         config(['assistant.agentic_scope_audit' => true]);
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_low', 'name' => 'low_stock', 'arguments' => ['metric_evidence' => 'hapit mahurot']]]])
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"jacket","clarification":"Would you like me to filter by jacket?","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"hapit mahurot","time_scope":"none","time_evidence":""}']]]]]);
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":false,"uncovered":"jacket","clarification":"Would you like me to filter by jacket?","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"hapit mahurot","time_scope":"none","time_evidence":""}']]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"tool":"none","evidence":"","period_evidence":""}']]]]]);
 
         $result = app(AssistantAgenticTurnService::class)->answer('Unsa nga jacket ang hapit mahurot?', routingOnly: true);
 
         $this->assertSame('clarification', $result['status']);
         $this->assertSame(['pending' => 'scope_goal', 'reply_language' => 'ceb'], $result['visit_context']);
         $this->assertStringContainsString('Dili nako maapil ang “jacket”', $result['message']);
-        Http::assertSentCount(2);
+        Http::assertSentCount(3);
     }
 
     public function test_a_catalog_product_qualifier_cannot_turn_into_an_overall_low_stock_answer(): void

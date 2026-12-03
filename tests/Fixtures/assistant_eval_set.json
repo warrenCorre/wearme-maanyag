@@ -4361,6 +4361,22 @@
       "note": "A casual Cebuano time expression should be interpreted by meaning without guessing a current or historical stock view."
     },
     {
+      "id": "SCOPE-VAR-004",
+      "group": "clarification.varied_store_scope",
+      "lang": "en",
+      "turns": [
+        {
+          "say": "How's our stok looking latley?",
+          "expect": { "outcome": "clarify", "asks": "scope", "retain": {} }
+        },
+        {
+          "say": "Yes, current stock is fine.",
+          "expect": { "outcome": "answer", "tool": "inventory_summary", "args": {} }
+        }
+      ],
+      "note": "A vague stock timeframe should lead to a current-view choice, not an arbitrary historical period or a guessed snapshot."
+    },
+    {
       "id": "TOOL-REC-001",
       "group": "store_fact.not_file",
       "lang": "en",
