@@ -17,7 +17,8 @@ class AssistantDamagedAdjustmentService
         $scope = 'all time';
 
         if (in_array($period, ['daily', 'monthly', 'weekly', 'yearly'], true)) {
-            $date = CarbonImmutable::instance($referenceDate ?? CarbonImmutable::today());
+            $date = CarbonImmutable::instance($referenceDate ?? CarbonImmutable::now('Asia/Manila'))
+                ->setTimezone('Asia/Manila');
             $start = match ($period) {
                 'daily' => $date->startOfDay(),
                 'weekly' => $date->startOfWeek(CarbonImmutable::MONDAY),
@@ -30,8 +31,8 @@ class AssistantDamagedAdjustmentService
                 'yearly' => $start->addYear(),
                 default => $start->addMonth(),
             };
-            $query->where('created_at', '>=', $start)
-                ->where('created_at', '<', $end);
+            $query->where('created_at', '>=', $start->utc()->format('Y-m-d H:i:s'))
+                ->where('created_at', '<', $end->utc()->format('Y-m-d H:i:s'));
             $scope = match ($period) {
                 'daily' => 'during '.$start->format('F j, Y'),
                 'weekly' => 'during week of '.$start->format('F j, Y'),

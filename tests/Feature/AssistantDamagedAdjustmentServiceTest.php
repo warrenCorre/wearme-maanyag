@@ -90,7 +90,7 @@ class AssistantDamagedAdjustmentServiceTest extends TestCase
         );
     }
 
-    public function test_calendar_months_exclude_other_adjustments_and_respect_the_first_day_boundary(): void
+    public function test_period_totals_respect_philippine_day_and_month_boundaries(): void
     {
         $owner = User::query()->create([
             'name' => 'Synthetic Owner', 'email' => 'synthetic-period-owner@example.test',
@@ -108,12 +108,12 @@ class AssistantDamagedAdjustmentServiceTest extends TestCase
         ]);
 
         foreach ([
-            ['2026-09-30 23:59:59', 6, 'Damaged item: Synthetic earlier'],
-            ['2026-10-01 00:00:00', 4, 'Damaged item: Synthetic prior'],
-            ['2026-10-31 23:59:59', 1, 'Damaged item: Synthetic prior last day'],
-            ['2026-11-01 00:00:00', 2, 'Damaged item: Synthetic current'],
+            ['2026-09-30 15:59:59', 6, 'Damaged item: Synthetic earlier'],
+            ['2026-09-30 16:00:00', 4, 'Damaged item: Synthetic prior'],
+            ['2026-10-31 15:59:59', 1, 'Damaged item: Synthetic prior last day'],
+            ['2026-10-31 16:00:00', 2, 'Damaged item: Synthetic current'],
             ['2026-11-14 09:00:00', 8, 'Synthetic other removal'],
-            ['2026-12-01 00:00:00', 3, 'Damaged item: Synthetic later'],
+            ['2026-11-30 16:00:00', 3, 'Damaged item: Synthetic later'],
         ] as [$createdAt, $quantity, $reason]) {
             DB::table('tbl_inventory_adjustments')->insert([
                 'product_id' => $product->id, 'adjusted_by' => $owner->id,

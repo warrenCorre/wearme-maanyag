@@ -62,7 +62,7 @@ class AssistantStockAdjustmentServiceTest extends TestCase
         );
     }
 
-    public function test_monthly_directions_use_recorded_timestamp_boundaries_across_the_year_change(): void
+    public function test_period_totals_use_philippine_boundaries_across_the_year_change(): void
     {
         $owner = User::query()->create([
             'name' => 'Synthetic Owner', 'email' => 'synthetic-month-stock-owner@example.test',
@@ -80,12 +80,12 @@ class AssistantStockAdjustmentServiceTest extends TestCase
         ]);
 
         foreach ([
-            ['2025-11-30 23:59:59', 'increase', 7, 'Synthetic early restock'],
-            ['2025-12-01 00:00:00', 'increase', 2, 'Synthetic restock'],
-            ['2025-12-31 23:59:59', 'decrease', 3, 'Damaged item: Synthetic private note'],
-            ['2026-01-01 00:00:00', 'increase', 4, 'Synthetic current restock'],
-            ['2026-01-31 23:59:59', 'decrease', 1, 'Synthetic current removal'],
-            ['2026-02-01 00:00:00', 'decrease', 6, 'Synthetic later removal'],
+            ['2025-11-30 15:59:59', 'increase', 7, 'Synthetic early restock'],
+            ['2025-11-30 16:00:00', 'increase', 2, 'Synthetic restock'],
+            ['2025-12-31 15:59:59', 'decrease', 3, 'Damaged item: Synthetic private note'],
+            ['2025-12-31 16:00:00', 'increase', 4, 'Synthetic current restock'],
+            ['2026-01-31 15:59:59', 'decrease', 1, 'Synthetic current removal'],
+            ['2026-01-31 16:00:00', 'decrease', 6, 'Synthetic later removal'],
         ] as [$createdAt, $direction, $quantity, $reason]) {
             DB::table('tbl_inventory_adjustments')->insert([
                 'product_id' => $product->id, 'adjusted_by' => $owner->id,
