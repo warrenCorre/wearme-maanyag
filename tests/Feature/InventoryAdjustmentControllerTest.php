@@ -34,6 +34,7 @@ class InventoryAdjustmentControllerTest extends TestCase
             'quantity_before' => 5,
             'quantity_after' => 7,
             'reason' => 'Found two units during stock count.',
+            'reason_kind' => 'other',
         ]);
         $this->assertDatabaseHas('tbl_store_activity_events', [
             'event_type' => 'inventory_adjusted', 'subject_type' => 'adjustment', 'actor_id' => $owner->id,
@@ -78,6 +79,7 @@ class InventoryAdjustmentControllerTest extends TestCase
             'quantity_before' => 5,
             'quantity_after' => 3,
             'reason' => 'Damaged item: Torn fabric.',
+            'reason_kind' => 'damaged',
         ]);
     }
 

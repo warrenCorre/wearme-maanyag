@@ -1789,6 +1789,36 @@ class AssistantAgenticTurnServiceTest extends TestCase
         Http::assertSentCount(1);
     }
 
+    public function test_adjustment_call_without_a_period_returns_the_all_time_local_total(): void
+    {
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
+            'status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'all_damaged', 'name' => 'adjustment_totals', 'arguments' => [
+                'kind' => 'damaged', 'metric_evidence' => 'damaged item adjustments',
+            ]]],
+        ])]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('How many damaged item adjustments?');
+
+        $this->assertSame('answered', $result['status']);
+        $this->assertStringContainsString('all time', $result['message']);
+        $this->assertSame('inventory_adjustments', $result['sources'][0]['type']);
+        Http::assertSentCount(1);
+    }
+
+    public function test_adjustment_call_cannot_omit_the_requested_period(): void
+    {
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
+            'status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'dropped_month', 'name' => 'adjustment_totals', 'arguments' => [
+                'kind' => 'damaged', 'metric_evidence' => 'damaged item adjustments',
+            ]]],
+        ])]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('How many damaged item adjustments last month?');
+
+        $this->assertNotSame('answered', $result['status']);
+        $this->assertArrayNotHasKey('sources', $result);
+    }
+
     public function test_individual_unpaid_sale_requires_confirmation_and_stays_local(): void
     {
         Http::fakeSequence()

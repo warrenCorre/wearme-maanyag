@@ -42,6 +42,7 @@ class AssistantToolRegistryTest extends TestCase
         $unpaidDeclaration = collect($declarations)->firstWhere('name', 'unpaid_aggregate');
         $inventoryDeclaration = collect($declarations)->firstWhere('name', 'inventory_summary');
         $bestSellerDeclaration = collect($declarations)->firstWhere('name', 'best_sellers');
+        $adjustmentDeclaration = collect($declarations)->firstWhere('name', 'adjustment_totals');
         $pdfDeclaration = collect($declarations)->firstWhere('name', 'sales_report_pdf');
         $storePdfDeclaration = collect($declarations)->firstWhere('name', 'store_overview_pdf');
         $reportDeclaration = collect($declarations)->firstWhere('name', 'assistant_report');
@@ -54,6 +55,7 @@ class AssistantToolRegistryTest extends TestCase
         $this->assertStringContainsString('Current snapshot', $unpaidDeclaration['description']);
         $this->assertStringContainsString('No historical period', $inventoryDeclaration['description']);
         $this->assertSame(['metric_evidence'], $bestSellerDeclaration['parameters']['required']);
+        $this->assertSame(['kind', 'metric_evidence'], $adjustmentDeclaration['parameters']['required']);
         $this->assertSame('string', $bestSellerDeclaration['parameters']['properties']['period']['type']);
         $this->assertSame(['period', 'metric_evidence', 'period_evidence', 'format_evidence'], $pdfDeclaration['parameters']['required']);
         $this->assertSame(['metric_evidence', 'format_evidence'], $storePdfDeclaration['parameters']['required']);
@@ -87,6 +89,8 @@ class AssistantToolRegistryTest extends TestCase
         $this->assertSame('unknown_tool', $registry->validate('delete_sale', [])['reason']);
         $this->assertTrue($registry->validate('latest_unpaid_sale', [])['local_only']);
         $this->assertTrue($registry->validate('adjustment_totals', ['kind' => 'damaged', 'period' => 'today'])['local_only']);
+        $this->assertTrue($registry->validate('adjustment_totals', ['kind' => 'damaged'])['local_only']);
+        $this->assertSame('unsupported_argument', $registry->validate('adjustment_totals', ['kind' => 'unknown'])['reason']);
     }
 
     public function test_tool_execution_requires_active_owner_and_both_sharing_consents(): void
@@ -115,6 +119,9 @@ class AssistantToolRegistryTest extends TestCase
         $this->assertFalse($registry->supportsRequestedTime('best_sellers', [], 'this_month'));
         $this->assertTrue($registry->supportsRequestedTime('best_sellers', ['period' => 'this_month'], 'this_month'));
         $this->assertFalse($registry->supportsRequestedTime('best_sellers', ['period' => 'last_month'], 'this_month'));
+        $this->assertTrue($registry->supportsRequestedTime('adjustment_totals', ['kind' => 'damaged'], 'all_time'));
+        $this->assertFalse($registry->supportsRequestedTime('adjustment_totals', ['kind' => 'damaged'], 'last_month'));
+        $this->assertTrue($registry->supportsRequestedTime('adjustment_totals', ['kind' => 'damaged', 'period' => 'last_month'], 'last_month'));
         $this->assertTrue($registry->supportsRequestedTime('collection_dates', [], 'fixed_recent'));
         $this->assertTrue($registry->supportsRequestedTime('recent_activity', ['period' => 'today'], 'today'));
         $this->assertFalse($registry->supportsRequestedTime('recent_activity', ['period' => 'today'], 'last_week'));
@@ -145,6 +152,18 @@ class AssistantToolRegistryTest extends TestCase
         $this->assertSame('No recorded paid sales to rank for October 2026.', $answer['answer']['message']);
         $this->assertSame('best_sellers', $answer['answer']['sources'][0]['type']);
         $this->assertSame([], $answer['facts']['best_sellers']);
+    }
+
+    public function test_adjustment_tool_without_period_returns_all_recorded_time(): void
+    {
+        $this->actingAs($this->owner());
+        config(['services.gemini.allow_conversation' => true, 'services.gemini.allow_store_data' => true]);
+
+        $result = app(AssistantToolRegistry::class)->execute('adjustment_totals', ['kind' => 'damaged']);
+
+        $this->assertSame('answered', $result['answer']['status']);
+        $this->assertStringContainsString('all time', $result['answer']['message']);
+        $this->assertTrue($result['local_only']);
     }
 
     private function owner(): User

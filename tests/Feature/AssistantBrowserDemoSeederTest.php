@@ -44,8 +44,8 @@ class AssistantBrowserDemoSeederTest extends TestCase
         $this->assertDatabaseHas('tbl_products', ['product_code' => 'DEMO-SCARF', 'quantity' => 0]);
         $this->assertDatabaseHas('tbl_sales_transactions', ['transaction_no' => 'WM-DEMO-SETTLED', 'payment_status' => 'paid']);
         $this->assertDatabaseHas('tbl_sales_transactions', ['transaction_no' => 'WM-DEMO-PARTIAL', 'payment_status' => 'partially_paid', 'total_amount' => '350.00']);
-        $this->assertDatabaseHas('tbl_inventory_adjustments', ['direction' => 'increase', 'quantity_before' => 7, 'quantity_after' => 9]);
-        $this->assertDatabaseHas('tbl_inventory_adjustments', ['direction' => 'decrease', 'quantity_before' => 1, 'quantity_after' => 0, 'reason' => 'Damaged item: DEMO torn fabric.']);
+        $this->assertDatabaseHas('tbl_inventory_adjustments', ['direction' => 'increase', 'quantity_before' => 7, 'quantity_after' => 9, 'reason_kind' => 'other']);
+        $this->assertDatabaseHas('tbl_inventory_adjustments', ['direction' => 'decrease', 'quantity_before' => 1, 'quantity_after' => 0, 'reason' => 'Damaged item: DEMO torn fabric.', 'reason_kind' => 'damaged']);
         Storage::disk('public')->assertExists('products/demo-browser-fixture.png');
 
         $context = app(AssistantContextService::class)->build('monthly', CarbonImmutable::today());

@@ -12,6 +12,28 @@ use Tests\TestCase;
 
 class AssistantScopeAuditServiceTest extends TestCase
 {
+    public function test_adjustment_audit_accepts_all_time_but_rejects_a_dropped_month(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"damaged item adjustments","time_scope":"all_time","time_evidence":"all time","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"damaged item adjustments","time_scope":"last_month","time_evidence":"last month","covered":false,"uncovered":"last month","clarification":"Which supported adjustment period would you like to check?","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $service = app(AssistantScopeAuditService::class);
+        $description = 'Damaged-item adjustment totals for all time or one supported period.';
+        $allTime = $service->audit('How many damaged item adjustments all time?', 'adjustment_totals', ['kind' => 'damaged'], $description, null);
+        $droppedMonth = $service->audit('How many damaged item adjustments last month?', 'adjustment_totals', ['kind' => 'damaged'], $description, null);
+
+        $this->assertTrue($allTime['covered']);
+        $this->assertFalse($droppedMonth['covered']);
+        $this->assertFalse($droppedMonth['unavailable']);
+        $this->assertSame('last month', $droppedMonth['uncovered']);
+        Http::assertSentCount(2);
+    }
+
     public function test_specific_day_sales_audit_checks_the_calendar_day_against_the_current_turn(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-02 10:00:00', 'Asia/Manila'));

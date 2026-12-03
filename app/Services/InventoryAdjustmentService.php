@@ -65,6 +65,7 @@ class InventoryAdjustmentService
                 'quantity_before' => $quantityBefore,
                 'quantity_after' => $quantityAfter,
                 'reason' => $reason,
+                'reason_kind' => $data['reason_kind'],
             ]);
             $this->activities->record('inventory_adjusted', 'adjustment', $adjustment->id, $owner->id);
 

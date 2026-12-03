@@ -12,7 +12,7 @@ class AssistantDamagedAdjustmentService
     {
         $query = InventoryAdjustment::query()
             ->where('direction', 'decrease')
-            ->where('reason', 'like', 'Damaged item: %');
+            ->where('reason_kind', 'damaged');
 
         $scope = 'all time';
 
