@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -40,6 +41,19 @@ class InventoryAdjustmentControllerTest extends TestCase
 
         $this->actingAs($owner)->get(route('products.adjustments.create', $product))
             ->assertOk()->assertSee('Found two units during stock count.')->assertSee($owner->name);
+    }
+
+    public function test_adjustment_history_displays_philippine_time_after_midnight(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-02 16:30:00', 'UTC'));
+        [$owner, $product] = $this->createOwnerAndProduct();
+
+        $this->actingAs($owner)
+            ->post(route('products.adjustments.store', $product), $this->adjustmentPayload())
+            ->assertRedirect(route('products.adjustments.create', $product));
+
+        $this->actingAs($owner)->get(route('products.adjustments.create', $product))
+            ->assertOk()->assertSee('Dec 03, 2026 12:30 AM');
     }
 
     public function test_damaged_items_can_only_decrease_stock(): void
