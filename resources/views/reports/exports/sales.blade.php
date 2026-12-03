@@ -6,6 +6,7 @@
     @include('reports.exports._style')
 </head>
 <body>
+    @php($generatedAt = now('Asia/Manila'))
     <table class="topbar" cellpadding="0" cellspacing="0">
         <tr><td>&nbsp;</td></tr>
     </table>
@@ -18,7 +19,7 @@
             </td>
             <td width="35%" class="header-meta">
                 Generated<br>
-                {{ now()->format('M j, Y • H:i') }}
+                {{ $generatedAt->format('M j, Y • H:i') }}
             </td>
         </tr>
     </table>
@@ -97,7 +98,7 @@
 
     <p class="footer">
         This report was generated automatically by Wear Me Maanyag &middot;
-        {{ now()->format('M j, Y H:i') }} &middot; {{ count($reports) === 1 ? 'Selected period' : 'All four periods' }}
+        {{ $generatedAt->format('M j, Y H:i') }} &middot; {{ count($reports) === 1 ? 'Selected period' : 'All four periods' }}
     </p>
 </body>
 </html>

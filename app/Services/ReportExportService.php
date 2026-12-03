@@ -73,7 +73,7 @@ class ReportExportService
         $products = $this->reportService->inventoryProducts();
         $lowStockProducts = $products->filter(fn (Product $product): bool => $product->quantity <= $product->low_stock_threshold)->values();
         $stats = $this->reportService->inventoryStats();
-        $filename = 'inventory-report-'.now()->toDateString();
+        $filename = 'inventory-report-'.now('Asia/Manila')->toDateString();
 
         if ($format === 'pdf') {
             $topStockProducts = ReportChartImage::topStockProducts($products);
