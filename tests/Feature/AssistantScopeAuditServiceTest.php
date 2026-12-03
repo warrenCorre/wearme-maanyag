@@ -159,6 +159,28 @@ class AssistantScopeAuditServiceTest extends TestCase
             && ! isset($request['tools']));
     }
 
+    public function test_direct_store_clarification_sees_only_measures_compatible_with_the_given_period(): void
+    {
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
+            'status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"pending":"store_goal","evidence":"","reply":"Which part of the store would you like to check for last month?"}',
+            ]]]],
+        ])]);
+
+        $result = app(AssistantScopeAuditService::class)->auditDirectStoreClarification(
+            'How did the store do last month?', 'Sales or inventory for last month?', 7, 'last_month',
+        );
+
+        $this->assertSame(['pending' => 'store_goal', 'reply' => 'Which part of the store would you like to check for last month?'], $result);
+        Http::assertSent(fn (Request $request): bool => $request['store'] === false
+            && str_contains($request['input'], '"validated_period":"last_month"')
+            && str_contains($request['input'], '"name":"sales_summary"')
+            && str_contains($request['input'], '"name":"best_sellers"')
+            && ! str_contains($request['input'], '"name":"inventory_summary"')
+            && ! str_contains($request['input'], '"name":"sales_report_pdf"')
+            && str_contains($request['system_instruction'], 'Do not list example store areas'));
+    }
+
     public function test_direct_store_clarification_audit_requires_real_current_turn_evidence(): void
     {
         Log::spy();

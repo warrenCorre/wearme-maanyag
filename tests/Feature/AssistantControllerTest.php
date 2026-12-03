@@ -507,6 +507,33 @@ class AssistantControllerTest extends TestCase
         Http::assertSentCount(2);
     }
 
+    public function test_rejected_metric_guess_does_not_offer_historical_inventory(): void
+    {
+        config([
+            'assistant.mode' => 'agentic', 'assistant.agentic_scope_audit' => true,
+            'assistant.send_store_results_to_gemini' => false,
+            'services.gemini.allow_conversation' => true, 'services.gemini.allow_store_data' => true,
+            'services.gemini.api_key' => 'fictional-key',
+        ]);
+        Http::preventStrayRequests();
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_sales', 'name' => 'sales_summary', 'arguments' => [
+                'period' => 'last_month', 'metric_evidence' => '', 'period_evidence' => 'last month',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"pending":"store_goal","evidence":"","reply":"Which store area would you like to check for last month?"}']]]]]);
+        $this->actingAs($this->createUser('store_owner'));
+
+        $this->postJson(route('assistant.ask'), ['question' => 'How did the store do last month?'])
+            ->assertJsonPath('result.status', 'clarification')
+            ->assertJsonPath('result.message', 'Which store area would you like to check for last month?')
+            ->assertJsonMissingPath('result.sources.0');
+
+        Http::assertSentCount(2);
+        Http::assertSent(fn (Request $request): bool => is_string($request['input'] ?? null)
+            && str_contains($request['input'], '"validated_period":"last_month"')
+            && ! str_contains($request['input'], '"name":"inventory_summary"'));
+    }
+
     public function test_agentic_owner_sees_a_question_when_gemini_invents_a_sales_period(): void
     {
         config([
@@ -566,7 +593,7 @@ class AssistantControllerTest extends TestCase
         ]);
         Http::preventStrayRequests();
         Http::fakeSequence()
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"kind":"clarification","reply":"Which store area would you like for last month?","pending":"store_goal","period":"last_month"}']]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"kind":"clarification","reply":"Sales or inventory for last month?","pending":"store_goal","period":"last_month"}']]]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"pending":"store_goal","evidence":"","reply":"Which store area would you like for last month?"}']]]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_inventory', 'name' => 'inventory_summary', 'arguments' => ['metric_evidence' => 'Inventory']]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en","measure":"selected","measure_evidence":"Inventory","time_scope":"none","time_evidence":""}']]]]])
@@ -575,7 +602,8 @@ class AssistantControllerTest extends TestCase
         $this->actingAs($this->createUser('store_owner'));
 
         $this->postJson(route('assistant.ask'), ['question' => 'How did the store do last month?'])
-            ->assertJsonPath('result.status', 'clarification');
+            ->assertJsonPath('result.status', 'clarification')
+            ->assertJsonPath('result.message', 'Which store area would you like for last month?');
         $inventory = $this->postJson(route('assistant.ask'), ['question' => 'Inventory, please'])
             ->assertJsonPath('result.status', 'clarification')
             ->assertJsonMissingPath('result.sources.0');
@@ -587,6 +615,9 @@ class AssistantControllerTest extends TestCase
         Http::assertSentCount(6);
         Http::assertSent(fn (Request $request): bool => is_array($request['input'] ?? null)
             && str_contains($request['input'][0]['content'][0]['text'], '"pending_clarification_period":"last_month"'));
+        Http::assertSent(fn (Request $request): bool => is_string($request['input'] ?? null)
+            && str_contains($request['input'], '"validated_period":"last_month"')
+            && ! str_contains($request['input'], '"name":"inventory_summary"'));
     }
 
     public function test_agentic_sales_period_reply_uses_the_pending_sales_measure_across_http_turns(): void

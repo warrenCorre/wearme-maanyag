@@ -662,7 +662,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
         config(['assistant.agentic_scope_audit' => true]);
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_sales', 'name' => 'sales_summary', 'arguments' => ['period' => 'last_month', 'metric_evidence' => '', 'period_evidence' => '']]]])
-            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"reply":"Which store measure do you mean?"}']]]]]);
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => '{"pending":"store_goal","evidence":"","reply":"Which store area would you like to check for last month?"}']]]]]);
 
         $result = app(AssistantAgenticTurnService::class)->answer('Just the totals please', visitContext: ['pending' => 'store_goal', 'period' => 'last_month'], routingOnly: true);
 
@@ -670,7 +670,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
         $this->assertSame(['pending' => 'store_goal', 'period' => 'last_month'], $result['visit_context']);
         Http::assertSentCount(2);
         Http::assertSent(fn (Request $request): bool => ($request['response_format']['mime_type'] ?? null) === 'application/json'
-            && str_contains($request['input'], '"missing":"measure"'));
+            && str_contains($request['input'], '"validated_period":"last_month"'));
     }
 
     public function test_a_generic_cebuano_shop_quote_asks_for_a_measure_in_the_current_language(): void
