@@ -25,7 +25,10 @@ class ReportController extends Controller
         ]);
 
         $period = $validated['period'] ?? 'daily';
-        $date = CarbonImmutable::parse($validated['date'] ?? now());
+        $date = CarbonImmutable::parse(
+            $validated['date'] ?? CarbonImmutable::today('Asia/Manila')->toDateString(),
+            'Asia/Manila',
+        );
 
         return view('reports.index', [
             'period' => $period,
@@ -47,7 +50,10 @@ class ReportController extends Controller
             'format' => ['required', Rule::in(['pdf', 'excel'])],
         ]);
 
-        $date = CarbonImmutable::parse($validated['date'] ?? now());
+        $date = CarbonImmutable::parse(
+            $validated['date'] ?? CarbonImmutable::today('Asia/Manila')->toDateString(),
+            'Asia/Manila',
+        );
 
         return $exportService->salesReport($date, $validated['format']);
     }

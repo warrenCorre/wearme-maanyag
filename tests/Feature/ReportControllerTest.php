@@ -209,6 +209,43 @@ class ReportControllerTest extends TestCase
         ], $response['report']['rows']);
     }
 
+    public function test_default_daily_report_uses_the_philippine_date_just_after_midnight(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 00:30:00', 'Asia/Manila'));
+        [$owner] = $this->createProductsWithRecordedAndUnknownDates();
+        $this->createReportSale($owner, 'SYN-PREVIOUS-DAY', '50.00', '2026-12-02 23:30:00');
+        $this->createReportSale($owner, 'SYN-CURRENT-DAY', '100.00', '2026-12-03 00:00:00');
+
+        $response = $this->actingAs($owner)->get(route('reports.index'));
+
+        $response->assertOk()
+            ->assertSee('Dec 3, 2026')
+            ->assertSee('value="2026-12-03"', false)
+            ->assertSee('date=2026-12-03&amp;format=excel', false);
+        $this->assertSame('2026-12-03', $response['date']);
+        $this->assertSame([
+            'transaction_count' => 1, 'total_sales' => 100.0, 'average_sale' => 100.0,
+        ], $response['report']['summary']);
+    }
+
+    public function test_default_sales_export_uses_the_philippine_date_just_after_midnight(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 00:30:00', 'Asia/Manila'));
+        [$owner] = $this->createProductsWithRecordedAndUnknownDates();
+        $this->createReportSale($owner, 'SYN-PREVIOUS-DAY', '50.00', '2026-12-02 23:30:00');
+        $this->createReportSale($owner, 'SYN-CURRENT-DAY', '100.00', '2026-12-03 00:00:00');
+
+        $response = $this->actingAs($owner)->get(route('reports.sales.export', ['format' => 'excel']));
+
+        $response->assertOk();
+        $this->assertStringContainsString('sales-report-all-periods-2026-12-03.xlsx', $response->headers->get('Content-Disposition'));
+        $sheet = IOFactory::load($response->baseResponse->getFile()->getPathname())->getActiveSheet();
+        $this->assertSame('2026-12-03', $sheet->getCell('B2')->getValue());
+        $dailyRow = $this->spreadsheetSectionRow($sheet, 'DAILY');
+        $this->assertSame('Dec 3, 2026', $sheet->getCell('B'.$dailyRow)->getValue());
+        $this->assertSame(100.0, $sheet->getCell('B'.($dailyRow + 1))->getValue());
+    }
+
     public function test_yearly_report_groups_sales_by_month_in_the_test_database(): void
     {
         [$owner] = $this->createProductsWithRecordedAndUnknownDates();
