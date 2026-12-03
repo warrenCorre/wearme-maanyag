@@ -150,7 +150,7 @@
                                 </td>
 
                                 <td class="px-3 py-4 text-slate-600">
-                                    {{ $date?->format('M d, Y g:i A') ?? '—' }}
+                                    {{ $date?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') ?? '—' }}
                                 </td>
 
                                 <td class="px-3 py-4">

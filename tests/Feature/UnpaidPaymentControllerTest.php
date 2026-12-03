@@ -8,6 +8,7 @@ use App\Models\SalesTransaction;
 use App\Models\UnpaidPayment;
 use App\Models\User;
 use App\Services\DashboardService;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -39,6 +40,18 @@ class UnpaidPaymentControllerTest extends TestCase
             ->assertOk()->assertSee('Synthetic Customer')->assertSee('Synthetic Shirt')->assertSee('Synthetic Jacket');
         $this->actingAs($owner)->get(route('dashboard'))
             ->assertOk()->assertSee('Synthetic Customer')->assertSee('Synthetic Jacket');
+    }
+
+    public function test_unpaid_sale_date_displays_philippine_time_after_midnight(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-02 16:30:00', 'UTC'));
+        [$owner, $products] = $this->createOwnerAndProducts();
+
+        $this->actingAs($owner)->post(route('unpaid.store'), $this->salePayload($products))
+            ->assertRedirect(route('unpaid.index'));
+
+        $this->actingAs($owner)->get(route('unpaid.index'))
+            ->assertOk()->assertSee('Dec 03, 2026 12:30 AM');
     }
 
     public function test_unpaid_sale_requires_customer_details_and_valid_delivery_address(): void
