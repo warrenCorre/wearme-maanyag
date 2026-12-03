@@ -225,7 +225,7 @@
                         <tbody class="divide-y divide-slate-100">
                             @foreach ($adjustments as $adjustment)
                                 <tr>
-                                    <td class="px-3 py-4 text-slate-600">{{ $adjustment->created_at->format('M d, Y g:i A') }}</td>
+                                    <td class="px-3 py-4 text-slate-600">{{ $adjustment->created_at->setTimezone('Asia/Manila')->format('M d, Y g:i A') }}</td>
                                     <td class="px-3 py-4 font-bold text-slate-900">{{ $adjustment->product?->product_name ?? 'Unknown product' }}</td>
                                     <td class="px-3 py-4 font-black {{ $adjustment->direction === 'increase' ? 'text-emerald-700' : 'text-rose-700' }}">{{ $adjustment->direction === 'increase' ? '+' : '-' }}{{ $adjustment->quantity }}</td>
                                     <td class="px-3 py-4 text-slate-600">{{ $adjustment->quantity_before }}</td>

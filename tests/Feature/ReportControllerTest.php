@@ -209,6 +209,43 @@ class ReportControllerTest extends TestCase
         ], $response['report']['rows']);
     }
 
+    public function test_default_daily_report_uses_the_philippine_date_just_after_midnight(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 00:30:00', 'Asia/Manila'));
+        [$owner] = $this->createProductsWithRecordedAndUnknownDates();
+        $this->createReportSale($owner, 'SYN-PREVIOUS-DAY', '50.00', '2026-12-02 23:30:00');
+        $this->createReportSale($owner, 'SYN-CURRENT-DAY', '100.00', '2026-12-03 00:00:00');
+
+        $response = $this->actingAs($owner)->get(route('reports.index'));
+
+        $response->assertOk()
+            ->assertSee('Dec 3, 2026')
+            ->assertSee('value="2026-12-03"', false)
+            ->assertSee('date=2026-12-03&amp;format=excel', false);
+        $this->assertSame('2026-12-03', $response['date']);
+        $this->assertSame([
+            'transaction_count' => 1, 'total_sales' => 100.0, 'average_sale' => 100.0,
+        ], $response['report']['summary']);
+    }
+
+    public function test_default_sales_export_uses_the_philippine_date_just_after_midnight(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 00:30:00', 'Asia/Manila'));
+        [$owner] = $this->createProductsWithRecordedAndUnknownDates();
+        $this->createReportSale($owner, 'SYN-PREVIOUS-DAY', '50.00', '2026-12-02 23:30:00');
+        $this->createReportSale($owner, 'SYN-CURRENT-DAY', '100.00', '2026-12-03 00:00:00');
+
+        $response = $this->actingAs($owner)->get(route('reports.sales.export', ['format' => 'excel']));
+
+        $response->assertOk();
+        $this->assertStringContainsString('sales-report-all-periods-2026-12-03.xlsx', $response->headers->get('Content-Disposition'));
+        $sheet = IOFactory::load($response->baseResponse->getFile()->getPathname())->getActiveSheet();
+        $this->assertSame('2026-12-03', $sheet->getCell('B2')->getValue());
+        $dailyRow = $this->spreadsheetSectionRow($sheet, 'DAILY');
+        $this->assertSame('Dec 3, 2026', $sheet->getCell('B'.$dailyRow)->getValue());
+        $this->assertSame(100.0, $sheet->getCell('B'.($dailyRow + 1))->getValue());
+    }
+
     public function test_yearly_report_groups_sales_by_month_in_the_test_database(): void
     {
         [$owner] = $this->createProductsWithRecordedAndUnknownDates();
@@ -459,6 +496,18 @@ class ReportControllerTest extends TestCase
         $this->assertSame($archivedProduct->id, $response['adjustments'][0]->product->id);
     }
 
+    public function test_inventory_report_displays_adjustments_in_philippine_time_after_midnight(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 00:30:00', 'Asia/Manila'));
+        [$owner, $product] = $this->createProductsWithRecordedAndUnknownDates();
+        $this->createReportAdjustment($product, $owner, 'increase', 1, 2, 3, 'Synthetic midnight restock');
+
+        $this->actingAs($owner)->get(route('reports.index'))
+            ->assertOk()
+            ->assertSee('Dec 03, 2026 12:30 AM')
+            ->assertSee('Synthetic midnight restock');
+    }
+
     public function test_inventory_report_shows_an_empty_adjustment_history_message(): void
     {
         [$owner] = $this->createProductsWithRecordedAndUnknownDates();
@@ -601,9 +650,9 @@ class ReportControllerTest extends TestCase
         $this->assertStringNotContainsString('Yearly Sales', $html);
     }
 
-    public function test_pdf_export_headers_show_a_readable_generation_timestamp(): void
+    public function test_pdf_export_headers_show_philippine_generation_time_after_midnight(): void
     {
-        $this->travelTo(CarbonImmutable::parse('2026-11-14 10:15:00'));
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 00:30:00', 'Asia/Manila'));
         $report = [
             'start' => CarbonImmutable::parse('2026-11-14'),
             'end' => CarbonImmutable::parse('2026-11-14 23:59:59'),
@@ -624,7 +673,8 @@ class ReportControllerTest extends TestCase
         ])->render();
 
         foreach ([$salesHtml, $inventoryHtml] as $html) {
-            $this->assertStringContainsString('Nov 14, 2026 • 10:15', $html);
+            $this->assertStringContainsString('Dec 3, 2026 • 00:30', $html);
+            $this->assertStringContainsString('Dec 3, 2026 00:30', $html);
             $this->assertStringNotContainsString('&amp;#8226;', $html);
         }
     }
@@ -792,6 +842,7 @@ class ReportControllerTest extends TestCase
 
     public function test_inventory_pdf_view_includes_archived_product_adjustments_and_escapes_reasons(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 00:30:00', 'Asia/Manila'));
         [$owner, , $product] = $this->createProductsWithRecordedAndUnknownDates();
         $this->createReportAdjustment($product, $owner, 'decrease', 1, 2, 1, '<script>alert("demo")</script> damaged');
         $product->update(['status' => 'archived']);
@@ -807,6 +858,7 @@ class ReportControllerTest extends TestCase
 
         $this->assertStringContainsString('Stock Adjustment History', $html);
         $this->assertStringContainsString('Synthetic Pants', $html);
+        $this->assertStringContainsString('Dec 3, 2026 12:30 AM', $html);
         $this->assertStringContainsString('&lt;script&gt;', $html);
         $this->assertStringNotContainsString('<script>alert("demo")</script>', $html);
     }
@@ -909,6 +961,7 @@ class ReportControllerTest extends TestCase
 
     public function test_inventory_excel_download_contains_adjustment_history_as_plain_text(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 00:30:00', 'Asia/Manila'));
         [$owner, , $product] = $this->createProductsWithRecordedAndUnknownDates();
         $this->createReportAdjustment($product, $owner, 'decrease', 1, 2, 1, '=1+1');
         $product->update(['status' => 'archived']);
@@ -917,9 +970,13 @@ class ReportControllerTest extends TestCase
         $response = $this->actingAs($owner)->get(route('reports.inventory.export', ['format' => 'excel']));
 
         $response->assertOk()->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $this->assertStringContainsString('inventory-report-2026-12-03.xlsx', $response->headers->get('Content-Disposition'));
         $spreadsheet = IOFactory::load($response->baseResponse->getFile()->getPathname());
         $sheet = $spreadsheet->getActiveSheet();
+        $generatedRow = $this->spreadsheetSectionRow($sheet, 'Generated');
         $adjustmentRow = $this->spreadsheetSectionDataRow($sheet, 'Stock Adjustment History');
+        $this->assertSame('2026-12-03 00:30', $sheet->getCell('B'.$generatedRow)->getValue());
+        $this->assertSame('2026-12-03 00:30:00', $sheet->getCell('A'.$adjustmentRow)->getValue());
         $this->assertSame('Synthetic Pants', $sheet->getCell('B'.$adjustmentRow)->getValue());
         $this->assertSame("'=1+1", $sheet->getCell('G'.$adjustmentRow)->getValue());
         $this->assertSame('Synthetic Owner', $sheet->getCell('H'.$adjustmentRow)->getValue());

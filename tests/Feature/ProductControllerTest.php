@@ -240,6 +240,26 @@ class ProductControllerTest extends TestCase
         $this->assertDatabaseCount('tbl_store_activity_events', 5);
     }
 
+    public function test_archive_displays_philippine_time_after_midnight(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-02 16:30:00', 'UTC'));
+        $owner = $this->createOwner();
+        $category = Category::query()->create(['category_name' => 'Pants', 'status' => 'active']);
+        $product = Product::query()->create([
+            'product_code' => 'SYN-ARCHIVE', 'product_name' => 'Synthetic Jacket',
+            'category_id' => $category->id, 'description' => 'Synthetic product',
+            'collection_date' => '2026-11-05', 'price' => '10.00', 'quantity' => 2,
+            'low_stock_threshold' => 1, 'image' => 'products/synthetic.jpg',
+            'status' => 'active', 'created_by' => $owner->id, 'updated_by' => $owner->id,
+        ]);
+
+        $this->actingAs($owner)->patch(route('products.archive', $product))
+            ->assertRedirect(route('products.index'));
+
+        $this->actingAs($owner)->get(route('products.archive.index'))
+            ->assertOk()->assertSee('Dec 03, 2026 12:30 AM');
+    }
+
     private function createOwner(): User
     {
         return User::query()->create([

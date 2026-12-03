@@ -57,7 +57,7 @@
                         @foreach ($transactions as $transaction)
                             <tr class="transition hover:bg-slate-50">
                                 <td class="px-3 py-4 font-black text-slate-900">{{ $transaction->transaction_no }}</td>
-                                <td class="px-3 py-4 text-slate-600">{{ $transaction->transaction_date?->format('M d, Y g:i A') }}</td>
+                                <td class="px-3 py-4 text-slate-600">{{ $transaction->transaction_date?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') }}</td>
                                 <td class="px-3 py-4 font-bold text-slate-700">{{ $transaction->items->sum('quantity') }}</td>
                                 <td class="px-3 py-4 text-slate-600">{{ $transaction->user->name }}</td>
                                 <td class="px-3 py-4 font-black text-slate-700">₱{{ number_format((float) $transaction->total_amount, 2) }}</td>

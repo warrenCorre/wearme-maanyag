@@ -33,16 +33,17 @@ class AssistantDamagedAdjustmentServiceTest extends TestCase
         ]);
 
         foreach ([
-            ['decrease', 2, 'Damaged item: Synthetic private note about buyer'],
-            ['decrease', 3, 'Damaged item: Synthetic torn fabric'],
-            ['decrease', 4, 'Synthetic other removal'],
-            ['increase', 7, 'Damaged item: Synthetic mislabeled increase'],
-        ] as [$direction, $quantity, $reason]) {
+            ['decrease', 2, 'damaged', 'Damaged item: Synthetic private note about buyer'],
+            ['decrease', 3, 'damaged', 'Synthetic torn fabric'],
+            ['decrease', 4, 'other', 'Damaged item: Synthetic other removal'],
+            ['increase', 7, 'other', 'Damaged item: Synthetic mislabeled increase'],
+        ] as [$direction, $quantity, $reasonKind, $reason]) {
             $product->inventoryAdjustments()->create([
                 'adjusted_by' => $owner->id, 'direction' => $direction,
                 'quantity' => $quantity, 'quantity_before' => 10,
                 'quantity_after' => $direction === 'decrease' ? 10 - $quantity : 10 + $quantity,
                 'reason' => $reason,
+                'reason_kind' => $reasonKind,
             ]);
         }
 
@@ -82,6 +83,7 @@ class AssistantDamagedAdjustmentServiceTest extends TestCase
             'adjusted_by' => $owner->id, 'direction' => 'decrease',
             'quantity' => 1, 'quantity_before' => 10, 'quantity_after' => 9,
             'reason' => 'Damaged item: Synthetic note',
+            'reason_kind' => 'damaged',
         ]);
 
         $this->assertSame(
@@ -90,7 +92,7 @@ class AssistantDamagedAdjustmentServiceTest extends TestCase
         );
     }
 
-    public function test_calendar_months_exclude_other_adjustments_and_respect_the_first_day_boundary(): void
+    public function test_period_totals_respect_philippine_day_and_month_boundaries(): void
     {
         $owner = User::query()->create([
             'name' => 'Synthetic Owner', 'email' => 'synthetic-period-owner@example.test',
@@ -108,18 +110,19 @@ class AssistantDamagedAdjustmentServiceTest extends TestCase
         ]);
 
         foreach ([
-            ['2026-09-30 23:59:59', 6, 'Damaged item: Synthetic earlier'],
-            ['2026-10-01 00:00:00', 4, 'Damaged item: Synthetic prior'],
-            ['2026-10-31 23:59:59', 1, 'Damaged item: Synthetic prior last day'],
-            ['2026-11-01 00:00:00', 2, 'Damaged item: Synthetic current'],
-            ['2026-11-14 09:00:00', 8, 'Synthetic other removal'],
-            ['2026-12-01 00:00:00', 3, 'Damaged item: Synthetic later'],
-        ] as [$createdAt, $quantity, $reason]) {
+            ['2026-09-30 15:59:59', 6, 'damaged', 'Damaged item: Synthetic earlier'],
+            ['2026-09-30 16:00:00', 4, 'damaged', 'Damaged item: Synthetic prior'],
+            ['2026-10-31 15:59:59', 1, 'damaged', 'Damaged item: Synthetic prior last day'],
+            ['2026-10-31 16:00:00', 2, 'damaged', 'Synthetic current'],
+            ['2026-11-14 09:00:00', 8, 'other', 'Damaged item: Synthetic other removal'],
+            ['2026-11-30 16:00:00', 3, 'damaged', 'Damaged item: Synthetic later'],
+        ] as [$createdAt, $quantity, $reasonKind, $reason]) {
             DB::table('tbl_inventory_adjustments')->insert([
                 'product_id' => $product->id, 'adjusted_by' => $owner->id,
                 'direction' => 'decrease', 'quantity' => $quantity,
                 'quantity_before' => 10, 'quantity_after' => 10 - $quantity,
-                'reason' => $reason, 'created_at' => $createdAt,
+                'reason' => $reason, 'reason_kind' => $reasonKind,
+                'created_at' => $createdAt,
             ]);
         }
 

@@ -55,7 +55,7 @@ class InventoryReportExport implements FromGenerator, WithCharts, WithColumnWidt
 
         $lowStockProducts = $this->products->filter(fn ($product): bool => $product->quantity <= $product->low_stock_threshold);
 
-        yield ['Generated', now()->format('Y-m-d H:i')];
+        yield ['Generated', now('Asia/Manila')->format('Y-m-d H:i')];
         yield ['Inventory Overview'];
         yield ['Active Products', $this->stats['product_count'] ?? $this->products->count()];
         yield ['Units in Stock', $this->stats['total_units'] ?? $this->products->sum('quantity')];
@@ -109,7 +109,7 @@ class InventoryReportExport implements FromGenerator, WithCharts, WithColumnWidt
         foreach ($this->adjustments as $adjustment) {
             $hasAdjustments = true;
             yield [
-                $adjustment->created_at->format('Y-m-d H:i:s'),
+                $adjustment->created_at->setTimezone('Asia/Manila')->format('Y-m-d H:i:s'),
                 $this->safeText($adjustment->product?->product_name ?? 'Unknown product'),
                 ucfirst($adjustment->direction),
                 (int) $adjustment->quantity,

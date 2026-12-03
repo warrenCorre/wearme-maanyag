@@ -8,6 +8,7 @@ use App\Models\SalesTransaction;
 use App\Models\User;
 use App\Services\SalesTransactionService;
 use App\Services\UnpaidPaymentService;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -40,6 +41,26 @@ class SalesTransactionRecordedByTest extends TestCase
         $cashier->delete();
 
         $this->assertSame($cashier->id, $sale->fresh()->user?->id);
+    }
+
+    public function test_sale_and_receipt_dates_display_philippine_time_after_midnight(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-02 16:30:00', 'UTC'));
+        [$cashier, $product] = $this->createActorAndProduct('cashier');
+
+        $sale = app(SalesTransactionService::class)->createPaidSale([
+            'sale_type' => 'walk_in',
+            'online_platform' => 'N/A',
+            'payment_status' => 'paid',
+            'items' => [['product_id' => $product->id, 'quantity' => 1]],
+        ], $cashier);
+
+        $this->actingAs($cashier)->get(route('sales'))
+            ->assertOk()->assertSee('Dec 03, 2026 12:30 AM');
+        $this->actingAs($cashier)->get(route('receipts.index', ['transaction' => $sale]))
+            ->assertOk()->assertSee('Dec 03, 2026 12:30 AM');
+        $this->actingAs($cashier)->get(route('receipts.download', $sale))
+            ->assertOk()->assertSee('Dec 03, 2026 12:30 AM');
     }
 
     public function test_unpaid_sale_records_the_owner_without_changing_payment_behavior(): void

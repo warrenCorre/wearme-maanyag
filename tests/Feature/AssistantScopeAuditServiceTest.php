@@ -12,6 +12,28 @@ use Tests\TestCase;
 
 class AssistantScopeAuditServiceTest extends TestCase
 {
+    public function test_adjustment_audit_accepts_all_time_but_rejects_a_dropped_month(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"damaged item adjustments","time_scope":"all_time","time_evidence":"all time","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"damaged item adjustments","time_scope":"last_month","time_evidence":"last month","covered":false,"uncovered":"last month","clarification":"Which supported adjustment period would you like to check?","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $service = app(AssistantScopeAuditService::class);
+        $description = 'Damaged-item adjustment totals for all time or one supported period.';
+        $allTime = $service->audit('How many damaged item adjustments all time?', 'adjustment_totals', ['kind' => 'damaged'], $description, null);
+        $droppedMonth = $service->audit('How many damaged item adjustments last month?', 'adjustment_totals', ['kind' => 'damaged'], $description, null);
+
+        $this->assertTrue($allTime['covered']);
+        $this->assertFalse($droppedMonth['covered']);
+        $this->assertFalse($droppedMonth['unavailable']);
+        $this->assertSame('last month', $droppedMonth['uncovered']);
+        Http::assertSentCount(2);
+    }
+
     public function test_specific_day_sales_audit_checks_the_calendar_day_against_the_current_turn(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-02 10:00:00', 'Asia/Manila'));
@@ -159,6 +181,28 @@ class AssistantScopeAuditServiceTest extends TestCase
             && ! isset($request['tools']));
     }
 
+    public function test_direct_store_clarification_sees_only_measures_compatible_with_the_given_period(): void
+    {
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
+            'status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"pending":"store_goal","evidence":"","reply":"Which part of the store would you like to check for last month?"}',
+            ]]]],
+        ])]);
+
+        $result = app(AssistantScopeAuditService::class)->auditDirectStoreClarification(
+            'How did the store do last month?', 'Sales or inventory for last month?', 7, 'last_month',
+        );
+
+        $this->assertSame(['pending' => 'store_goal', 'reply' => 'Which part of the store would you like to check for last month?'], $result);
+        Http::assertSent(fn (Request $request): bool => $request['store'] === false
+            && str_contains($request['input'], '"validated_period":"last_month"')
+            && str_contains($request['input'], '"name":"sales_summary"')
+            && str_contains($request['input'], '"name":"best_sellers"')
+            && ! str_contains($request['input'], '"name":"inventory_summary"')
+            && ! str_contains($request['input'], '"name":"sales_report_pdf"')
+            && str_contains($request['system_instruction'], 'Do not list example store areas'));
+    }
+
     public function test_direct_store_clarification_audit_requires_real_current_turn_evidence(): void
     {
         Log::spy();
@@ -239,6 +283,32 @@ class AssistantScopeAuditServiceTest extends TestCase
             && ! str_contains($request['input'], 'outstanding_balance'));
     }
 
+    public function test_vague_time_cannot_turn_a_current_snapshot_into_a_historical_answer(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text',
+                'text' => '{"measure":"selected","measure_evidence":"stok","time_scope":"vague_or_comparison","time_evidence":"latley","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text',
+                'text' => '{"measure":"selected","measure_evidence":"stok","time_scope":"vague_or_comparison","time_evidence":"latley","covered":false,"uncovered":"latley","clarification":"I cannot verify stock changes lately. Would the current inventory summary help instead?","offer_ungrouped":true,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantScopeAuditService::class)->audit(
+            "How's our stok looking latley?", 'inventory_summary', [],
+            'Current aggregate product count, units and stock value. No historical period or trend.', null,
+        );
+
+        $this->assertFalse($result['covered']);
+        $this->assertSame('latley', $result['uncovered']);
+        $this->assertSame('I cannot verify stock changes lately. Would the current inventory summary help instead?', $result['message']);
+        $this->assertTrue($result['offer_ungrouped']);
+        Http::assertSentCount(2);
+        Http::assertSent(fn (Request $request): bool => str_contains($request['system_instruction'], 'available current snapshot')
+            && ! str_contains($request['input'], 'stock_value'));
+    }
+
     public function test_a_time_scope_mismatch_blocks_a_fact_even_if_the_model_marks_the_tool_covered(): void
     {
         Http::fakeSequence()
@@ -246,7 +316,13 @@ class AssistantScopeAuditServiceTest extends TestCase
                 'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sold best","time_scope":"this_month","time_evidence":"this month","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
             ]]]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sold best","time_scope":"this_month","time_evidence":"this month","covered":false,"uncovered":"this month","clarification":"The all-time ranking cannot isolate this month. Would you like the overall list?","offer_ungrouped":true,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
                 'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"units","time_scope":"last_week","time_evidence":"last week","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"units","time_scope":"last_week","time_evidence":"last week","covered":false,"uncovered":"last week","clarification":"I cannot verify the units from last week. Would the current stock count help?","offer_ungrouped":true,"language":"en"}',
             ]]]]]);
         $service = app(AssistantScopeAuditService::class);
 
@@ -258,7 +334,7 @@ class AssistantScopeAuditServiceTest extends TestCase
         $this->assertSame('this month', $ranking['uncovered']);
         $this->assertFalse($inventory['covered']);
         $this->assertSame('last week', $inventory['uncovered']);
-        Http::assertSentCount(2);
+        Http::assertSentCount(4);
     }
 
     public function test_a_validated_best_seller_period_is_covered_only_by_the_matching_period_call(): void
@@ -269,6 +345,9 @@ class AssistantScopeAuditServiceTest extends TestCase
             ]]]]])
             ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
                 'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sold best","time_scope":"this_month","time_evidence":"this month","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sold best","time_scope":"this_month","time_evidence":"this month","covered":false,"uncovered":"this month","clarification":"This all-time ranking cannot isolate this month. Would you like the overall list?","offer_ungrouped":true,"language":"en"}',
             ]]]]]);
 
         $service = app(AssistantScopeAuditService::class);
@@ -278,6 +357,26 @@ class AssistantScopeAuditServiceTest extends TestCase
         $this->assertTrue($matched['covered']);
         $this->assertFalse($dropped['covered']);
         $this->assertSame('this month', $dropped['uncovered']);
+        Http::assertSentCount(3);
+    }
+
+    public function test_explicit_all_time_best_sellers_are_covered_by_the_unperioded_ranking(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sold best","time_scope":"all_time","time_evidence":"all time","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sold best","time_scope":"this_month","time_evidence":"this month","covered":false,"uncovered":"this month","clarification":"Which supported ranking period would you like to check?","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $service = app(AssistantScopeAuditService::class);
+        $allTime = $service->audit('Which products sold best all time?', 'best_sellers', [], 'All-time paid ranking.', null);
+        $droppedMonth = $service->audit('Which products sold best this month?', 'best_sellers', [], 'All-time paid ranking.', null);
+
+        $this->assertTrue($allTime['covered']);
+        $this->assertFalse($droppedMonth['covered']);
+        $this->assertSame('this month', $droppedMonth['uncovered']);
         Http::assertSentCount(2);
     }
 

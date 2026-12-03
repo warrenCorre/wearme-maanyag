@@ -6,6 +6,7 @@
     @include('reports.exports._style')
 </head>
 <body>
+    @php($generatedAt = now('Asia/Manila'))
     <table class="topbar" cellpadding="0" cellspacing="0">
         <tr><td>&nbsp;</td></tr>
     </table>
@@ -18,7 +19,7 @@
             </td>
             <td width="35%" class="header-meta">
                 Generated<br>
-                {{ now()->format('M j, Y • H:i') }}
+                {{ $generatedAt->format('M j, Y • H:i') }}
             </td>
         </tr>
     </table>
@@ -145,7 +146,7 @@
             <tbody>
                 @foreach ($adjustments as $adjustment)
                     <tr class="{{ $loop->index % 2 === 1 ? 'alt' : '' }}">
-                        <td>{{ $adjustment->created_at->format('M j, Y g:i A') }}</td>
+                        <td>{{ $adjustment->created_at->setTimezone('Asia/Manila')->format('M j, Y g:i A') }}</td>
                         <td>{{ $adjustment->product?->product_name ?? 'Unknown product' }}</td>
                         <td>{{ $adjustment->direction === 'increase' ? '+' : '-' }}{{ $adjustment->quantity }}</td>
                         <td class="num">{{ $adjustment->quantity_before }}</td>
@@ -160,7 +161,7 @@
 
     <p class="footer">
         This report was generated automatically by Wear Me Maanyag &middot;
-        {{ now()->format('M j, Y H:i') }}
+        {{ $generatedAt->format('M j, Y H:i') }}
     </p>
 </body>
 </html>

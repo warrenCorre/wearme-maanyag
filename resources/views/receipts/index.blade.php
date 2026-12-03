@@ -21,7 +21,7 @@
                             <div class="flex flex-wrap items-center justify-between gap-3">
                                 <div>
                                     <p class="text-sm font-black">{{ $transactionItem->transaction_no }}</p>
-                                    <p class="mt-1 text-xs font-medium text-slate-500">{{ $transactionItem->transaction_date?->format('M d, Y g:i A') }} · {{ $transactionItem->items->sum('quantity') }} item(s)</p>
+                                    <p class="mt-1 text-xs font-medium text-slate-500">{{ $transactionItem->transaction_date?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') }} · {{ $transactionItem->items->sum('quantity') }} item(s)</p>
                                 </div>
                                 <div class="text-right">
                                     <p class="text-sm font-black">₱{{ number_format((float) $transactionItem->total_amount, 2) }}</p>

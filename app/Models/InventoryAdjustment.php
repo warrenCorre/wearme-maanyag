@@ -17,6 +17,7 @@ class InventoryAdjustment extends Model
         'quantity_before',
         'quantity_after',
         'reason',
+        'reason_kind',
     ];
 
     public const UPDATED_AT = null;

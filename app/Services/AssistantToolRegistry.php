@@ -45,7 +45,7 @@ class AssistantToolRegistry
             'collection_dates' => ['description' => 'Ten most recently collected active products with recorded collection dates. No user-specified date window, trend or grouping.', 'properties' => [], 'required' => [], 'time_scope' => 'fixed_recent', 'local_only' => false],
             'unpaid_aggregate' => ['description' => 'Current snapshot of aggregate pending-sale count and total outstanding balance, regardless of when each sale began. No historical period, recent-window trend, grouping, customer or individual sale filter.', 'properties' => [], 'required' => [], 'time_scope' => 'snapshot', 'local_only' => false],
             'recent_activity' => ['description' => 'Recorded store activity today in Philippine time only. No other period, grouping or individual record detail.', 'properties' => ['period' => ['type' => 'string', 'enum' => ['today']]], 'required' => ['period'], 'time_scope' => 'today', 'local_only' => false],
-            'adjustment_totals' => ['description' => 'Aggregate non-sales stock or damaged-item adjustment totals for one supported period. No grouping or product filter; reasons and product details stay local.', 'properties' => ['kind' => ['type' => 'string', 'enum' => ['stock', 'damaged']], 'period' => $period], 'required' => ['kind', 'period'], 'time_scope' => 'period', 'local_only' => true],
+            'adjustment_totals' => ['description' => 'Aggregate non-sales stock or damaged-item adjustment totals for all recorded time when no period is supplied, or for one supported period when requested. No grouping or product filter; reasons and product details stay local.', 'properties' => ['kind' => ['type' => 'string', 'enum' => ['stock', 'damaged']], 'period' => $period], 'required' => ['kind'], 'time_scope' => 'optional_period', 'local_only' => true],
             'latest_unpaid_sale' => ['description' => 'Latest individual pending unpaid sale, regardless of requested period or customer. No customer, date-window or status filter. Private details are rendered locally and never returned to Gemini.', 'properties' => [], 'required' => [], 'time_scope' => 'fixed_recent', 'local_only' => true],
         ];
     }
@@ -81,7 +81,11 @@ class AssistantToolRegistry
         return match ($capability) {
             'period', 'today' => ($arguments['period'] ?? null) === $requestedTime,
             'optional_period' => isset($arguments['period'])
-                ? $arguments['period'] === $requestedTime : $requestedTime === 'current',
+                ? $arguments['period'] === $requestedTime : match ($name) {
+                    'adjustment_totals' => $requestedTime === 'all_time',
+                    'best_sellers' => in_array($requestedTime, ['all_time', 'current'], true),
+                    default => $requestedTime === 'current',
+                },
             'snapshot', 'all_time' => $requestedTime === 'current',
             'fixed_recent' => $requestedTime === 'fixed_recent',
             default => false,
@@ -222,7 +226,7 @@ class AssistantToolRegistry
         }
 
         if ($name === 'adjustment_totals') {
-            [$period, $date] = $this->period($arguments['period'], $today);
+            [$period, $date] = isset($arguments['period']) ? $this->period($arguments['period'], $today) : [null, $today];
             $damaged = $arguments['kind'] === 'damaged';
             $message = $damaged ? $this->damagedAdjustmentService->answer($period, $date) : $this->stockAdjustmentService->answer($period, $date);
 

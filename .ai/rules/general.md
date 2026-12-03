@@ -6,7 +6,7 @@ paths:
 # General
 
 ## Propose each change slice first
-Before starting a new change slice, propose its goal, exact file scope, verification plan, and material risks to the Owner. Wait for approval before editing. Once approved, complete that scope through verification and local commit without asking again unless the scope or direction changes.
+Before starting a new change slice, share its goal, exact file scope, verification plan, and material risks with the Owner. Wait for approval when the slice is outside an Owner-authorized autonomous run. During an explicitly authorized autonomous run, proceed through related slices without requesting file-scope permission again. Complete each slice through verification and local commit; ask before a material change of objective or a destructive migration.
 
 ## Owner performs independent browser verification
 The Owner independently checks application changes in their local browser and reports their sign-off. Agent-observed checks are separate and must not be presented as the Owner's browser pass. Never expose customer or individual-sale details in test prompts or change the Gemini-sharing flag just to test.
@@ -25,3 +25,6 @@ Use `type(scope): concise description` for every new local commit. Choose a fitt
 
 ## Leave final browser result visible for Owner review
 After the last agent browser check for a slice, leave the foreground Chrome window showing the final tested result. Do not refresh, navigate away, start a new chat, or clear that view after testing; the Owner reviews it later. Restore any temporary code/config test mode without disturbing the displayed page.
+
+## Autonomous runs use standing Owner approval
+When the Owner explicitly authorizes an autonomous run, that authorization covers related implementation slices within the stated objective. Share each slice's goal, files, verification, and material risks in a progress update, then proceed without requesting separate file-scope approval. Ask only before a material change of objective or a destructive migration; keep all test, foreground browser, privacy, local-commit, and no-push gates.

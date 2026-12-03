@@ -6,7 +6,7 @@
 - Database: MySQL
 
 ## Working Rules
-- Before starting a new change slice, propose its goal, exact file scope, verification plan, and material risks to the Owner. Wait for approval before editing. Once approved, complete that scope through verification and local commit without asking again unless the scope or direction changes.
+- Before starting a new change slice, share its goal, exact file scope, verification plan, and material risks with the Owner. Wait for approval when the slice is outside an Owner-authorized autonomous run. During an explicitly authorized autonomous run, proceed through related slices without requesting file-scope permission again; ask before a material change of objective or a destructive migration. Complete each slice through verification and local commit.
 - Inspect existing code before editing.
 - Follow the existing architecture.
 - Do not rewrite unrelated code.
@@ -22,7 +22,7 @@
 ## Cross-Model Development Handoff
 - When resuming after a model switch, compaction, or context loss, read `../WearMe_Maanyag_Whole_Directory_Understanding.md` for approved decisions, current progress, open gaps, and the next task. Check the current code and Git status rather than assuming the brain is fully up to date.
 - The brain is a handoff guide, not a substitute for source documents. For the task at hand, read the relevant sections of `../WearMe_Maanyag_Final_SRS.docx` (requirements), `../WearMe_Maanyag_Final_SDD.docx` (design/schema), and `../WearMe_Maanyag_Final_SPMP.docx` (process/testing). For assistant work, also consult `../AI_Assistant_Implementation_Plan.html` as a design guide, not automatic approval for optional features. Consult other referenced material when relevant; do not assume merely reading the brain loads those files.
-- Preserve established decisions and the same development direction across models. If the documents, brain, and code disagree, explain the difference and ask before changing course. Describe exact files and scope and obtain approval before each change; update the brain after approved feature steps. Do not rely on conversation history alone.
+- Preserve established decisions and the same development direction across models. If the documents, brain, and code disagree, explain the difference and ask before changing course. Describe exact files and scope before each change; apply any standing Owner authorization for an autonomous run instead of asking again for related slices. Update the brain after approved feature steps. Do not rely on conversation history alone.
 
 ## Quality
 - Keep code readable and maintainable.

@@ -44,7 +44,7 @@
                                     <p class="text-xs font-medium text-slate-500">{{ $product->product_code }}</p>
                                 </td>
                                 <td class="px-3 py-4 font-semibold text-slate-600">{{ $product->category->category_name }}</td>
-                                <td class="px-3 py-4 text-slate-600">{{ $product->deleted_at?->format('M d, Y g:i A') }}</td>
+                                <td class="px-3 py-4 text-slate-600">{{ $product->deleted_at?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') }}</td>
                                 <td class="px-3 py-4">
                                     <div class="flex flex-wrap gap-2">
                                         <form method="POST" action="{{ route('products.restore', $product->id) }}">
