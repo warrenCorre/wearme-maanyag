@@ -1523,6 +1523,24 @@ class AssistantAgenticTurnServiceTest extends TestCase
             && ! str_contains(json_encode($request->data()), 'Synthetic Customer'));
     }
 
+    public function test_an_explicit_all_time_best_seller_question_uses_the_unperioded_ranking(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'all_best', 'name' => 'best_sellers', 'arguments' => [
+                'metric_evidence' => 'sold best',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sold best","time_scope":"all_time","time_evidence":"all time","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('Which products sold best all time?', routingOnly: true);
+
+        $this->assertSame('evaluation', $result['status']);
+        $this->assertSame(['tool' => 'best_sellers', 'args' => []], $result['evaluation']);
+        Http::assertSentCount(2);
+    }
+
     public function test_a_period_only_follow_up_can_continue_a_verified_best_seller_answer(): void
     {
         config(['assistant.agentic_scope_audit' => true]);

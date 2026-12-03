@@ -360,6 +360,26 @@ class AssistantScopeAuditServiceTest extends TestCase
         Http::assertSentCount(3);
     }
 
+    public function test_explicit_all_time_best_sellers_are_covered_by_the_unperioded_ranking(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sold best","time_scope":"all_time","time_evidence":"all time","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sold best","time_scope":"this_month","time_evidence":"this month","covered":false,"uncovered":"this month","clarification":"Which supported ranking period would you like to check?","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $service = app(AssistantScopeAuditService::class);
+        $allTime = $service->audit('Which products sold best all time?', 'best_sellers', [], 'All-time paid ranking.', null);
+        $droppedMonth = $service->audit('Which products sold best this month?', 'best_sellers', [], 'All-time paid ranking.', null);
+
+        $this->assertTrue($allTime['covered']);
+        $this->assertFalse($droppedMonth['covered']);
+        $this->assertSame('this month', $droppedMonth['uncovered']);
+        Http::assertSentCount(2);
+    }
+
     public function test_a_time_mismatch_uses_the_validated_time_quote_when_the_model_blames_the_wrong_span(): void
     {
         Http::fake(['generativelanguage.googleapis.com/*' => Http::response([

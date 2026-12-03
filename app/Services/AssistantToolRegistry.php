@@ -81,7 +81,11 @@ class AssistantToolRegistry
         return match ($capability) {
             'period', 'today' => ($arguments['period'] ?? null) === $requestedTime,
             'optional_period' => isset($arguments['period'])
-                ? $arguments['period'] === $requestedTime : ($name === 'adjustment_totals' ? $requestedTime === 'all_time' : $requestedTime === 'current'),
+                ? $arguments['period'] === $requestedTime : match ($name) {
+                    'adjustment_totals' => $requestedTime === 'all_time',
+                    'best_sellers' => in_array($requestedTime, ['all_time', 'current'], true),
+                    default => $requestedTime === 'current',
+                },
             'snapshot', 'all_time' => $requestedTime === 'current',
             'fixed_recent' => $requestedTime === 'fixed_recent',
             default => false,

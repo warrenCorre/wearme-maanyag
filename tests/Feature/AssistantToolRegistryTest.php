@@ -117,8 +117,10 @@ class AssistantToolRegistryTest extends TestCase
         $this->assertFalse($registry->supportsRequestedTime('unpaid_aggregate', [], 'last_week'));
         $this->assertFalse($registry->supportsRequestedTime('inventory_summary', [], 'this_month'));
         $this->assertFalse($registry->supportsRequestedTime('best_sellers', [], 'this_month'));
+        $this->assertTrue($registry->supportsRequestedTime('best_sellers', [], 'all_time'));
         $this->assertTrue($registry->supportsRequestedTime('best_sellers', ['period' => 'this_month'], 'this_month'));
         $this->assertFalse($registry->supportsRequestedTime('best_sellers', ['period' => 'last_month'], 'this_month'));
+        $this->assertFalse($registry->supportsRequestedTime('best_sellers', ['period' => 'last_month'], 'all_time'));
         $this->assertTrue($registry->supportsRequestedTime('adjustment_totals', ['kind' => 'damaged'], 'all_time'));
         $this->assertFalse($registry->supportsRequestedTime('adjustment_totals', ['kind' => 'damaged'], 'last_month'));
         $this->assertTrue($registry->supportsRequestedTime('adjustment_totals', ['kind' => 'damaged', 'period' => 'last_month'], 'last_month'));
