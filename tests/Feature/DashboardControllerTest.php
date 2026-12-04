@@ -14,6 +14,57 @@ class DashboardControllerTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_out_of_stock_product_appears_first_when_low_stock_list_is_limited(): void
+    {
+        $owner = User::query()->create([
+            'name' => 'Synthetic Owner',
+            'email' => 'dashboard-stock-owner@example.test',
+            'password' => 'synthetic-password',
+            'phone' => '0000000000',
+            'address' => 'Synthetic address',
+            'role' => 'store_owner',
+            'profile_image' => '',
+            'status' => 'active',
+        ]);
+        $category = Category::query()->create(['category_name' => 'Synthetic Tops', 'status' => 'active']);
+
+        foreach (range(1, 6) as $number) {
+            Product::query()->create([
+                'product_code' => "SYN-LOW-{$number}",
+                'product_name' => "Synthetic Low {$number}",
+                'category_id' => $category->id,
+                'description' => 'Synthetic item',
+                'collection_date' => '2026-11-01',
+                'price' => '25.00',
+                'quantity' => 5,
+                'low_stock_threshold' => 6,
+                'image' => 'products/synthetic.png',
+                'status' => 'active',
+                'created_by' => $owner->id,
+                'updated_by' => $owner->id,
+            ]);
+        }
+
+        Product::query()->create([
+            'product_code' => 'SYN-SOLD-OUT',
+            'product_name' => 'Synthetic Sold Out',
+            'category_id' => $category->id,
+            'description' => 'Synthetic item',
+            'collection_date' => '2026-11-01',
+            'price' => '25.00',
+            'quantity' => 0,
+            'low_stock_threshold' => 6,
+            'image' => 'products/synthetic.png',
+            'status' => 'active',
+            'created_by' => $owner->id,
+            'updated_by' => $owner->id,
+        ]);
+
+        $this->actingAs($owner)->get(route('dashboard'))
+            ->assertViewHas('lowStockProducts', fn ($products): bool => $products->count() === 6
+                && $products->first()->product_name === 'Synthetic Sold Out');
+    }
+
     public function test_owner_sees_actual_category_for_low_stock_product(): void
     {
         $owner = User::query()->create([

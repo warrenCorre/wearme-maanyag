@@ -34,6 +34,10 @@ class AssistantToolRegistryTest extends TestCase
         $this->actingAs($this->owner());
         config(['services.gemini.allow_conversation' => true, 'services.gemini.allow_store_data' => true]);
         $registry = app(AssistantToolRegistry::class);
+        $this->assertSame(['inventory_totals'], $registry->reportSectionsForVerifiedTopic('inventory_summary'));
+        $this->assertSame(['unpaid_balances'], $registry->reportSectionsForVerifiedTopic('unpaid_summary'));
+        $this->assertSame(['activity_today'], $registry->reportSectionsForVerifiedTopic('current_activity'));
+        $this->assertNull($registry->reportSectionsForVerifiedTopic('sales_summary'));
         $declarations = $registry->declarations();
 
         $this->assertContains('sales_summary', array_column($declarations, 'name'));
@@ -64,10 +68,12 @@ class AssistantToolRegistryTest extends TestCase
         $this->assertArrayHasKey('as_of', $reportDeclaration['parameters']['properties']);
         $this->assertTrue($registry->validate('assistant_report', ['format' => 'pdf', 'sections' => ['inventory_totals', 'active_products']])['valid']);
         $this->assertTrue($registry->validate('assistant_report', ['format' => 'pdf', 'sections' => ['low_stock']])['local_only']);
+        $this->assertTrue($registry->validate('assistant_report', ['format' => 'pdf', 'sections' => ['inventory_totals', 'stock_adjustments', 'damaged_adjustments']])['valid']);
         $this->assertSame('unsupported_scope', $registry->validate('assistant_report', ['format' => 'docx', 'sections' => ['low_stock']])['reason']);
         $this->assertSame('unsupported_scope', $registry->validate('assistant_report', ['format' => 'pdf', 'sections' => ['low_stock'], 'customer' => 'Synthetic'])['reason']);
         $this->assertTrue($registry->validate('assistant_report', ['format' => 'pdf', 'sections' => ['low_stock'], 'as_of' => '2026-12-01'])['valid']);
         $this->assertSame('unsupported_scope', $registry->validate('assistant_report', ['format' => 'pdf', 'sections' => ['unpaid_balances'], 'as_of' => '2026-12-01'])['reason']);
+        $this->assertSame('unsupported_scope', $registry->validate('assistant_report', ['format' => 'pdf', 'sections' => ['stock_adjustments'], 'as_of' => '2026-12-01'])['reason']);
         $this->assertTrue($registry->validate('store_overview_pdf', [])['valid']);
         $this->assertTrue($registry->validate('store_overview_pdf', [])['local_only']);
         $this->assertSame('unsupported_scope', $registry->validate('store_overview_pdf', ['period' => 'last_month'])['reason']);
@@ -140,6 +146,10 @@ class AssistantToolRegistryTest extends TestCase
         $this->assertFalse($registry->supportsRequestedTime('assistant_report', ['format' => 'pdf', 'sections' => ['inventory_totals']], 'last_month'));
         $this->assertTrue($registry->supportsRequestedTime('assistant_report', ['format' => 'pdf', 'sections' => ['sales_today', 'activity_today']], 'today'));
         $this->assertFalse($registry->supportsRequestedTime('assistant_report', ['format' => 'pdf', 'sections' => ['inventory_totals']], 'today'));
+        $this->assertTrue($registry->supportsRequestedTime('assistant_report', ['format' => 'pdf', 'sections' => ['stock_adjustments', 'damaged_adjustments']], 'all_time'));
+        $this->assertFalse($registry->supportsRequestedTime('assistant_report', ['format' => 'pdf', 'sections' => ['stock_adjustments']], 'current'));
+        $this->assertFalse($registry->supportsRequestedTime('assistant_report', ['format' => 'pdf', 'sections' => ['stock_adjustments']], 'this_month'));
+        $this->assertFalse($registry->supportsRequestedTime('assistant_report', ['format' => 'pdf', 'sections' => ['inventory_totals', 'stock_adjustments']], 'all_time'));
     }
 
     public function test_period_ranking_reports_an_empty_verified_period_without_using_all_time_sales(): void

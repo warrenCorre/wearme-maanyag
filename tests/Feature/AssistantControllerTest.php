@@ -87,6 +87,77 @@ class AssistantControllerTest extends TestCase
         }
     }
 
+    public function test_owner_can_request_inventory_and_aggregate_adjustments_in_one_pdf(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-02 12:00:00', 'Asia/Manila'));
+        config([
+            'assistant.mode' => 'agentic', 'assistant.agentic_scope_audit' => true,
+            'assistant.send_store_results_to_gemini' => false,
+            'services.gemini.allow_conversation' => true, 'services.gemini.allow_store_data' => true,
+            'services.gemini.api_key' => 'fictional-key',
+        ]);
+        Http::preventStrayRequests();
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'mixed_report', 'name' => 'assistant_report', 'arguments' => [
+                'format' => 'pdf', 'sections' => ['inventory_totals', 'stock_adjustments'],
+                'metric_evidence' => 'inventory and our stock adjustments',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"inventory and our stock adjustments","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+        $this->actingAs($this->createUser('store_owner'));
+
+        $reply = $this->postJson(route('assistant.ask'), ['question' => 'Could you make a PDF covering current inventory and our stock adjustments?'])
+            ->assertJsonPath('result.status', 'answered')
+            ->assertJsonPath('result.answer_type', 'file')
+            ->assertJsonMissingPath('result.sources.0');
+
+        $download = $reply->json('result.download');
+        $this->assertStringContainsString('sections=inventory_totals%2Cstock_adjustments', $download);
+        $this->get($download)->assertOk()->assertHeader('content-type', 'application/pdf');
+        Http::assertSentCount(2);
+        foreach (Http::recorded() as [$request]) {
+            $this->assertStringNotContainsString('adjustment_count', json_encode($request->data()));
+        }
+    }
+
+    public function test_owner_can_open_a_signed_pdf_of_the_last_verified_inventory_totals(): void
+    {
+        config([
+            'assistant.mode' => 'agentic', 'assistant.agentic_scope_audit' => true,
+            'assistant.send_store_results_to_gemini' => false,
+            'services.gemini.allow_conversation' => true, 'services.gemini.allow_store_data' => true,
+            'services.gemini.api_key' => 'fictional-key',
+        ]);
+        Http::preventStrayRequests();
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'inventory', 'name' => 'inventory_summary', 'arguments' => ['metric_evidence' => 'inventory totals']]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"inventory totals","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"clarification","reply":"Which report?","pending":"store_goal","turn_language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+        $this->actingAs($this->createUser('store_owner'));
+
+        $this->postJson(route('assistant.ask'), ['question' => 'Show current inventory totals'])
+            ->assertJsonPath('result.status', 'answered');
+        $reply = $this->postJson(route('assistant.ask'), ['question' => 'Can you put that in a PDF?'])
+            ->assertJsonPath('result.status', 'answered')
+            ->assertJsonPath('result.answer_type', 'file')
+            ->assertJsonMissingPath('result.visit_context');
+
+        $download = $reply->json('result.download');
+        $this->assertStringStartsWith('/assistant/report?', $download);
+        $this->get($download)->assertOk()->assertHeader('content-type', 'application/pdf');
+        foreach (Http::recorded() as [$request]) {
+            $this->assertStringNotContainsString('stock_value', json_encode($request->data()));
+        }
+    }
+
     public function test_owner_can_request_a_whole_store_pdf_without_exposing_its_contents_to_gemini(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-02 12:00:00', 'Asia/Manila'));
@@ -158,6 +229,49 @@ class AssistantControllerTest extends TestCase
         $requests = Http::recorded()->map(fn (array $pair): Request => $pair[0]);
         $this->assertStringContainsString('"previous_sales_period":"last_month"', $requests[2]['input'][0]['content'][0]['text']);
         foreach ($requests as $request) {
+            $this->assertFalse($request['store']);
+            $this->assertStringNotContainsString('total_sales', json_encode($request->data()));
+        }
+        Http::assertSentCount(4);
+    }
+
+    public function test_sales_pdf_follow_up_recovers_when_gemini_asks_for_the_period_again(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-04 12:00:00', 'Asia/Manila'));
+        config([
+            'assistant.mode' => 'agentic', 'assistant.agentic_scope_audit' => true,
+            'assistant.send_store_results_to_gemini' => false,
+            'services.gemini.allow_conversation' => true, 'services.gemini.allow_store_data' => true,
+            'services.gemini.api_key' => 'fictional-key',
+        ]);
+        Http::preventStrayRequests();
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_sales', 'name' => 'sales_summary', 'arguments' => [
+                'period' => 'this_week', 'metric_evidence' => 'sales', 'period_evidence' => 'this week',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sales","time_scope":"this_week","time_evidence":"this week","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_pdf_without_evidence', 'name' => 'sales_report_pdf', 'arguments' => [
+                'period' => 'this_week', 'period_evidence' => '', 'format_evidence' => 'PDF',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"","time_scope":"this_week","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+        $this->actingAs($this->createUser('store_owner'));
+
+        $this->postJson(route('assistant.ask'), ['question' => 'Show total sales for this week'])
+            ->assertJsonPath('result.status', 'answered');
+        $pdf = $this->postJson(route('assistant.ask'), ['question' => 'Can you put that in a PDF for me?'])
+            ->assertJsonPath('result.status', 'answered')
+            ->assertJsonPath('result.answer_type', 'file');
+
+        $this->assertStringStartsWith('/assistant/sales-report.pdf?', $pdf->json('result.download'));
+        $this->assertStringContainsString('period=this_week', $pdf->json('result.download'));
+        $this->get($pdf->json('result.download'))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+        foreach (Http::recorded() as [$request]) {
             $this->assertFalse($request['store']);
             $this->assertStringNotContainsString('total_sales', json_encode($request->data()));
         }

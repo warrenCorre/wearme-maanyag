@@ -1605,7 +1605,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
         $this->assertSame('answered', $result['status']);
         $this->assertSame('file', $result['answer_type']);
         $this->assertStringStartsWith('/assistant/store-overview.pdf?', $result['download']);
-        $this->assertSame('current_activity', $result['visit_context']['intent']);
+        $this->assertSame('store_overview_pdf', $result['visit_context']['intent']);
         $this->assertArrayNotHasKey('sources', $result);
         Http::assertSentCount(2);
         Http::assertSent(fn (Request $request): bool => $request['store'] === false
@@ -1695,6 +1695,131 @@ class AssistantAgenticTurnServiceTest extends TestCase
         $requests = Http::recorded()->map(fn (array $pair): Request => $pair[0]);
         $this->assertStringContainsString('"previous_sales_period":"last_month"', $requests[0]['input'][0]['content'][0]['text']);
         $this->assertStringContainsString('"trusted_previous_period":"last_month"', $requests[1]['input']);
+        Http::assertSentCount(2);
+    }
+
+    public function test_a_generic_clarification_can_recover_a_verified_sales_pdf_follow_up(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"clarification","reply":"Which store area and period would you like?","pending":"store_goal","turn_language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"","time_scope":"this_week","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer(
+            'Can you put that in a PDF for me?', visitContext: ['intent' => 'sales_summary', 'period' => 'this_week'], routingOnly: true,
+        );
+
+        $this->assertSame(['tool' => 'sales_report_pdf', 'args' => ['period' => 'this_week']], $result['evaluation']);
+        $requests = Http::recorded()->map(fn (array $pair): Request => $pair[0]);
+        $this->assertStringContainsString('"trusted_previous_period":"this_week"', $requests[1]['input']);
+        $this->assertStringNotContainsString('total_sales', json_encode($requests[1]->data()));
+        Http::assertSentCount(2);
+    }
+
+    public function test_report_pdf_follow_ups_keep_each_verified_store_topic_to_one_section(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        $cases = [
+            ['inventory_summary', 'inventory_totals', 'Can you put that in a PDF?'],
+            ['unpaid_summary', 'unpaid_balances', 'Pwede na nimo himoong PDF?'],
+            ['current_activity', 'activity_today', 'Could you make a PDF of that?'],
+        ];
+        $sequence = Http::fakeSequence();
+        foreach ($cases as $case) {
+            $language = $case[0] === 'unpaid_summary' ? 'ceb' : 'en';
+            $sequence->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"clarification","reply":"Which report?","pending":"store_goal","turn_language":"'.$language.'"}',
+            ]]]]])->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"'.$language.'"}',
+            ]]]]]);
+        }
+
+        foreach ($cases as [$topic, $section, $turn]) {
+            $result = app(AssistantAgenticTurnService::class)->answer($turn, visitContext: ['intent' => $topic], routingOnly: true);
+            $this->assertSame(['tool' => 'assistant_report', 'args' => ['format' => 'pdf', 'sections' => [$section]]], $result['evaluation']);
+        }
+        Http::assertSentCount(6);
+    }
+
+    public function test_changed_report_scope_does_not_inherit_the_previous_inventory_answer(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"clarification","reply":"Which report?","pending":"store_goal","turn_language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"different","measure_evidence":"unpaid balances","time_scope":"none","time_evidence":"","covered":false,"uncovered":"unpaid balances","clarification":"Which current store measure would you like in the PDF?","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer(
+            'Put the unpaid balances in a PDF instead', visitContext: ['intent' => 'inventory_summary'],
+        );
+
+        $this->assertSame('clarification', $result['status']);
+        $this->assertArrayNotHasKey('download', $result);
+    }
+
+    public function test_overbroad_pdf_tool_choice_is_narrowed_to_the_last_verified_answer_after_audit(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'broad_report', 'name' => 'assistant_report', 'arguments' => [
+                'format' => 'pdf', 'sections' => ['inventory_totals', 'active_products', 'low_stock', 'collection_dates'],
+                'metric_evidence' => 'that',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer(
+            'Could you put that in a PDF for me?', visitContext: ['intent' => 'inventory_summary'], routingOnly: true,
+        );
+
+        $this->assertSame(['tool' => 'assistant_report', 'args' => ['format' => 'pdf', 'sections' => ['inventory_totals']]], $result['evaluation']);
+        Http::assertSentCount(2);
+    }
+
+    public function test_a_pdf_tool_missing_model_evidence_uses_the_verified_sales_period_only_after_audit(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_pdf', 'name' => 'sales_report_pdf', 'arguments' => [
+                'period' => 'this_week', 'period_evidence' => '', 'format_evidence' => 'PDF',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"","time_scope":"this_week","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer(
+            'Can you put that in a PDF for me?', visitContext: ['intent' => 'sales_summary', 'period' => 'this_week'], routingOnly: true,
+        );
+
+        $this->assertSame(['tool' => 'sales_report_pdf', 'args' => ['period' => 'this_week']], $result['evaluation']);
+        Http::assertSentCount(2);
+    }
+
+    public function test_a_changed_scope_cannot_be_recovered_as_a_sales_pdf(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"clarification","reply":"Which report would you like?","pending":"store_goal","turn_language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"different","measure_evidence":"customer breakdown","time_scope":"none","time_evidence":"","covered":false,"uncovered":"customer breakdown","clarification":"Which overall store measure would you like instead?","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer(
+            'Can you put the customer breakdown in a PDF?', visitContext: ['intent' => 'sales_summary', 'period' => 'this_week'],
+        );
+
+        $this->assertSame('clarification', $result['status']);
+        $this->assertArrayNotHasKey('download', $result);
         Http::assertSentCount(2);
     }
 

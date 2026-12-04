@@ -75,16 +75,22 @@
 
         <section class="mt-5 rounded-2xl border-2 border-slate-900 bg-white p-6 shadow-[5px_5px_0_0_#0f172a]">
             <p class="text-sm font-black uppercase tracking-wide text-rose-500">
-                Sales @switch($period)
+                @switch($period)
                     @case('daily') Hourly Sales @break
                     @case('weekly') Daily Sales - Week @break
                     @case('monthly') Daily Sales - Month @break
                     @default Monthly Sales - Year
                 @endswitch
             </p>
-            <div class="mt-4 h-72">
-                <canvas id="reportSalesChart" aria-label="Sales chart for the selected period" role="img"></canvas>
-            </div>
+            @if (array_sum($report['chart']['totals']) > 0)
+                <div class="mt-4 h-72">
+                    <canvas id="reportSalesChart" aria-label="Sales chart for the selected period" role="img"></canvas>
+                </div>
+            @else
+                <div class="mt-4 flex h-72 items-center justify-center rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 px-6 text-center">
+                    <p class="text-sm font-semibold text-slate-600">No sales recorded for the selected period.</p>
+                </div>
+            @endif
         </section>
 
         <section class="mt-5 rounded-2xl border-2 border-slate-900 bg-white p-6 shadow-[5px_5px_0_0_#0f172a]">

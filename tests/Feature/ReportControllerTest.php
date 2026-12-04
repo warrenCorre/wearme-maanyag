@@ -78,6 +78,21 @@ class ReportControllerTest extends TestCase
         $this->get($url)->assertForbidden();
     }
 
+    public function test_maanyag_adjustment_report_requires_a_valid_owner_signed_link(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-02 12:00:00', 'Asia/Manila'));
+        [$owner] = $this->createProductsWithRecordedAndUnknownDates();
+        $url = URL::temporarySignedRoute('assistant.report', now()->addMinutes(20), [
+            'format' => 'pdf', 'sections' => 'inventory_totals,stock_adjustments,damaged_adjustments',
+            'date' => '2026-12-02', 'owner' => $owner->id,
+        ], absolute: false);
+
+        $response = $this->actingAs($owner)->get($url);
+        $response->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', $response->getContent());
+        $this->get(str_replace('stock_adjustments', 'active_products', $url))->assertForbidden();
+    }
+
     public function test_assistant_store_overview_pdf_is_signed_owner_only_and_labels_mixed_time_scopes(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-02 12:00:00', 'Asia/Manila'));

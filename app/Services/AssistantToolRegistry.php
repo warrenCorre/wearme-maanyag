@@ -34,7 +34,7 @@ class AssistantToolRegistry
             'sales_summary' => ['description' => 'Recorded overall sales count and total for one Philippine-time period: today, yesterday, this or last week, month, year, or one exact calendar day. For an exact calendar day use period specific_date and date YYYY-MM-DD; infer an omitted year as the most recent occurrence on or before today, and clarify an ambiguous date. No grouping, comparison, customer or product filter.', 'properties' => ['period' => ['type' => 'string', 'enum' => [...self::PERIODS, 'specific_date']], 'date' => ['type' => 'string', 'description' => 'YYYY-MM-DD Philippine day, only with period specific_date.']], 'required' => ['period'], 'time_scope' => 'period', 'local_only' => false],
             'sales_report_pdf' => ['description' => 'Create an Owner-only PDF file of the overall recorded sales report for exactly one supported Philippine-time period. Use only when the Owner explicitly requests a PDF file, either with a complete sales request or as a continuation of a verified sales summary for the same period. No Excel, DOCX, comparison, grouping, customer, product, or individual-sale filter. Ask for the measure, format, or period when missing.', 'properties' => ['period' => $period], 'required' => ['period'], 'time_scope' => 'period', 'local_only' => true],
             'store_overview_pdf' => ['description' => 'Create an Owner-only PDF of the whole store current overview. It shows today\'s recorded sales and activity in Philippine time, current inventory and low-stock items, current aggregate unpaid balances, scheduled collection dates, and all-time paid best sellers. Each section labels its own scope. No historical whole-store snapshot, selected past period, filter, comparison, individual sale/customer, Excel or DOCX. Use only when the Owner explicitly requests a PDF of the overall store; a broad store question alone is not a file request.', 'properties' => [], 'required' => [], 'time_scope' => 'snapshot', 'local_only' => true],
-            'assistant_report' => ['description' => 'Create a custom Owner-only PDF from selected verified store sections. Current sections: inventory_totals, active_products, low_stock, collection_dates, sales_today, unpaid_balances, best_sellers, activity_today. For a past inventory PDF only, supply as_of (YYYY-MM-DD Philippine date) and select only inventory_totals, active_products, low_stock, collection_dates as requested. A broad products/inventory PDF selects all four. Past inventory is available only for complete days after product-history recording began; before that, Laravel explains the limit without creating a file. Historical product rows omit category names. Do not silently drop a requested section, period, filter, comparison, private detail or output format. No historical unpaid balances or whole-store snapshot.', 'properties' => [
+            'assistant_report' => ['description' => 'Create a custom Owner-only PDF from selected verified store sections. Current sections: inventory_totals, active_products, low_stock, collection_dates, sales_today, unpaid_balances, best_sellers, activity_today, stock_adjustments, damaged_adjustments. The two adjustment sections contain all-time aggregate counts and units only; never reasons or product details. For a past inventory PDF only, supply as_of (YYYY-MM-DD Philippine date) and select only inventory_totals, active_products, low_stock, collection_dates as requested. A broad products/inventory PDF selects all four. Past inventory is available only for complete days after product-history recording began; before that, Laravel explains the limit without creating a file. Historical product rows omit category names. Do not silently drop a requested section, period, filter, comparison, private detail or output format. No historical unpaid balances or whole-store snapshot.', 'properties' => [
                 'format' => ['type' => 'string', 'enum' => ['pdf']],
                 'sections' => ['type' => 'array', 'items' => ['type' => 'string', 'enum' => AssistantReportSpec::SECTIONS], 'minItems' => 1, 'maxItems' => count(AssistantReportSpec::SECTIONS)],
                 'as_of' => ['type' => 'string', 'description' => 'Optional past Philippine calendar date YYYY-MM-DD for historical inventory sections only. Use today_philippine from the supplied input to resolve yesterday.'],
@@ -50,6 +50,17 @@ class AssistantToolRegistry
         ];
     }
 
+    /** @return list<string>|null */
+    public function reportSectionsForVerifiedTopic(?string $topic): ?array
+    {
+        return match ($topic) {
+            'inventory_summary' => ['inventory_totals'],
+            'unpaid_summary' => ['unpaid_balances'],
+            'current_activity' => ['activity_today'],
+            default => null,
+        };
+    }
+
     /** @param array<string, mixed> $arguments */
     public function supportsRequestedTime(string $name, array $arguments, string $requestedTime): bool
     {
@@ -63,8 +74,10 @@ class AssistantToolRegistry
                     || ($requestedTime === 'yesterday' && $arguments['as_of'] === CarbonImmutable::now('Asia/Manila')->subDay()->toDateString());
             }
 
-            return $requestedTime === 'current'
-                || ($requestedTime === 'today' && array_intersect($arguments['sections'] ?? [], ['sales_today', 'activity_today']) !== []);
+            return ($requestedTime === 'current' && array_intersect($arguments['sections'] ?? [], ['inventory_totals', 'active_products', 'low_stock', 'collection_dates', 'unpaid_balances']) !== [])
+                || ($requestedTime === 'today' && array_intersect($arguments['sections'] ?? [], ['sales_today', 'activity_today']) !== [])
+                || ($requestedTime === 'all_time' && ($arguments['sections'] ?? []) !== []
+                    && array_diff($arguments['sections'], ['best_sellers', 'stock_adjustments', 'damaged_adjustments']) === []);
         }
 
         if ($name === 'sales_summary' && $requestedTime === 'specific_date') {
@@ -260,7 +273,7 @@ class AssistantToolRegistry
                         'date' => $asOf, 'owner' => Auth::id(),
                     ], absolute: false),
                     'answer_type' => 'file',
-                    'visit_context' => ['intent' => 'current_activity'],
+                    'visit_context' => ['intent' => 'store_overview_pdf'],
                 ],
                 'facts' => [],
                 'local_only' => true,
