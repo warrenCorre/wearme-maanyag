@@ -87,6 +87,40 @@ class AssistantControllerTest extends TestCase
         }
     }
 
+    public function test_owner_can_request_inventory_and_aggregate_adjustments_in_one_pdf(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-02 12:00:00', 'Asia/Manila'));
+        config([
+            'assistant.mode' => 'agentic', 'assistant.agentic_scope_audit' => true,
+            'assistant.send_store_results_to_gemini' => false,
+            'services.gemini.allow_conversation' => true, 'services.gemini.allow_store_data' => true,
+            'services.gemini.api_key' => 'fictional-key',
+        ]);
+        Http::preventStrayRequests();
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'mixed_report', 'name' => 'assistant_report', 'arguments' => [
+                'format' => 'pdf', 'sections' => ['inventory_totals', 'stock_adjustments'],
+                'metric_evidence' => 'inventory and our stock adjustments',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"inventory and our stock adjustments","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+        $this->actingAs($this->createUser('store_owner'));
+
+        $reply = $this->postJson(route('assistant.ask'), ['question' => 'Could you make a PDF covering current inventory and our stock adjustments?'])
+            ->assertJsonPath('result.status', 'answered')
+            ->assertJsonPath('result.answer_type', 'file')
+            ->assertJsonMissingPath('result.sources.0');
+
+        $download = $reply->json('result.download');
+        $this->assertStringContainsString('sections=inventory_totals%2Cstock_adjustments', $download);
+        $this->get($download)->assertOk()->assertHeader('content-type', 'application/pdf');
+        Http::assertSentCount(2);
+        foreach (Http::recorded() as [$request]) {
+            $this->assertStringNotContainsString('adjustment_count', json_encode($request->data()));
+        }
+    }
+
     public function test_owner_can_open_a_signed_pdf_of_the_last_verified_inventory_totals(): void
     {
         config([

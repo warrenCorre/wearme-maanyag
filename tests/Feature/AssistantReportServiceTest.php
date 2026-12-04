@@ -9,6 +9,7 @@ use App\Services\AssistantReportService;
 use App\Services\AssistantReportSpec;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Tests\TestCase;
 
@@ -96,5 +97,43 @@ class AssistantReportServiceTest extends TestCase
         } catch (InvalidArgumentException) {
             $this->assertTrue(true);
         }
+    }
+
+    public function test_selected_adjustment_sections_use_verified_aggregate_totals_without_reasons_or_product_details(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-02 12:00:00', 'Asia/Manila'));
+        $owner = User::query()->create([
+            'name' => 'Synthetic Owner', 'email' => 'adjustment-report-owner@example.test', 'password' => 'synthetic-password',
+            'phone' => '0000000000', 'address' => 'Synthetic address', 'role' => 'store_owner',
+            'profile_image' => '', 'status' => 'active',
+        ]);
+        $category = Category::query()->create(['category_name' => 'Outerwear', 'status' => 'active']);
+        $product = Product::query()->create([
+            'product_code' => 'SYN-ADJUST-1', 'product_name' => 'Synthetic Jacket', 'category_id' => $category->id,
+            'description' => 'Synthetic product.', 'collection_date' => null, 'price' => 250,
+            'quantity' => 5, 'low_stock_threshold' => 2, 'image' => 'products/synthetic.jpg',
+            'status' => 'active', 'created_by' => $owner->id, 'updated_by' => $owner->id,
+        ]);
+        foreach ([['increase', 2, 'other'], ['decrease', 1, 'damaged']] as [$direction, $quantity, $reasonKind]) {
+            DB::table('tbl_inventory_adjustments')->insert([
+                'product_id' => $product->id, 'adjusted_by' => $owner->id,
+                'direction' => $direction, 'quantity' => $quantity,
+                'quantity_before' => 5, 'quantity_after' => $direction === 'increase' ? 7 : 4,
+                'reason' => 'Synthetic private adjustment reason', 'reason_kind' => $reasonKind,
+                'created_at' => '2026-12-02 04:00:00',
+            ]);
+        }
+
+        $spec = AssistantReportSpec::fromArguments([
+            'format' => 'pdf', 'sections' => ['damaged_adjustments', 'inventory_totals', 'stock_adjustments'],
+        ]);
+        $report = app(AssistantReportService::class)->build($spec, CarbonImmutable::parse('2026-12-02', 'Asia/Manila'));
+
+        $this->assertSame(['Current inventory totals', 'Non-sales stock adjustments', 'Damaged-item adjustments'], array_column($report['sections'], 'title'));
+        $this->assertStringContainsString('1 increase (2 units added), 1 decrease (1 unit removed)', $report['sections'][1]['lines'][0]);
+        $this->assertStringContainsString('1 decrease, 1 unit removed', $report['sections'][2]['lines'][0]);
+        $this->assertStringContainsString('All recorded time', $report['sections'][1]['scope']);
+        $this->assertStringNotContainsString('Synthetic private adjustment reason', json_encode($report, JSON_THROW_ON_ERROR));
+        $this->assertStringNotContainsString('Synthetic Jacket', json_encode($report, JSON_THROW_ON_ERROR));
     }
 }
