@@ -11,6 +11,10 @@ use RuntimeException;
 
 class AssistantScopeAuditService
 {
+    private const REPORT_FOLLOW_UP_INSTRUCTION = <<<'INSTRUCTION'
+        When trusted_previous_report_topic is present, Laravel has verified one previous answer: inventory_summary means current inventory totals only, unpaid_summary means current aggregate unpaid balances only, and current_activity means today's recorded activity only. A short request to put that answer in a PDF may select assistant_report with exactly the corresponding single section and no as_of. Treat this as a continuation only when the current turn clearly refers to that answer. Do not broaden it to a whole-store overview, extra sections, a different metric, or a historical view. Independently reject any new time, filter, comparison, grouping, private detail or other format that the selected report cannot cover. If the turn gives no time phrase, report time_scope none and empty time_evidence.
+        INSTRUCTION;
+
     private const TIME_SCOPES = ['none', 'current', 'all_time', 'fixed_recent', 'today', 'yesterday', 'specific_date', 'this_week', 'last_week', 'this_month', 'last_month', 'this_year', 'last_year', 'vague_or_comparison'];
 
     private const DIRECT_STORE_CLARIFICATION_SCHEMA = [
@@ -147,7 +151,7 @@ class AssistantScopeAuditService
      * @param  array{tool: string, arguments: array<string, string>}|null  $trustedOffer
      * @return array{covered: bool, unavailable: bool, message: ?string, uncovered: string, offer_ungrouped: bool, language: ?string, measure: ?string}
      */
-    public function audit(string $turn, string $tool, array $arguments, string $description, ?array $trustedOffer, ?string $trustedPending = null, bool $continuesSalesSummary = false, int $timeoutSeconds = 7, ?string $pendingStorePeriod = null, bool $trustedPreviousMeasure = false, ?string $trustedPreviousPeriod = null, ?string $currentTurnPeriod = null): array
+    public function audit(string $turn, string $tool, array $arguments, string $description, ?array $trustedOffer, ?string $trustedPending = null, bool $continuesSalesSummary = false, int $timeoutSeconds = 7, ?string $pendingStorePeriod = null, bool $trustedPreviousMeasure = false, ?string $trustedPreviousPeriod = null, ?string $currentTurnPeriod = null, ?string $trustedPreviousReportTopic = null): array
     {
         $startedAt = hrtime(true);
         $deadline = $startedAt + $timeoutSeconds * 1_000_000_000;
@@ -165,8 +169,11 @@ class AssistantScopeAuditService
                 'trusted_previous_measure' => ($tool === 'sales_summary' && $continuesSalesSummary) || $trustedPreviousMeasure ? $tool : null,
                 'trusted_previous_period' => $tool === 'sales_report_pdf' && in_array($trustedPreviousPeriod, ['today', 'yesterday', 'this_week', 'last_week', 'this_month', 'last_month', 'this_year', 'last_year'], true)
                     ? $trustedPreviousPeriod : null,
+                'trusted_previous_report_topic' => $tool === 'assistant_report'
+                    && $this->toolRegistry->reportSectionsForVerifiedTopic($trustedPreviousReportTopic) === ($arguments['sections'] ?? null)
+                    ? $trustedPreviousReportTopic : null,
             ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
-            $raw = $this->geminiClient->generateText($input, self::INSTRUCTION, self::RESPONSE_SCHEMA, timeoutSeconds: $timeoutSeconds, retryTransient: true);
+            $raw = $this->geminiClient->generateText($input, self::INSTRUCTION."\n".self::REPORT_FOLLOW_UP_INSTRUCTION, self::RESPONSE_SCHEMA, timeoutSeconds: $timeoutSeconds, retryTransient: true);
             $decoded = json_decode($raw, true, 8, JSON_THROW_ON_ERROR);
         } catch (ConnectionException|RequestException|RuntimeException|LogicException|JsonException $exception) {
             Log::warning('Assistant agentic provider failed', [

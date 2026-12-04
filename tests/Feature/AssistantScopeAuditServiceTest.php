@@ -154,6 +154,25 @@ class AssistantScopeAuditServiceTest extends TestCase
         Http::assertSentCount(3);
     }
 
+    public function test_report_audit_receives_a_trusted_topic_only_for_its_exact_section(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"unspecified","measure_evidence":"","time_scope":"none","time_evidence":"","covered":false,"uncovered":"that","clarification":"Which store area would you like in the PDF?","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+        $service = app(AssistantScopeAuditService::class);
+
+        $service->audit('Put that in a PDF', 'assistant_report', ['format' => 'pdf', 'sections' => ['inventory_totals']], 'Current inventory totals PDF.', null, trustedPreviousMeasure: true, trustedPreviousReportTopic: 'inventory_summary');
+        $service->audit('Put that in a PDF', 'assistant_report', ['format' => 'pdf', 'sections' => ['unpaid_balances']], 'Current unpaid balances PDF.', null, trustedPreviousReportTopic: 'inventory_summary');
+
+        $requests = Http::recorded()->map(fn (array $pair): Request => $pair[0]);
+        $this->assertStringContainsString('"trusted_previous_report_topic":"inventory_summary"', $requests[0]['input']);
+        $this->assertStringContainsString('"trusted_previous_report_topic":null', $requests[1]['input']);
+    }
+
     protected function setUp(): void
     {
         parent::setUp();

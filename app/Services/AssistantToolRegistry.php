@@ -50,6 +50,17 @@ class AssistantToolRegistry
         ];
     }
 
+    /** @return list<string>|null */
+    public function reportSectionsForVerifiedTopic(?string $topic): ?array
+    {
+        return match ($topic) {
+            'inventory_summary' => ['inventory_totals'],
+            'unpaid_summary' => ['unpaid_balances'],
+            'current_activity' => ['activity_today'],
+            default => null,
+        };
+    }
+
     /** @param array<string, mixed> $arguments */
     public function supportsRequestedTime(string $name, array $arguments, string $requestedTime): bool
     {
@@ -260,7 +271,7 @@ class AssistantToolRegistry
                         'date' => $asOf, 'owner' => Auth::id(),
                     ], absolute: false),
                     'answer_type' => 'file',
-                    'visit_context' => ['intent' => 'current_activity'],
+                    'visit_context' => ['intent' => 'store_overview_pdf'],
                 ],
                 'facts' => [],
                 'local_only' => true,

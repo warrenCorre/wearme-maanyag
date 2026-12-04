@@ -34,6 +34,10 @@ class AssistantToolRegistryTest extends TestCase
         $this->actingAs($this->owner());
         config(['services.gemini.allow_conversation' => true, 'services.gemini.allow_store_data' => true]);
         $registry = app(AssistantToolRegistry::class);
+        $this->assertSame(['inventory_totals'], $registry->reportSectionsForVerifiedTopic('inventory_summary'));
+        $this->assertSame(['unpaid_balances'], $registry->reportSectionsForVerifiedTopic('unpaid_summary'));
+        $this->assertSame(['activity_today'], $registry->reportSectionsForVerifiedTopic('current_activity'));
+        $this->assertNull($registry->reportSectionsForVerifiedTopic('sales_summary'));
         $declarations = $registry->declarations();
 
         $this->assertContains('sales_summary', array_column($declarations, 'name'));
