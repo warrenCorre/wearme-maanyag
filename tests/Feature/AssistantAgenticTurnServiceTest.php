@@ -1698,6 +1698,67 @@ class AssistantAgenticTurnServiceTest extends TestCase
         Http::assertSentCount(2);
     }
 
+    public function test_a_generic_clarification_can_recover_a_verified_sales_pdf_follow_up(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"clarification","reply":"Which store area and period would you like?","pending":"store_goal","turn_language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"","time_scope":"this_week","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer(
+            'Can you put that in a PDF for me?', visitContext: ['intent' => 'sales_summary', 'period' => 'this_week'], routingOnly: true,
+        );
+
+        $this->assertSame(['tool' => 'sales_report_pdf', 'args' => ['period' => 'this_week']], $result['evaluation']);
+        $requests = Http::recorded()->map(fn (array $pair): Request => $pair[0]);
+        $this->assertStringContainsString('"trusted_previous_period":"this_week"', $requests[1]['input']);
+        $this->assertStringNotContainsString('total_sales', json_encode($requests[1]->data()));
+        Http::assertSentCount(2);
+    }
+
+    public function test_a_pdf_tool_missing_model_evidence_uses_the_verified_sales_period_only_after_audit(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_pdf', 'name' => 'sales_report_pdf', 'arguments' => [
+                'period' => 'this_week', 'period_evidence' => '', 'format_evidence' => 'PDF',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"","time_scope":"this_week","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer(
+            'Can you put that in a PDF for me?', visitContext: ['intent' => 'sales_summary', 'period' => 'this_week'], routingOnly: true,
+        );
+
+        $this->assertSame(['tool' => 'sales_report_pdf', 'args' => ['period' => 'this_week']], $result['evaluation']);
+        Http::assertSentCount(2);
+    }
+
+    public function test_a_changed_scope_cannot_be_recovered_as_a_sales_pdf(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"clarification","reply":"Which report would you like?","pending":"store_goal","turn_language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"different","measure_evidence":"customer breakdown","time_scope":"none","time_evidence":"","covered":false,"uncovered":"customer breakdown","clarification":"Which overall store measure would you like instead?","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer(
+            'Can you put the customer breakdown in a PDF?', visitContext: ['intent' => 'sales_summary', 'period' => 'this_week'],
+        );
+
+        $this->assertSame('clarification', $result['status']);
+        $this->assertArrayNotHasKey('download', $result);
+        Http::assertSentCount(2);
+    }
+
     public function test_invalid_tool_arguments_receive_one_structured_error_and_no_store_result(): void
     {
         Http::fakeSequence()

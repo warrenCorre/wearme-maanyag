@@ -199,6 +199,16 @@ class AssistantAgenticTurnService
             if (! $validation['valid']) {
                 Log::warning('Assistant agentic tool call rejected', ['tool' => $name, 'reason' => $validation['reason']]);
 
+                if ($name === 'sales_report_pdf'
+                    && in_array($validation['reason'], ['missing_metric_evidence', 'missing_period_evidence', 'missing_format_evidence'], true)
+                    && is_array($suppliedArguments)
+                    && ($suppliedArguments['period'] ?? null) === $this->trustedPeriod($visitContext)
+                    && ($recovered = $this->recoverSalesPdfFollowUp(
+                        $steps, $turn, $tools, $routingOnly, $visitContext, $deadline, $referenceDate, $screen['status'], true,
+                    )) !== null) {
+                    return $recovered;
+                }
+
                 if (! $this->shouldRetryToolSelection($validation['reason'], $screen['status'], $tools)) {
                     return $this->explainInvalidCall($input, $steps, $tools, $name, $id, $arguments, $validation['reason'], $systemInstruction, $deadline, $turn, $visitContext, $referenceDate, $routingOnly);
                 }
@@ -416,7 +426,80 @@ class AssistantAgenticTurnService
             return $this->withRecentLanguage($this->phraseVerifiedResult($toolInput, $steps, $tools, $name, $id, $executed, $deadline), $recentLanguage);
         }
 
-        return $this->directReply($steps, $history, $turn, $tools, $routingOnly, $visitContext, $deadline, $referenceDate);
+        return $this->recoverSalesPdfFollowUp($steps, $turn, $tools, $routingOnly, $visitContext, $deadline, $referenceDate, $screen['status'])
+            ?? $this->directReply($steps, $history, $turn, $tools, $routingOnly, $visitContext, $deadline, $referenceDate);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $steps
+     * @param  list<array<string, mixed>>  $tools
+     * @param  array<string, mixed>|null  $visitContext
+     * @return array<string, mixed>|null
+     */
+    private function recoverSalesPdfFollowUp(array $steps, string $turn, array $tools, bool $routingOnly, ?array $visitContext, int $deadline, ?CarbonInterface $referenceDate, string $screenStatus, bool $proposedPdfTool = false): ?array
+    {
+        $period = $this->trustedPeriod($visitContext);
+        if ($screenStatus !== 'safe' || ! config('assistant.agentic_scope_audit', true)
+            || ! $this->continuesAnsweredSales($visitContext)
+            || $period === null || $this->screenedPeriod($turn) !== null
+            || preg_match('/(?<![\pL\pN])pdf(?![\pL\pN])/iu', $turn) !== 1
+            || (! $proposedPdfTool && ($this->parseDirectReply($steps)['kind'] ?? null) !== 'clarification')) {
+            return null;
+        }
+
+        ['arguments' => $arguments, 'validation' => $validation] = $this->validateProposedToolCall(
+            'sales_report_pdf',
+            ['period' => $period, 'metric_evidence' => '', 'period_evidence' => '', 'format_evidence' => 'PDF'],
+            $turn, $visitContext, $referenceDate, $screenStatus,
+        );
+        if (! $validation['valid']) {
+            return null;
+        }
+
+        $description = null;
+        foreach ($tools as $tool) {
+            if (($tool['name'] ?? null) === 'sales_report_pdf') {
+                $description = $tool['description'] ?? null;
+
+                break;
+            }
+        }
+
+        $timeout = $this->remainingTimeout($deadline, self::FOLLOW_UP_TIMEOUT_SECONDS);
+        if (! is_string($description) || $timeout < 2) {
+            return null;
+        }
+
+        $audit = $this->scopeAuditService->audit(
+            $turn, 'sales_report_pdf', $arguments, $description, null,
+            timeoutSeconds: $timeout,
+            trustedPreviousMeasure: true,
+            trustedPreviousPeriod: $period,
+        );
+
+        if ($audit['unavailable']) {
+            return $this->unavailable('scope_audit', 'audit_unavailable', $deadline, $audit['message']);
+        }
+
+        if (! $audit['covered']) {
+            return ['status' => 'clarification', 'message' => $audit['message'], 'visit_context' => ['pending' => 'scope_goal']];
+        }
+
+        if ($routingOnly) {
+            return [
+                'status' => 'evaluation', 'message' => '',
+                'evaluation' => ['tool' => 'sales_report_pdf', 'args' => $arguments],
+                'visit_context' => ['intent' => 'sales_summary'],
+            ];
+        }
+
+        try {
+            $executed = $this->toolRegistry->execute('sales_report_pdf', $arguments, $referenceDate);
+        } catch (Throwable) {
+            return $this->unavailable('store_read', 'execution_failed', $deadline, 'Sorry, I cannot verify those store records right now. Please try again in a moment.');
+        }
+
+        return $this->withRecentLanguage($executed['answer'], $audit['language']);
     }
 
     /** @param array{tool: string, arguments: array<string, string>} $offer
