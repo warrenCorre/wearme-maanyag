@@ -107,6 +107,10 @@ class AssistantAgenticTurnService
         A short PDF follow-up to a verified current inventory summary, current aggregate unpaid summary, or today's recorded activity can call assistant_report for exactly that previous answer's single report section with empty metric_evidence. The previous topic supplies only that section, not a whole-store overview, extra sections, a historical snapshot, or another format. A changed topic or added time, filter, grouping, or comparison must be interpreted and checked as a new request.
         INSTRUCTION;
 
+    private const ACTIVITY_ROUTING_INSTRUCTION = <<<'INSTRUCTION'
+        Distinguish a request for recorded store activity from a broad request for business performance. When the Owner asks what happened or changed in the store today, the measure is recorded activity; call recent_activity with period today and quote the activity wording as metric_evidence. No narrower activity category is needed. A general question about how the business is doing without an activity meaning still needs clarification. Do not infer today's activity from a vague time frame or use this tool for another day.
+        INSTRUCTION;
+
     public function __construct(
         private AssistantPrivacyFilter $privacyFilter,
         private AssistantStoreTurnScreen $storeTurnScreen,
@@ -141,7 +145,7 @@ class AssistantAgenticTurnService
         $history = $this->screenedHistory($visitContext['chat_history'] ?? []);
 
         $turn = $screen['text'];
-        $systemInstruction = self::SYSTEM_INSTRUCTION."\n".self::REPORT_FOLLOW_UP_INSTRUCTION.$this->replyLanguageInstruction($turn, $visitContext);
+        $systemInstruction = self::SYSTEM_INSTRUCTION."\n".self::REPORT_FOLLOW_UP_INSTRUCTION."\n".self::ACTIVITY_ROUTING_INSTRUCTION.$this->replyLanguageInstruction($turn, $visitContext);
         $offer = $this->trustedOffer($visitContext);
         $input = [[
             'type' => 'user_input',

@@ -12,6 +12,27 @@ use Tests\TestCase;
 
 class AssistantScopeAuditServiceTest extends TestCase
 {
+    public function test_today_activity_audit_distinguishes_recorded_events_from_broad_business_performance(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"going on in the store","time_scope":"today","time_evidence":"today","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"unspecified","measure_evidence":"","time_scope":"today","time_evidence":"today","covered":false,"uncovered":"business doing","clarification":"Which store measure would you like to check for today?","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+        $service = app(AssistantScopeAuditService::class);
+        $description = 'Recorded store activity today in Philippine time only.';
+
+        $activity = $service->audit("What's going on in the store today?", 'recent_activity', ['period' => 'today'], $description, null);
+        $performance = $service->audit('How is the business doing today?', 'recent_activity', ['period' => 'today'], $description, null);
+
+        $this->assertTrue($activity['covered']);
+        $this->assertFalse($activity['unavailable']);
+        $this->assertFalse($performance['covered']);
+        Http::assertSent(fn (Request $request): bool => str_contains($request['system_instruction'], 'recorded-activity measure'));
+    }
+
     public function test_adjustment_audit_accepts_all_time_but_rejects_a_dropped_month(): void
     {
         Http::fakeSequence()

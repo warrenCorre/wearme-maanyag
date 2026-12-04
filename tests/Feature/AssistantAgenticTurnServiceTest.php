@@ -88,6 +88,20 @@ class AssistantAgenticTurnServiceTest extends TestCase
             && str_contains($request['input'][0]['content'][0]['text'], 'Hey there'));
     }
 
+    public function test_recorded_store_activity_today_is_a_defined_measure_without_an_activity_category(): void
+    {
+        Http::fakeSequence()->push(['status' => 'completed', 'steps' => [[
+            'type' => 'function_call', 'id' => 'activity_today', 'name' => 'recent_activity',
+            'arguments' => ['period' => 'today', 'metric_evidence' => 'going on in the store'],
+        ]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer("What's going on in the store today?", routingOnly: true);
+
+        $this->assertSame(['tool' => 'recent_activity', 'args' => ['period' => 'today']], $result['evaluation']);
+        Http::assertSent(fn (Request $request): bool => str_contains($request['system_instruction'], 'recorded activity; call recent_activity')
+            && str_contains($request['input'][0]['content'][0]['text'], "What's going on in the store today?"));
+    }
+
     public function test_store_questions_still_work_when_public_chat_history_is_full(): void
     {
         Http::fakeSequence()
