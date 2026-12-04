@@ -42,9 +42,15 @@
     <section class="mt-8 grid gap-5 lg:grid-cols-2">
         <div class="rounded-2xl border-2 border-slate-900 bg-white p-6 shadow-[5px_5px_0_0_#0f172a]">
             <p class="text-sm font-black uppercase tracking-wide text-rose-500">Sales - Last 7 Days · Philippine time</p>
-            <div class="mt-4 h-72">
-                <canvas id="salesTrendChart" aria-label="Sales trend for the last seven days" role="img"></canvas>
-            </div>
+            @if (array_sum($salesStats['last_seven_days']['totals']) > 0)
+                <div class="mt-4 h-72">
+                    <canvas id="salesTrendChart" aria-label="Sales trend for the last seven days" role="img"></canvas>
+                </div>
+            @else
+                <div class="mt-4 flex h-72 items-center justify-center rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 px-6 text-center">
+                    <p class="text-sm font-semibold text-slate-600">No sales recorded in the last seven days.</p>
+                </div>
+            @endif
         </div>
 
         <div class="rounded-2xl border-2 border-slate-900 bg-white p-6 shadow-[5px_5px_0_0_#0f172a]">
