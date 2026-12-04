@@ -83,6 +83,21 @@ class GeminiClientTest extends TestCase
             && ! isset($request['previous_interaction_id']));
     }
 
+    public function test_a_bounded_recheck_can_require_a_function_proposal(): void
+    {
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
+            'status' => 'requires_action',
+            'steps' => [['type' => 'function_call', 'id' => 'report_1', 'name' => 'assistant_report', 'arguments' => ['format' => 'pdf']]],
+        ])]);
+        $tools = [['type' => 'function', 'name' => 'assistant_report', 'description' => 'Fictional report', 'parameters' => ['type' => 'object', 'properties' => []]]];
+
+        app(GeminiClient::class)->interactWithTools([], $tools, 'Select a report.', requireToolCall: true);
+
+        Http::assertSent(fn (Request $request): bool => $request['generation_config']['tool_choice'] === 'any'
+            && $request['tools'] === $tools
+            && $request['store'] === false);
+    }
+
     public function test_agentic_tool_request_retries_one_fast_service_failure_within_its_budget(): void
     {
         Sleep::fake();

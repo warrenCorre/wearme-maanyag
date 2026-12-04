@@ -88,6 +88,56 @@ class AssistantAgenticTurnServiceTest extends TestCase
             && str_contains($request['input'][0]['content'][0]['text'], 'Hey there'));
     }
 
+    public function test_a_chat_only_model_reply_cannot_promise_an_unverified_store_file(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"chat","reply":"I can create a PDF with each product reason for you."}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"clarification","reply":"I cannot include individual adjustment reasons."}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer("Make a PDF of stock adjustments with each product's reason.");
+
+        $this->assertSame('clarification', $result['status']);
+        $this->assertStringNotContainsString('I can create', $result['message']);
+        $this->assertSame('scope_goal', $result['visit_context']['pending']);
+        $this->assertArrayNotHasKey('download', $result);
+        Http::assertSentCount(2);
+        Http::assertSent(fn (Request $request): bool => str_contains($request['system_instruction'], 'Independently reconsider the screened current turn'));
+    }
+
+    public function test_an_unavailable_file_format_cannot_be_promised_as_general_chat(): void
+    {
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
+            'status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"chat","reply":"Sure, I will prepare that document."}',
+            ]]]],
+        ])]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('Could you prepare a DOCX for the store?');
+
+        $this->assertSame('clarification', $result['status']);
+        $this->assertArrayNotHasKey('download', $result);
+        $this->assertStringNotContainsString('prepare that document', $result['message']);
+        Http::assertSentCount(1);
+    }
+
+    public function test_recorded_store_activity_today_is_a_defined_measure_without_an_activity_category(): void
+    {
+        Http::fakeSequence()->push(['status' => 'completed', 'steps' => [[
+            'type' => 'function_call', 'id' => 'activity_today', 'name' => 'recent_activity',
+            'arguments' => ['period' => 'today', 'metric_evidence' => 'going on in the store'],
+        ]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer("What's going on in the store today?", routingOnly: true);
+
+        $this->assertSame(['tool' => 'recent_activity', 'args' => ['period' => 'today']], $result['evaluation']);
+        Http::assertSent(fn (Request $request): bool => str_contains($request['system_instruction'], 'recorded activity; call recent_activity')
+            && str_contains($request['input'][0]['content'][0]['text'], "What's going on in the store today?"));
+    }
+
     public function test_store_questions_still_work_when_public_chat_history_is_full(): void
     {
         Http::fakeSequence()
@@ -1635,6 +1685,56 @@ class AssistantAgenticTurnServiceTest extends TestCase
         foreach (Http::recorded() as [$request]) {
             $this->assertStringNotContainsString('stock_value', json_encode($request->data()));
         }
+    }
+
+    public function test_a_redundant_pdf_clarification_gets_one_bounded_model_recheck_and_scope_audit(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"clarification","reply":"Which sections would you like in the PDF?","pending":"scope_goal","turn_language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'rechecked_report', 'name' => 'assistant_report', 'arguments' => [
+                'format' => 'pdf', 'sections' => ['inventory_totals', 'stock_adjustments'],
+                'metric_evidence' => 'current inventory totals and stock adjustments',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"current inventory totals and stock adjustments","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer(
+            'Could you make a PDF with current inventory totals and stock adjustments?', routingOnly: true,
+        );
+
+        $this->assertSame(['tool' => 'assistant_report', 'args' => ['format' => 'pdf', 'sections' => ['inventory_totals', 'stock_adjustments']]], $result['evaluation']);
+        Http::assertSentCount(3);
+        $requests = Http::recorded()->map(fn (array $pair): Request => $pair[0]);
+        $this->assertCount(3, $requests[1]['tools']);
+        $this->assertSame('any', $requests[1]['generation_config']['tool_choice']);
+        foreach ($requests as $request) {
+            $this->assertStringNotContainsString('stock_value', json_encode($request->data()));
+        }
+    }
+
+    public function test_pdf_recheck_cannot_silently_drop_a_requested_section(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"clarification","reply":"Which sections would you like in the PDF?","pending":"scope_goal","turn_language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'incomplete_report', 'name' => 'assistant_report', 'arguments' => [
+                'format' => 'pdf', 'sections' => ['inventory_totals'], 'metric_evidence' => 'inventory totals',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"inventory totals","time_scope":"none","time_evidence":"","covered":false,"uncovered":"stock adjustments","clarification":"Which supported report scope would you like instead?","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('Could you make a PDF with inventory totals and stock adjustments?');
+
+        $this->assertSame('clarification', $result['status']);
+        $this->assertArrayNotHasKey('download', $result);
+        Http::assertSentCount(3);
     }
 
     public function test_a_generic_inventory_file_request_cannot_be_silently_converted_to_pdf(): void

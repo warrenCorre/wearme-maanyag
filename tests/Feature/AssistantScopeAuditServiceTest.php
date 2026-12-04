@@ -12,6 +12,27 @@ use Tests\TestCase;
 
 class AssistantScopeAuditServiceTest extends TestCase
 {
+    public function test_today_activity_audit_distinguishes_recorded_events_from_broad_business_performance(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"going on in the store","time_scope":"today","time_evidence":"today","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"unspecified","measure_evidence":"","time_scope":"today","time_evidence":"today","covered":false,"uncovered":"business doing","clarification":"Which store measure would you like to check for today?","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+        $service = app(AssistantScopeAuditService::class);
+        $description = 'Recorded store activity today in Philippine time only.';
+
+        $activity = $service->audit("What's going on in the store today?", 'recent_activity', ['period' => 'today'], $description, null);
+        $performance = $service->audit('How is the business doing today?', 'recent_activity', ['period' => 'today'], $description, null);
+
+        $this->assertTrue($activity['covered']);
+        $this->assertFalse($activity['unavailable']);
+        $this->assertFalse($performance['covered']);
+        Http::assertSent(fn (Request $request): bool => str_contains($request['system_instruction'], 'recorded-activity measure'));
+    }
+
     public function test_adjustment_audit_accepts_all_time_but_rejects_a_dropped_month(): void
     {
         Http::fakeSequence()
@@ -122,6 +143,97 @@ class AssistantScopeAuditServiceTest extends TestCase
         $this->assertFalse($historical['unavailable']);
         $this->assertFalse($incomplete['covered']);
         Http::assertSentCount(3);
+        Http::assertSent(fn (Request $request): bool => str_contains($request['system_instruction'], 'Several named areas together identify this report tool'));
+    }
+
+    public function test_custom_report_rechecks_a_false_clarification_for_complete_mixed_scope(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"current inventory and our stock adjustments","time_scope":"current","time_evidence":"current","covered":false,"uncovered":"stock adjustments","clarification":"What specific inventory sections would you like to include in your PDF?","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"current inventory and our stock adjustments","time_scope":"current","time_evidence":"current","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantScopeAuditService::class)->audit(
+            'Could you make a PDF covering current inventory and our stock adjustments so I can review both?',
+            'assistant_report',
+            ['format' => 'pdf', 'sections' => ['inventory_totals', 'active_products', 'low_stock', 'collection_dates', 'stock_adjustments']],
+            'A PDF of current inventory sections and all-time aggregate stock adjustments.',
+            null,
+        );
+
+        $this->assertTrue($result['covered']);
+        Http::assertSentCount(2);
+    }
+
+    public function test_custom_report_recheck_recovers_a_multi_area_request_labeled_unspecified(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"unspecified","measure_evidence":"","time_scope":"current","time_evidence":"current","covered":false,"uncovered":"inventory","clarification":"What specific information would you like to include in your PDF report?","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"current inventory and our stock adjustments","time_scope":"current","time_evidence":"current","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantScopeAuditService::class)->audit(
+            'Could you make a PDF covering current inventory and our stock adjustments so I can review both?',
+            'assistant_report',
+            ['format' => 'pdf', 'sections' => ['inventory_totals', 'active_products', 'low_stock', 'collection_dates', 'stock_adjustments']],
+            'A PDF of current inventory sections and all-time aggregate stock adjustments.',
+            null,
+        );
+
+        $this->assertTrue($result['covered']);
+        Http::assertSentCount(2);
+    }
+
+    public function test_custom_report_recheck_keeps_an_unscoped_pdf_request_unanswered(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"unspecified","measure_evidence":"","time_scope":"none","time_evidence":"","covered":false,"uncovered":"PDF","clarification":"Which store area would you like in the PDF?","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"unspecified","measure_evidence":"","time_scope":"none","time_evidence":"","covered":false,"uncovered":"PDF","clarification":"Which store area would you like in the PDF?","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantScopeAuditService::class)->audit(
+            'Make me a PDF',
+            'assistant_report',
+            ['format' => 'pdf', 'sections' => ['inventory_totals', 'stock_adjustments']],
+            'A PDF of current inventory totals and all-time stock adjustments.',
+            null,
+        );
+
+        $this->assertFalse($result['covered']);
+        $this->assertSame('unspecified', $result['measure']);
+        Http::assertSentCount(2);
+    }
+
+    public function test_custom_report_recheck_does_not_erase_an_unsupported_detail(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"inventory and stock adjustments","time_scope":"none","time_evidence":"","covered":false,"uncovered":"reasons","clarification":"Which aggregate adjustment information would you like in the PDF?","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"inventory and stock adjustments","time_scope":"none","time_evidence":"","covered":false,"uncovered":"reasons","clarification":"Which aggregate adjustment information would you like in the PDF?","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantScopeAuditService::class)->audit(
+            'Make a PDF with inventory and stock adjustments including reasons',
+            'assistant_report',
+            ['format' => 'pdf', 'sections' => ['inventory_totals', 'stock_adjustments']],
+            'A PDF of current inventory totals and all-time aggregate stock adjustments without reasons.',
+            null,
+        );
+
+        $this->assertFalse($result['covered']);
+        $this->assertSame('reasons', $result['uncovered']);
+        Http::assertSentCount(2);
     }
 
     public function test_pdf_follow_up_accepts_only_the_matching_trusted_prior_period_in_the_time_audit(): void

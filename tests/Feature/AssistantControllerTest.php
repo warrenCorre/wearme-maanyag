@@ -25,6 +25,31 @@ class AssistantControllerTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_owner_does_not_receive_a_file_promise_when_gemini_mislabels_an_unsupported_pdf_request_as_chat(): void
+    {
+        config([
+            'assistant.mode' => 'agentic', 'assistant.agentic_scope_audit' => true,
+            'services.gemini.allow_conversation' => true, 'services.gemini.allow_store_data' => true,
+            'services.gemini.api_key' => 'fictional-key',
+        ]);
+        Http::preventStrayRequests();
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"chat","reply":"I can create a PDF showing every adjustment reason."}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"clarification","reply":"Which aggregate adjustment summary would you like?"}',
+            ]]]]]);
+        $this->actingAs($this->createUser('store_owner'));
+
+        $reply = $this->postJson(route('assistant.ask'), ['question' => "Make a PDF of stock adjustments with each product's reason."])
+            ->assertJsonPath('result.status', 'clarification')
+            ->assertJsonMissingPath('result.download');
+
+        $this->assertStringNotContainsString('I can create', $reply->json('result.message'));
+        Http::assertSentCount(2);
+    }
+
     public function test_yesterday_inventory_pdf_before_history_started_explains_the_limit_without_a_file(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-02 12:00:00', 'Asia/Manila'));
@@ -119,6 +144,39 @@ class AssistantControllerTest extends TestCase
         foreach (Http::recorded() as [$request]) {
             $this->assertStringNotContainsString('adjustment_count', json_encode($request->data()));
         }
+    }
+
+    public function test_owner_can_get_a_signed_mixed_pdf_after_a_redundant_model_clarification(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-02 12:00:00', 'Asia/Manila'));
+        config([
+            'assistant.mode' => 'agentic', 'assistant.agentic_scope_audit' => true,
+            'assistant.send_store_results_to_gemini' => false,
+            'services.gemini.allow_conversation' => true, 'services.gemini.allow_store_data' => true,
+            'services.gemini.api_key' => 'fictional-key',
+        ]);
+        Http::preventStrayRequests();
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"clarification","reply":"Which sections would you like in the PDF?","pending":"scope_goal","turn_language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'rechecked_report', 'name' => 'assistant_report', 'arguments' => [
+                'format' => 'pdf', 'sections' => ['inventory_totals', 'stock_adjustments'],
+                'metric_evidence' => 'inventory totals and stock adjustments',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"inventory totals and stock adjustments","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+        $this->actingAs($this->createUser('store_owner'));
+
+        $reply = $this->postJson(route('assistant.ask'), ['question' => 'Please make a PDF with inventory totals and stock adjustments.'])
+            ->assertJsonPath('result.status', 'answered')
+            ->assertJsonPath('result.answer_type', 'file');
+
+        $download = $reply->json('result.download');
+        $this->assertStringContainsString('sections=inventory_totals%2Cstock_adjustments', $download);
+        $this->get($download)->assertOk()->assertHeader('content-type', 'application/pdf');
+        Http::assertSentCount(3);
     }
 
     public function test_owner_can_open_a_signed_pdf_of_the_last_verified_inventory_totals(): void
