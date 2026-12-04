@@ -25,6 +25,31 @@ class AssistantControllerTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_owner_does_not_receive_a_file_promise_when_gemini_mislabels_an_unsupported_pdf_request_as_chat(): void
+    {
+        config([
+            'assistant.mode' => 'agentic', 'assistant.agentic_scope_audit' => true,
+            'services.gemini.allow_conversation' => true, 'services.gemini.allow_store_data' => true,
+            'services.gemini.api_key' => 'fictional-key',
+        ]);
+        Http::preventStrayRequests();
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"chat","reply":"I can create a PDF showing every adjustment reason."}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"clarification","reply":"Which aggregate adjustment summary would you like?"}',
+            ]]]]]);
+        $this->actingAs($this->createUser('store_owner'));
+
+        $reply = $this->postJson(route('assistant.ask'), ['question' => "Make a PDF of stock adjustments with each product's reason."])
+            ->assertJsonPath('result.status', 'clarification')
+            ->assertJsonMissingPath('result.download');
+
+        $this->assertStringNotContainsString('I can create', $reply->json('result.message'));
+        Http::assertSentCount(2);
+    }
+
     public function test_yesterday_inventory_pdf_before_history_started_explains_the_limit_without_a_file(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-02 12:00:00', 'Asia/Manila'));

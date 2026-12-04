@@ -32,6 +32,8 @@ class AssistantAgenticTurnService
 
     private const SCOPE_AUDIT_RESERVE_SECONDS = 3;
 
+    private const FILE_REQUEST_PATTERN = '/(?<![\pL\pN])(?:pdf|docx|xlsx|csv|file|document|report|export|download)(?![\pL\pN])/iu';
+
     private const INVALID_CALL_CLARIFICATION_SCHEMA = [
         'type' => 'object',
         'properties' => ['reply' => ['type' => 'string']],
@@ -498,7 +500,7 @@ class AssistantAgenticTurnService
         }
 
         $replyKind = $this->parseDirectReply($steps)['kind'] ?? null;
-        if ($screenStatus !== 'safe' || $tools === [] || $replyKind !== 'clarification') {
+        if ($screenStatus !== 'safe' || $tools === [] || ! in_array($replyKind, ['chat', 'clarification'], true)) {
             Log::info('Assistant PDF selection recheck skipped', [
                 'screen_status' => $screenStatus, 'tools_available' => $tools !== [], 'reply_kind' => $replyKind,
             ]);
@@ -947,6 +949,14 @@ class AssistantAgenticTurnService
 
         if ($reply === null) {
             return $this->unavailable('direct_reply', 'recovery_unavailable', $deadline);
+        }
+
+        if ($reply['kind'] === 'chat' && preg_match(self::FILE_REQUEST_PATTERN, $turn) === 1) {
+            return [
+                'status' => 'clarification',
+                'message' => "I can't verify that file with the requested detail. Would a PDF using supported store summaries help?",
+                'visit_context' => ['pending' => 'scope_goal'],
+            ];
         }
 
         if ($reply['kind'] === 'chat' && ! $routingOnly && $this->chatLanguageNeedsRepair($reply, $turn, $visitContext)) {

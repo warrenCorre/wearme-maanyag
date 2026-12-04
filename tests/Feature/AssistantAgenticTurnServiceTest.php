@@ -88,6 +88,42 @@ class AssistantAgenticTurnServiceTest extends TestCase
             && str_contains($request['input'][0]['content'][0]['text'], 'Hey there'));
     }
 
+    public function test_a_chat_only_model_reply_cannot_promise_an_unverified_store_file(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"chat","reply":"I can create a PDF with each product reason for you."}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"clarification","reply":"I cannot include individual adjustment reasons."}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer("Make a PDF of stock adjustments with each product's reason.");
+
+        $this->assertSame('clarification', $result['status']);
+        $this->assertStringNotContainsString('I can create', $result['message']);
+        $this->assertSame('scope_goal', $result['visit_context']['pending']);
+        $this->assertArrayNotHasKey('download', $result);
+        Http::assertSentCount(2);
+        Http::assertSent(fn (Request $request): bool => str_contains($request['system_instruction'], 'Independently reconsider the screened current turn'));
+    }
+
+    public function test_an_unavailable_file_format_cannot_be_promised_as_general_chat(): void
+    {
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
+            'status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"chat","reply":"Sure, I will prepare that document."}',
+            ]]]],
+        ])]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('Could you prepare a DOCX for the store?');
+
+        $this->assertSame('clarification', $result['status']);
+        $this->assertArrayNotHasKey('download', $result);
+        $this->assertStringNotContainsString('prepare that document', $result['message']);
+        Http::assertSentCount(1);
+    }
+
     public function test_recorded_store_activity_today_is_a_defined_measure_without_an_activity_category(): void
     {
         Http::fakeSequence()->push(['status' => 'completed', 'steps' => [[
