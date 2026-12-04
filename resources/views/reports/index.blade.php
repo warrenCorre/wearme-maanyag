@@ -75,7 +75,7 @@
 
         <section class="mt-5 rounded-2xl border-2 border-slate-900 bg-white p-6 shadow-[5px_5px_0_0_#0f172a]">
             <p class="text-sm font-black uppercase tracking-wide text-rose-500">
-                Sales @switch($period)
+                @switch($period)
                     @case('daily') Hourly Sales @break
                     @case('weekly') Daily Sales - Week @break
                     @case('monthly') Daily Sales - Month @break
