@@ -1637,6 +1637,56 @@ class AssistantAgenticTurnServiceTest extends TestCase
         }
     }
 
+    public function test_a_redundant_pdf_clarification_gets_one_bounded_model_recheck_and_scope_audit(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"clarification","reply":"Which sections would you like in the PDF?","pending":"scope_goal","turn_language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'rechecked_report', 'name' => 'assistant_report', 'arguments' => [
+                'format' => 'pdf', 'sections' => ['inventory_totals', 'stock_adjustments'],
+                'metric_evidence' => 'current inventory totals and stock adjustments',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"current inventory totals and stock adjustments","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer(
+            'Could you make a PDF with current inventory totals and stock adjustments?', routingOnly: true,
+        );
+
+        $this->assertSame(['tool' => 'assistant_report', 'args' => ['format' => 'pdf', 'sections' => ['inventory_totals', 'stock_adjustments']]], $result['evaluation']);
+        Http::assertSentCount(3);
+        $requests = Http::recorded()->map(fn (array $pair): Request => $pair[0]);
+        $this->assertCount(3, $requests[1]['tools']);
+        $this->assertSame('any', $requests[1]['generation_config']['tool_choice']);
+        foreach ($requests as $request) {
+            $this->assertStringNotContainsString('stock_value', json_encode($request->data()));
+        }
+    }
+
+    public function test_pdf_recheck_cannot_silently_drop_a_requested_section(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"clarification","reply":"Which sections would you like in the PDF?","pending":"scope_goal","turn_language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'incomplete_report', 'name' => 'assistant_report', 'arguments' => [
+                'format' => 'pdf', 'sections' => ['inventory_totals'], 'metric_evidence' => 'inventory totals',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"inventory totals","time_scope":"none","time_evidence":"","covered":false,"uncovered":"stock adjustments","clarification":"Which supported report scope would you like instead?","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('Could you make a PDF with inventory totals and stock adjustments?');
+
+        $this->assertSame('clarification', $result['status']);
+        $this->assertArrayNotHasKey('download', $result);
+        Http::assertSentCount(3);
+    }
+
     public function test_a_generic_inventory_file_request_cannot_be_silently_converted_to_pdf(): void
     {
         Http::fakeSequence()

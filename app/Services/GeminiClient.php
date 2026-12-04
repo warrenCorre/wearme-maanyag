@@ -68,7 +68,7 @@ class GeminiClient
      * @param  list<array<string, mixed>>  $tools
      * @return list<array<string, mixed>>
      */
-    public function interactWithTools(array $input, array $tools, string $systemInstruction, bool $allowTools = true, ?int $timeoutSeconds = null, bool $retryTransient = false): array
+    public function interactWithTools(array $input, array $tools, string $systemInstruction, bool $allowTools = true, ?int $timeoutSeconds = null, bool $retryTransient = false, bool $requireToolCall = false): array
     {
         $payload = [
             'model' => config('services.gemini.model'),
@@ -79,7 +79,7 @@ class GeminiClient
 
         if ($tools !== []) {
             $payload['tools'] = $tools;
-            $payload['generation_config'] = ['tool_choice' => $allowTools ? 'auto' : 'none'];
+            $payload['generation_config'] = ['tool_choice' => $requireToolCall ? 'any' : ($allowTools ? 'auto' : 'none')];
         }
 
         $response = $this->postInteraction($payload, $timeoutSeconds, $retryTransient);
