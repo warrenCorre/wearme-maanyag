@@ -70,7 +70,7 @@ class DashboardService
         return Product::with('category')
             ->where('status', 'active')
             ->whereColumn('quantity', '<=', 'low_stock_threshold')
-            ->orderByRaw('ABS(quantity - low_stock_threshold)')
+            ->orderBy('quantity')
             ->orderBy('product_name')
             ->limit($limit)
             ->get();

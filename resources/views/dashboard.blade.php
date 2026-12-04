@@ -57,7 +57,7 @@
             <div class="flex items-center justify-between">
                 <div>
                     <p class="text-sm font-black uppercase tracking-wide text-rose-500">Low Stock Products</p>
-                    <p class="mt-1 text-sm font-medium text-slate-500">Reorder soon to avoid running out.</p>
+                    <p class="mt-1 text-sm font-medium text-slate-500">Review these products for restocking.</p>
                 </div>
                 <a class="rounded-xl border-2 border-slate-900 bg-slate-900 px-4 py-2 text-sm font-black text-white transition hover:bg-rose-500" href="{{ route('products.index') }}">Manage Products</a>
             </div>
@@ -85,7 +85,7 @@
             <div class="flex items-center justify-between">
                 <div>
                     <p class="text-sm font-black uppercase tracking-wide text-rose-500">Recent Unpaid Records</p>
-                    <p class="mt-1 text-sm font-medium text-slate-500">Customers settling their balance soon.</p>
+                    <p class="mt-1 text-sm font-medium text-slate-500">Latest pending balances.</p>
                 </div>
                 <a class="rounded-xl border-2 border-slate-900 bg-slate-900 px-4 py-2 text-sm font-black text-white transition hover:bg-rose-500" href="{{ route('unpaid.index') }}">Manage Unpaid</a>
             </div>
