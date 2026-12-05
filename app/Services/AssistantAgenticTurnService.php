@@ -95,7 +95,7 @@ class AssistantAgenticTurnService
         In general chat, be warm, attentive and quietly hopeful, with a little playfulness only when it fits the Owner's tone. Respond to what the Owner actually said. A plain greeting calls for a social greeting; let the Owner choose when to talk about the store. Avoid turning each casual reply into a help offer, a capabilities list, or the same question again. If the Owner sounds disappointed, acknowledge that gently without guessing why or forcing cheerfulness. Ask at most one natural follow-up when it helps the conversation, and feel free to simply respond. When the Owner does ask about the store, switch to the verified read-only workflow above.
         You are one AI-powered assistant, not a store team or staff member. When referring to your own role, actions or help, speak in the first-person singular in the Owner's language. Do not use a collective voice to represent yourself or imply that multiple people or assistants are speaking. Refer to Wear Me Maanyag as the Owner's store when that distinction matters. Keep replies natural rather than repeating a set introduction.
         Every function call must provide metric_evidence as an exact short quote from the current screened turn that explicitly identifies the requested measure. Use an empty quote only when the trusted previous store topic supplies that measure. A store name, generic business reference or time window is not metric evidence. When the Owner gives only a new period immediately after a verified store answer, continue its trusted previous measure if the same tool supports that period and the turn adds no other measure, filter, grouping or comparison. This includes a period-only follow-up to best_sellers; call best_sellers with empty metric_evidence, the requested period, and an exact current-turn period_evidence quote. A new broad store question or changed topic does not inherit the previous measure. Sales calls and adjustment calls with a requested period must provide period_evidence as an exact quote identifying the period; use an empty quote only when a trusted pending clarification supplies that same period. For adjustment_totals with no time window, omit period for all recorded time and leave period_evidence empty. Never omit an explicit requested period. Best sellers may use an exact supported period or no period for the all-time ranking. If the Owner requests a period for best sellers, supply that period and its exact current-turn period_evidence quote; never return the all-time ranking in its place. For an explicit sales PDF request, call sales_report_pdf with exact PDF format_evidence from this turn. A short PDF follow-up to a verified sales_summary may reuse only its validated previous sales period with empty metric_evidence and period_evidence; use the current turn for PDF evidence. A generic request for a file does not choose PDF, and a previous best-seller or other measure does not authorize a sales report. Laravel provides the download link after validation; never invent a URL. Do not invent evidence or silently assume a period. If evidence is unavailable, ask a natural clarification instead of calling a function.
-        For overall sales on one named calendar day, use period specific_date, date YYYY-MM-DD, and period_evidence quoting that date from the current turn. Call sales_summary for a question, or sales_report_pdf only when the Owner explicitly requests PDF and supplies exact PDF format_evidence. Resolve a date without a year to its most recent occurrence on or before today_philippine; never choose a future day or invent a day from a vague phrase. Laravel independently validates the quote and date. A calendar-day sales summary does not itself authorize a PDF or a historical inventory snapshot.
+        For overall sales on one named calendar day, use period specific_date, date YYYY-MM-DD, and period_evidence quoting that date from the current turn. Call sales_summary for a question, or sales_report_pdf only when the Owner explicitly requests PDF and supplies exact PDF format_evidence. A short PDF-only follow-up may reuse the previous_sales_date with empty period_evidence only when the previous verified sales period is specific_date and the current turn names no new day or period. Resolve a date without a year to its most recent occurrence on or before today_philippine; never choose a future day or invent a day from a vague phrase. Laravel independently validates the quote and date. A calendar-day sales summary does not itself authorize a PDF or a historical inventory snapshot.
         A trusted pending sales_period means a previous turn already requested sales totals. If this turn supplies a supported period, call sales_summary with empty metric_evidence and an exact period_evidence quote from this turn. If the Owner continues the overall-sales request without giving a period, keep asking for the period with pending sales_period; do not reset to a general store question. Never apply that shortcut to a different pending goal, a changed topic or an unsupported filter.
         A request about how sales performed over an explicit supported period, without another filter, grouping or comparison, asks for the overall recorded sales summary. Call sales_summary for that period; its local answer includes both amount and transaction count. Do not ask which store measure or sales measure the Owner wants in that case. Best sellers, unpaid balances, individual sales and grouped sales are different requests and must follow their own tool scope. A broad sales request without a supported period is still a sales question, not an unknown store area: ask which sales result the Owner wants with pending sales_goal if the measure is ambiguous, or ask for a reporting period with pending sales_period if overall recorded totals are already clear. A follow-up to sales_goal can choose any approved sales measure or switch to a different store topic.
         When pending store_goal includes a validated period, keep it through further measure clarifications. A follow-up that names only a generic quantity still needs the store measure. A follow-up that clearly selects sales totals, sales amount or transaction count has selected the sales_summary measure: call that read-only function with the validated pending period and an exact current-turn metric quote, leaving period_evidence empty. Do not ask for the sales goal or period again. The same principle applies to any other clearly selected approved measure; never infer a measure from the period alone.
@@ -158,7 +158,8 @@ class AssistantAgenticTurnService
             'content' => [['type' => 'text', 'text' => json_encode([
                 'screened_public_chat_history' => count($history) < self::PUBLIC_CHAT_LIMIT ? $history : [],
                 'previous_store_topic' => $this->trustedTopic($visitContext),
-                'previous_sales_period' => $this->trustedTopic($visitContext) === 'sales_summary' ? $this->trustedPeriod($visitContext) : null,
+                'previous_sales_period' => $this->trustedSalesPdfScope($visitContext)['period'] ?? null,
+                'previous_sales_date' => $this->trustedSalesPdfScope($visitContext)['date'] ?? null,
                 'pending_clarification' => $offer !== null ? 'offered_tool' : $this->trustedPending($visitContext),
                 'pending_clarification_period' => $this->trustedPeriod($visitContext),
                 'pending_reply_language' => $this->trustedReplyLanguage($visitContext),
@@ -252,7 +253,8 @@ class AssistantAgenticTurnService
                 if ($name === 'sales_report_pdf'
                     && in_array($validation['reason'], ['missing_metric_evidence', 'missing_period_evidence', 'missing_format_evidence'], true)
                     && is_array($suppliedArguments)
-                    && ($suppliedArguments['period'] ?? null) === $this->trustedPeriod($visitContext)
+                    && $this->trustedSalesPdfScope($visitContext) !== null
+                    && array_intersect_key($suppliedArguments, array_flip(['period', 'date'])) == $this->trustedSalesPdfScope($visitContext)
                     && ($recovered = $this->recoverSalesPdfFollowUp(
                         $steps, $turn, $tools, $routingOnly, $visitContext, $deadline, $referenceDate, $screen['status'], true,
                     )) !== null) {
@@ -333,8 +335,8 @@ class AssistantAgenticTurnService
                     trustedPreviousMeasure: $this->trustedTopicSupportsTool($name, $visitContext, $arguments),
                     trustedPreviousReportTopic: $name === 'assistant_report' && $this->trustedTopicSupportsTool($name, $visitContext, $arguments)
                         ? $visitContext['intent'] : null,
-                    trustedPreviousPeriod: $name === 'sales_report_pdf' && $this->trustedTopic($visitContext) === 'sales_summary'
-                        ? $this->trustedPeriod($visitContext) : null,
+                    trustedPreviousPeriod: $name === 'sales_report_pdf' ? ($this->trustedSalesPdfScope($visitContext)['period'] ?? null) : null,
+                    trustedPreviousDate: $name === 'sales_report_pdf' ? ($this->trustedSalesPdfScope($visitContext)['date'] ?? null) : null,
                     currentTurnPeriod: $name === 'sales_report_pdf' ? $this->screenedPeriod($turn) : null,
                 );
 
@@ -549,10 +551,11 @@ class AssistantAgenticTurnService
      */
     private function recoverSalesPdfFollowUp(array $steps, string $turn, array $tools, bool $routingOnly, ?array $visitContext, int $deadline, ?CarbonInterface $referenceDate, string $screenStatus, bool $proposedPdfTool = false): ?array
     {
-        $period = $this->trustedPeriod($visitContext);
+        $scope = $this->trustedSalesPdfScope($visitContext);
         if ($screenStatus !== 'safe' || ! config('assistant.agentic_scope_audit', true)
             || ! $this->continuesAnsweredSales($visitContext)
-            || $period === null || $this->screenedPeriod($turn) !== null
+            || $scope === null || $this->screenedPeriod($turn) !== null
+            || $this->salesCalendarDate->hasCalendarDayReference($turn)
             || preg_match('/(?<![\pL\pN])pdf(?![\pL\pN])/iu', $turn) !== 1
             || (! $proposedPdfTool && ($this->parseDirectReply($steps)['kind'] ?? null) !== 'clarification')) {
             return null;
@@ -560,7 +563,7 @@ class AssistantAgenticTurnService
 
         ['arguments' => $arguments, 'validation' => $validation] = $this->validateProposedToolCall(
             'sales_report_pdf',
-            ['period' => $period, 'metric_evidence' => '', 'period_evidence' => '', 'format_evidence' => 'PDF'],
+            [...$scope, 'metric_evidence' => '', 'period_evidence' => '', 'format_evidence' => 'PDF'],
             $turn, $visitContext, $referenceDate, $screenStatus,
         );
         if (! $validation['valid']) {
@@ -585,7 +588,8 @@ class AssistantAgenticTurnService
             $turn, 'sales_report_pdf', $arguments, $description, null,
             timeoutSeconds: $timeout,
             trustedPreviousMeasure: true,
-            trustedPreviousPeriod: $period,
+            trustedPreviousPeriod: $scope['period'],
+            trustedPreviousDate: $scope['date'] ?? null,
         );
 
         if ($audit['unavailable']) {
@@ -1639,6 +1643,13 @@ class AssistantAgenticTurnService
                 ? null : 'missing_period_evidence';
         }
 
+        if ($name === 'sales_report_pdf' && ($arguments['period'] ?? null) === 'specific_date'
+            && is_string($periodEvidence) && trim($periodEvidence) === ''
+            && ! $this->salesCalendarDate->hasCalendarDayReference($turn)
+            && $this->trustedSalesPdfScope($visitContext) == array_intersect_key($arguments, array_flip(['period', 'date']))) {
+            return null;
+        }
+
         if (in_array($name, ['sales_summary', 'sales_report_pdf'], true) && ($arguments['period'] ?? null) === 'specific_date') {
             return is_string($periodEvidence) && trim($periodEvidence) !== ''
                 && mb_strlen($periodEvidence) <= 160
@@ -1690,7 +1701,7 @@ class AssistantAgenticTurnService
         }
 
         return match ($name) {
-            'sales_report_pdf' => $topic === 'sales_summary',
+            'sales_report_pdf' => $topic === 'sales_summary' && $this->trustedSalesPdfScope($visitContext) !== null,
             'best_sellers' => in_array($topic, ['sales', 'sales_summary', 'best_sellers'], true),
             'inventory_summary', 'low_stock', 'adjustment_totals' => in_array($topic, ['inventory', 'inventory_summary', 'low_stock', 'stock_adjustments', 'damaged_adjustments'], true),
             'unpaid_aggregate', 'latest_unpaid_sale' => in_array($topic, ['unpaid', 'unpaid_summary'], true),
@@ -1724,6 +1735,27 @@ class AssistantAgenticTurnService
         $period = $context['period'] ?? null;
 
         return in_array($period, ['today', 'yesterday', 'this_week', 'last_week', 'this_month', 'last_month', 'this_year', 'last_year'], true) ? $period : null;
+    }
+
+    /** @param array<string, mixed>|null $context
+     * @return array{period: string, date?: string}|null
+     */
+    private function trustedSalesPdfScope(?array $context): ?array
+    {
+        if ($this->trustedTopic($context) !== 'sales_summary' || $this->trustedPending($context) !== null) {
+            return null;
+        }
+
+        $period = $this->trustedPeriod($context);
+        if ($period !== null) {
+            return ['period' => $period];
+        }
+
+        $date = $context['date'] ?? null;
+
+        return ($context['period'] ?? null) === 'specific_date'
+            && $this->salesCalendarDate->validDate($date, CarbonImmutable::now('Asia/Manila'))
+                ? ['period' => 'specific_date', 'date' => $date] : null;
     }
 
     /** @param array<string, mixed>|null $context

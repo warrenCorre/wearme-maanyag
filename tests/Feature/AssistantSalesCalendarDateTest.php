@@ -8,6 +8,16 @@ use Tests\TestCase;
 
 class AssistantSalesCalendarDateTest extends TestCase
 {
+    public function test_calendar_day_reference_detection_distinguishes_a_pdf_follow_up_from_a_changed_day(): void
+    {
+        $dates = app(AssistantSalesCalendarDate::class);
+
+        $this->assertFalse($dates->hasCalendarDayReference('Can you put that in a PDF?'));
+        $this->assertTrue($dates->hasCalendarDayReference('Make that PDF for December 2 instead.'));
+        $this->assertTrue($dates->hasCalendarDayReference('Use 2026-12-02 for the PDF.'));
+        $this->assertTrue($dates->hasCalendarDayReference('Could you use 2 Dec 2026?'));
+    }
+
     public function test_explicit_and_yearless_dates_resolve_to_a_verified_philippine_day(): void
     {
         $dates = app(AssistantSalesCalendarDate::class);

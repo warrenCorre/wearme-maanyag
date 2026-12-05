@@ -100,6 +100,50 @@ class AssistantAgenticTurnServiceTest extends TestCase
         Http::assertSentCount(2);
     }
 
+    public function test_calendar_day_sales_pdf_follow_up_inherits_only_the_verified_day(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-05 10:00:00', 'Asia/Manila'));
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'day_pdf', 'name' => 'sales_report_pdf', 'arguments' => [
+                'period' => 'specific_date', 'date' => '2026-12-01', 'metric_evidence' => '',
+                'period_evidence' => '', 'format_evidence' => 'PDF',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"","time_scope":"specific_date","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer(
+            'Can you put that in a PDF?',
+            visitContext: ['intent' => 'sales_summary', 'period' => 'specific_date', 'date' => '2026-12-01'],
+            routingOnly: true,
+        );
+
+        $this->assertSame(['tool' => 'sales_report_pdf', 'args' => ['period' => 'specific_date', 'date' => '2026-12-01']], $result['evaluation']);
+        $requests = Http::recorded()->map(fn (array $pair): Request => $pair[0]);
+        $this->assertStringContainsString('"previous_sales_date":"2026-12-01"', $requests[0]['input'][0]['content'][0]['text']);
+        $this->assertStringContainsString('"trusted_previous_date":"2026-12-01"', $requests[1]['input']);
+        Http::assertSentCount(2);
+    }
+
+    public function test_calendar_day_pdf_follow_up_does_not_inherit_a_day_from_an_unverified_context(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-05 10:00:00', 'Asia/Manila'));
+        Http::fakeSequence()->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+            'type' => 'text', 'text' => '{"kind":"clarification","reply":"Which report would you like?","pending":"store_goal","turn_language":"en"}',
+        ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer(
+            'Can you put that in a PDF?',
+            visitContext: ['intent' => 'sales_summary', 'period' => 'specific_date', 'date' => '2026-12-08'],
+            routingOnly: true,
+        );
+
+        $this->assertSame('clarification', $result['status']);
+        $this->assertStringContainsString('"previous_sales_date":null', Http::recorded()[0][0]['input'][0]['content'][0]['text']);
+        Http::assertSentCount(1);
+    }
+
     public function test_malformed_recovery_reply_asks_for_rephrasing_instead_of_claiming_an_outage(): void
     {
         Http::fakeSequence()

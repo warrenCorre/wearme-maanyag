@@ -33,6 +33,29 @@ class AssistantScopeAuditServiceTest extends TestCase
         $this->assertFalse($wrongDay['unavailable']);
     }
 
+    public function test_calendar_day_pdf_audit_reuses_only_a_matching_trusted_date_without_a_new_day(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-05 10:00:00', 'Asia/Manila'));
+        $reply = ['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+            'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"","time_scope":"specific_date","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+        ]]]]];
+        Http::fakeSequence()->push($reply)->push($reply)->push($reply);
+        $service = app(AssistantScopeAuditService::class);
+        $arguments = ['period' => 'specific_date', 'date' => '2026-12-01'];
+
+        $matching = $service->audit('Put that in a PDF.', 'sales_report_pdf', $arguments, 'One-day sales PDF.', null,
+            trustedPreviousMeasure: true, trustedPreviousPeriod: 'specific_date', trustedPreviousDate: '2026-12-01');
+        $wrongPrevious = $service->audit('Put that in a PDF.', 'sales_report_pdf', $arguments, 'One-day sales PDF.', null,
+            trustedPreviousMeasure: true, trustedPreviousPeriod: 'specific_date', trustedPreviousDate: '2026-12-02');
+        $newDay = $service->audit('Put that in a PDF for December 2.', 'sales_report_pdf', $arguments, 'One-day sales PDF.', null,
+            trustedPreviousMeasure: true, trustedPreviousPeriod: 'specific_date', trustedPreviousDate: '2026-12-01');
+
+        $this->assertTrue($matching['covered']);
+        $this->assertFalse($wrongPrevious['covered']);
+        $this->assertFalse($newDay['covered']);
+        Http::assertSentCount(3);
+    }
+
     public function test_failed_time_recheck_offers_the_current_view_without_claiming_a_recent_trend(): void
     {
         Http::fakeSequence()
