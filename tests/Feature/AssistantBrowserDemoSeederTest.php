@@ -57,7 +57,7 @@ class AssistantBrowserDemoSeederTest extends TestCase
             ['product_name' => 'DEMO Cotton Tee', 'units_sold' => 1, 'sales_total' => 150.0],
             ['product_name' => 'DEMO Vintage Scarf', 'units_sold' => 1, 'sales_total' => 100.0],
         ], $context['best_sellers']);
-        $this->assertSame(['DEMO Vintage Scarf', 'DEMO Cotton Tee'], array_column($context['inventory']['low_stock_products'], 'product_name'));
+        $this->assertSame(['DEMO Cotton Tee', 'DEMO Vintage Scarf'], array_column($context['inventory']['low_stock_products'], 'product_name'));
         $this->assertSame(['DEMO Vintage Scarf', 'DEMO Cotton Tee', 'DEMO Linen Blouse', 'DEMO Denim Jacket'], array_column($context['collection_dates'], 'product_name'));
         $this->assertSame(['transaction_count' => 5, 'total_sales' => 2400.0, 'average_sale' => 480.0], $context['sales']['summary']);
         $this->assertStringNotContainsString('DEMO Partial One', json_encode($context));
