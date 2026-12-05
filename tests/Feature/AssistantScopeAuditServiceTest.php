@@ -211,6 +211,26 @@ class AssistantScopeAuditServiceTest extends TestCase
         Http::assertSent(fn (Request $request): bool => str_contains($request['system_instruction'], 'Several named areas together identify this report tool'));
     }
 
+    public function test_store_signals_pdf_audit_accepts_only_the_fixed_assessment_scope(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sales assessment","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sales assessment","time_scope":"last_year","time_evidence":"last year","covered":false,"uncovered":"last year","clarification":"Which current store assessment would you like?","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+        $service = app(AssistantScopeAuditService::class);
+        $arguments = ['format' => 'pdf', 'sections' => ['store_signals']];
+
+        $valid = $service->audit('Please make a PDF of our sales assessment.', 'assistant_report', $arguments, 'Fixed current sales assessment PDF.', null);
+        $past = $service->audit('Please make a PDF of our sales assessment for last year.', 'assistant_report', $arguments, 'Fixed current sales assessment PDF.', null);
+
+        $this->assertTrue($valid['covered']);
+        $this->assertFalse($past['covered']);
+        Http::assertSentCount(2);
+    }
+
     public function test_custom_report_rechecks_a_false_clarification_for_complete_mixed_scope(): void
     {
         Http::fakeSequence()

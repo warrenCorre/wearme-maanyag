@@ -76,6 +76,35 @@ class AssistantControllerTest extends TestCase
         $this->assertStringNotContainsString('Synthetic Owner', $response->json('result.message'));
     }
 
+    public function test_owner_can_request_a_fixed_sales_assessment_pdf_without_sending_store_values_to_gemini(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-05 10:00:00', 'Asia/Manila'));
+        config([
+            'assistant.mode' => 'agentic', 'assistant.agentic_scope_audit' => true,
+            'assistant.send_store_results_to_gemini' => false,
+            'services.gemini.allow_conversation' => true, 'services.gemini.allow_store_data' => true,
+            'services.gemini.api_key' => 'fictional-key',
+        ]);
+        Http::preventStrayRequests();
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'signals_pdf', 'name' => 'assistant_report', 'arguments' => [
+                'format' => 'pdf', 'sections' => ['store_signals'], 'metric_evidence' => 'sales assessment',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sales assessment","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+        $this->actingAs($this->createUser('store_owner'));
+
+        $response = $this->postJson(route('assistant.ask'), ['question' => 'Please make a PDF of our sales assessment.'])
+            ->assertJsonPath('result.status', 'answered')
+            ->assertJsonPath('result.answer_type', 'file');
+
+        $this->assertStringContainsString('sections=store_signals', $response->json('result.download'));
+        $this->get($response->json('result.download'))->assertOk()->assertHeader('content-type', 'application/pdf');
+        Http::assertSentCount(2);
+        Http::assertSent(fn (Request $request): bool => ! str_contains(json_encode($request->data()), 'PHP 0.00'));
+    }
+
     public function test_owner_gets_a_current_view_offer_when_the_recent_inventory_audit_recheck_fails(): void
     {
         config([

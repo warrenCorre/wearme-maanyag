@@ -60,6 +60,23 @@ class AssistantAgenticTurnServiceTest extends TestCase
             && ! str_contains(json_encode($request->data()), 'not a proven cause'));
     }
 
+    public function test_explicit_sales_assessment_pdf_selects_only_the_fixed_store_signals_section(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'signals_pdf', 'name' => 'assistant_report', 'arguments' => [
+                'format' => 'pdf', 'sections' => ['store_signals'], 'metric_evidence' => 'sales assessment',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sales assessment","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('Please make a PDF of our sales assessment.', routingOnly: true);
+
+        $this->assertSame(['tool' => 'assistant_report', 'args' => ['format' => 'pdf', 'sections' => ['store_signals']]], $result['evaluation']);
+        Http::assertSentCount(2);
+    }
+
     public function test_calendar_day_sales_call_requires_a_matching_current_turn_date_quote(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-02 10:00:00', 'Asia/Manila'));

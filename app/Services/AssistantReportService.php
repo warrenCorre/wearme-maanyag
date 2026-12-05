@@ -18,6 +18,7 @@ class AssistantReportService
         private AssistantHistoricalInventoryService $historicalInventory,
         private AssistantStockAdjustmentService $stockAdjustmentService,
         private AssistantDamagedAdjustmentService $damagedAdjustmentService,
+        private AssistantStoreSignalsService $storeSignalsService,
     ) {}
 
     /** @return array{date: string, sections: list<array<string, mixed>>} */
@@ -151,6 +152,12 @@ class AssistantReportService
             'damaged_adjustments' => [
                 'title' => 'Damaged-item adjustments', 'scope' => 'All recorded time; aggregate totals only, without reasons or product details', 'type' => 'text',
                 'lines' => [$this->damagedAdjustmentService->answer()],
+            ],
+            'store_signals' => [
+                'title' => 'Store sales signals',
+                'scope' => 'Elapsed days of this and the previous Philippine calendar month; current inventory when opened. No causal conclusion or custom period.',
+                'type' => 'text',
+                'lines' => [$this->storeSignalsService->answer(now('Asia/Manila'))],
             ],
         };
     }

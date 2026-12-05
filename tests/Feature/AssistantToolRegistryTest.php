@@ -72,6 +72,8 @@ class AssistantToolRegistryTest extends TestCase
         $this->assertTrue($registry->validate('assistant_report', ['format' => 'pdf', 'sections' => ['inventory_totals', 'active_products']])['valid']);
         $this->assertTrue($registry->validate('assistant_report', ['format' => 'pdf', 'sections' => ['low_stock']])['local_only']);
         $this->assertTrue($registry->validate('assistant_report', ['format' => 'pdf', 'sections' => ['inventory_totals', 'stock_adjustments', 'damaged_adjustments']])['valid']);
+        $this->assertTrue($registry->validate('assistant_report', ['format' => 'pdf', 'sections' => ['store_signals']])['valid']);
+        $this->assertSame('unsupported_scope', $registry->validate('assistant_report', ['format' => 'pdf', 'sections' => ['store_signals'], 'as_of' => '2026-12-01'])['reason']);
         $this->assertSame('unsupported_scope', $registry->validate('assistant_report', ['format' => 'docx', 'sections' => ['low_stock']])['reason']);
         $this->assertSame('unsupported_scope', $registry->validate('assistant_report', ['format' => 'pdf', 'sections' => ['low_stock'], 'customer' => 'Synthetic'])['reason']);
         $this->assertTrue($registry->validate('assistant_report', ['format' => 'pdf', 'sections' => ['low_stock'], 'as_of' => '2026-12-01'])['valid']);

@@ -10,7 +10,7 @@ class AssistantReportSpec
     public const SECTIONS = [
         'inventory_totals', 'active_products', 'low_stock', 'collection_dates',
         'sales_today', 'unpaid_balances', 'best_sellers', 'activity_today',
-        'stock_adjustments', 'damaged_adjustments',
+        'stock_adjustments', 'damaged_adjustments', 'store_signals',
     ];
 
     public const HISTORICAL_INVENTORY_SECTIONS = ['inventory_totals', 'active_products', 'low_stock', 'collection_dates'];

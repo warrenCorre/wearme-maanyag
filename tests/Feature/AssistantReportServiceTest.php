@@ -73,6 +73,25 @@ class AssistantReportServiceTest extends TestCase
         $this->assertCount(3, $report['sections']);
     }
 
+    public function test_store_signals_pdf_section_contains_only_bounded_aggregate_assessment(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-05 12:00:00', 'Asia/Manila'));
+        $spec = AssistantReportSpec::fromArguments(['format' => 'pdf', 'sections' => ['store_signals']]);
+
+        $report = app(AssistantReportService::class)->build($spec, now('Asia/Manila'));
+
+        $this->assertSame('store_signals', $spec->encodedSections());
+        $this->assertSame('Store sales signals', $report['sections'][0]['title']);
+        $this->assertSame('text', $report['sections'][0]['type']);
+        $this->assertStringContainsString('December 1–5, 2026', $report['sections'][0]['lines'][0]);
+        $this->assertStringContainsString('November 1–5, 2026', $report['sections'][0]['lines'][0]);
+        $this->assertStringContainsString('not a proven cause', $report['sections'][0]['lines'][0]);
+        $this->assertStringNotContainsString('customer', json_encode($report['sections'][0]['lines'], JSON_THROW_ON_ERROR));
+
+        $this->expectException(InvalidArgumentException::class);
+        AssistantReportSpec::fromArguments(['format' => 'pdf', 'sections' => ['store_signals'], 'as_of' => '2026-12-01']);
+    }
+
     public function test_historical_report_spec_rejects_other_store_areas_and_future_or_invalid_dates(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-03 10:00:00', 'Asia/Manila'));
