@@ -25,6 +25,31 @@ class AssistantControllerTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_owner_gets_a_current_view_offer_when_the_recent_inventory_audit_recheck_fails(): void
+    {
+        config([
+            'assistant.mode' => 'agentic', 'assistant.agentic_scope_audit' => true,
+            'services.gemini.allow_conversation' => true, 'services.gemini.allow_store_data' => true,
+            'services.gemini.api_key' => 'fictional-key',
+        ]);
+        Http::preventStrayRequests();
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'inventory', 'name' => 'inventory_summary', 'arguments' => ['metric_evidence' => 'inventory']]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"inventory","time_scope":"vague_or_comparison","time_evidence":"recntly","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['error' => ['message' => 'Synthetic outage']], 503);
+        $this->actingAs($this->createUser('store_owner'));
+
+        $reply = $this->postJson(route('assistant.ask'), ['question' => "What's up with our inventory recntly?"])
+            ->assertJsonPath('result.status', 'clarification')
+            ->assertJsonMissingPath('result.sources.0');
+
+        $this->assertStringContainsString('current view', $reply->json('result.message'));
+        $this->assertStringNotContainsString('recntly', $reply->json('result.message'));
+        Http::assertSentCount(3);
+    }
+
     public function test_owner_does_not_receive_a_file_promise_when_gemini_mislabels_an_unsupported_pdf_request_as_chat(): void
     {
         config([

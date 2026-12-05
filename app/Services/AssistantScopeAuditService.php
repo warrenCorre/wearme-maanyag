@@ -311,10 +311,18 @@ class AssistantScopeAuditService
             }
 
             if ($decoded['covered'] || ($currentOnlyPublic && ! $decoded['offer_ungrouped'])) {
+                $message = $currentOnlyPublic
+                    ? ($decoded['language'] === 'ceb'
+                        ? 'Dili nako ma-verify ang gihangyong panahon gamit ang kasamtangang view. Gusto ba nimo ang kasamtangang view?'
+                        : 'I cannot verify that time period from a current snapshot. Would the current view help instead?')
+                    : ($decoded['language'] === 'ceb'
+                        ? 'Dili nako ma-verify kana nga panahon. Unsang suportadong panahon ang gusto nimong susihon?'
+                        : 'I cannot verify that time period. Which supported period would you like me to check?');
+
                 return [
                     'covered' => false, 'unavailable' => false,
-                    'message' => 'I cannot verify that time scope from this store view. Please ask for the current view instead.',
-                    'uncovered' => trim($decoded['time_evidence']), 'offer_ungrouped' => false,
+                    'message' => $message,
+                    'uncovered' => trim($decoded['time_evidence']), 'offer_ungrouped' => $currentOnlyPublic,
                     'language' => $decoded['language'], 'measure' => $decoded['measure'],
                 ];
             }

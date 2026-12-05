@@ -12,6 +12,27 @@ use Tests\TestCase;
 
 class AssistantScopeAuditServiceTest extends TestCase
 {
+    public function test_failed_time_recheck_offers_the_current_view_without_claiming_a_recent_trend(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"inventory","time_scope":"vague_or_comparison","time_evidence":"recntly","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['error' => ['message' => 'Synthetic outage']], 503);
+
+        $result = app(AssistantScopeAuditService::class)->audit(
+            "What's up with our inventory recntly?", 'inventory_summary', [],
+            'Current aggregate inventory snapshot, without historical trend.', null,
+        );
+
+        $this->assertFalse($result['covered']);
+        $this->assertFalse($result['unavailable']);
+        $this->assertTrue($result['offer_ungrouped']);
+        $this->assertStringContainsString('current view', $result['message']);
+        $this->assertStringNotContainsString('recntly', $result['message']);
+        Http::assertSentCount(2);
+    }
+
     public function test_today_activity_audit_distinguishes_recorded_events_from_broad_business_performance(): void
     {
         Http::fakeSequence()

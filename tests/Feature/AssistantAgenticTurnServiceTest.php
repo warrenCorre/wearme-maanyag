@@ -1140,6 +1140,32 @@ class AssistantAgenticTurnServiceTest extends TestCase
         Http::assertSentCount(4);
     }
 
+    public function test_failed_time_recheck_keeps_a_validated_current_inventory_offer_for_a_follow_up(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'inventory', 'name' => 'inventory_summary', 'arguments' => ['metric_evidence' => 'inventory']]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"inventory","time_scope":"vague_or_comparison","time_evidence":"recntly","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['error' => ['message' => 'Synthetic outage']], 503)
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+        $service = app(AssistantAgenticTurnService::class);
+
+        $clarification = $service->answer("What's up with our inventory recntly?");
+        $answer = $service->answer('Yes, current view please.', visitContext: $clarification['visit_context']);
+
+        $this->assertSame('clarification', $clarification['status']);
+        $this->assertSame('offered_tool', $clarification['visit_context']['pending']);
+        $this->assertSame(['tool' => 'inventory_summary', 'arguments' => []], $clarification['visit_context']['offer']);
+        $this->assertStringContainsString('current view', $clarification['message']);
+        $this->assertSame('answered', $answer['status']);
+        $this->assertSame('inventory', $answer['sources'][0]['type']);
+        Http::assertSentCount(4);
+    }
+
     public function test_a_current_view_offer_is_reconciled_when_auditor_uses_a_yes_no_question(): void
     {
         config(['assistant.agentic_scope_audit' => true]);
