@@ -81,6 +81,25 @@ class AssistantAgenticTurnServiceTest extends TestCase
         $this->assertSame('sales_period', $mismatch['visit_context']['pending']);
     }
 
+    public function test_direct_calendar_day_sales_pdf_keeps_the_exact_day_and_requires_pdf_evidence(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-05 10:00:00', 'Asia/Manila'));
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'day_pdf', 'name' => 'sales_report_pdf', 'arguments' => [
+                'period' => 'specific_date', 'date' => '2026-12-01', 'metric_evidence' => 'sales',
+                'period_evidence' => 'December 1', 'format_evidence' => 'PDF',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sales","time_scope":"specific_date","time_evidence":"December 1","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('Please make a PDF of sales on December 1.', routingOnly: true);
+
+        $this->assertSame(['tool' => 'sales_report_pdf', 'args' => ['period' => 'specific_date', 'date' => '2026-12-01']], $result['evaluation']);
+        Http::assertSentCount(2);
+    }
+
     public function test_malformed_recovery_reply_asks_for_rephrasing_instead_of_claiming_an_outage(): void
     {
         Http::fakeSequence()

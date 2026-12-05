@@ -12,6 +12,27 @@ use Tests\TestCase;
 
 class AssistantScopeAuditServiceTest extends TestCase
 {
+    public function test_calendar_day_pdf_audit_checks_the_exact_requested_day(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-05 10:00:00', 'Asia/Manila'));
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sales","time_scope":"specific_date","time_evidence":"December 1","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sales","time_scope":"specific_date","time_evidence":"December 1","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+        $service = app(AssistantScopeAuditService::class);
+        $description = 'One exact Philippine calendar day of overall recorded sales in a PDF.';
+
+        $valid = $service->audit('Make a PDF of sales on December 1.', 'sales_report_pdf', ['period' => 'specific_date', 'date' => '2026-12-01'], $description, null);
+        $wrongDay = $service->audit('Make a PDF of sales on December 1.', 'sales_report_pdf', ['period' => 'specific_date', 'date' => '2026-12-02'], $description, null);
+
+        $this->assertTrue($valid['covered']);
+        $this->assertFalse($wrongDay['covered']);
+        $this->assertFalse($wrongDay['unavailable']);
+    }
+
     public function test_failed_time_recheck_offers_the_current_view_without_claiming_a_recent_trend(): void
     {
         Http::fakeSequence()

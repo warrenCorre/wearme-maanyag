@@ -25,6 +25,34 @@ class AssistantControllerTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_owner_can_request_a_verified_calendar_day_sales_pdf_directly(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-05 10:00:00', 'Asia/Manila'));
+        config([
+            'assistant.mode' => 'agentic', 'assistant.agentic_scope_audit' => true,
+            'services.gemini.allow_conversation' => true, 'services.gemini.allow_store_data' => true,
+            'services.gemini.api_key' => 'fictional-key',
+        ]);
+        Http::preventStrayRequests();
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'day_pdf', 'name' => 'sales_report_pdf', 'arguments' => [
+                'period' => 'specific_date', 'date' => '2026-12-01', 'metric_evidence' => 'sales',
+                'period_evidence' => 'December 1', 'format_evidence' => 'PDF',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sales","time_scope":"specific_date","time_evidence":"December 1","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+        $this->actingAs($this->createUser('store_owner'));
+
+        $response = $this->postJson(route('assistant.ask'), ['question' => 'Please make a PDF of sales on December 1.'])
+            ->assertJsonPath('result.status', 'answered')
+            ->assertJsonPath('result.answer_type', 'file');
+
+        $this->assertStringContainsString('December 1, 2026', $response->json('result.message'));
+        $this->get($response->json('result.download'))->assertOk()->assertHeader('content-type', 'application/pdf');
+        Http::assertSentCount(2);
+    }
+
     public function test_owner_gets_sourced_store_signals_without_a_speculative_cause(): void
     {
         config([

@@ -165,6 +165,27 @@ class ReportControllerTest extends TestCase
         $this->get($url)->assertForbidden();
     }
 
+    public function test_assistant_sales_pdf_accepts_one_signed_past_calendar_day_and_rejects_invalid_or_changed_dates(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-05 12:00:00', 'Asia/Manila'));
+        [$owner] = $this->createProductsWithRecordedAndUnknownDates();
+        $this->createReportSale($owner, 'SYN-DECEMBER-ONE', '250.00', '2026-12-01 10:00:00');
+        $url = URL::temporarySignedRoute('assistant.sales.pdf', now()->addMinutes(20), [
+            'period' => 'specific_date', 'date' => '2026-12-01', 'owner' => $owner->id,
+        ], absolute: false);
+
+        $response = $this->actingAs($owner)->get($url);
+
+        $response->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', $response->getContent());
+        $this->get(str_replace('2026-12-01', '2026-12-02', $url))->assertForbidden();
+
+        $futureUrl = URL::temporarySignedRoute('assistant.sales.pdf', now()->addMinutes(20), [
+            'period' => 'specific_date', 'date' => '2026-12-06', 'owner' => $owner->id,
+        ], absolute: false);
+        $this->get($futureUrl)->assertUnprocessable();
+    }
+
     public function test_owner_sees_recorded_and_unknown_collection_dates_in_the_inventory_report(): void
     {
         [$owner] = $this->createProductsWithRecordedAndUnknownDates();

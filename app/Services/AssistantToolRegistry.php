@@ -34,7 +34,7 @@ class AssistantToolRegistry
         return [
             'sales_summary' => ['description' => 'Recorded overall sales count and total for one Philippine-time period: today, yesterday, this or last week, month, year, or one exact calendar day. For an exact calendar day use period specific_date and date YYYY-MM-DD; infer an omitted year as the most recent occurrence on or before today, and clarify an ambiguous date. No grouping, comparison, customer or product filter.', 'properties' => ['period' => ['type' => 'string', 'enum' => [...self::PERIODS, 'specific_date']], 'date' => ['type' => 'string', 'description' => 'YYYY-MM-DD Philippine day, only with period specific_date.']], 'required' => ['period'], 'time_scope' => 'period', 'local_only' => false],
             'store_signals' => ['description' => 'Read-only evidence for an Owner asking what may be behind low sales or how the store is doing. Gives recorded aggregate sales for the current Philippine calendar month and the current count of active and low-stock products. Explicitly says these records do not prove a cause or establish that sales are low without a target. No custom period, comparison, forecast, product, customer or individual-sale details. Do not use for a simple sales total request or a request for a different time period.', 'properties' => [], 'required' => [], 'time_scope' => 'current_month_signals', 'local_only' => true],
-            'sales_report_pdf' => ['description' => 'Create an Owner-only PDF file of the overall recorded sales report for exactly one supported Philippine-time period. Use only when the Owner explicitly requests a PDF file, either with a complete sales request or as a continuation of a verified sales summary for the same period. No Excel, DOCX, comparison, grouping, customer, product, or individual-sale filter. Ask for the measure, format, or period when missing.', 'properties' => ['period' => $period], 'required' => ['period'], 'time_scope' => 'period', 'local_only' => true],
+            'sales_report_pdf' => ['description' => 'Create an Owner-only PDF file of the overall recorded sales report for one supported Philippine-time period or one exact calendar day. For an exact day use period specific_date and date YYYY-MM-DD; infer an omitted year as the most recent occurrence on or before today, and clarify an ambiguous date. Use only when the Owner explicitly requests PDF, directly or as a continuation of a verified sales summary for the same scope. No Excel, DOCX, comparison, grouping, customer, product, or individual-sale filter. Ask for the measure, format, or period when missing.', 'properties' => ['period' => ['type' => 'string', 'enum' => [...self::PERIODS, 'specific_date']], 'date' => ['type' => 'string', 'description' => 'YYYY-MM-DD Philippine day, only with period specific_date.']], 'required' => ['period'], 'time_scope' => 'period', 'local_only' => true],
             'store_overview_pdf' => ['description' => 'Create an Owner-only PDF of the whole store current overview. It shows today\'s recorded sales and activity in Philippine time, current inventory and low-stock items, current aggregate unpaid balances, scheduled collection dates, and all-time paid best sellers. Each section labels its own scope. No historical whole-store snapshot, selected past period, filter, comparison, individual sale/customer, Excel or DOCX. Use only when the Owner explicitly requests a PDF of the overall store; a broad store question alone is not a file request.', 'properties' => [], 'required' => [], 'time_scope' => 'snapshot', 'local_only' => true],
             'assistant_report' => ['description' => 'Create a custom Owner-only PDF from selected verified store sections. Current sections: inventory_totals, active_products, low_stock, collection_dates, sales_today, unpaid_balances, best_sellers, activity_today, stock_adjustments, damaged_adjustments. The two adjustment sections contain all-time aggregate counts and units only; never reasons or product details. For a past inventory PDF only, supply as_of (YYYY-MM-DD Philippine date) and select only inventory_totals, active_products, low_stock, collection_dates as requested. A broad products/inventory PDF selects all four. Past inventory is available only for complete days after product-history recording began; before that, Laravel explains the limit without creating a file. Historical product rows omit category names. Do not silently drop a requested section, period, filter, comparison, private detail or output format. No historical unpaid balances or whole-store snapshot.', 'properties' => [
                 'format' => ['type' => 'string', 'enum' => ['pdf']],
@@ -82,7 +82,7 @@ class AssistantToolRegistry
                     && array_diff($arguments['sections'], ['best_sellers', 'stock_adjustments', 'damaged_adjustments']) === []);
         }
 
-        if ($name === 'sales_summary' && $requestedTime === 'specific_date') {
+        if (in_array($name, ['sales_summary', 'sales_report_pdf'], true) && $requestedTime === 'specific_date') {
             return ($arguments['period'] ?? null) === 'specific_date'
                 && $this->salesCalendarDate->validDate($arguments['date'] ?? null, CarbonImmutable::now('Asia/Manila'));
         }
@@ -183,24 +183,25 @@ class AssistantToolRegistry
             }
         }
 
-        if ($name === 'sales_summary') {
+        if (in_array($name, ['sales_summary', 'sales_report_pdf'], true)) {
+            $localOnly = $name === 'sales_report_pdf';
             $period = $arguments['period'] ?? null;
             $date = $arguments['date'] ?? null;
             if ($period === null) {
-                return ['valid' => false, 'reason' => 'unsupported_scope', 'local_only' => false];
+                return ['valid' => false, 'reason' => 'unsupported_scope', 'local_only' => $localOnly];
             }
 
             if (! is_string($period) || ! in_array($period, [...self::PERIODS, 'specific_date'], true)) {
-                return ['valid' => false, 'reason' => 'unsupported_argument', 'local_only' => false];
+                return ['valid' => false, 'reason' => 'unsupported_argument', 'local_only' => $localOnly];
             }
 
             if (array_diff(array_keys($arguments), ['period', 'date']) !== []
                 || ($period === 'specific_date') !== ($date !== null)
                 || ($period === 'specific_date' && ! $this->salesCalendarDate->validDate($date, CarbonImmutable::now('Asia/Manila')))) {
-                return ['valid' => false, 'reason' => 'unsupported_scope', 'local_only' => false];
+                return ['valid' => false, 'reason' => 'unsupported_scope', 'local_only' => $localOnly];
             }
 
-            return ['valid' => true, 'reason' => null, 'local_only' => false];
+            return ['valid' => true, 'reason' => null, 'local_only' => $localOnly];
         }
 
         $keys = array_keys($arguments);
@@ -254,17 +255,20 @@ class AssistantToolRegistry
         }
 
         if ($name === 'sales_report_pdf') {
-            [, $date] = $this->period($arguments['period'], $today);
+            $date = $arguments['period'] === 'specific_date'
+                ? CarbonImmutable::parse($arguments['date'], 'Asia/Manila')
+                : $this->period($arguments['period'], $today)[1];
 
             return [
                 'answer' => [
                     'status' => 'answered',
-                    'message' => 'Your sales PDF for '.str_replace('_', ' ', $arguments['period']).' is ready to open.',
+                    'message' => 'Your sales PDF for '.($arguments['period'] === 'specific_date'
+                        ? $date->format('F j, Y') : str_replace('_', ' ', $arguments['period'])).' is ready to open.',
                     'download' => URL::temporarySignedRoute('assistant.sales.pdf', now()->addMinutes(20), [
                         'period' => $arguments['period'], 'date' => $date->toDateString(), 'owner' => Auth::id(),
                     ], absolute: false),
                     'answer_type' => 'file',
-                    'visit_context' => ['intent' => 'sales_summary', 'period' => $arguments['period']],
+                    'visit_context' => ['intent' => 'sales_summary', 'period' => $arguments['period'], ...($arguments['period'] === 'specific_date' ? ['date' => $arguments['date']] : [])],
                 ],
                 'facts' => [],
                 'local_only' => true,

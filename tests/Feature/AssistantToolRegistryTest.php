@@ -63,6 +63,8 @@ class AssistantToolRegistryTest extends TestCase
         $this->assertSame(['kind', 'metric_evidence'], $adjustmentDeclaration['parameters']['required']);
         $this->assertSame('string', $bestSellerDeclaration['parameters']['properties']['period']['type']);
         $this->assertSame(['period', 'metric_evidence', 'period_evidence', 'format_evidence'], $pdfDeclaration['parameters']['required']);
+        $this->assertContains('specific_date', $pdfDeclaration['parameters']['properties']['period']['enum']);
+        $this->assertArrayHasKey('date', $pdfDeclaration['parameters']['properties']);
         $this->assertSame(['metric_evidence', 'format_evidence'], $storePdfDeclaration['parameters']['required']);
         $this->assertSame(['format', 'sections', 'metric_evidence'], $reportDeclaration['parameters']['required']);
         $this->assertSame('array', $reportDeclaration['parameters']['properties']['sections']['type']);
@@ -80,6 +82,9 @@ class AssistantToolRegistryTest extends TestCase
         $this->assertSame('unsupported_scope', $registry->validate('store_overview_pdf', ['period' => 'last_month'])['reason']);
         $this->assertTrue($registry->validate('sales_report_pdf', ['period' => 'last_month'])['valid']);
         $this->assertTrue($registry->validate('sales_report_pdf', ['period' => 'last_month'])['local_only']);
+        $this->assertTrue($registry->validate('sales_report_pdf', ['period' => 'specific_date', 'date' => '2026-11-25'])['valid']);
+        $this->assertSame('unsupported_scope', $registry->validate('sales_report_pdf', ['period' => 'specific_date'])['reason']);
+        $this->assertSame('unsupported_scope', $registry->validate('sales_report_pdf', ['period' => 'specific_date', 'date' => '2026-02-29'])['reason']);
         $this->assertSame('unsupported_scope', $registry->validate('sales_report_pdf', ['period' => 'last_month', 'customer' => 'Synthetic'])['reason']);
         $this->assertTrue($registry->validate('best_sellers', [])['valid']);
         $this->assertTrue($registry->validate('best_sellers', ['period' => 'this_month'])['valid']);
@@ -141,7 +146,7 @@ class AssistantToolRegistryTest extends TestCase
         $this->assertTrue($registry->supportsRequestedTime('store_signals', [], 'this_month'));
         $this->assertFalse($registry->supportsRequestedTime('store_signals', [], 'last_month'));
         $this->assertTrue($registry->supportsRequestedTime('sales_summary', ['period' => 'specific_date', 'date' => '2026-11-25'], 'specific_date'));
-        $this->assertFalse($registry->supportsRequestedTime('sales_report_pdf', ['period' => 'specific_date', 'date' => '2026-11-25'], 'specific_date'));
+        $this->assertTrue($registry->supportsRequestedTime('sales_report_pdf', ['period' => 'specific_date', 'date' => '2026-11-25'], 'specific_date'));
         $this->assertFalse($registry->supportsRequestedTime('sales_summary', ['period' => 'this_month'], 'last_month'));
         $this->assertFalse($registry->supportsRequestedTime('sales_summary', ['period' => 'this_month'], 'vague_or_comparison'));
         $this->assertTrue($registry->supportsRequestedTime('sales_report_pdf', ['period' => 'last_month'], 'last_month'));
