@@ -38,6 +38,28 @@ class AssistantAgenticTurnServiceTest extends TestCase
         Http::preventStrayRequests();
     }
 
+    public function test_evidence_seeking_low_sales_question_routes_to_local_store_signals_without_leaking_results(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'signals', 'name' => 'store_signals', 'arguments' => [
+                'metric_evidence' => 'low sales',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"low sales","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('For you, what might be behind our low sales?');
+
+        $this->assertSame('answered', $result['status']);
+        $this->assertSame('store_signals', $result['sources'][0]['type']);
+        $this->assertStringContainsString('not a proven cause', $result['message']);
+        $this->assertStringNotContainsString('example.test', $result['message']);
+        Http::assertSentCount(2);
+        Http::assertSent(fn (Request $request): bool => str_contains($request['system_instruction'], 'use store_signals')
+            && ! str_contains(json_encode($request->data()), 'not a proven cause'));
+    }
+
     public function test_calendar_day_sales_call_requires_a_matching_current_turn_date_quote(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-02 10:00:00', 'Asia/Manila'));

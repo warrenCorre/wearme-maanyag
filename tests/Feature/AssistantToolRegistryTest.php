@@ -41,6 +41,7 @@ class AssistantToolRegistryTest extends TestCase
         $declarations = $registry->declarations();
 
         $this->assertContains('sales_summary', array_column($declarations, 'name'));
+        $this->assertContains('store_signals', array_column($declarations, 'name'));
         $this->assertContains('latest_unpaid_sale', array_column($declarations, 'name'));
         $salesDeclaration = collect($declarations)->firstWhere('name', 'sales_summary');
         $unpaidDeclaration = collect($declarations)->firstWhere('name', 'unpaid_aggregate');
@@ -85,6 +86,9 @@ class AssistantToolRegistryTest extends TestCase
         $this->assertSame('unsupported_argument', $registry->validate('best_sellers', ['period' => 'someday'])['reason']);
         $this->assertSame('unsupported_scope', $registry->validate('best_sellers', ['period' => 'this_month', 'category' => 'tops'])['reason']);
         $this->assertTrue($registry->validate('sales_summary', ['period' => 'yesterday'])['valid']);
+        $this->assertTrue($registry->validate('store_signals', [])['valid']);
+        $this->assertTrue($registry->validate('store_signals', [])['local_only']);
+        $this->assertSame('unsupported_scope', $registry->validate('store_signals', ['period' => 'last_month'])['reason']);
         $this->assertTrue($registry->validate('sales_summary', ['period' => 'specific_date', 'date' => '2026-11-25'])['valid']);
         $this->assertSame('unsupported_scope', $registry->validate('sales_summary', ['period' => 'specific_date'])['reason']);
         $this->assertSame('unsupported_scope', $registry->validate('sales_summary', ['period' => 'yesterday', 'date' => '2026-11-25'])['reason']);
@@ -134,6 +138,8 @@ class AssistantToolRegistryTest extends TestCase
         $this->assertTrue($registry->supportsRequestedTime('recent_activity', ['period' => 'today'], 'today'));
         $this->assertFalse($registry->supportsRequestedTime('recent_activity', ['period' => 'today'], 'last_week'));
         $this->assertTrue($registry->supportsRequestedTime('sales_summary', ['period' => 'last_month'], 'last_month'));
+        $this->assertTrue($registry->supportsRequestedTime('store_signals', [], 'this_month'));
+        $this->assertFalse($registry->supportsRequestedTime('store_signals', [], 'last_month'));
         $this->assertTrue($registry->supportsRequestedTime('sales_summary', ['period' => 'specific_date', 'date' => '2026-11-25'], 'specific_date'));
         $this->assertFalse($registry->supportsRequestedTime('sales_report_pdf', ['period' => 'specific_date', 'date' => '2026-11-25'], 'specific_date'));
         $this->assertFalse($registry->supportsRequestedTime('sales_summary', ['period' => 'this_month'], 'last_month'));

@@ -113,6 +113,10 @@ class AssistantAgenticTurnService
         Distinguish a request for recorded store activity from a broad request for business performance. When the Owner asks what happened or changed in the store today, the measure is recorded activity; call recent_activity with period today and quote the activity wording as metric_evidence. No narrower activity category is needed. A general question about how the business is doing without an activity meaning still needs clarification. Do not infer today's activity from a vague time frame or use this tool for another day.
         INSTRUCTION;
 
+    private const STORE_SIGNALS_ROUTING_INSTRUCTION = <<<'INSTRUCTION'
+        When the Owner asks for your view on possible reasons for low sales or for an evidence-based overall store assessment, use store_signals if its fixed current-month sales and current-stock scope fits the whole request. It reports observations and clearly says it cannot establish a cause or prove that sales are low without a target. Do not refuse such an evidence-seeking question merely because a causal conclusion is unavailable. A simple sales total belongs to sales_summary; an explicit different period, comparison, forecast, product filter or individual detail is outside store_signals. Ask a precise clarification for those unsupported constraints instead of silently dropping them.
+        INSTRUCTION;
+
     public function __construct(
         private AssistantPrivacyFilter $privacyFilter,
         private AssistantStoreTurnScreen $storeTurnScreen,
@@ -147,7 +151,7 @@ class AssistantAgenticTurnService
         $history = $this->screenedHistory($visitContext['chat_history'] ?? []);
 
         $turn = $screen['text'];
-        $systemInstruction = self::SYSTEM_INSTRUCTION."\n".self::REPORT_FOLLOW_UP_INSTRUCTION."\n".self::ACTIVITY_ROUTING_INSTRUCTION.$this->replyLanguageInstruction($turn, $visitContext);
+        $systemInstruction = self::SYSTEM_INSTRUCTION."\n".self::REPORT_FOLLOW_UP_INSTRUCTION."\n".self::ACTIVITY_ROUTING_INSTRUCTION."\n".self::STORE_SIGNALS_ROUTING_INSTRUCTION.$this->replyLanguageInstruction($turn, $visitContext);
         $offer = $this->trustedOffer($visitContext);
         $input = [[
             'type' => 'user_input',

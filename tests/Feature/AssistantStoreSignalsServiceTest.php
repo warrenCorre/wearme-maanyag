@@ -1,0 +1,36 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use App\Services\AssistantStoreSignalsService;
+use Carbon\CarbonImmutable;
+use Database\Seeders\AssistantBrowserDemoSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class AssistantStoreSignalsServiceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_sales_signals_use_recorded_monthly_aggregates_and_current_stock_without_claiming_a_cause(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-11-14 10:00:00', 'Asia/Manila'));
+        Storage::fake('public');
+        User::query()->create([
+            'name' => 'Synthetic Owner', 'email' => 'signals-owner@example.test', 'password' => 'synthetic-password',
+            'phone' => '0000000000', 'address' => 'Synthetic address', 'role' => 'store_owner',
+            'profile_image' => '', 'status' => 'active',
+        ]);
+        $this->seed(AssistantBrowserDemoSeeder::class);
+
+        $message = app(AssistantStoreSignalsService::class)->answer(now('Asia/Manila'));
+
+        $this->assertStringContainsString('November 2026', $message);
+        $this->assertStringContainsString('5 recorded transactions totaling PHP 2,400.00', $message);
+        $this->assertStringContainsString('4 active products, with 2 at or below', $message);
+        $this->assertStringContainsString('not a proven cause', $message);
+        $this->assertStringNotContainsString('DEMO Partial One', $message);
+    }
+}

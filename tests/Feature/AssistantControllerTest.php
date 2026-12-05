@@ -25,6 +25,29 @@ class AssistantControllerTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_owner_gets_sourced_store_signals_without_a_speculative_cause(): void
+    {
+        config([
+            'assistant.mode' => 'agentic', 'assistant.agentic_scope_audit' => true,
+            'services.gemini.allow_conversation' => true, 'services.gemini.allow_store_data' => true,
+            'services.gemini.api_key' => 'fictional-key',
+        ]);
+        Http::preventStrayRequests();
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'signals', 'name' => 'store_signals', 'arguments' => ['metric_evidence' => 'low sales']]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"low sales","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+        $this->actingAs($this->createUser('store_owner'));
+
+        $response = $this->postJson(route('assistant.ask'), ['question' => 'For you, what might be behind our low sales?'])
+            ->assertJsonPath('result.status', 'answered')
+            ->assertJsonPath('result.sources.0.type', 'store_signals');
+
+        $this->assertStringContainsString('not a proven cause', $response->json('result.message'));
+        $this->assertStringNotContainsString('Synthetic Owner', $response->json('result.message'));
+    }
+
     public function test_owner_gets_a_current_view_offer_when_the_recent_inventory_audit_recheck_fails(): void
     {
         config([

@@ -23,6 +23,7 @@ class AssistantToolRegistry
         private AssistantLatestUnpaidSaleService $latestUnpaidSaleService,
         private AssistantHistoricalInventoryService $historicalInventory,
         private AssistantSalesCalendarDate $salesCalendarDate,
+        private AssistantStoreSignalsService $storeSignalsService,
     ) {}
 
     /** @return array<string, array{description: string, properties: array<string, array<string, mixed>>, required: list<string>, time_scope: string, local_only: bool}> */
@@ -32,6 +33,7 @@ class AssistantToolRegistry
 
         return [
             'sales_summary' => ['description' => 'Recorded overall sales count and total for one Philippine-time period: today, yesterday, this or last week, month, year, or one exact calendar day. For an exact calendar day use period specific_date and date YYYY-MM-DD; infer an omitted year as the most recent occurrence on or before today, and clarify an ambiguous date. No grouping, comparison, customer or product filter.', 'properties' => ['period' => ['type' => 'string', 'enum' => [...self::PERIODS, 'specific_date']], 'date' => ['type' => 'string', 'description' => 'YYYY-MM-DD Philippine day, only with period specific_date.']], 'required' => ['period'], 'time_scope' => 'period', 'local_only' => false],
+            'store_signals' => ['description' => 'Read-only evidence for an Owner asking what may be behind low sales or how the store is doing. Gives recorded aggregate sales for the current Philippine calendar month and the current count of active and low-stock products. Explicitly says these records do not prove a cause or establish that sales are low without a target. No custom period, comparison, forecast, product, customer or individual-sale details. Do not use for a simple sales total request or a request for a different time period.', 'properties' => [], 'required' => [], 'time_scope' => 'current_month_signals', 'local_only' => true],
             'sales_report_pdf' => ['description' => 'Create an Owner-only PDF file of the overall recorded sales report for exactly one supported Philippine-time period. Use only when the Owner explicitly requests a PDF file, either with a complete sales request or as a continuation of a verified sales summary for the same period. No Excel, DOCX, comparison, grouping, customer, product, or individual-sale filter. Ask for the measure, format, or period when missing.', 'properties' => ['period' => $period], 'required' => ['period'], 'time_scope' => 'period', 'local_only' => true],
             'store_overview_pdf' => ['description' => 'Create an Owner-only PDF of the whole store current overview. It shows today\'s recorded sales and activity in Philippine time, current inventory and low-stock items, current aggregate unpaid balances, scheduled collection dates, and all-time paid best sellers. Each section labels its own scope. No historical whole-store snapshot, selected past period, filter, comparison, individual sale/customer, Excel or DOCX. Use only when the Owner explicitly requests a PDF of the overall store; a broad store question alone is not a file request.', 'properties' => [], 'required' => [], 'time_scope' => 'snapshot', 'local_only' => true],
             'assistant_report' => ['description' => 'Create a custom Owner-only PDF from selected verified store sections. Current sections: inventory_totals, active_products, low_stock, collection_dates, sales_today, unpaid_balances, best_sellers, activity_today, stock_adjustments, damaged_adjustments. The two adjustment sections contain all-time aggregate counts and units only; never reasons or product details. For a past inventory PDF only, supply as_of (YYYY-MM-DD Philippine date) and select only inventory_totals, active_products, low_stock, collection_dates as requested. A broad products/inventory PDF selects all four. Past inventory is available only for complete days after product-history recording began; before that, Laravel explains the limit without creating a file. Historical product rows omit category names. Do not silently drop a requested section, period, filter, comparison, private detail or output format. No historical unpaid balances or whole-store snapshot.', 'properties' => [
@@ -92,6 +94,7 @@ class AssistantToolRegistry
         $capability = $this->definitions()[$name]['time_scope'] ?? null;
 
         return match ($capability) {
+            'current_month_signals' => in_array($requestedTime, ['current', 'this_month'], true),
             'period', 'today' => ($arguments['period'] ?? null) === $requestedTime,
             'optional_period' => isset($arguments['period'])
                 ? $arguments['period'] === $requestedTime : match ($name) {
@@ -236,6 +239,10 @@ class AssistantToolRegistry
 
         if ($name === 'recent_activity') {
             return ['answer' => $this->localAnswer($this->currentActivityService->answer($today), 'current_activity', 'recorded_activity', 'Recorded sales, stock adjustments, products, collection dates and settlements', $asOf), 'facts' => [], 'local_only' => false];
+        }
+
+        if ($name === 'store_signals') {
+            return ['answer' => $this->localAnswer($this->storeSignalsService->answer($today), 'store_signals', 'store_signals', 'Current-month sales and current stock indicators', $asOf), 'facts' => [], 'local_only' => true];
         }
 
         if ($name === 'adjustment_totals') {
