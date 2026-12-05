@@ -105,6 +105,44 @@ class AssistantControllerTest extends TestCase
         Http::assertSent(fn (Request $request): bool => ! str_contains(json_encode($request->data()), 'PHP 0.00'));
     }
 
+    public function test_owner_can_put_the_last_verified_store_assessment_in_a_pdf(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-05 10:00:00', 'Asia/Manila'));
+        config([
+            'assistant.mode' => 'agentic', 'assistant.agentic_scope_audit' => true,
+            'assistant.send_store_results_to_gemini' => false,
+            'services.gemini.allow_conversation' => true, 'services.gemini.allow_store_data' => true,
+            'services.gemini.api_key' => 'fictional-key',
+        ]);
+        Http::preventStrayRequests();
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'signals', 'name' => 'store_signals', 'arguments' => ['metric_evidence' => 'low sales']]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"low sales","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"clarification","reply":"Which report?","pending":"store_goal","turn_language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+        $this->actingAs($this->createUser('store_owner'));
+
+        $this->postJson(route('assistant.ask'), ['question' => 'For you, what might be behind our low sales?'])
+            ->assertJsonPath('result.status', 'answered');
+        $reply = $this->postJson(route('assistant.ask'), ['question' => 'Can you put that assessment in a PDF?'])
+            ->assertJsonPath('result.status', 'answered')
+            ->assertJsonPath('result.answer_type', 'file');
+
+        $this->assertStringContainsString('sections=store_signals', $reply->json('result.download'));
+        $this->get($reply->json('result.download'))->assertOk()->assertHeader('content-type', 'application/pdf');
+        foreach (Http::recorded() as [$request]) {
+            $this->assertFalse($request['store']);
+            $this->assertStringNotContainsString('total_sales', json_encode($request->data()));
+        }
+        Http::assertSentCount(4);
+    }
+
     public function test_owner_gets_a_current_view_offer_when_the_recent_inventory_audit_recheck_fails(): void
     {
         config([

@@ -106,7 +106,7 @@ class AssistantAgenticTurnService
         INSTRUCTION;
 
     private const REPORT_FOLLOW_UP_INSTRUCTION = <<<'INSTRUCTION'
-        A short PDF follow-up to a verified current inventory summary, current aggregate unpaid summary, or today's recorded activity can call assistant_report for exactly that previous answer's single report section with empty metric_evidence. The previous topic supplies only that section, not a whole-store overview, extra sections, a historical snapshot, or another format. A changed topic or added time, filter, grouping, or comparison must be interpreted and checked as a new request.
+        A short PDF follow-up to a verified current inventory summary, current aggregate unpaid summary, today's recorded activity, or fixed store assessment can call assistant_report for exactly that previous answer's single report section with empty metric_evidence. The previous topic supplies only that section, not a whole-store overview, extra sections, a historical snapshot, or another format. A changed topic or added time, filter, grouping, or comparison must be interpreted and checked as a new request.
         INSTRUCTION;
 
     private const ACTIVITY_ROUTING_INSTRUCTION = <<<'INSTRUCTION'
@@ -1583,7 +1583,7 @@ class AssistantAgenticTurnService
     {
         $topic = $context['intent'] ?? $context['store_topic'] ?? null;
 
-        return in_array($topic, ['sales', 'unpaid', 'inventory', 'collections', 'activity', 'sales_summary', 'inventory_summary', 'unpaid_summary', 'current_activity', 'low_stock', 'best_sellers', 'collection_dates', 'stock_adjustments', 'damaged_adjustments'], true) ? $topic : null;
+        return in_array($topic, ['sales', 'unpaid', 'inventory', 'collections', 'activity', 'sales_summary', 'inventory_summary', 'unpaid_summary', 'current_activity', 'store_signals', 'low_stock', 'best_sellers', 'collection_dates', 'stock_adjustments', 'damaged_adjustments'], true) ? $topic : null;
     }
 
     /** @param array<string, string> $arguments

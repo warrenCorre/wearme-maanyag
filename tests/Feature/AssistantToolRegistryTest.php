@@ -37,6 +37,7 @@ class AssistantToolRegistryTest extends TestCase
         $this->assertSame(['inventory_totals'], $registry->reportSectionsForVerifiedTopic('inventory_summary'));
         $this->assertSame(['unpaid_balances'], $registry->reportSectionsForVerifiedTopic('unpaid_summary'));
         $this->assertSame(['activity_today'], $registry->reportSectionsForVerifiedTopic('current_activity'));
+        $this->assertSame(['store_signals'], $registry->reportSectionsForVerifiedTopic('store_signals'));
         $this->assertNull($registry->reportSectionsForVerifiedTopic('sales_summary'));
         $declarations = $registry->declarations();
 

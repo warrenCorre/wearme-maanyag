@@ -1955,6 +1955,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
             ['inventory_summary', 'inventory_totals', 'Can you put that in a PDF?'],
             ['unpaid_summary', 'unpaid_balances', 'Pwede na nimo himoong PDF?'],
             ['current_activity', 'activity_today', 'Could you make a PDF of that?'],
+            ['store_signals', 'store_signals', 'Could you put that assessment in a PDF?'],
         ];
         $sequence = Http::fakeSequence();
         foreach ($cases as $case) {
@@ -1970,7 +1971,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
             $result = app(AssistantAgenticTurnService::class)->answer($turn, visitContext: ['intent' => $topic], routingOnly: true);
             $this->assertSame(['tool' => 'assistant_report', 'args' => ['format' => 'pdf', 'sections' => [$section]]], $result['evaluation']);
         }
-        Http::assertSentCount(6);
+        Http::assertSentCount(8);
     }
 
     public function test_changed_report_scope_does_not_inherit_the_previous_inventory_answer(): void

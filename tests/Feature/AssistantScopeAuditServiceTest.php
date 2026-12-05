@@ -370,6 +370,25 @@ class AssistantScopeAuditServiceTest extends TestCase
         $this->assertStringContainsString('"trusted_previous_report_topic":null', $requests[1]['input']);
     }
 
+    public function test_store_assessment_report_continuation_trusts_only_its_exact_section(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"unspecified","measure_evidence":"","time_scope":"none","time_evidence":"","covered":false,"uncovered":"that","clarification":"Which store area would you like in the PDF?","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $service = app(AssistantScopeAuditService::class);
+        $service->audit('Put that in a PDF', 'assistant_report', ['format' => 'pdf', 'sections' => ['store_signals']], 'Store assessment PDF.', null, trustedPreviousMeasure: true, trustedPreviousReportTopic: 'store_signals');
+        $service->audit('Put that in a PDF', 'assistant_report', ['format' => 'pdf', 'sections' => ['store_signals', 'inventory_totals']], 'Store overview PDF.', null, trustedPreviousReportTopic: 'store_signals');
+
+        $requests = Http::recorded()->map(fn (array $pair): Request => $pair[0]);
+        $this->assertStringContainsString('"trusted_previous_report_topic":"store_signals"', $requests[0]['input']);
+        $this->assertStringContainsString('"trusted_previous_report_topic":null', $requests[1]['input']);
+    }
+
     protected function setUp(): void
     {
         parent::setUp();

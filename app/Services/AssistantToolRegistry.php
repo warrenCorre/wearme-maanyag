@@ -59,6 +59,7 @@ class AssistantToolRegistry
             'inventory_summary' => ['inventory_totals'],
             'unpaid_summary' => ['unpaid_balances'],
             'current_activity' => ['activity_today'],
+            'store_signals' => ['store_signals'],
             default => null,
         };
     }
