@@ -114,7 +114,7 @@ class AssistantAgenticTurnService
         INSTRUCTION;
 
     private const STORE_SIGNALS_ROUTING_INSTRUCTION = <<<'INSTRUCTION'
-        When the Owner asks for your view on possible reasons for low sales or for an evidence-based overall store assessment, use store_signals if its fixed current-month sales and current-stock scope fits the whole request. It reports observations and clearly says it cannot establish a cause or prove that sales are low without a target. Do not refuse such an evidence-seeking question merely because a causal conclusion is unavailable. A simple sales total belongs to sales_summary; an explicit different period, comparison, forecast, product filter or individual detail is outside store_signals. Ask a precise clarification for those unsupported constraints instead of silently dropping them.
+        When the Owner asks for your view on possible reasons for low sales or for an evidence-based overall store assessment, use store_signals if its fixed current-month elapsed-days versus same starting days of the prior month, and current-stock scope fits the whole request. It reports observations and clearly says it cannot establish a cause or prove that sales miss a target. Do not refuse such an evidence-seeking question merely because a causal conclusion is unavailable. A simple sales total belongs to sales_summary; an explicit different period or custom comparison, forecast, product filter or individual detail is outside store_signals. Ask a precise clarification for those unsupported constraints instead of silently dropping them.
         INSTRUCTION;
 
     public function __construct(

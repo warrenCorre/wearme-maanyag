@@ -20,7 +20,7 @@ class AssistantScopeAuditService
         INSTRUCTION;
 
     private const STORE_SIGNALS_AUDIT_INSTRUCTION = <<<'INSTRUCTION'
-        For store_signals, an Owner asking for possible reasons behind low sales or an evidence-based overall view has selected this measure when they do not require a causal finding. Its answer gives current-month recorded sales and current stock indicators, and explicitly says these cannot prove a cause or that sales are low without a target. Do not reject the request merely because causation cannot be established. Reject an explicit different period, time comparison, forecast, filtered product, customer or individual detail. Without a stated period, time_scope is none; the tool's stated current-month and current-stock scopes are transparent in the answer.
+        For store_signals, an Owner asking for possible reasons behind low sales or an evidence-based overall view has selected this measure when they do not require a causal finding. Its answer gives aggregate sales for elapsed days of this Philippine month and the same starting days of the prior month, plus current stock indicators. It says these cannot prove a cause or whether sales meet a target. Do not reject the request merely because causation cannot be established. Reject an explicit different period, custom time comparison, forecast, filtered product, customer or individual detail. Without a stated period, time_scope is none; the fixed windows and current-stock scope are transparent in the answer.
         INSTRUCTION;
 
     private const REPORT_AUDIT_INSTRUCTION = <<<'INSTRUCTION'

@@ -27,8 +27,9 @@ class AssistantStoreSignalsServiceTest extends TestCase
 
         $message = app(AssistantStoreSignalsService::class)->answer(now('Asia/Manila'));
 
-        $this->assertStringContainsString('November 2026', $message);
-        $this->assertStringContainsString('5 recorded transactions totaling PHP 2,400.00', $message);
+        $this->assertStringContainsString('November 1–14, 2026: 5 transactions totaling PHP 2,400.00', $message);
+        $this->assertStringContainsString('October 1–14, 2026: 0 transactions totaling PHP 0.00', $message);
+        $this->assertStringContainsString('Both windows cover the same number', $message);
         $this->assertStringContainsString('4 active products, with 2 at or below', $message);
         $this->assertStringContainsString('not a proven cause', $message);
         $this->assertStringNotContainsString('DEMO Partial One', $message);
