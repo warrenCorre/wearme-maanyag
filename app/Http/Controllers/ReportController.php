@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\AssistantReportPdfRenderer;
 use App\Services\AssistantReportService;
 use App\Services\AssistantReportSpec;
+use App\Services\AssistantSalesCalendarDate;
 use App\Services\ReportExportService;
 use App\Services\ReportService;
 use Carbon\CarbonImmutable;
@@ -67,18 +68,21 @@ class ReportController extends Controller
         return $exportService->inventoryReport($validated['format']);
     }
 
-    public function assistantSalesPdf(Request $request, ReportExportService $exportService): Response
+    public function assistantSalesPdf(Request $request, ReportExportService $exportService, AssistantSalesCalendarDate $salesCalendarDate): Response
     {
         $validated = $request->validate([
-            'period' => ['required', Rule::in(['today', 'yesterday', 'this_week', 'last_week', 'this_month', 'last_month', 'this_year', 'last_year'])],
+            'period' => ['required', Rule::in(['today', 'yesterday', 'this_week', 'last_week', 'this_month', 'last_month', 'this_year', 'last_year', 'specific_date'])],
             'date' => ['required', 'date_format:Y-m-d'],
             'owner' => ['required', 'integer'],
         ]);
 
         abort_unless((int) $validated['owner'] === $request->user()->id, 403);
+        if ($validated['period'] === 'specific_date') {
+            abort_unless($salesCalendarDate->validDate($validated['date'], now('Asia/Manila')), 422);
+        }
 
         $reportPeriod = match ($validated['period']) {
-            'today', 'yesterday' => 'daily',
+            'today', 'yesterday', 'specific_date' => 'daily',
             'this_week', 'last_week' => 'weekly',
             'this_month', 'last_month' => 'monthly',
             'this_year', 'last_year' => 'yearly',

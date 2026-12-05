@@ -9,6 +9,11 @@ use DateTimeZone;
 
 class AssistantSalesCalendarDate
 {
+    public function hasCalendarDayReference(string $turn): bool
+    {
+        return preg_match('/\b(?:\d{4}-\d{2}-\d{2}|[a-z]{3,12}\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?|\d{1,2}(?:st|nd|rd|th)?\s+[a-z]{3,12}(?:\s+\d{4})?)\b/iu', $turn) === 1;
+    }
+
     public function validDate(mixed $date, CarbonInterface $referenceDate): bool
     {
         if (! is_string($date) || preg_match('/\A\d{4}-\d{2}-\d{2}\z/D', $date) !== 1) {

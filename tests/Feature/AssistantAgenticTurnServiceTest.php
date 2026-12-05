@@ -38,6 +38,45 @@ class AssistantAgenticTurnServiceTest extends TestCase
         Http::preventStrayRequests();
     }
 
+    public function test_evidence_seeking_low_sales_question_routes_to_local_store_signals_without_leaking_results(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'signals', 'name' => 'store_signals', 'arguments' => [
+                'metric_evidence' => 'low sales',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"low sales","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('For you, what might be behind our low sales?');
+
+        $this->assertSame('answered', $result['status']);
+        $this->assertSame('store_signals', $result['sources'][0]['type']);
+        $this->assertStringContainsString('not a proven cause', $result['message']);
+        $this->assertStringNotContainsString('example.test', $result['message']);
+        Http::assertSentCount(2);
+        Http::assertSent(fn (Request $request): bool => str_contains($request['system_instruction'], 'use store_signals')
+            && ! str_contains(json_encode($request->data()), 'not a proven cause'));
+    }
+
+    public function test_explicit_sales_assessment_pdf_selects_only_the_fixed_store_signals_section(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'signals_pdf', 'name' => 'assistant_report', 'arguments' => [
+                'format' => 'pdf', 'sections' => ['store_signals'], 'metric_evidence' => 'sales assessment',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sales assessment","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('Please make a PDF of our sales assessment.', routingOnly: true);
+
+        $this->assertSame(['tool' => 'assistant_report', 'args' => ['format' => 'pdf', 'sections' => ['store_signals']]], $result['evaluation']);
+        Http::assertSentCount(2);
+    }
+
     public function test_calendar_day_sales_call_requires_a_matching_current_turn_date_quote(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-02 10:00:00', 'Asia/Manila'));
@@ -57,6 +96,69 @@ class AssistantAgenticTurnServiceTest extends TestCase
         $this->assertSame(['tool' => 'sales_summary', 'args' => ['period' => 'specific_date', 'date' => '2026-11-25']], $valid['evaluation']);
         $this->assertSame('clarification', $mismatch['status']);
         $this->assertSame('sales_period', $mismatch['visit_context']['pending']);
+    }
+
+    public function test_direct_calendar_day_sales_pdf_keeps_the_exact_day_and_requires_pdf_evidence(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-05 10:00:00', 'Asia/Manila'));
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'day_pdf', 'name' => 'sales_report_pdf', 'arguments' => [
+                'period' => 'specific_date', 'date' => '2026-12-01', 'metric_evidence' => 'sales',
+                'period_evidence' => 'December 1', 'format_evidence' => 'PDF',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sales","time_scope":"specific_date","time_evidence":"December 1","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('Please make a PDF of sales on December 1.', routingOnly: true);
+
+        $this->assertSame(['tool' => 'sales_report_pdf', 'args' => ['period' => 'specific_date', 'date' => '2026-12-01']], $result['evaluation']);
+        Http::assertSentCount(2);
+    }
+
+    public function test_calendar_day_sales_pdf_follow_up_inherits_only_the_verified_day(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-05 10:00:00', 'Asia/Manila'));
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'day_pdf', 'name' => 'sales_report_pdf', 'arguments' => [
+                'period' => 'specific_date', 'date' => '2026-12-01', 'metric_evidence' => '',
+                'period_evidence' => '', 'format_evidence' => 'PDF',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"","time_scope":"specific_date","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer(
+            'Can you put that in a PDF?',
+            visitContext: ['intent' => 'sales_summary', 'period' => 'specific_date', 'date' => '2026-12-01'],
+            routingOnly: true,
+        );
+
+        $this->assertSame(['tool' => 'sales_report_pdf', 'args' => ['period' => 'specific_date', 'date' => '2026-12-01']], $result['evaluation']);
+        $requests = Http::recorded()->map(fn (array $pair): Request => $pair[0]);
+        $this->assertStringContainsString('"previous_sales_date":"2026-12-01"', $requests[0]['input'][0]['content'][0]['text']);
+        $this->assertStringContainsString('"trusted_previous_date":"2026-12-01"', $requests[1]['input']);
+        Http::assertSentCount(2);
+    }
+
+    public function test_calendar_day_pdf_follow_up_does_not_inherit_a_day_from_an_unverified_context(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-05 10:00:00', 'Asia/Manila'));
+        Http::fakeSequence()->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+            'type' => 'text', 'text' => '{"kind":"clarification","reply":"Which report would you like?","pending":"store_goal","turn_language":"en"}',
+        ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer(
+            'Can you put that in a PDF?',
+            visitContext: ['intent' => 'sales_summary', 'period' => 'specific_date', 'date' => '2026-12-08'],
+            routingOnly: true,
+        );
+
+        $this->assertSame('clarification', $result['status']);
+        $this->assertStringContainsString('"previous_sales_date":null', Http::recorded()[0][0]['input'][0]['content'][0]['text']);
+        Http::assertSentCount(1);
     }
 
     public function test_malformed_recovery_reply_asks_for_rephrasing_instead_of_claiming_an_outage(): void
@@ -1140,6 +1242,32 @@ class AssistantAgenticTurnServiceTest extends TestCase
         Http::assertSentCount(4);
     }
 
+    public function test_failed_time_recheck_keeps_a_validated_current_inventory_offer_for_a_follow_up(): void
+    {
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'inventory', 'name' => 'inventory_summary', 'arguments' => ['metric_evidence' => 'inventory']]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"inventory","time_scope":"vague_or_comparison","time_evidence":"recntly","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['error' => ['message' => 'Synthetic outage']], 503)
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+        $service = app(AssistantAgenticTurnService::class);
+
+        $clarification = $service->answer("What's up with our inventory recntly?");
+        $answer = $service->answer('Yes, current view please.', visitContext: $clarification['visit_context']);
+
+        $this->assertSame('clarification', $clarification['status']);
+        $this->assertSame('offered_tool', $clarification['visit_context']['pending']);
+        $this->assertSame(['tool' => 'inventory_summary', 'arguments' => []], $clarification['visit_context']['offer']);
+        $this->assertStringContainsString('current view', $clarification['message']);
+        $this->assertSame('answered', $answer['status']);
+        $this->assertSame('inventory', $answer['sources'][0]['type']);
+        Http::assertSentCount(4);
+    }
+
     public function test_a_current_view_offer_is_reconciled_when_auditor_uses_a_yes_no_question(): void
     {
         config(['assistant.agentic_scope_audit' => true]);
@@ -1827,6 +1955,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
             ['inventory_summary', 'inventory_totals', 'Can you put that in a PDF?'],
             ['unpaid_summary', 'unpaid_balances', 'Pwede na nimo himoong PDF?'],
             ['current_activity', 'activity_today', 'Could you make a PDF of that?'],
+            ['store_signals', 'store_signals', 'Could you put that assessment in a PDF?'],
         ];
         $sequence = Http::fakeSequence();
         foreach ($cases as $case) {
@@ -1842,7 +1971,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
             $result = app(AssistantAgenticTurnService::class)->answer($turn, visitContext: ['intent' => $topic], routingOnly: true);
             $this->assertSame(['tool' => 'assistant_report', 'args' => ['format' => 'pdf', 'sections' => [$section]]], $result['evaluation']);
         }
-        Http::assertSentCount(6);
+        Http::assertSentCount(8);
     }
 
     public function test_changed_report_scope_does_not_inherit_the_previous_inventory_answer(): void

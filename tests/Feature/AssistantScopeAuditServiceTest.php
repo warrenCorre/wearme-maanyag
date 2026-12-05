@@ -12,6 +12,71 @@ use Tests\TestCase;
 
 class AssistantScopeAuditServiceTest extends TestCase
 {
+    public function test_calendar_day_pdf_audit_checks_the_exact_requested_day(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-05 10:00:00', 'Asia/Manila'));
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sales","time_scope":"specific_date","time_evidence":"December 1","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sales","time_scope":"specific_date","time_evidence":"December 1","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+        $service = app(AssistantScopeAuditService::class);
+        $description = 'One exact Philippine calendar day of overall recorded sales in a PDF.';
+
+        $valid = $service->audit('Make a PDF of sales on December 1.', 'sales_report_pdf', ['period' => 'specific_date', 'date' => '2026-12-01'], $description, null);
+        $wrongDay = $service->audit('Make a PDF of sales on December 1.', 'sales_report_pdf', ['period' => 'specific_date', 'date' => '2026-12-02'], $description, null);
+
+        $this->assertTrue($valid['covered']);
+        $this->assertFalse($wrongDay['covered']);
+        $this->assertFalse($wrongDay['unavailable']);
+    }
+
+    public function test_calendar_day_pdf_audit_reuses_only_a_matching_trusted_date_without_a_new_day(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-05 10:00:00', 'Asia/Manila'));
+        $reply = ['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+            'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"","time_scope":"specific_date","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+        ]]]]];
+        Http::fakeSequence()->push($reply)->push($reply)->push($reply);
+        $service = app(AssistantScopeAuditService::class);
+        $arguments = ['period' => 'specific_date', 'date' => '2026-12-01'];
+
+        $matching = $service->audit('Put that in a PDF.', 'sales_report_pdf', $arguments, 'One-day sales PDF.', null,
+            trustedPreviousMeasure: true, trustedPreviousPeriod: 'specific_date', trustedPreviousDate: '2026-12-01');
+        $wrongPrevious = $service->audit('Put that in a PDF.', 'sales_report_pdf', $arguments, 'One-day sales PDF.', null,
+            trustedPreviousMeasure: true, trustedPreviousPeriod: 'specific_date', trustedPreviousDate: '2026-12-02');
+        $newDay = $service->audit('Put that in a PDF for December 2.', 'sales_report_pdf', $arguments, 'One-day sales PDF.', null,
+            trustedPreviousMeasure: true, trustedPreviousPeriod: 'specific_date', trustedPreviousDate: '2026-12-01');
+
+        $this->assertTrue($matching['covered']);
+        $this->assertFalse($wrongPrevious['covered']);
+        $this->assertFalse($newDay['covered']);
+        Http::assertSentCount(3);
+    }
+
+    public function test_failed_time_recheck_offers_the_current_view_without_claiming_a_recent_trend(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"inventory","time_scope":"vague_or_comparison","time_evidence":"recntly","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['error' => ['message' => 'Synthetic outage']], 503);
+
+        $result = app(AssistantScopeAuditService::class)->audit(
+            "What's up with our inventory recntly?", 'inventory_summary', [],
+            'Current aggregate inventory snapshot, without historical trend.', null,
+        );
+
+        $this->assertFalse($result['covered']);
+        $this->assertFalse($result['unavailable']);
+        $this->assertTrue($result['offer_ungrouped']);
+        $this->assertStringContainsString('current view', $result['message']);
+        $this->assertStringNotContainsString('recntly', $result['message']);
+        Http::assertSentCount(2);
+    }
+
     public function test_today_activity_audit_distinguishes_recorded_events_from_broad_business_performance(): void
     {
         Http::fakeSequence()
@@ -144,6 +209,26 @@ class AssistantScopeAuditServiceTest extends TestCase
         $this->assertFalse($incomplete['covered']);
         Http::assertSentCount(3);
         Http::assertSent(fn (Request $request): bool => str_contains($request['system_instruction'], 'Several named areas together identify this report tool'));
+    }
+
+    public function test_store_signals_pdf_audit_accepts_only_the_fixed_assessment_scope(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sales assessment","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"sales assessment","time_scope":"last_year","time_evidence":"last year","covered":false,"uncovered":"last year","clarification":"Which current store assessment would you like?","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+        $service = app(AssistantScopeAuditService::class);
+        $arguments = ['format' => 'pdf', 'sections' => ['store_signals']];
+
+        $valid = $service->audit('Please make a PDF of our sales assessment.', 'assistant_report', $arguments, 'Fixed current sales assessment PDF.', null);
+        $past = $service->audit('Please make a PDF of our sales assessment for last year.', 'assistant_report', $arguments, 'Fixed current sales assessment PDF.', null);
+
+        $this->assertTrue($valid['covered']);
+        $this->assertFalse($past['covered']);
+        Http::assertSentCount(2);
     }
 
     public function test_custom_report_rechecks_a_false_clarification_for_complete_mixed_scope(): void
@@ -282,6 +367,25 @@ class AssistantScopeAuditServiceTest extends TestCase
 
         $requests = Http::recorded()->map(fn (array $pair): Request => $pair[0]);
         $this->assertStringContainsString('"trusted_previous_report_topic":"inventory_summary"', $requests[0]['input']);
+        $this->assertStringContainsString('"trusted_previous_report_topic":null', $requests[1]['input']);
+    }
+
+    public function test_store_assessment_report_continuation_trusts_only_its_exact_section(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"","time_scope":"none","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"unspecified","measure_evidence":"","time_scope":"none","time_evidence":"","covered":false,"uncovered":"that","clarification":"Which store area would you like in the PDF?","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $service = app(AssistantScopeAuditService::class);
+        $service->audit('Put that in a PDF', 'assistant_report', ['format' => 'pdf', 'sections' => ['store_signals']], 'Store assessment PDF.', null, trustedPreviousMeasure: true, trustedPreviousReportTopic: 'store_signals');
+        $service->audit('Put that in a PDF', 'assistant_report', ['format' => 'pdf', 'sections' => ['store_signals', 'inventory_totals']], 'Store overview PDF.', null, trustedPreviousReportTopic: 'store_signals');
+
+        $requests = Http::recorded()->map(fn (array $pair): Request => $pair[0]);
+        $this->assertStringContainsString('"trusted_previous_report_topic":"store_signals"', $requests[0]['input']);
         $this->assertStringContainsString('"trusted_previous_report_topic":null', $requests[1]['input']);
     }
 
