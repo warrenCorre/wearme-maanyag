@@ -25,11 +25,26 @@ class AssistantStoreSignalsService
             $comparison['previous']['label'],
             $comparison['previous']['transactions'],
             number_format($comparison['previous']['amount'], 2),
-            $comparison['current']['days'] === $comparison['previous']['days']
-                ? 'Both windows cover the same number of Philippine calendar days.'
-                : 'The windows have different numbers of days, so their totals are not directly comparable.',
+            $this->comparisonText($comparison['amount_difference']),
             $inventory['product_count'],
             $lowStockCount,
+        );
+    }
+
+    private function comparisonText(?float $difference): string
+    {
+        if ($difference === null) {
+            return 'The windows have different numbers of days, so their totals are not directly comparable.';
+        }
+
+        if ($difference === 0.0) {
+            return 'Both windows cover the same number of Philippine calendar days and show the same recorded amount.';
+        }
+
+        return sprintf(
+            'Both windows cover the same number of Philippine calendar days. The current recorded amount is PHP %s %s than the previous window.',
+            number_format(abs($difference), 2),
+            $difference > 0 ? 'higher' : 'lower',
         );
     }
 }

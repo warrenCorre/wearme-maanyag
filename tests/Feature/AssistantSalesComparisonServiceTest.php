@@ -39,6 +39,15 @@ class AssistantSalesComparisonServiceTest extends TestCase
 
         $this->assertSame(['transactions' => 2, 'amount' => 150.0, 'label' => 'December 1–5, 2026', 'days' => 5], $comparison['current']);
         $this->assertSame(['transactions' => 2, 'amount' => 100.0, 'label' => 'November 1–5, 2026', 'days' => 5], $comparison['previous']);
+        $this->assertSame(50.0, $comparison['amount_difference']);
+
+        SalesTransaction::query()->where('transaction_no', 'CURRENT-END')->update(['total_amount' => 0]);
+        $lower = app(AssistantSalesComparisonService::class)->compare(CarbonImmutable::parse('2026-12-05 12:00:00', 'Asia/Manila'));
+        $this->assertSame(0.0, $lower['amount_difference']);
+
+        SalesTransaction::query()->where('transaction_no', 'CURRENT-START')->update(['total_amount' => 60]);
+        $lower = app(AssistantSalesComparisonService::class)->compare(CarbonImmutable::parse('2026-12-05 12:00:00', 'Asia/Manila'));
+        $this->assertSame(-40.0, $lower['amount_difference']);
     }
 
     public function test_shorter_previous_month_is_labeled_as_an_unequal_window(): void
@@ -49,5 +58,6 @@ class AssistantSalesComparisonServiceTest extends TestCase
         $this->assertSame('March 1–31, 2026', $comparison['current']['label']);
         $this->assertSame(28, $comparison['previous']['days']);
         $this->assertSame('February 1–28, 2026', $comparison['previous']['label']);
+        $this->assertNull($comparison['amount_difference']);
     }
 }
