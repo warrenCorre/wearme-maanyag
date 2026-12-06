@@ -25,7 +25,12 @@ class AssistantStoreSignalsServiceTest extends TestCase
         ]);
         $this->seed(AssistantBrowserDemoSeeder::class);
 
-        $message = app(AssistantStoreSignalsService::class)->answer(now('Asia/Manila'));
+        $service = app(AssistantStoreSignalsService::class);
+        $lines = $service->reportLines(now('Asia/Manila'));
+        $message = $service->answer(now('Asia/Manila'));
+
+        $this->assertCount(4, $lines);
+        $this->assertSame(implode(' ', $lines), $message);
 
         $this->assertStringContainsString('November 1–14, 2026: 5 transactions totaling PHP 2,400.00', $message);
         $this->assertStringContainsString('October 1–14, 2026: 0 transactions totaling PHP 0.00', $message);

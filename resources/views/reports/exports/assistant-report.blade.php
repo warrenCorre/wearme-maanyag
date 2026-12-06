@@ -16,6 +16,8 @@
         .assistant-report .note { margin-top: 5px; padding: 7px 9px; }
         .assistant-report .note p { margin: 0 0 4px; }
         .assistant-report .note p:last-child { margin-bottom: 0; }
+        .assistant-report .signals-note { padding: 12px 14px; line-height: 1.5; }
+        .assistant-report .signals-note p { margin-bottom: 9px; }
     </style>
 </head>
 <body class="assistant-report">
@@ -66,7 +68,7 @@
                 </table>
             @endif
         @else
-            <div class="note">
+            <div class="note{{ ($section['style'] ?? null) === 'signals' ? ' signals-note' : '' }}">
                 @foreach ($section['lines'] as $line)
                     <p>{{ $line }}</p>
                 @endforeach
