@@ -125,6 +125,7 @@ class AssistantAgenticTurnService
         private GeminiClient $geminiClient,
         private AssistantResponseValidator $responseValidator,
         private AssistantSalesCalendarDate $salesCalendarDate,
+        private AssistantStructuredRetrievalService $structuredRetrieval,
     ) {}
 
     /** @param array<string, mixed>|null $visitContext
@@ -916,7 +917,13 @@ class AssistantAgenticTurnService
      */
     private function phraseVerifiedResult(array $input, array $steps, array $tools, string $name, string $id, array $executed, int $deadline): array
     {
-        $input = [...$input, ...$steps, $this->functionResult($name, $id, $executed['facts'])];
+        $records = $this->structuredRetrieval->retrieve($name, $executed['facts']);
+
+        if ($records === []) {
+            return $executed['answer'];
+        }
+
+        $input = [...$input, ...$steps, $this->functionResult($name, $id, ['knowledge_records' => $records])];
 
         $timeout = $this->remainingTimeout($deadline, self::FOLLOW_UP_TIMEOUT_SECONDS);
         if ($timeout === 0) {
@@ -926,7 +933,7 @@ class AssistantAgenticTurnService
         $startedAt = hrtime(true);
 
         try {
-            $replySteps = $this->geminiClient->interactWithTools($input, $tools, self::SYSTEM_INSTRUCTION."\nThe tool result is verified. Write one short plain-text answer using only its facts. Do not add sources; Laravel supplies them.", false, timeoutSeconds: $timeout);
+            $replySteps = $this->geminiClient->interactWithTools($input, $tools, self::SYSTEM_INSTRUCTION."\nThe retrieved knowledge record is verified. Write one short plain-text answer using only that record. Do not add sources; Laravel supplies them.", false, timeoutSeconds: $timeout);
             $reply = $this->textFrom($replySteps);
         } catch (ConnectionException|RequestException|RuntimeException|LogicException $exception) {
             $this->logProviderFailure('verified_result_phrasing', $exception, $startedAt);
