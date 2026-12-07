@@ -192,6 +192,42 @@ class AssistantToolRegistryTest extends TestCase
         $this->assertTrue($result['local_only']);
     }
 
+    public function test_local_only_skills_expose_aggregate_facts_and_freshness_without_changing_local_wording(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-07 10:00:00', 'Asia/Manila'));
+        $this->actingAs($this->owner());
+        config(['services.gemini.allow_conversation' => true, 'services.gemini.allow_store_data' => true]);
+        $registry = app(AssistantToolRegistry::class);
+
+        $activity = $registry->execute('recent_activity', ['period' => 'today']);
+
+        $this->assertFalse($activity['local_only']);
+        $this->assertSame('2026-12-07', $activity['facts']['current_activity']['date']);
+        $this->assertSame(['current_activity' => '2026-12-07'], $activity['facts']['as_of']);
+        $this->assertStringContainsString('Recorded store activity for December 7, 2026', $activity['answer']['message']);
+        $this->assertStringNotContainsString('current_activity', $activity['answer']['message']);
+
+        $stock = $registry->execute('adjustment_totals', ['kind' => 'stock', 'period' => 'last_month']);
+
+        $this->assertTrue($stock['local_only']);
+        $this->assertSame('monthly', $stock['facts']['stock_adjustments']['period']);
+        $this->assertSame('2026-11-01', $stock['facts']['stock_adjustments']['period_start']);
+        $this->assertSame(['stock_adjustments' => '2026-12-07'], $stock['facts']['as_of']);
+        $this->assertArrayNotHasKey('damaged_adjustments', $stock['facts']);
+
+        $damaged = $registry->execute('adjustment_totals', ['kind' => 'damaged']);
+
+        $this->assertSame('all_time', $damaged['facts']['damaged_adjustments']['period']);
+        $this->assertNull($damaged['facts']['damaged_adjustments']['period_start']);
+        $this->assertSame(['damaged_adjustments' => '2026-12-07'], $damaged['facts']['as_of']);
+
+        $signals = $registry->execute('store_signals', []);
+
+        $this->assertTrue($signals['local_only']);
+        $this->assertSame(['store_signals' => '2026-12-07'], $signals['facts']['as_of']);
+        $this->assertSame(7, $signals['facts']['store_signals']['current_days']);
+    }
+
     private function owner(): User
     {
         return User::query()->create([

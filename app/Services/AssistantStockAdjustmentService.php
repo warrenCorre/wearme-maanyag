@@ -8,10 +8,51 @@ use Carbon\CarbonInterface;
 
 class AssistantStockAdjustmentService
 {
+    /**
+     * @return array{message: string, totals: array{period: string, period_start: ?string, increase_count: int, units_added: int, decrease_count: int, units_removed: int}}
+     */
+    public function report(?string $period = null, ?CarbonInterface $referenceDate = null): array
+    {
+        $measure = $this->measure($period, $referenceDate);
+
+        return [
+            'message' => sprintf(
+                'Recorded non-sales stock adjustments (%s): %d %s (%d %s added), %d %s (%d %s removed). Reasons and product details are not shown.',
+                $measure['scope'],
+                $measure['increase_count'],
+                $measure['increase_count'] === 1 ? 'increase' : 'increases',
+                $measure['units_added'],
+                $measure['units_added'] === 1 ? 'unit' : 'units',
+                $measure['decrease_count'],
+                $measure['decrease_count'] === 1 ? 'decrease' : 'decreases',
+                $measure['units_removed'],
+                $measure['units_removed'] === 1 ? 'unit' : 'units',
+            ),
+            'totals' => [
+                'period' => $measure['period'],
+                'period_start' => $measure['period_start'],
+                'increase_count' => $measure['increase_count'],
+                'units_added' => $measure['units_added'],
+                'decrease_count' => $measure['decrease_count'],
+                'units_removed' => $measure['units_removed'],
+            ],
+        ];
+    }
+
     public function answer(?string $period = null, ?CarbonInterface $referenceDate = null): string
+    {
+        return $this->report($period, $referenceDate)['message'];
+    }
+
+    /**
+     * @return array{period: string, period_start: ?string, scope: string, increase_count: int, units_added: int, decrease_count: int, units_removed: int}
+     */
+    private function measure(?string $period, ?CarbonInterface $referenceDate): array
     {
         $query = InventoryAdjustment::query();
         $scope = 'all time';
+        $periodLabel = 'all_time';
+        $periodStart = null;
 
         if (in_array($period, ['daily', 'monthly', 'weekly', 'yearly'], true)) {
             $date = CarbonImmutable::instance($referenceDate ?? CarbonImmutable::now('Asia/Manila'))
@@ -36,6 +77,8 @@ class AssistantStockAdjustmentService
                 'yearly' => 'during '.$start->year,
                 default => 'during '.$date->format('F Y'),
             };
+            $periodLabel = $period;
+            $periodStart = $start->toDateString();
         }
 
         $totals = $query
@@ -46,21 +89,14 @@ class AssistantStockAdjustmentService
             ->selectRaw("COALESCE(SUM(CASE WHEN direction = 'decrease' THEN quantity ELSE 0 END), 0) as units_removed")
             ->first();
 
-        $increaseCount = (int) $totals->increase_count;
-        $decreaseCount = (int) $totals->decrease_count;
-        $unitsAdded = (int) $totals->units_added;
-        $unitsRemoved = (int) $totals->units_removed;
-
-        return sprintf(
-            'Recorded non-sales stock adjustments ('.$scope.'): %d %s (%d %s added), %d %s (%d %s removed). Reasons and product details are not shown.',
-            $increaseCount,
-            $increaseCount === 1 ? 'increase' : 'increases',
-            $unitsAdded,
-            $unitsAdded === 1 ? 'unit' : 'units',
-            $decreaseCount,
-            $decreaseCount === 1 ? 'decrease' : 'decreases',
-            $unitsRemoved,
-            $unitsRemoved === 1 ? 'unit' : 'units',
-        );
+        return [
+            'period' => $periodLabel,
+            'period_start' => $periodStart,
+            'scope' => $scope,
+            'increase_count' => (int) $totals->increase_count,
+            'units_added' => (int) $totals->units_added,
+            'decrease_count' => (int) $totals->decrease_count,
+            'units_removed' => (int) $totals->units_removed,
+        ];
     }
 }

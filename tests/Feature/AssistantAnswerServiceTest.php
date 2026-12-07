@@ -483,18 +483,18 @@ class AssistantAnswerServiceTest extends TestCase
         config([
             'services.gemini.allow_conversation' => false,
             'assistant.send_store_results_to_gemini' => true,
-            'assistant.paid_tier_reviewed' => true,
+            'assistant.store_sharing_reviewed' => true,
         ]);
     }
 
-    public function test_legacy_store_results_stay_local_until_both_paid_review_switches_are_enabled(): void
+    public function test_legacy_store_results_stay_local_until_both_store_sharing_switches_are_enabled(): void
     {
         config(['services.gemini.allow_store_data' => true]);
 
-        foreach ([[false, false], [true, false], [false, true]] as [$shareResults, $paidTierReviewed]) {
+        foreach ([[false, false], [true, false], [false, true]] as [$shareResults, $storeSharingReviewed]) {
             config([
                 'assistant.send_store_results_to_gemini' => $shareResults,
-                'assistant.paid_tier_reviewed' => $paidTierReviewed,
+                'assistant.store_sharing_reviewed' => $storeSharingReviewed,
             ]);
 
             $contextService = Mockery::mock(AssistantContextService::class);

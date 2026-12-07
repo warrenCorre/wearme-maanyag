@@ -23,7 +23,7 @@ class AssistantEmbeddingRetrievalServiceTest extends TestCase
             'services.gemini.allow_store_data' => true,
             'services.gemini.embedding_model' => 'gemini-embedding-001',
             'assistant.send_store_results_to_gemini' => true,
-            'assistant.paid_tier_reviewed' => true,
+            'assistant.store_sharing_reviewed' => true,
             'assistant.rag_embeddings' => true,
             'assistant.rag_min_score' => 0.55,
         ]);
@@ -110,7 +110,7 @@ class AssistantEmbeddingRetrievalServiceTest extends TestCase
             'services.gemini.allow_conversation',
             'services.gemini.allow_store_data',
             'assistant.send_store_results_to_gemini',
-            'assistant.paid_tier_reviewed',
+            'assistant.store_sharing_reviewed',
             'assistant.rag_embeddings',
         ];
 
@@ -119,7 +119,7 @@ class AssistantEmbeddingRetrievalServiceTest extends TestCase
                 'services.gemini.allow_conversation' => true,
                 'services.gemini.allow_store_data' => true,
                 'assistant.send_store_results_to_gemini' => true,
-                'assistant.paid_tier_reviewed' => true,
+                'assistant.store_sharing_reviewed' => true,
                 'assistant.rag_embeddings' => true,
                 $gate => false,
             ]);

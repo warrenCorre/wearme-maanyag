@@ -1659,17 +1659,17 @@ class AssistantControllerTest extends TestCase
         config([
             'services.gemini.allow_conversation' => false,
             'assistant.send_store_results_to_gemini' => true,
-            'assistant.paid_tier_reviewed' => true,
+            'assistant.store_sharing_reviewed' => true,
         ]);
     }
 
-    public function test_owner_sees_local_legacy_sales_without_sending_store_results_on_the_free_tier(): void
+    public function test_owner_sees_local_legacy_sales_when_store_sharing_review_is_off(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-11-18 12:00:00', 'Asia/Manila'));
         config([
             'assistant.mode' => 'legacy',
             'assistant.send_store_results_to_gemini' => false,
-            'assistant.paid_tier_reviewed' => false,
+            'assistant.store_sharing_reviewed' => false,
             'services.gemini.allow_store_data' => true,
         ]);
         $this->mock(GeminiClient::class, function (MockInterface $mock): void {
@@ -2529,7 +2529,9 @@ class AssistantControllerTest extends TestCase
         $response->assertSee('Before enabling conversation sharing: screened, non-identifying store questions may be sent to Gemini only to choose an approved skill.');
         $response->assertSee('Brief casual replies can reach Gemini as typed after basic privacy checks.');
         $response->assertSee('Free-text screening can miss a private detail, including a lowercase name.');
-        $response->assertSee('Store-data sharing requires separate approval; retrieved store results stay on this system on the free tier. Gemini cannot directly access the database.');
+        $response->assertSee('With separate store-data sharing and a completed store-sharing review, Gemini may phrase approved aggregate summaries (sales, current inventory, aggregate unpaid) and receive them for RAG embeddings; this is allowed on the free tier, where Google may use inputs to improve its products.');
+        $response->assertSee('Product names, private skills, customer details, individual sales and unscreened history stay local.');
+        $response->assertSee('Gemini cannot directly access the database.');
         $response->assertSee('New Chat, returning here, or logout clears them; they also expire after 20 minutes of inactivity. No permanent chat archive.');
         $response->assertDontSee('chats are not saved');
         $response->assertSee('Greetings and brief chat still work with a local fallback');

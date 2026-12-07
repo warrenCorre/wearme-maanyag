@@ -8,13 +8,48 @@ use Carbon\CarbonInterface;
 
 class AssistantDamagedAdjustmentService
 {
+    /**
+     * @return array{message: string, totals: array{period: string, period_start: ?string, adjustment_count: int, removed_units: int}}
+     */
+    public function report(?string $period = null, ?CarbonInterface $referenceDate = null): array
+    {
+        $measure = $this->measure($period, $referenceDate);
+
+        return [
+            'message' => sprintf(
+                'Recorded damaged-item adjustments: %d %s, %d %s removed (%s). Reasons and product details are not shown.',
+                $measure['adjustment_count'],
+                $measure['adjustment_count'] === 1 ? 'decrease' : 'decreases',
+                $measure['removed_units'],
+                $measure['removed_units'] === 1 ? 'unit' : 'units',
+                $measure['scope'],
+            ),
+            'totals' => [
+                'period' => $measure['period'],
+                'period_start' => $measure['period_start'],
+                'adjustment_count' => $measure['adjustment_count'],
+                'removed_units' => $measure['removed_units'],
+            ],
+        ];
+    }
+
     public function answer(?string $period = null, ?CarbonInterface $referenceDate = null): string
+    {
+        return $this->report($period, $referenceDate)['message'];
+    }
+
+    /**
+     * @return array{period: string, period_start: ?string, scope: string, adjustment_count: int, removed_units: int}
+     */
+    private function measure(?string $period, ?CarbonInterface $referenceDate): array
     {
         $query = InventoryAdjustment::query()
             ->where('direction', 'decrease')
             ->where('reason_kind', 'damaged');
 
         $scope = 'all time';
+        $periodLabel = 'all_time';
+        $periodStart = null;
 
         if (in_array($period, ['daily', 'monthly', 'weekly', 'yearly'], true)) {
             $date = CarbonImmutable::instance($referenceDate ?? CarbonImmutable::now('Asia/Manila'))
@@ -39,6 +74,8 @@ class AssistantDamagedAdjustmentService
                 'yearly' => 'during '.$start->year,
                 default => 'during '.$date->format('F Y'),
             };
+            $periodLabel = $period;
+            $periodStart = $start->toDateString();
         }
 
         $totals = $query
@@ -46,15 +83,12 @@ class AssistantDamagedAdjustmentService
             ->selectRaw('COUNT(*) as adjustment_count, COALESCE(SUM(quantity), 0) as removed_units')
             ->first();
 
-        $adjustmentCount = (int) $totals->adjustment_count;
-        $removedUnits = (int) $totals->removed_units;
-
-        return sprintf(
-            'Recorded damaged-item adjustments: %d %s, %d %s removed ('.$scope.'). Reasons and product details are not shown.',
-            $adjustmentCount,
-            $adjustmentCount === 1 ? 'decrease' : 'decreases',
-            $removedUnits,
-            $removedUnits === 1 ? 'unit' : 'units',
-        );
+        return [
+            'period' => $periodLabel,
+            'period_start' => $periodStart,
+            'scope' => $scope,
+            'adjustment_count' => (int) $totals->adjustment_count,
+            'removed_units' => (int) $totals->removed_units,
+        ];
     }
 }

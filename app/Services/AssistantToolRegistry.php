@@ -240,19 +240,38 @@ class AssistantToolRegistry
         }
 
         if ($name === 'recent_activity') {
-            return ['answer' => $this->localAnswer($this->currentActivityService->answer($today), 'current_activity', 'recorded_activity', 'Recorded sales, stock adjustments, products, collection dates and settlements', $asOf), 'facts' => [], 'local_only' => false];
+            $report = $this->currentActivityService->report($today);
+
+            return [
+                'answer' => $this->localAnswer($report['message'], 'current_activity', 'recorded_activity', 'Recorded sales, stock adjustments, products, collection dates and settlements', $asOf),
+                'facts' => ['current_activity' => $report['totals'], 'as_of' => ['current_activity' => $asOf]],
+                'local_only' => false,
+            ];
         }
 
         if ($name === 'store_signals') {
-            return ['answer' => $this->localAnswer($this->storeSignalsService->answer($today), 'store_signals', 'store_signals', 'Comparable current and prior month sales, and current stock indicators', $asOf), 'facts' => [], 'local_only' => true];
+            $report = $this->storeSignalsService->report($today);
+
+            return [
+                'answer' => $this->localAnswer($report['message'], 'store_signals', 'store_signals', 'Comparable current and prior month sales, and current stock indicators', $asOf),
+                'facts' => ['store_signals' => $report['facts'], 'as_of' => ['store_signals' => $asOf]],
+                'local_only' => true,
+            ];
         }
 
         if ($name === 'adjustment_totals') {
             [$period, $date] = isset($arguments['period']) ? $this->period($arguments['period'], $today) : [null, $today];
             $damaged = $arguments['kind'] === 'damaged';
-            $message = $damaged ? $this->damagedAdjustmentService->answer($period, $date) : $this->stockAdjustmentService->answer($period, $date);
+            $report = $damaged
+                ? $this->damagedAdjustmentService->report($period, $date)
+                : $this->stockAdjustmentService->report($period, $date);
+            $sourceType = $damaged ? 'damaged_adjustments' : 'stock_adjustments';
 
-            return ['answer' => $this->localAnswer($message, $damaged ? 'damaged_adjustments' : 'stock_adjustments', 'inventory_adjustments', $damaged ? 'Recorded damaged-item adjustments' : 'Recorded non-sales stock adjustments', $asOf), 'facts' => [], 'local_only' => true];
+            return [
+                'answer' => $this->localAnswer($report['message'], $sourceType, 'inventory_adjustments', $damaged ? 'Recorded damaged-item adjustments' : 'Recorded non-sales stock adjustments', $asOf),
+                'facts' => [$sourceType => $report['totals'], 'as_of' => [$sourceType => $asOf]],
+                'local_only' => true,
+            ];
         }
 
         if ($name === 'sales_report_pdf') {

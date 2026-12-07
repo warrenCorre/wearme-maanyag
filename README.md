@@ -330,7 +330,11 @@ For active development, `composer run dev` starts the Laravel server, queue, and
 | `GEMINI_API_KEY` | Gemini API key | Leave blank until live AI use is approved |
 | `GEMINI_MODEL` | Text model | Defaults to `gemini-3.5-flash-lite` |
 | `GEMINI_EMBEDDING_MODEL` | Embedding model | Defaults to `gemini-embedding-001` |
+| `GEMINI_ALLOW_CONVERSATION` | Conversation-sharing switch | Keep `false` until screened public-chat sharing is approved |
 | `GEMINI_ALLOW_STORE_DATA` | Store-data sharing switch | Keep `false` until the Google account and data-handling arrangement are approved |
+| `ASSISTANT_SEND_STORE_RESULTS_TO_GEMINI` | Gemini store-result phrasing switch | Set `true` only with the reviewed aggregate scope and separate sharing consent |
+| `ASSISTANT_STORE_SHARING_REVIEWED` | Reviewed store-sharing switch | Set `true` only after accepting the free/paid data-use terms and approved aggregate scope |
+| `ASSISTANT_RAG_EMBEDDINGS` | Embedding index switch | Set `true` only with all sharing/review switches and the approved aggregate scope |
 
 Never commit `.env` or real credentials. Use `.env.example` for placeholders only.
 
@@ -368,15 +372,15 @@ Notes:
 - Passwords are hashed; inactive accounts are blocked at login; repeated failed logins are rate-limited.
 - CSRF protection is provided by Laravel's web middleware.
 - `.env` is ignored by Git; commit only `.env.example` placeholders.
-- The assistant never receives customer-identifying details and cannot perform writes.
-- `GEMINI_ALLOW_STORE_DATA` must remain `false` until the Owner approves the Google account and data-handling arrangement.
+- The assistant sends only approved non-identifying aggregate summaries to Gemini when reviewed sharing is enabled. Customer/individual-sale details, product names, and private skills stay local, and the assistant cannot perform writes.
+- `GEMINI_ALLOW_STORE_DATA` and `ASSISTANT_STORE_SHARING_REVIEWED` must remain `false` until the Owner approves the Google account, data-handling arrangement, free-tier data-use risk, and approved aggregate scope.
 
 ## Known limitations
 
 - **Cashier unpaid workflow:** The SRS and SPMP assign unpaid-item recording/updating to the Cashier, but the current `/unpaid-transactions` routes and sidebar link are Owner-only. This needs a product/document decision.
-- **Live AI:** Gemini calls and store-data sharing are disabled by default pending account and data-handling approval.
-- **AI observability:** Assistant logging and embedding/indexing are not wired; the `tbl_ai_assistant_logs` and `tbl_ai_embeddings` tables exist but are not used by the answer flow.
-- **AI privacy:** Product names remain in low-stock and best-seller context; the product-name privacy review is pending.
+- **Live AI:** Gemini calls and store-data sharing are disabled by default. The reviewed aggregate path requires explicit sharing and review switches; free-tier use may be rate-limited and may use inputs to improve Google products.
+- **AI observability:** Assistant logging is not wired. Aggregate embedding indexing is wired behind the reviewed sharing gates; `tbl_ai_embeddings` stores only the approved numeric summaries.
+- **AI privacy:** Product names remain in low-stock and best-seller context but are not embedded; the product-name privacy review is pending.
 - **AI verification:** Numeric grounding catches unsupported numbers, but semantic mislabeling is not fully verified.
 - **AI UI:** Source labels are not displayed yet, and `as_of` is request-time metadata rather than a full freshness policy.
 - **Stale example test:** `tests/Feature/ExampleTest.php` expects `/` to return 200, while the app redirects to `/login` (302).

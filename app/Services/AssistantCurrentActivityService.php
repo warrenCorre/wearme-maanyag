@@ -12,37 +12,13 @@ use Carbon\CarbonInterface;
 
 class AssistantCurrentActivityService
 {
-    public function answer(?CarbonInterface $referenceDate = null): string
+    /**
+     * @return array{message: string, totals: array{date: string, sales_count: int, sales_value: float, stock_adjustments: int, products_added: int, settled_unpaid_sales: int, collection_dates: int}}
+     */
+    public function report(?CarbonInterface $referenceDate = null): array
     {
-        $today = CarbonImmutable::instance($referenceDate ?? CarbonImmutable::now('Asia/Manila'))
-            ->setTimezone('Asia/Manila')
-            ->startOfDay();
-        $start = $today->utc()->format('Y-m-d H:i:s');
-        $end = $today->addDay()->utc()->format('Y-m-d H:i:s');
-
-        $sales = SalesTransaction::query()
-            ->where('transaction_date', '>=', $start)
-            ->where('transaction_date', '<', $end)
-            ->toBase()
-            ->selectRaw('COUNT(*) as transaction_count')
-            ->selectRaw('COALESCE(SUM(total_amount), 0) as transaction_value')
-            ->first();
-        $adjustments = InventoryAdjustment::query()
-            ->where('created_at', '>=', $start)
-            ->where('created_at', '<', $end)
-            ->count();
-        $productsAdded = Product::withTrashed()
-            ->where('created_at', '>=', $start)
-            ->where('created_at', '<', $end)
-            ->count();
-        $collectionsDatedToday = Product::query()
-            ->whereDate('collection_date', $today->toDateString())
-            ->count();
-        $settlements = UnpaidPayment::query()
-            ->where('status', 'settled')
-            ->where('payment_date', '>=', $start)
-            ->where('payment_date', '<', $end)
-            ->count();
+        [$today, $start, $end] = $this->dayWindow($referenceDate);
+        $totals = $this->totals($today);
 
         $eventCounts = StoreActivity::query()
             ->where('created_at', '>=', $start)
@@ -87,18 +63,84 @@ class AssistantCurrentActivityService
             ))
             ->implode('; ');
 
-        return sprintf(
-            "Recorded store activity for %s (Philippine time):\nSales recorded: %d (transaction value PHP %s; may include unpaid sales).\nNon-sales stock adjustments: %d.\nProducts added in current records: %d.\nPreviously unpaid sales settled: %d.\nOther tracked changes: %s.\nRecent tracked actions: %s.\nScheduled product collection dates today: %d (a date does not confirm collection happened).\nOlder edits, partial payments, and account changes before activity tracking began cannot be reconstructed. Activity outside this app is not recorded.",
-            $today->format('F j, Y'),
-            (int) $sales->transaction_count,
-            number_format((float) $sales->transaction_value, 2),
-            $adjustments,
-            $productsAdded,
-            $settlements,
-            $recordedChanges === '' ? 'none' : $recordedChanges,
-            $recentActions === '' ? 'none since tracking began' : $recentActions,
-            $collectionsDatedToday,
-        );
+        return [
+            'message' => sprintf(
+                "Recorded store activity for %s (Philippine time):\nSales recorded: %d (transaction value PHP %s; may include unpaid sales).\nNon-sales stock adjustments: %d.\nProducts added in current records: %d.\nPreviously unpaid sales settled: %d.\nOther tracked changes: %s.\nRecent tracked actions: %s.\nScheduled product collection dates today: %d (a date does not confirm collection happened).\nOlder edits, partial payments, and account changes before activity tracking began cannot be reconstructed. Activity outside this app is not recorded.",
+                $today->format('F j, Y'),
+                $totals['sales_count'],
+                number_format($totals['sales_value'], 2),
+                $totals['stock_adjustments'],
+                $totals['products_added'],
+                $totals['settled_unpaid_sales'],
+                $recordedChanges === '' ? 'none' : $recordedChanges,
+                $recentActions === '' ? 'none since tracking began' : $recentActions,
+                $totals['collection_dates'],
+            ),
+            'totals' => $totals,
+        ];
+    }
+
+    public function answer(?CarbonInterface $referenceDate = null): string
+    {
+        return $this->report($referenceDate)['message'];
+    }
+
+    /**
+     * @return array{date: string, sales_count: int, sales_value: float, stock_adjustments: int, products_added: int, settled_unpaid_sales: int, collection_dates: int}
+     */
+    public function totals(?CarbonInterface $referenceDate = null): array
+    {
+        [$today, $start, $end] = $this->dayWindow($referenceDate);
+
+        $sales = SalesTransaction::query()
+            ->where('transaction_date', '>=', $start)
+            ->where('transaction_date', '<', $end)
+            ->toBase()
+            ->selectRaw('COUNT(*) as transaction_count')
+            ->selectRaw('COALESCE(SUM(total_amount), 0) as transaction_value')
+            ->first();
+        $adjustments = InventoryAdjustment::query()
+            ->where('created_at', '>=', $start)
+            ->where('created_at', '<', $end)
+            ->count();
+        $productsAdded = Product::withTrashed()
+            ->where('created_at', '>=', $start)
+            ->where('created_at', '<', $end)
+            ->count();
+        $collectionsDatedToday = Product::query()
+            ->whereDate('collection_date', $today->toDateString())
+            ->count();
+        $settlements = UnpaidPayment::query()
+            ->where('status', 'settled')
+            ->where('payment_date', '>=', $start)
+            ->where('payment_date', '<', $end)
+            ->count();
+
+        return [
+            'date' => $today->toDateString(),
+            'sales_count' => (int) $sales->transaction_count,
+            'sales_value' => (float) $sales->transaction_value,
+            'stock_adjustments' => $adjustments,
+            'products_added' => $productsAdded,
+            'settled_unpaid_sales' => $settlements,
+            'collection_dates' => $collectionsDatedToday,
+        ];
+    }
+
+    /**
+     * @return array{0: CarbonImmutable, 1: string, 2: string}
+     */
+    private function dayWindow(?CarbonInterface $referenceDate): array
+    {
+        $today = CarbonImmutable::instance($referenceDate ?? CarbonImmutable::now('Asia/Manila'))
+            ->setTimezone('Asia/Manila')
+            ->startOfDay();
+
+        return [
+            $today,
+            $today->utc()->format('Y-m-d H:i:s'),
+            $today->addDay()->utc()->format('Y-m-d H:i:s'),
+        ];
     }
 
     private function eventLabel(string $eventType): string

@@ -90,6 +90,147 @@ class AssistantKnowledgeRecordBuilder
         return $records;
     }
 
+    /**
+     * Build aggregate records for skills whose results must remain local-only.
+     * These records are never embedded or sent to a provider. Event types,
+     * reasons, product names, customer details, and times are intentionally excluded.
+     *
+     * @param  array<string, mixed>  $context
+     * @return array<int, array{source_type: string, source_key: string, reference_date: string, content_text: string}>
+     */
+    public function buildLocalOnly(array $context): array
+    {
+        $records = [];
+        $referenceDates = is_array($context['as_of'] ?? null) ? $context['as_of'] : [];
+
+        $activity = $context['current_activity'] ?? null;
+
+        if (is_array($activity)
+            && $this->validDate($activity['date'] ?? null)
+            && $this->validDate($referenceDates['current_activity'] ?? null)
+            && $referenceDates['current_activity'] >= $activity['date']
+            && $this->validCount($activity['sales_count'] ?? null)
+            && $this->validAmount($activity['sales_value'] ?? null)
+            && $this->validCount($activity['stock_adjustments'] ?? null)
+            && $this->validCount($activity['products_added'] ?? null)
+            && $this->validCount($activity['settled_unpaid_sales'] ?? null)
+            && $this->validCount($activity['collection_dates'] ?? null)
+        ) {
+            $records[] = [
+                'source_type' => 'current_activity',
+                'source_key' => 'current_activity:'.$activity['date'],
+                'reference_date' => $referenceDates['current_activity'],
+                'content_text' => sprintf(
+                    'Current activity summary; date: %s; sales recorded: %d; recorded sales value: PHP %s; non-sales stock adjustments: %d; products added: %d; previously unpaid sales settled: %d; scheduled collection dates: %d.',
+                    $activity['date'],
+                    $activity['sales_count'],
+                    $this->formatAmount($activity['sales_value']),
+                    $activity['stock_adjustments'],
+                    $activity['products_added'],
+                    $activity['settled_unpaid_sales'],
+                    $activity['collection_dates'],
+                ),
+            ];
+        }
+
+        foreach (['stock_adjustments', 'damaged_adjustments'] as $sourceType) {
+            $totals = $context[$sourceType] ?? null;
+
+            if (! is_array($totals)
+                || ! $this->validDate($referenceDates[$sourceType] ?? null)
+                || ! in_array($totals['period'] ?? null, ['all_time', 'daily', 'weekly', 'monthly', 'yearly'], true)
+            ) {
+                continue;
+            }
+
+            $period = $totals['period'];
+            $periodStart = $totals['period_start'] ?? null;
+
+            if ($period === 'all_time') {
+                if ($periodStart !== null) {
+                    continue;
+                }
+            } elseif (! $this->validDate($periodStart) || $referenceDates[$sourceType] < $periodStart) {
+                continue;
+            }
+
+            $valid = $sourceType === 'stock_adjustments'
+                ? $this->validCount($totals['increase_count'] ?? null)
+                    && $this->validCount($totals['units_added'] ?? null)
+                    && $this->validCount($totals['decrease_count'] ?? null)
+                    && $this->validCount($totals['units_removed'] ?? null)
+                : $this->validCount($totals['adjustment_count'] ?? null)
+                    && $this->validCount($totals['removed_units'] ?? null);
+
+            if (! $valid) {
+                continue;
+            }
+
+            $sourceKey = $sourceType.':'.$period;
+            $scope = 'period: '.$period;
+
+            if ($period !== 'all_time') {
+                $sourceKey .= ':'.$periodStart;
+                $scope .= '; period start: '.$periodStart;
+            }
+
+            $records[] = [
+                'source_type' => $sourceType,
+                'source_key' => $sourceKey,
+                'reference_date' => $referenceDates[$sourceType],
+                'content_text' => $sourceType === 'stock_adjustments'
+                    ? sprintf(
+                        'Stock adjustment totals; %s; increases: %d; units added: %d; decreases: %d; units removed: %d.',
+                        $scope,
+                        $totals['increase_count'],
+                        $totals['units_added'],
+                        $totals['decrease_count'],
+                        $totals['units_removed'],
+                    )
+                    : sprintf(
+                        'Damaged adjustment totals; %s; decreases: %d; units removed: %d.',
+                        $scope,
+                        $totals['adjustment_count'],
+                        $totals['removed_units'],
+                    ),
+            ];
+        }
+
+        $signals = $context['store_signals'] ?? null;
+
+        if (is_array($signals)
+            && $this->validDate($referenceDates['store_signals'] ?? null)
+            && $this->validCount($signals['current_days'] ?? null)
+            && $this->validCount($signals['current_transactions'] ?? null)
+            && $this->validAmount($signals['current_amount'] ?? null)
+            && $this->validCount($signals['previous_days'] ?? null)
+            && $this->validCount($signals['previous_transactions'] ?? null)
+            && $this->validAmount($signals['previous_amount'] ?? null)
+            && $this->validCount($signals['active_products'] ?? null)
+            && $this->validCount($signals['low_stock_products'] ?? null)
+        ) {
+            $records[] = [
+                'source_type' => 'store_signals',
+                'source_key' => 'store_signals:'.$referenceDates['store_signals'],
+                'reference_date' => $referenceDates['store_signals'],
+                'content_text' => sprintf(
+                    'Store signals; reference date: %s; current window days: %d; current transactions: %d; current recorded sales: PHP %s; previous window days: %d; previous transactions: %d; previous recorded sales: PHP %s; active products: %d; low-stock products: %d.',
+                    $referenceDates['store_signals'],
+                    $signals['current_days'],
+                    $signals['current_transactions'],
+                    $this->formatAmount($signals['current_amount']),
+                    $signals['previous_days'],
+                    $signals['previous_transactions'],
+                    $this->formatAmount($signals['previous_amount']),
+                    $signals['active_products'],
+                    $signals['low_stock_products'],
+                ),
+            ];
+        }
+
+        return $records;
+    }
+
     private function salesSourceKey(string $period, string $date): string
     {
         $referenceDate = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
