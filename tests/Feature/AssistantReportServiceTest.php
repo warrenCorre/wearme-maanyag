@@ -83,10 +83,18 @@ class AssistantReportServiceTest extends TestCase
         $this->assertSame('store_signals', $spec->encodedSections());
         $this->assertSame('Store sales signals', $report['sections'][0]['title']);
         $this->assertSame('text', $report['sections'][0]['type']);
+        $this->assertSame('signals', $report['sections'][0]['style']);
+        $this->assertCount(4, $report['sections'][0]['lines']);
         $this->assertStringContainsString('December 1–5, 2026', $report['sections'][0]['lines'][0]);
         $this->assertStringContainsString('November 1–5, 2026', $report['sections'][0]['lines'][0]);
-        $this->assertStringContainsString('not a proven cause', $report['sections'][0]['lines'][0]);
+        $this->assertStringContainsString('not a proven cause', $report['sections'][0]['lines'][3]);
         $this->assertStringNotContainsString('customer', json_encode($report['sections'][0]['lines'], JSON_THROW_ON_ERROR));
+
+        $html = view('reports.exports.assistant-report', [
+            'sections' => $report['sections'], 'generatedAt' => now('Asia/Manila'),
+        ])->render();
+        $this->assertStringContainsString('class="note signals-note"', $html);
+        $this->assertStringContainsString('<p>Current stock has', $html);
 
         $this->expectException(InvalidArgumentException::class);
         AssistantReportSpec::fromArguments(['format' => 'pdf', 'sections' => ['store_signals'], 'as_of' => '2026-12-01']);

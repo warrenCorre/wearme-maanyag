@@ -1,0 +1,166 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Embedding;
+use App\Services\AssistantEmbeddingIndexService;
+use App\Services\GeminiClient;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Mockery;
+use RuntimeException;
+use Tests\TestCase;
+
+class AssistantEmbeddingIndexServiceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config([
+            'services.gemini.allow_conversation' => true,
+            'services.gemini.allow_store_data' => true,
+            'services.gemini.embedding_model' => 'gemini-embedding-001',
+            'assistant.send_store_results_to_gemini' => true,
+            'assistant.paid_tier_reviewed' => true,
+            'assistant.rag_embeddings' => true,
+        ]);
+    }
+
+    public function test_it_indexes_a_fresh_canonical_record_only_after_every_gate_is_enabled(): void
+    {
+        $record = $this->record();
+        $client = Mockery::mock(GeminiClient::class);
+        $client->shouldReceive('embedContent')->once()->with($record['content_text'])->andReturn([0.25, 0.75]);
+        $this->app->instance(GeminiClient::class, $client);
+
+        app(AssistantEmbeddingIndexService::class)->index([$record]);
+
+        $stored = Embedding::query()->sole();
+
+        $this->assertSame('sales_summary', $stored->source_type);
+        $this->assertSame('sales_summary:monthly:2026-11-01', $stored->source_key);
+        $this->assertNull($stored->source_id);
+        $this->assertSame('2026-12-07', $stored->reference_date->toDateString());
+        $this->assertSame($record['content_text'], $stored->content_text);
+        $this->assertSame([0.25, 0.75], $stored->embedding_vector);
+        $this->assertSame(hash('sha256', $record['content_text']), $stored->content_hash);
+        $this->assertSame('gemini-embedding-001', $stored->embedding_model);
+        $this->assertSame(2, $stored->embedding_dimensions);
+    }
+
+    public function test_it_skips_an_unchanged_record_without_calling_the_provider(): void
+    {
+        $record = $this->record();
+
+        Embedding::query()->create([
+            'source_type' => $record['source_type'],
+            'source_id' => null,
+            'source_key' => $record['source_key'],
+            'reference_date' => $record['reference_date'],
+            'content_text' => $record['content_text'],
+            'embedding_vector' => [1.0, 0.0],
+            'content_hash' => hash('sha256', $record['content_text']),
+            'embedding_model' => 'gemini-embedding-001',
+            'embedding_dimensions' => 2,
+        ]);
+
+        $client = Mockery::mock(GeminiClient::class);
+        $client->shouldNotReceive('embedContent');
+        $this->app->instance(GeminiClient::class, $client);
+
+        app(AssistantEmbeddingIndexService::class)->index([$record]);
+
+        $this->assertDatabaseCount('tbl_ai_embeddings', 1);
+    }
+
+    public function test_it_refreshes_a_changed_record_in_place(): void
+    {
+        $record = $this->record();
+
+        Embedding::query()->create([
+            'source_type' => $record['source_type'],
+            'source_id' => null,
+            'source_key' => $record['source_key'],
+            'reference_date' => '2026-12-06',
+            'content_text' => 'Old aggregate summary.',
+            'embedding_vector' => [0.0, 1.0],
+            'content_hash' => hash('sha256', 'Old aggregate summary.'),
+            'embedding_model' => 'gemini-embedding-001',
+            'embedding_dimensions' => 2,
+        ]);
+
+        $client = Mockery::mock(GeminiClient::class);
+        $client->shouldReceive('embedContent')->once()->with($record['content_text'])->andReturn([0.6, 0.8]);
+        $this->app->instance(GeminiClient::class, $client);
+
+        app(AssistantEmbeddingIndexService::class)->index([$record]);
+
+        $stored = Embedding::query()->sole();
+
+        $this->assertSame($record['content_text'], $stored->content_text);
+        $this->assertSame([0.6, 0.8], $stored->embedding_vector);
+        $this->assertSame(hash('sha256', $record['content_text']), $stored->content_hash);
+        $this->assertSame('2026-12-07', $stored->reference_date->toDateString());
+        $this->assertTrue($stored->isFreshFor($record['content_text'], 'gemini-embedding-001'));
+    }
+
+    public function test_it_writes_nothing_when_any_reviewed_gate_is_off(): void
+    {
+        $gates = [
+            'services.gemini.allow_conversation',
+            'services.gemini.allow_store_data',
+            'assistant.send_store_results_to_gemini',
+            'assistant.paid_tier_reviewed',
+            'assistant.rag_embeddings',
+        ];
+
+        foreach ($gates as $gate) {
+            config([
+                'services.gemini.allow_conversation' => true,
+                'services.gemini.allow_store_data' => true,
+                'assistant.send_store_results_to_gemini' => true,
+                'assistant.paid_tier_reviewed' => true,
+                'assistant.rag_embeddings' => true,
+                $gate => false,
+            ]);
+
+            $client = Mockery::mock(GeminiClient::class);
+            $client->shouldNotReceive('embedContent');
+            $this->app->instance(GeminiClient::class, $client);
+
+            app(AssistantEmbeddingIndexService::class)->index([$this->record()]);
+
+            $this->assertSame(0, Embedding::query()->count(), "Gate {$gate} should disable indexing.");
+        }
+    }
+
+    public function test_it_skips_invalid_vectors_and_provider_failures_without_throwing(): void
+    {
+        $client = Mockery::mock(GeminiClient::class);
+        $client->shouldReceive('embedContent')->once()->andReturn([]);
+        $client->shouldReceive('embedContent')->once()->andThrow(new RuntimeException('Synthetic provider failure'));
+        $this->app->instance(GeminiClient::class, $client);
+
+        app(AssistantEmbeddingIndexService::class)->index([
+            $this->record(),
+            $this->record('sales_summary:monthly:2026-10-01', 'Synthetic monthly aggregate for October.'),
+        ]);
+
+        $this->assertDatabaseCount('tbl_ai_embeddings', 0);
+    }
+
+    /**
+     * @return array{source_type: string, source_key: string, reference_date: string, content_text: string}
+     */
+    private function record(string $sourceKey = 'sales_summary:monthly:2026-11-01', string $content = 'Synthetic monthly aggregate for November.'): array
+    {
+        return [
+            'source_type' => 'sales_summary',
+            'source_key' => $sourceKey,
+            'reference_date' => '2026-12-07',
+            'content_text' => $content,
+        ];
+    }
+}

@@ -472,6 +472,8 @@ class AssistantAgenticTurnServiceTest extends TestCase
 
         $this->assertSame('answered', $result['status']);
         $this->assertStringContainsString('Recorded sales for October 2026: 0 transactions totaling PHP 0.00.', $result['message']);
+        $this->assertSame(now('Asia/Manila')->toDateString(), $result['sources'][0]['as_of'] ?? null);
+        $this->assertDatabaseCount('tbl_ai_embeddings', 0);
         Http::assertSentCount(2);
         Http::assertSent(fn (Request $request): bool => is_string($request['input'] ?? null)
             && ! str_contains($request['input'], 'PHP 0.00'));
@@ -2227,6 +2229,41 @@ class AssistantAgenticTurnServiceTest extends TestCase
         Http::assertSent(fn (Request $request): bool => ($request['generation_config']['tool_choice'] ?? null) === 'none'
             && ($request['input'][1]['signature'] ?? null) === 'fictional-signature'
             && ($request['input'][3]['type'] ?? null) === 'function_result'
+            && str_contains($request['input'][3]['result'][0]['text'] ?? '', '"knowledge_records"')
+            && ! str_contains($request['input'][3]['result'][0]['text'] ?? '', '"sales":')
             && $request['store'] === false);
+    }
+
+    public function test_reviewed_paid_path_phrases_only_the_retrieved_numeric_record(): void
+    {
+        config(['assistant.send_store_results_to_gemini' => true, 'assistant.paid_tier_reviewed' => true]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-07 12:00:00', 'Asia/Manila'));
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'inventory_call', 'name' => 'inventory_summary', 'arguments' => ['metric_evidence' => 'inventory']]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => 'There are 0 active products and 0 units in stock.']]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('How is our inventory right now?');
+
+        $this->assertSame('answered', $result['status']);
+        $this->assertSame('There are 0 active products and 0 units in stock.', $result['message']);
+        $this->assertSame('inventory', $result['sources'][0]['type']);
+        Http::assertSentCount(2);
+        Http::assertSent(fn (Request $request): bool => ($request['generation_config']['tool_choice'] ?? null) === 'none'
+            && str_contains($request['input'][2]['result'][0]['text'] ?? '', '"source_type":"inventory_summary"')
+            && ! str_contains($request['input'][2]['result'][0]['text'] ?? '', 'customer'));
+    }
+
+    public function test_reviewed_paid_path_keeps_unsupported_context_records_local(): void
+    {
+        config(['assistant.send_store_results_to_gemini' => true, 'assistant.paid_tier_reviewed' => true]);
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
+            'status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'low_stock_call', 'name' => 'low_stock', 'arguments' => ['metric_evidence' => 'low-stock products']]],
+        ])]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('List our low-stock products.');
+
+        $this->assertSame('answered', $result['status']);
+        $this->assertSame('inventory', $result['sources'][0]['type']);
+        Http::assertSentCount(1);
     }
 }

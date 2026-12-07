@@ -22,7 +22,7 @@ class AssistantRetrievalService
      *
      * @param  array<int, int|float>  $queryVector
      * @param  array<int, array<string, mixed>>  $records
-     * @return array<int, array{source_type: string, source_id: int, content_text: string, score: float}>
+     * @return array<int, array{source_type: string, source_id: ?int, source_key: string, content_text: string, score: float}>
      */
     public function retrieve(array $queryVector, array $records, int $limit = 5): array
     {
@@ -43,10 +43,19 @@ class AssistantRetrievalService
         $matches = [];
 
         foreach ($records as $record) {
-            if (! is_array($record)
-                || ! in_array($record['source_type'] ?? null, self::APPROVED_SOURCE_TYPES, true)
-                || ! is_int($record['source_id'] ?? null)
-                || $record['source_id'] < 1
+            if (! is_array($record)) {
+                continue;
+            }
+
+            $sourceId = $record['source_id'] ?? null;
+            $sourceType = $record['source_type'] ?? null;
+            $sourceKey = $record['source_key'] ?? ($sourceId !== null && is_string($sourceType) ? "{$sourceType}:{$sourceId}" : null);
+
+            if (! in_array($sourceType, self::APPROVED_SOURCE_TYPES, true)
+                || ($sourceId !== null && (! is_int($sourceId) || $sourceId < 1))
+                || ! is_string($sourceKey)
+                || trim($sourceKey) === ''
+                || strlen($sourceKey) > 100
                 || ! is_string($record['content_text'] ?? null)
                 || trim($record['content_text']) === ''
             ) {
@@ -79,7 +88,8 @@ class AssistantRetrievalService
 
             $matches[] = [
                 'source_type' => $record['source_type'],
-                'source_id' => $record['source_id'],
+                'source_id' => $sourceId,
+                'source_key' => $sourceKey,
                 'content_text' => $record['content_text'],
                 'score' => min(1.0, $score),
             ];
@@ -87,7 +97,7 @@ class AssistantRetrievalService
 
         usort($matches, static fn (array $first, array $second): int => ($second['score'] <=> $first['score'])
             ?: ($first['source_type'] <=> $second['source_type'])
-            ?: ($first['source_id'] <=> $second['source_id'])
+            ?: ($first['source_key'] <=> $second['source_key'])
         );
 
         return array_slice($matches, 0, $limit);

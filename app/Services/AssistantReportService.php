@@ -157,7 +157,8 @@ class AssistantReportService
                 'title' => 'Store sales signals',
                 'scope' => 'Elapsed days of this and the previous Philippine calendar month; current inventory when opened. No causal conclusion or custom period.',
                 'type' => 'text',
-                'lines' => [$this->storeSignalsService->answer(now('Asia/Manila'))],
+                'style' => 'signals',
+                'lines' => $this->storeSignalsService->reportLines($date),
             ],
         };
     }
