@@ -472,6 +472,8 @@ class AssistantAgenticTurnServiceTest extends TestCase
 
         $this->assertSame('answered', $result['status']);
         $this->assertStringContainsString('Recorded sales for October 2026: 0 transactions totaling PHP 0.00.', $result['message']);
+        $this->assertSame(now('Asia/Manila')->toDateString(), $result['sources'][0]['as_of'] ?? null);
+        $this->assertDatabaseCount('tbl_ai_embeddings', 0);
         Http::assertSentCount(2);
         Http::assertSent(fn (Request $request): bool => is_string($request['input'] ?? null)
             && ! str_contains($request['input'], 'PHP 0.00'));

@@ -44,7 +44,7 @@ class AssistantStructuredRetrievalServiceTest extends TestCase
         $this->assertStringNotContainsString('Synthetic Customer', json_encode($records, JSON_THROW_ON_ERROR));
     }
 
-    public function test_it_omits_unapproved_tools_incomplete_facts_and_unreviewed_sharing(): void
+    public function test_it_omits_unapproved_tools_and_incomplete_facts_but_still_builds_local_evidence(): void
     {
         $retrieval = app(AssistantStructuredRetrievalService::class);
         $facts = [
@@ -58,10 +58,34 @@ class AssistantStructuredRetrievalServiceTest extends TestCase
         $this->assertSame([], $retrieval->retrieve('inventory_summary', ['inventory' => $facts['inventory']]));
 
         config(['assistant.paid_tier_reviewed' => false]);
-        $this->assertSame([], $retrieval->retrieve('inventory_summary', $facts));
+        $this->assertSame('inventory_summary', $retrieval->retrieve('inventory_summary', $facts)[0]['source_type']);
 
         config(['assistant.paid_tier_reviewed' => true, 'assistant.send_store_results_to_gemini' => false]);
-        $this->assertSame([], $retrieval->retrieve('inventory_summary', $facts));
+        $this->assertSame('inventory_summary', $retrieval->retrieve('inventory_summary', $facts)[0]['source_type']);
+    }
+
+    public function test_it_never_calls_the_provider_or_writes_rows_when_the_reviewed_gates_are_off(): void
+    {
+        config([
+            'services.gemini.allow_conversation' => true,
+            'services.gemini.allow_store_data' => false,
+            'assistant.send_store_results_to_gemini' => false,
+            'assistant.paid_tier_reviewed' => false,
+            'assistant.rag_embeddings' => false,
+        ]);
+
+        $client = Mockery::mock(GeminiClient::class);
+        $client->shouldNotReceive('embedContent');
+        $this->app->instance(GeminiClient::class, $client);
+
+        $records = app(AssistantStructuredRetrievalService::class)->retrieve('inventory_summary', [
+            'inventory' => ['stats' => ['product_count' => 2, 'total_units' => 7, 'stock_value' => 120.0]],
+            'as_of' => ['inventory' => '2026-12-07'],
+        ], 'Synthetic inventory question');
+
+        $this->assertCount(1, $records);
+        $this->assertSame('inventory_summary', $records[0]['source_type']);
+        $this->assertDatabaseCount('tbl_ai_embeddings', 0);
     }
 
     public function test_it_retrieves_only_aggregate_unpaid_without_individual_records(): void

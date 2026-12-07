@@ -483,12 +483,22 @@ class AssistantAgenticTurnService
                 return $this->unavailable('store_read', 'execution_failed', $deadline, 'Sorry, I cannot verify those store records right now. Please try again in a moment.');
             }
 
+            $records = $executed['local_only']
+                ? []
+                : $this->structuredRetrieval->retrieve($name, $executed['facts'], $turn);
+
             if ($executed['local_only'] || ! config('assistant.send_store_results_to_gemini', false)
                 || ! config('assistant.paid_tier_reviewed', false)) {
-                return $this->withRecentLanguage($executed['answer'], $recentLanguage);
+                return $this->withRecentLanguage($this->withCanonicalSource($executed['answer'], $records), $recentLanguage);
             }
 
-            return $this->withRecentLanguage($this->phraseVerifiedResult($toolInput, $steps, $tools, $name, $id, $executed, $turn, $deadline), $recentLanguage);
+            return $this->withRecentLanguage(
+                $this->withCanonicalSource(
+                    $this->phraseVerifiedResult($toolInput, $steps, $tools, $name, $id, $executed, $records, $deadline),
+                    $records,
+                ),
+                $recentLanguage,
+            );
         }
 
         return $this->directReply($steps, $history, $turn, $tools, $routingOnly, $visitContext, $deadline, $referenceDate);
@@ -909,16 +919,36 @@ class AssistantAgenticTurnService
         ];
     }
 
+    /**
+     * Keep the visible citation date tied to the freshly built canonical record.
+     *
+     * @param  array<string, mixed>  $answer
+     * @param  list<array{source_type: string, source_key: string, reference_date: string, content_text: string}>  $records
+     * @return array<string, mixed>
+     */
+    private function withCanonicalSource(array $answer, array $records): array
+    {
+        if (count($records) !== 1
+            || ! is_array($answer['sources'] ?? null)
+            || count($answer['sources']) !== 1
+            || ! is_array($answer['sources'][0] ?? null)) {
+            return $answer;
+        }
+
+        $answer['sources'][0]['as_of'] = $records[0]['reference_date'];
+
+        return $answer;
+    }
+
     /** @param list<array<string, mixed>> $input
      * @param  list<array<string, mixed>>  $steps
      * @param  list<array<string, mixed>>  $tools
      * @param  array{answer: array<string, mixed>, facts: array<string, mixed>, local_only: bool}  $executed
+     * @param  list<array{source_type: string, source_key: string, reference_date: string, content_text: string}>  $records
      * @return array<string, mixed>
      */
-    private function phraseVerifiedResult(array $input, array $steps, array $tools, string $name, string $id, array $executed, string $turn, int $deadline): array
+    private function phraseVerifiedResult(array $input, array $steps, array $tools, string $name, string $id, array $executed, array $records, int $deadline): array
     {
-        $records = $this->structuredRetrieval->retrieve($name, $executed['facts'], $turn);
-
         if ($records === []) {
             return $executed['answer'];
         }
