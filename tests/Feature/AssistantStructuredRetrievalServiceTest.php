@@ -20,7 +20,7 @@ class AssistantStructuredRetrievalServiceTest extends TestCase
             'services.gemini.allow_conversation' => true,
             'services.gemini.allow_store_data' => true,
             'assistant.send_store_results_to_gemini' => true,
-            'assistant.paid_tier_reviewed' => true,
+            'assistant.store_sharing_reviewed' => true,
         ]);
     }
 
@@ -57,10 +57,10 @@ class AssistantStructuredRetrievalServiceTest extends TestCase
         $this->assertSame([], $retrieval->retrieve('sales_summary', $facts));
         $this->assertSame([], $retrieval->retrieve('inventory_summary', ['inventory' => $facts['inventory']]));
 
-        config(['assistant.paid_tier_reviewed' => false]);
+        config(['assistant.store_sharing_reviewed' => false]);
         $this->assertSame('inventory_summary', $retrieval->retrieve('inventory_summary', $facts)[0]['source_type']);
 
-        config(['assistant.paid_tier_reviewed' => true, 'assistant.send_store_results_to_gemini' => false]);
+        config(['assistant.store_sharing_reviewed' => true, 'assistant.send_store_results_to_gemini' => false]);
         $this->assertSame('inventory_summary', $retrieval->retrieve('inventory_summary', $facts)[0]['source_type']);
     }
 
@@ -70,7 +70,7 @@ class AssistantStructuredRetrievalServiceTest extends TestCase
             'services.gemini.allow_conversation' => true,
             'services.gemini.allow_store_data' => false,
             'assistant.send_store_results_to_gemini' => false,
-            'assistant.paid_tier_reviewed' => false,
+            'assistant.store_sharing_reviewed' => false,
             'assistant.rag_embeddings' => false,
         ]);
 

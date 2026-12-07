@@ -97,7 +97,7 @@ class AssistantEmbeddingRetrievalService
         return config('services.gemini.allow_conversation', false)
             && config('services.gemini.allow_store_data', false)
             && config('assistant.send_store_results_to_gemini', false)
-            && config('assistant.paid_tier_reviewed', false)
+            && config('assistant.store_sharing_reviewed', false)
             && config('assistant.rag_embeddings', false);
     }
 

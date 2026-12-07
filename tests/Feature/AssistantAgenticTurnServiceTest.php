@@ -2212,7 +2212,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
 
     public function test_stateless_fact_continuation_preserves_thought_and_falls_back_on_invented_number(): void
     {
-        config(['assistant.send_store_results_to_gemini' => true, 'assistant.paid_tier_reviewed' => true]);
+        config(['assistant.send_store_results_to_gemini' => true, 'assistant.store_sharing_reviewed' => true]);
         $this->travelTo(CarbonImmutable::parse('2026-11-18 12:00:00', 'Asia/Manila'));
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [
@@ -2234,9 +2234,9 @@ class AssistantAgenticTurnServiceTest extends TestCase
             && $request['store'] === false);
     }
 
-    public function test_reviewed_paid_path_phrases_only_the_retrieved_numeric_record(): void
+    public function test_reviewed_store_sharing_path_phrases_only_the_retrieved_numeric_record(): void
     {
-        config(['assistant.send_store_results_to_gemini' => true, 'assistant.paid_tier_reviewed' => true]);
+        config(['assistant.send_store_results_to_gemini' => true, 'assistant.store_sharing_reviewed' => true]);
         $this->travelTo(CarbonImmutable::parse('2026-12-07 12:00:00', 'Asia/Manila'));
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'inventory_call', 'name' => 'inventory_summary', 'arguments' => ['metric_evidence' => 'inventory']]]])
@@ -2253,9 +2253,9 @@ class AssistantAgenticTurnServiceTest extends TestCase
             && ! str_contains($request['input'][2]['result'][0]['text'] ?? '', 'customer'));
     }
 
-    public function test_reviewed_paid_path_keeps_unsupported_context_records_local(): void
+    public function test_reviewed_store_sharing_path_keeps_unsupported_context_records_local(): void
     {
-        config(['assistant.send_store_results_to_gemini' => true, 'assistant.paid_tier_reviewed' => true]);
+        config(['assistant.send_store_results_to_gemini' => true, 'assistant.store_sharing_reviewed' => true]);
         Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
             'status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'low_stock_call', 'name' => 'low_stock', 'arguments' => ['metric_evidence' => 'low-stock products']]],
         ])]);
@@ -2269,7 +2269,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
 
     public function test_recent_activity_stays_local_with_aggregate_evidence_when_sharing_is_enabled(): void
     {
-        config(['assistant.send_store_results_to_gemini' => true, 'assistant.paid_tier_reviewed' => true]);
+        config(['assistant.send_store_results_to_gemini' => true, 'assistant.store_sharing_reviewed' => true]);
         $this->travelTo(CarbonImmutable::parse('2026-12-07 12:00:00', 'Asia/Manila'));
         Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
             'status' => 'completed',
@@ -2289,7 +2289,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
 
     public function test_store_signals_stays_local_with_fresh_aggregate_source_when_sharing_is_enabled(): void
     {
-        config(['assistant.send_store_results_to_gemini' => true, 'assistant.paid_tier_reviewed' => true]);
+        config(['assistant.send_store_results_to_gemini' => true, 'assistant.store_sharing_reviewed' => true]);
         $this->travelTo(CarbonImmutable::parse('2026-12-07 12:00:00', 'Asia/Manila'));
         Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
             'status' => 'completed',

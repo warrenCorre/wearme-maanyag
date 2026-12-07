@@ -489,7 +489,7 @@ class AssistantAgenticTurnService
                 : $this->structuredRetrieval->retrieve($name, $executed['facts'], $turn);
 
             if ($localEvidence || ! config('assistant.send_store_results_to_gemini', false)
-                || ! config('assistant.paid_tier_reviewed', false)) {
+                || ! config('assistant.store_sharing_reviewed', false)) {
                 return $this->withRecentLanguage($this->withCanonicalSource($executed['answer'], $records), $recentLanguage);
             }
 

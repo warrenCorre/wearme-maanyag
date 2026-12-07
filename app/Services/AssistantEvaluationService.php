@@ -183,7 +183,7 @@ class AssistantEvaluationService
         }
 
         if ($options['full']) {
-            throw new InvalidArgumentException('Full fact phrasing is disabled until paid-tier and sharing review.');
+            throw new InvalidArgumentException('Full fact phrasing is disabled until store-sharing review.');
         }
 
         if (! ctype_digit((string) $options['phase'])
