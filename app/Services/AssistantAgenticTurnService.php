@@ -488,7 +488,7 @@ class AssistantAgenticTurnService
                 return $this->withRecentLanguage($executed['answer'], $recentLanguage);
             }
 
-            return $this->withRecentLanguage($this->phraseVerifiedResult($toolInput, $steps, $tools, $name, $id, $executed, $deadline), $recentLanguage);
+            return $this->withRecentLanguage($this->phraseVerifiedResult($toolInput, $steps, $tools, $name, $id, $executed, $turn, $deadline), $recentLanguage);
         }
 
         return $this->directReply($steps, $history, $turn, $tools, $routingOnly, $visitContext, $deadline, $referenceDate);
@@ -915,9 +915,9 @@ class AssistantAgenticTurnService
      * @param  array{answer: array<string, mixed>, facts: array<string, mixed>, local_only: bool}  $executed
      * @return array<string, mixed>
      */
-    private function phraseVerifiedResult(array $input, array $steps, array $tools, string $name, string $id, array $executed, int $deadline): array
+    private function phraseVerifiedResult(array $input, array $steps, array $tools, string $name, string $id, array $executed, string $turn, int $deadline): array
     {
-        $records = $this->structuredRetrieval->retrieve($name, $executed['facts']);
+        $records = $this->structuredRetrieval->retrieve($name, $executed['facts'], $turn);
 
         if ($records === []) {
             return $executed['answer'];
