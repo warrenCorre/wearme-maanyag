@@ -2266,4 +2266,44 @@ class AssistantAgenticTurnServiceTest extends TestCase
         $this->assertSame('inventory', $result['sources'][0]['type']);
         Http::assertSentCount(1);
     }
+
+    public function test_recent_activity_stays_local_with_aggregate_evidence_when_sharing_is_enabled(): void
+    {
+        config(['assistant.send_store_results_to_gemini' => true, 'assistant.paid_tier_reviewed' => true]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-07 12:00:00', 'Asia/Manila'));
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
+            'status' => 'completed',
+            'steps' => [['type' => 'function_call', 'id' => 'activity_call', 'name' => 'recent_activity', 'arguments' => ['period' => 'today', 'metric_evidence' => 'store today']]],
+        ])]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('What is going on in the store today?');
+
+        $this->assertSame('answered', $result['status']);
+        $this->assertSame('recorded_activity', $result['sources'][0]['type']);
+        $this->assertSame('2026-12-07', $result['sources'][0]['as_of']);
+        $this->assertStringContainsString('Recorded store activity for December 7, 2026', $result['message']);
+        Http::assertSentCount(1);
+        Http::assertSent(fn (Request $request): bool => ! str_contains(json_encode($request->data()), 'Current activity summary')
+            && ! str_contains(json_encode($request->data()), 'knowledge_records'));
+    }
+
+    public function test_store_signals_stays_local_with_fresh_aggregate_source_when_sharing_is_enabled(): void
+    {
+        config(['assistant.send_store_results_to_gemini' => true, 'assistant.paid_tier_reviewed' => true]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-07 12:00:00', 'Asia/Manila'));
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
+            'status' => 'completed',
+            'steps' => [['type' => 'function_call', 'id' => 'signals_call', 'name' => 'store_signals', 'arguments' => ['metric_evidence' => 'low sales']]],
+        ])]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('Why might our low sales be happening this month?');
+
+        $this->assertSame('answered', $result['status']);
+        $this->assertSame('store_signals', $result['sources'][0]['type']);
+        $this->assertSame('2026-12-07', $result['sources'][0]['as_of']);
+        $this->assertStringContainsString('not a proven cause', $result['message']);
+        Http::assertSentCount(1);
+        Http::assertSent(fn (Request $request): bool => ! str_contains(json_encode($request->data()), 'Store signals;')
+            && ! str_contains(json_encode($request->data()), 'knowledge_records'));
+    }
 }

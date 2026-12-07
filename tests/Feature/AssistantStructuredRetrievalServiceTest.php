@@ -144,4 +144,100 @@ class AssistantStructuredRetrievalServiceTest extends TestCase
         $this->assertSame('inventory_summary', $records[0]['source_type']);
         $this->assertDatabaseCount('tbl_ai_embeddings', 0);
     }
+
+    public function test_local_only_skills_build_local_evidence_without_touching_embeddings_or_the_provider(): void
+    {
+        config(['assistant.rag_embeddings' => true]);
+
+        $client = Mockery::mock(GeminiClient::class);
+        $client->shouldNotReceive('embedContent');
+        $this->app->instance(GeminiClient::class, $client);
+
+        $retrieval = app(AssistantStructuredRetrievalService::class);
+        $activityFacts = [
+            'current_activity' => [
+                'date' => '2026-12-07', 'sales_count' => 2, 'sales_value' => 350.5,
+                'stock_adjustments' => 1, 'products_added' => 3, 'settled_unpaid_sales' => 1,
+                'collection_dates' => 4,
+            ],
+            'as_of' => ['current_activity' => '2026-12-07'],
+        ];
+        $stockFacts = [
+            'stock_adjustments' => [
+                'period' => 'monthly', 'period_start' => '2026-12-01',
+                'increase_count' => 2, 'units_added' => 5, 'decrease_count' => 1, 'units_removed' => 3,
+            ],
+            'as_of' => ['stock_adjustments' => '2026-12-07'],
+        ];
+        $damagedFacts = [
+            'damaged_adjustments' => [
+                'period' => 'all_time', 'period_start' => null, 'adjustment_count' => 1, 'removed_units' => 2,
+            ],
+            'as_of' => ['damaged_adjustments' => '2026-12-07'],
+        ];
+        $signalFacts = [
+            'store_signals' => [
+                'current_days' => 7, 'current_transactions' => 2, 'current_amount' => 350.5,
+                'previous_days' => 7, 'previous_transactions' => 1, 'previous_amount' => 100.0,
+                'active_products' => 10, 'low_stock_products' => 2,
+            ],
+            'as_of' => ['store_signals' => '2026-12-07'],
+        ];
+
+        $this->assertTrue($retrieval->isLocalEvidenceOnly('recent_activity'));
+        $this->assertTrue($retrieval->isLocalEvidenceOnly('adjustment_totals'));
+        $this->assertTrue($retrieval->isLocalEvidenceOnly('store_signals'));
+        $this->assertFalse($retrieval->isLocalEvidenceOnly('sales_summary'));
+
+        foreach ([
+            ['recent_activity', $activityFacts, 'current_activity'],
+            ['adjustment_totals', $stockFacts, 'stock_adjustments'],
+            ['adjustment_totals', $damagedFacts, 'damaged_adjustments'],
+            ['store_signals', $signalFacts, 'store_signals'],
+        ] as [$tool, $facts, $sourceType]) {
+            $this->assertSame([], $retrieval->retrieve($tool, $facts, 'Synthetic local question'));
+            $local = $retrieval->retrieveLocalOnly($tool, $facts);
+
+            $this->assertCount(1, $local);
+            $this->assertSame($sourceType, $local[0]['source_type']);
+            $this->assertSame('2026-12-07', $local[0]['reference_date']);
+        }
+
+        $this->assertSame([], $retrieval->retrieveLocalOnly('latest_unpaid_sale', []));
+        $this->assertSame([], $retrieval->retrieveLocalOnly('sales_summary', $stockFacts));
+        $this->assertDatabaseCount('tbl_ai_embeddings', 0);
+    }
+
+    public function test_local_evidence_failures_return_no_record_without_falling_back_to_embeddings(): void
+    {
+        config(['assistant.rag_embeddings' => true]);
+
+        $client = Mockery::mock(GeminiClient::class);
+        $client->shouldNotReceive('embedContent');
+        $this->app->instance(GeminiClient::class, $client);
+
+        $retrieval = app(AssistantStructuredRetrievalService::class);
+        $staleActivity = [
+            'current_activity' => [
+                'date' => '2026-12-07', 'sales_count' => 2, 'sales_value' => 350.5,
+                'stock_adjustments' => 1, 'products_added' => 3, 'settled_unpaid_sales' => 1,
+                'collection_dates' => 4,
+            ],
+            'as_of' => ['current_activity' => '2026-12-06'],
+        ];
+        $staleAdjustment = [
+            'stock_adjustments' => [
+                'period' => 'monthly', 'period_start' => '2026-12-08',
+                'increase_count' => 2, 'units_added' => 5, 'decrease_count' => 1, 'units_removed' => 3,
+            ],
+            'as_of' => ['stock_adjustments' => '2026-12-07'],
+        ];
+
+        $this->assertSame([], $retrieval->retrieve('recent_activity', $staleActivity, 'Synthetic question'));
+        $this->assertSame([], $retrieval->retrieveLocalOnly('recent_activity', $staleActivity));
+        $this->assertSame([], $retrieval->retrieveLocalOnly('adjustment_totals', $staleAdjustment));
+        $this->assertSame([], $retrieval->retrieveLocalOnly('store_signals', ['store_signals' => ['active_products' => 1]]));
+        $this->assertSame([], $retrieval->retrieveLocalOnly('recent_activity', []));
+        $this->assertDatabaseCount('tbl_ai_embeddings', 0);
+    }
 }

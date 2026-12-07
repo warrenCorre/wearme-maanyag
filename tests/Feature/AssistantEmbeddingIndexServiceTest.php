@@ -151,6 +151,53 @@ class AssistantEmbeddingIndexServiceTest extends TestCase
         $this->assertDatabaseCount('tbl_ai_embeddings', 0);
     }
 
+    public function test_it_never_embeds_local_only_activity_adjustment_signal_or_individual_sale_records(): void
+    {
+        $sales = $this->record();
+        $client = Mockery::mock(GeminiClient::class);
+        $client->shouldReceive('embedContent')->once()->with($sales['content_text'])->andReturn([1.0, 0.0]);
+        $this->app->instance(GeminiClient::class, $client);
+
+        app(AssistantEmbeddingIndexService::class)->index([
+            [
+                'source_type' => 'current_activity',
+                'source_key' => 'current_activity:2026-12-07',
+                'reference_date' => '2026-12-07',
+                'content_text' => 'Current activity summary; synthetic local aggregate.',
+            ],
+            [
+                'source_type' => 'stock_adjustments',
+                'source_key' => 'stock_adjustments:all_time',
+                'reference_date' => '2026-12-07',
+                'content_text' => 'Stock adjustment totals; synthetic local aggregate.',
+            ],
+            [
+                'source_type' => 'damaged_adjustments',
+                'source_key' => 'damaged_adjustments:all_time',
+                'reference_date' => '2026-12-07',
+                'content_text' => 'Damaged adjustment totals; synthetic local aggregate.',
+            ],
+            [
+                'source_type' => 'store_signals',
+                'source_key' => 'store_signals:2026-12-07',
+                'reference_date' => '2026-12-07',
+                'content_text' => 'Store signals; synthetic local aggregate.',
+            ],
+            [
+                'source_type' => 'latest_unpaid_sale',
+                'source_key' => 'latest_unpaid_sale:1',
+                'reference_date' => '2026-12-07',
+                'content_text' => 'Synthetic individual unpaid sale detail.',
+            ],
+            $sales,
+        ]);
+
+        $stored = Embedding::query()->sole();
+
+        $this->assertSame('sales_summary', $stored->source_type);
+        $this->assertDatabaseCount('tbl_ai_embeddings', 1);
+    }
+
     /**
      * @return array{source_type: string, source_key: string, reference_date: string, content_text: string}
      */

@@ -238,4 +238,175 @@ class AssistantKnowledgeRecordBuilderTest extends TestCase
 
         $this->assertSame(['unpaid_summary'], array_column($records, 'source_key'));
     }
+
+    public function test_it_builds_aggregate_local_only_records_without_event_labels_reasons_names_or_times(): void
+    {
+        $context = [
+            'current_activity' => [
+                'date' => '2026-12-07',
+                'sales_count' => 2,
+                'sales_value' => 350.5,
+                'stock_adjustments' => 1,
+                'products_added' => 3,
+                'settled_unpaid_sales' => 1,
+                'collection_dates' => 4,
+                'recent_actions' => 'Product added (10:00 AM)',
+                'event_type' => 'payment_partial',
+            ],
+            'stock_adjustments' => [
+                'period' => 'monthly',
+                'period_start' => '2026-12-01',
+                'increase_count' => 2,
+                'units_added' => 5,
+                'decrease_count' => 1,
+                'units_removed' => 3,
+                'reason' => 'Synthetic torn fabric',
+                'product_name' => 'Synthetic Jacket',
+            ],
+            'damaged_adjustments' => [
+                'period' => 'all_time',
+                'period_start' => null,
+                'adjustment_count' => 1,
+                'removed_units' => 2,
+                'product_name' => 'Synthetic Shirt',
+            ],
+            'store_signals' => [
+                'current_label' => 'December 1-7, 2026',
+                'current_days' => 7,
+                'current_transactions' => 2,
+                'current_amount' => 350.5,
+                'previous_label' => 'November 1-7, 2026',
+                'previous_days' => 7,
+                'previous_transactions' => 1,
+                'previous_amount' => 100.0,
+                'amount_difference' => 250.5,
+                'active_products' => 10,
+                'low_stock_products' => 2,
+                'customer_name' => 'Synthetic Customer',
+            ],
+            'as_of' => [
+                'current_activity' => '2026-12-07',
+                'stock_adjustments' => '2026-12-07',
+                'damaged_adjustments' => '2026-12-07',
+                'store_signals' => '2026-12-07',
+            ],
+        ];
+
+        $records = app(AssistantKnowledgeRecordBuilder::class)->buildLocalOnly($context);
+
+        $this->assertSame([
+            [
+                'source_type' => 'current_activity',
+                'source_key' => 'current_activity:2026-12-07',
+                'reference_date' => '2026-12-07',
+                'content_text' => 'Current activity summary; date: 2026-12-07; sales recorded: 2; recorded sales value: PHP 350.50; non-sales stock adjustments: 1; products added: 3; previously unpaid sales settled: 1; scheduled collection dates: 4.',
+            ],
+            [
+                'source_type' => 'stock_adjustments',
+                'source_key' => 'stock_adjustments:monthly:2026-12-01',
+                'reference_date' => '2026-12-07',
+                'content_text' => 'Stock adjustment totals; period: monthly; period start: 2026-12-01; increases: 2; units added: 5; decreases: 1; units removed: 3.',
+            ],
+            [
+                'source_type' => 'damaged_adjustments',
+                'source_key' => 'damaged_adjustments:all_time',
+                'reference_date' => '2026-12-07',
+                'content_text' => 'Damaged adjustment totals; period: all_time; decreases: 1; units removed: 2.',
+            ],
+            [
+                'source_type' => 'store_signals',
+                'source_key' => 'store_signals:2026-12-07',
+                'reference_date' => '2026-12-07',
+                'content_text' => 'Store signals; reference date: 2026-12-07; current window days: 7; current transactions: 2; current recorded sales: PHP 350.50; previous window days: 7; previous transactions: 1; previous recorded sales: PHP 100.00; active products: 10; low-stock products: 2.',
+            ],
+        ], $records);
+
+        $encoded = json_encode($records, JSON_THROW_ON_ERROR);
+        foreach (['Synthetic Customer', 'Synthetic Jacket', 'Synthetic Shirt', 'Synthetic torn fabric', 'payment_partial', '10:00 AM', 'Product added'] as $privateValue) {
+            $this->assertStringNotContainsString($privateValue, $encoded);
+        }
+    }
+
+    public function test_it_omits_local_only_records_with_missing_invalid_stale_or_malformed_facts(): void
+    {
+        $builder = app(AssistantKnowledgeRecordBuilder::class);
+        $valid = [
+            'current_activity' => [
+                'date' => '2026-12-07', 'sales_count' => 2, 'sales_value' => 350.5,
+                'stock_adjustments' => 1, 'products_added' => 3, 'settled_unpaid_sales' => 1,
+                'collection_dates' => 4,
+            ],
+            'stock_adjustments' => [
+                'period' => 'monthly', 'period_start' => '2026-12-01',
+                'increase_count' => 2, 'units_added' => 5, 'decrease_count' => 1, 'units_removed' => 3,
+            ],
+            'damaged_adjustments' => [
+                'period' => 'all_time', 'period_start' => null, 'adjustment_count' => 1, 'removed_units' => 2,
+            ],
+            'store_signals' => [
+                'current_days' => 7, 'current_transactions' => 2, 'current_amount' => 350.5,
+                'previous_days' => 7, 'previous_transactions' => 1, 'previous_amount' => 100.0,
+                'active_products' => 10, 'low_stock_products' => 2,
+            ],
+            'as_of' => [
+                'current_activity' => '2026-12-07', 'stock_adjustments' => '2026-12-07',
+                'damaged_adjustments' => '2026-12-07', 'store_signals' => '2026-12-07',
+            ],
+        ];
+
+        $this->assertCount(4, $builder->buildLocalOnly($valid));
+        $this->assertSame([], $builder->buildLocalOnly(array_replace($valid, ['as_of' => '2026-12-07'])));
+
+        $stale = $valid;
+        $stale['current_activity']['date'] = '2026-12-08';
+        $stale['stock_adjustments']['period_start'] = '2026-12-08';
+        $stale['damaged_adjustments']['adjustment_count'] = -1;
+        unset($stale['store_signals']['previous_amount']);
+        $this->assertSame([], $builder->buildLocalOnly($stale));
+
+        $invalid = $valid;
+        $invalid['current_activity']['date'] = '2026-02-30';
+        $invalid['stock_adjustments']['period'] = 'someday';
+        $invalid['damaged_adjustments']['removed_units'] = INF;
+        $invalid['store_signals']['active_products'] = '10';
+        $this->assertSame([], $builder->buildLocalOnly($invalid));
+    }
+
+    public function test_it_keeps_local_only_source_identity_stable_across_value_changes_and_distinct_across_periods(): void
+    {
+        $builder = app(AssistantKnowledgeRecordBuilder::class);
+        $first = $builder->buildLocalOnly([
+            'stock_adjustments' => [
+                'period' => 'monthly', 'period_start' => '2026-12-01',
+                'increase_count' => 2, 'units_added' => 5, 'decrease_count' => 1, 'units_removed' => 3,
+            ],
+            'damaged_adjustments' => [
+                'period' => 'all_time', 'period_start' => null, 'adjustment_count' => 1, 'removed_units' => 2,
+            ],
+            'as_of' => ['stock_adjustments' => '2026-12-07', 'damaged_adjustments' => '2026-12-07'],
+        ]);
+        $second = $builder->buildLocalOnly([
+            'stock_adjustments' => [
+                'period' => 'monthly', 'period_start' => '2026-12-01',
+                'increase_count' => 4, 'units_added' => 9, 'decrease_count' => 0, 'units_removed' => 0,
+            ],
+            'damaged_adjustments' => [
+                'period' => 'all_time', 'period_start' => null, 'adjustment_count' => 3, 'removed_units' => 6,
+            ],
+            'as_of' => ['stock_adjustments' => '2026-12-08', 'damaged_adjustments' => '2026-12-08'],
+        ]);
+        $nextMonth = $builder->buildLocalOnly([
+            'stock_adjustments' => [
+                'period' => 'monthly', 'period_start' => '2027-01-01',
+                'increase_count' => 1, 'units_added' => 1, 'decrease_count' => 0, 'units_removed' => 0,
+            ],
+            'as_of' => ['stock_adjustments' => '2027-01-05'],
+        ]);
+
+        $this->assertSame(['stock_adjustments:monthly:2026-12-01', 'damaged_adjustments:all_time'], array_column($first, 'source_key'));
+        $this->assertSame(array_column($first, 'source_key'), array_column($second, 'source_key'));
+        $this->assertSame(['2026-12-07', '2026-12-07'], array_column($first, 'reference_date'));
+        $this->assertSame(['2026-12-08', '2026-12-08'], array_column($second, 'reference_date'));
+        $this->assertSame('stock_adjustments:monthly:2027-01-01', $nextMonth[0]['source_key']);
+    }
 }

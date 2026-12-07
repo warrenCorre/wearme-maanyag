@@ -10,6 +10,18 @@ class AssistantStructuredRetrievalService
         'unpaid_aggregate' => 'unpaid_summary',
     ];
 
+    /**
+     * Skills whose results must remain local-only per the SRS/SDD. Their
+     * canonical records are built locally but are never embedded, ranked
+     * against an embedding, or handed to Gemini for phrasing.
+     */
+    private const LOCAL_EVIDENCE_SOURCE_TYPES = [
+        'recent_activity' => ['current_activity'],
+        'adjustment_totals' => ['stock_adjustments', 'damaged_adjustments'],
+        'store_signals' => ['store_signals'],
+        'latest_unpaid_sale' => [],
+    ];
+
     public function __construct(
         private AssistantKnowledgeRecordBuilder $recordBuilder,
         private AssistantEmbeddingIndexService $embeddingIndex,
@@ -28,7 +40,7 @@ class AssistantStructuredRetrievalService
     {
         $sourceType = self::SOURCE_TYPES[$toolName] ?? null;
 
-        if ($sourceType === null) {
+        if ($sourceType === null || $this->isLocalEvidenceOnly($toolName)) {
             return [];
         }
 
@@ -54,5 +66,34 @@ class AssistantStructuredRetrievalService
         $retrieved = $this->embeddingRetrieval->retrieve($query, $fresh);
 
         return $retrieved === [] ? $fresh : $retrieved;
+    }
+
+    public function isLocalEvidenceOnly(string $toolName): bool
+    {
+        return array_key_exists($toolName, self::LOCAL_EVIDENCE_SOURCE_TYPES);
+    }
+
+    /**
+     * Build the aggregate evidence record for a local-only skill. This path
+     * never calls the embedding index or retriever, regardless of gate state.
+     *
+     * @param  array<string, mixed>  $facts
+     * @return list<array{source_type: string, source_key: string, reference_date: string, content_text: string}>
+     */
+    public function retrieveLocalOnly(string $toolName, array $facts): array
+    {
+        $sourceTypes = self::LOCAL_EVIDENCE_SOURCE_TYPES[$toolName] ?? [];
+
+        if ($sourceTypes === []) {
+            return [];
+        }
+
+        foreach ($this->recordBuilder->buildLocalOnly($facts) as $record) {
+            if (in_array($record['source_type'], $sourceTypes, true)) {
+                return [$record];
+            }
+        }
+
+        return [];
     }
 }

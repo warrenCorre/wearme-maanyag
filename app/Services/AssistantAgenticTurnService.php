@@ -483,11 +483,12 @@ class AssistantAgenticTurnService
                 return $this->unavailable('store_read', 'execution_failed', $deadline, 'Sorry, I cannot verify those store records right now. Please try again in a moment.');
             }
 
-            $records = $executed['local_only']
-                ? []
+            $localEvidence = $executed['local_only'] || $this->structuredRetrieval->isLocalEvidenceOnly($name);
+            $records = $localEvidence
+                ? $this->structuredRetrieval->retrieveLocalOnly($name, $executed['facts'])
                 : $this->structuredRetrieval->retrieve($name, $executed['facts'], $turn);
 
-            if ($executed['local_only'] || ! config('assistant.send_store_results_to_gemini', false)
+            if ($localEvidence || ! config('assistant.send_store_results_to_gemini', false)
                 || ! config('assistant.paid_tier_reviewed', false)) {
                 return $this->withRecentLanguage($this->withCanonicalSource($executed['answer'], $records), $recentLanguage);
             }

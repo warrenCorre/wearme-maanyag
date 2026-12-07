@@ -8,6 +8,18 @@ use Throwable;
 
 class AssistantEmbeddingIndexService
 {
+    /**
+     * Only reviewed aggregate summaries may ever reach the embedding provider.
+     * Local-only activity, adjustment, signal, and individual-sale records are excluded.
+     *
+     * @var list<string>
+     */
+    private const EMBEDDABLE_SOURCE_TYPES = [
+        'sales_summary',
+        'inventory_summary',
+        'unpaid_summary',
+    ];
+
     public function __construct(private GeminiClient $geminiClient) {}
 
     /**
@@ -25,6 +37,10 @@ class AssistantEmbeddingIndexService
         $embeddingModel = (string) config('services.gemini.embedding_model');
 
         foreach ($records as $record) {
+            if (! in_array($record['source_type'], self::EMBEDDABLE_SOURCE_TYPES, true)) {
+                continue;
+            }
+
             try {
                 $existing = Embedding::query()
                     ->where('source_type', $record['source_type'])
