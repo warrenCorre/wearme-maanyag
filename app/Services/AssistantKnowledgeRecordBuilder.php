@@ -25,7 +25,7 @@ class AssistantKnowledgeRecordBuilder
             if (in_array($sales['period'] ?? null, ['daily', 'weekly', 'monthly', 'yearly'], true)
                 && $this->validDate($sales['date'] ?? null)
                 && $this->validDate($referenceDates['sales'] ?? null)
-                && $referenceDates['sales'] === $sales['date']
+                && $referenceDates['sales'] >= $sales['date']
                 && $this->validCount($summary['transaction_count'] ?? null)
                 && $this->validAmount($summary['total_sales'] ?? null)
                 && $this->validAmount($summary['average_sale'] ?? null)
@@ -35,9 +35,10 @@ class AssistantKnowledgeRecordBuilder
                     'source_key' => $this->salesSourceKey($sales['period'], $sales['date']),
                     'reference_date' => $referenceDates['sales'],
                     'content_text' => sprintf(
-                        'Sales summary; period: %s; reference date: %s; transactions: %d; total sales: PHP %s; average sale: PHP %s.',
+                        'Sales summary; period: %s; reference date: %s; as of: %s; transactions: %d; total sales: PHP %s; average sale: PHP %s.',
                         $sales['period'],
                         $sales['date'],
+                        $referenceDates['sales'],
                         $summary['transaction_count'],
                         $this->formatAmount($summary['total_sales']),
                         $this->formatAmount($summary['average_sale']),

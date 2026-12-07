@@ -53,7 +53,7 @@ class AssistantKnowledgeRecordBuilderTest extends TestCase
                 'source_type' => 'sales_summary',
                 'source_key' => 'sales_summary:monthly:2026-11-01',
                 'reference_date' => '2026-11-01',
-                'content_text' => 'Sales summary; period: monthly; reference date: 2026-11-01; transactions: 3; total sales: PHP 250.50; average sale: PHP 83.50.',
+                'content_text' => 'Sales summary; period: monthly; reference date: 2026-11-01; as of: 2026-11-01; transactions: 3; total sales: PHP 250.50; average sale: PHP 83.50.',
             ],
             [
                 'source_type' => 'inventory_summary',
@@ -113,7 +113,7 @@ class AssistantKnowledgeRecordBuilderTest extends TestCase
                 'source_type' => 'sales_summary',
                 'source_key' => 'sales_summary:daily:2026-11-01',
                 'reference_date' => '2026-11-01',
-                'content_text' => 'Sales summary; period: daily; reference date: 2026-11-01; transactions: 0; total sales: PHP 0.00; average sale: PHP 0.00.',
+                'content_text' => 'Sales summary; period: daily; reference date: 2026-11-01; as of: 2026-11-01; transactions: 0; total sales: PHP 0.00; average sale: PHP 0.00.',
             ],
             [
                 'source_type' => 'unpaid_summary',
@@ -202,6 +202,23 @@ class AssistantKnowledgeRecordBuilderTest extends TestCase
         $this->assertSame('sales_summary:yearly:2026-01-01', $yearly[0]['source_key']);
     }
 
+    public function test_it_keeps_a_historical_sales_period_distinct_from_the_current_read_date(): void
+    {
+        $records = app(AssistantKnowledgeRecordBuilder::class)->build([
+            'sales' => [
+                'period' => 'monthly',
+                'date' => '2026-11-15',
+                'summary' => ['transaction_count' => 3, 'total_sales' => 250.5, 'average_sale' => 83.5],
+            ],
+            'as_of' => ['sales' => '2026-12-07'],
+        ]);
+
+        $this->assertCount(1, $records);
+        $this->assertSame('sales_summary:monthly:2026-11-01', $records[0]['source_key']);
+        $this->assertSame('2026-12-07', $records[0]['reference_date']);
+        $this->assertStringContainsString('reference date: 2026-11-15; as of: 2026-12-07', $records[0]['content_text']);
+    }
+
     public function test_it_omits_summaries_with_missing_invalid_or_conflicting_reference_dates(): void
     {
         $builder = app(AssistantKnowledgeRecordBuilder::class);
@@ -216,7 +233,7 @@ class AssistantKnowledgeRecordBuilderTest extends TestCase
         $this->assertSame([], $builder->build($context + ['as_of' => '2026-11-02']));
 
         $records = $builder->build($context + [
-            'as_of' => ['sales' => '2026-11-02', 'inventory' => '2026-02-30', 'unpaid_summary' => '2026-11-02'],
+            'as_of' => ['sales' => '2026-10-31', 'inventory' => '2026-02-30', 'unpaid_summary' => '2026-11-02'],
         ]);
 
         $this->assertSame(['unpaid_summary'], array_column($records, 'source_key'));
