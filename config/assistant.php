@@ -7,4 +7,6 @@ return [
     'store_sharing_reviewed' => env('ASSISTANT_STORE_SHARING_REVIEWED', false),
     'rag_embeddings' => env('ASSISTANT_RAG_EMBEDDINGS', false),
     'rag_min_score' => (float) env('ASSISTANT_RAG_MIN_SCORE', 0.55),
+    'snapshot_unpaid_observation_window_minutes' => (int) env('ASSISTANT_SNAPSHOT_UNPAID_WINDOW_MINUTES', 35),
+    'snapshot_lock_wait_seconds' => (int) env('ASSISTANT_SNAPSHOT_LOCK_WAIT_SECONDS', 10),
 ];
