@@ -55,7 +55,7 @@
                     </div>
                 </div>
 
-                <div class="mx-4 rounded-2xl border border-rose-200 bg-white px-4 py-2.5 shadow-card transition hover:border-rose-300 hover:shadow-lift">
+                <div class="mx-4 border-b border-rose-200 px-2 pb-3">
                     <a class="flex items-center gap-3 rounded-xl" href="{{ route('profile.show') }}" title="My Profile">
                         <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-rose-600 text-lg font-bold text-white ring-2 ring-rose-100">
                             {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
