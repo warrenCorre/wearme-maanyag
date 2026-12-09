@@ -77,9 +77,20 @@
                     <textarea class="mt-2 min-h-28 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="description" name="description" required>{{ old('description', $product->description) }}</textarea>
                 </div>
                 <div class="md:col-span-2">
-                    <label class="text-sm font-bold text-slate-700" for="image">Product Image {{ $product->exists ? '(optional)' : '' }}</label>
-                    <input class="mt-2 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm file:mr-4 file:rounded-lg file:border-0 file:bg-rose-100 file:px-3 file:py-2 file:text-xs file:font-bold file:text-rose-700" type="file" id="image" name="image" accept="image/jpeg,image/png,image/webp" {{ $product->exists ? '' : 'required' }}>
-                    <p class="mt-2 text-xs font-medium text-slate-500">JPG, PNG, or WEBP. Maximum size: 2 MB.</p>
+                    <span class="text-sm font-bold text-slate-700">Product Image {{ $product->exists ? '(optional)' : '' }}</span>
+                    <label class="group relative mt-2 flex cursor-pointer flex-col items-center gap-4 rounded-2xl border-2 border-dashed border-rose-200 bg-rose-50/40 p-5 text-center transition hover:border-rose-400 hover:bg-rose-50 focus-within:border-rose-500 focus-within:ring-4 focus-within:ring-rose-100 data-[dragging]:border-rose-500 data-[dragging]:bg-rose-100/60 sm:flex-row sm:text-left" for="image" data-image-drop>
+                        <span class="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-rose-200 bg-white text-rose-400 shadow-sm">
+                            <img class="{{ $product->image ? '' : 'hidden' }} h-full w-full object-cover" src="{{ $product->image ? asset('storage/'.$product->image) : '' }}" alt="" data-image-preview>
+                            <x-icon name="products" class="{{ $product->image ? 'hidden' : '' }} h-9 w-9" data-image-placeholder />
+                        </span>
+                        <span class="min-w-0">
+                            <span class="block text-sm font-bold text-slate-900" data-image-name>{{ $product->image ? 'Current photo · choose a new one to replace it' : 'Drop a photo here or click to browse' }}</span>
+                            <span class="mt-1 block text-xs font-medium text-slate-500">JPG, PNG, or WEBP. Maximum size: 2 MB.</span>
+                            <span class="mt-2 hidden text-xs font-semibold text-rose-700" data-image-error role="alert"></span>
+                            <span class="mt-3 inline-flex rounded-full border border-rose-200 bg-white px-4 py-1.5 text-xs font-bold text-rose-700 transition group-hover:border-rose-300">Choose photo</span>
+                        </span>
+                        <input class="sr-only" type="file" id="image" name="image" accept="image/jpeg,image/png,image/webp" {{ $product->exists ? '' : 'required' }}>
+                    </label>
                 </div>
             </div>
         </section>
@@ -90,3 +101,61 @@
         </div>
     </form>
 @endsection
+
+@push('scripts')
+    <script>
+        (() => {
+            const drop = document.querySelector('[data-image-drop]');
+            const input = document.getElementById('image');
+
+            if (!drop || !input) {
+                return;
+            }
+
+            const preview = drop.querySelector('[data-image-preview]');
+            const placeholder = drop.querySelector('[data-image-placeholder]');
+            const name = drop.querySelector('[data-image-name]');
+            const error = drop.querySelector('[data-image-error]');
+            const allowed = ['image/jpeg', 'image/png', 'image/webp'];
+
+            const showFile = () => {
+                const file = input.files[0];
+
+                error.classList.add('hidden');
+
+                if (!file) {
+                    return;
+                }
+
+                if (!allowed.includes(file.type) || file.size > 2 * 1024 * 1024) {
+                    error.textContent = !allowed.includes(file.type) ? 'Please choose a JPG, PNG, or WEBP image.' : 'This photo is larger than 2 MB. Please choose a smaller one.';
+                    error.classList.remove('hidden');
+                }
+
+                name.textContent = `${file.name} · ${file.size < 1024 * 1024 ? `${Math.max(1, Math.round(file.size / 1024))} KB` : `${(file.size / 1024 / 1024).toFixed(1)} MB`}`;
+                preview.src = URL.createObjectURL(file);
+                preview.classList.remove('hidden');
+                placeholder.classList.add('hidden');
+            };
+
+            input.addEventListener('change', showFile);
+
+            ['dragenter', 'dragover'].forEach((type) => drop.addEventListener(type, (event) => {
+                event.preventDefault();
+                drop.dataset.dragging = '';
+            }));
+
+            ['dragleave', 'drop'].forEach((type) => drop.addEventListener(type, (event) => {
+                event.preventDefault();
+                delete drop.dataset.dragging;
+            }));
+
+            drop.addEventListener('drop', (event) => {
+                if (event.dataTransfer?.files.length) {
+                    input.files = event.dataTransfer.files;
+                    showFile();
+                }
+            });
+        })();
+    </script>
+@endpush
