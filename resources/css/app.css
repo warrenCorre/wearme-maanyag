@@ -26,7 +26,7 @@
     --color-slate-200: #eee2e8;
     --color-slate-300: #dccdd5;
     --color-slate-400: #b29ca8;
-    --color-slate-500: #86707e;
+    --color-slate-500: #7b6674;
     --color-slate-600: #66525f;
     --color-slate-700: #4c3a46;
     --color-slate-800: #34252f;
@@ -326,4 +326,31 @@ body:has(dialog[open]) {
         opacity: 0;
         transform: translateY(0.5rem) scale(0.98);
     }
+}
+
+/* Placeholders keep readable contrast on white and on the page background. */
+::placeholder {
+    color: var(--color-slate-500);
+    opacity: 1;
+}
+
+/* Skip link: hidden until a keyboard user tabs to it. */
+.skip-link {
+    position: fixed;
+    left: 1rem;
+    top: 0.75rem;
+    z-index: 100;
+    padding: 0.625rem 1.25rem;
+    border-radius: 9999px;
+    background: var(--color-rose-600);
+    color: #fff;
+    font-size: 0.875rem;
+    font-weight: 700;
+    box-shadow: var(--shadow-pop);
+    transform: translateY(-200%);
+    transition: transform 150ms ease-out;
+}
+
+.skip-link:focus {
+    transform: translateY(0);
 }

@@ -112,7 +112,30 @@ function initConfirmations() {
     });
 }
 
+/** Press "/" anywhere (outside a field) to jump to the Ask Maanyag bar. */
+function initAskShortcut() {
+    document.addEventListener('keydown', (event) => {
+        if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) {
+            return;
+        }
+
+        const target = event.target;
+
+        if (target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) {
+            return;
+        }
+
+        const ask = document.getElementById('ask-maanyag');
+
+        if (ask) {
+            event.preventDefault();
+            ask.focus();
+        }
+    });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     initToasts();
     initConfirmations();
+    initAskShortcut();
 });

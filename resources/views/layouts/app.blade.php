@@ -30,6 +30,7 @@
 </head>
 
 <body class="min-h-screen text-slate-900">
+    <a class="skip-link" href="#main-content">Skip to main content</a>
     <div class="min-h-screen lg:flex">
         <header class="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-rose-100 bg-white/90 px-4 py-3 backdrop-blur lg:hidden">
             <div class="flex items-center gap-3">
@@ -136,7 +137,7 @@
             </div>
         </aside>
 
-        <main class="min-w-0 flex-1">
+        <main class="min-w-0 flex-1" id="main-content" tabindex="-1">
             <div class="mx-auto max-w-7xl px-4 py-5 sm:px-8 lg:px-6 lg:py-8 xl:px-10">
                 <header class="flex flex-col gap-5 pb-2 sm:flex-row sm:items-end sm:justify-between">
                     <div>
@@ -161,6 +162,7 @@
                                     <span class="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-emerald-400 ring-2 ring-white"></span>
                                 </span>
                                 <input class="min-w-0 flex-1 bg-transparent py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus-visible:outline-none" id="ask-maanyag" name="draft" type="text" maxlength="500" placeholder="Hi! I'm Maanyag. Ask Maanyag..." autocomplete="off">
+                                <kbd class="hidden h-7 min-w-7 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 px-2 font-sans text-xs font-bold text-rose-700 lg:inline-flex" title="Press / to jump here" aria-hidden="true">/</kbd>
                                 <button class="rounded-full bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-700" type="submit">Ask</button>
                             </div>
                         </div>
