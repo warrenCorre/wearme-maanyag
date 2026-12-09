@@ -7,7 +7,7 @@
 @section('content')
     <section class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.9fr)]">
         <div class="rounded-2xl border border-rose-200 bg-white p-5 shadow-card sm:p-6">
-            <div class="border-b-2 border-slate-100 pb-4">
+            <div class="border-b border-rose-100 pb-4">
                 <p class="text-sm font-bold text-rose-600">Receipt history</p>
                 <h2 class="mt-1 text-xl font-bold">Recent Transactions</h2>
             </div>
@@ -35,7 +35,7 @@
         </div>
 
         <div class="rounded-2xl border border-rose-200 bg-white p-5 shadow-card sm:p-6">
-            <div class="border-b-2 border-slate-100 pb-4">
+            <div class="border-b border-rose-100 pb-4">
                 <p class="text-sm font-bold text-rose-600">Receipt preview</p>
                 <h2 class="mt-1 text-xl font-bold">{{ $selectedTransaction?->transaction_no ?? 'No receipt selected' }}</h2>
             </div>

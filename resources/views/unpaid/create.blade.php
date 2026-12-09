@@ -17,7 +17,7 @@
         @csrf
 
         <section class="rounded-2xl border border-rose-200 bg-white p-6 shadow-card">
-            <div class="border-b-2 border-slate-100 pb-4">
+            <div class="border-b border-rose-100 pb-4">
                 <p class="text-sm font-bold text-rose-600">Transaction details</p>
                 <h2 class="mt-1 text-xl font-bold">Sale and Items</h2>
             </div>
@@ -151,7 +151,7 @@
         </section>
 
         <section class="rounded-2xl border border-rose-200 bg-white p-6 shadow-card">
-            <div class="border-b-2 border-slate-100 pb-4">
+            <div class="border-b border-rose-100 pb-4">
                 <p class="text-sm font-bold text-rose-600">Customer details</p>
                 <h2 class="mt-1 text-xl font-bold">Follow-up Information</h2>
             </div>

@@ -78,7 +78,7 @@
                             <th class="px-3 py-3">Owner</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100">
+                    <tbody class="divide-y divide-rose-100">
                         @foreach ($adjustments as $adjustment)
                             <tr>
                                 <td data-label="Recorded" class="px-3 py-4 text-slate-600">{{ $adjustment->created_at->copy()->setTimezone('Asia/Manila')->format('M d, Y g:i A') }}</td>

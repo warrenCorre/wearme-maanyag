@@ -46,7 +46,7 @@
                                 <th class="px-3 py-3">Actions</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-slate-100">
+                        <tbody class="divide-y divide-rose-100">
                             @foreach ($categories as $category)
                                 <tr>
                                     <td data-label="Name" class="px-3 py-4 align-top">

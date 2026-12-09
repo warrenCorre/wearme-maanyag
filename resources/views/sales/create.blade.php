@@ -18,7 +18,7 @@
         <input type="hidden" name="payment_status" value="paid">
 
         <section class="rounded-2xl border border-rose-200 bg-white p-6 shadow-card">
-            <div class="flex items-center gap-3 border-b-2 border-slate-100 pb-4">
+            <div class="flex items-center gap-3 border-b border-rose-100 pb-4">
                 <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-xl">▤</div>
                 <div>
                     <h2 class="text-lg font-bold">Sale details</h2>
@@ -54,7 +54,7 @@
         </section>
 
         <section class="rounded-2xl border border-rose-200 bg-white p-6 shadow-card">
-            <div class="flex flex-wrap items-end justify-between gap-3 border-b-2 border-slate-100 pb-4">
+            <div class="flex flex-wrap items-end justify-between gap-3 border-b border-rose-100 pb-4">
                 <div>
                     <p class="text-sm font-bold text-rose-600">Shared inventory</p>
                     <h2 class="mt-1 text-lg font-bold">Products in this sale</h2>

@@ -14,7 +14,7 @@
         @method('PATCH')
 
         <section class="rounded-2xl border border-rose-200 bg-white p-6 shadow-card">
-            <div class="flex items-center gap-3 border-b-2 border-slate-100 pb-4">
+            <div class="flex items-center gap-3 border-b border-rose-100 pb-4">
                 <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-xl">👤</div>
                 <div>
                     <h2 class="text-lg font-bold">Account details</h2>
@@ -31,7 +31,7 @@
                     <label class="text-sm font-bold text-slate-700" for="email">Email</label>
                     <input class="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" type="email" id="email" name="email" value="{{ old('email', $user->email) }}" maxlength="150" required>
                 </div>
-                <div class="md:col-span-2 border-t-2 border-slate-100 pt-5">
+                <div class="md:col-span-2 border-t border-rose-100 pt-5">
                     <p class="text-xs font-bold text-slate-500">Leave blank to keep the current password</p>
                 </div>
                 <div>

@@ -11,6 +11,7 @@ use App\Services\DashboardService;
 use App\Services\ReportService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\ViewErrorBag;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Tests\TestCase;
 
@@ -248,5 +249,37 @@ class OwnerListFiltersTest extends TestCase
                 ->assertSee('stack-table', false)
                 ->assertSee('data-label="', false);
         }
+    }
+
+    public function test_validation_errors_are_passed_to_the_page_for_inline_field_messages(): void
+    {
+        $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
+
+        $this->actingAs($owner)->from(route('products.create'))
+            ->post(route('products.store'), [])
+            ->assertRedirect(route('products.create'));
+
+        $this->actingAs($owner)->withSession(['errors' => new ViewErrorBag])->get(route('products.create'))->assertOk();
+
+        $this->actingAs($owner)->get(route('products.create'))
+            ->assertOk()
+            ->assertDontSee('window.maanyagFormErrors', false);
+
+        $response = $this->actingAs($owner)->followingRedirects()->from(route('products.create'))
+            ->post(route('products.store'), []);
+
+        $response->assertOk()->assertSee('window.maanyagFormErrors', false);
+    }
+
+    public function test_sales_receipt_preview_uses_a_native_dialog(): void
+    {
+        $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
+        $product = $this->makeProduct($owner, 'Dialog Tee', 4);
+        $this->makeSale($owner, $product, 'TXN-DLG', '2026-12-08 02:00:00', 1);
+
+        $this->actingAs($owner)->get(route('sales'))
+            ->assertOk()
+            ->assertSee('<dialog', false)
+            ->assertSee('data-receipt-modal', false);
     }
 }

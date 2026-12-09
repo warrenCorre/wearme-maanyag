@@ -86,7 +86,7 @@
                             @endif
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100">
+                    <tbody class="divide-y divide-rose-100">
                         @foreach ($transactions as $transaction)
                             <tr class="transition hover:bg-slate-50">
                                 <td data-label="Transaction No." class="px-3 py-4 font-bold text-slate-900">{{ $transaction->transaction_no }}</td>
@@ -128,9 +128,9 @@
     </section>
 
     @if ($isOwner && $transactions->isNotEmpty())
-        <div class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 p-4" data-receipt-modal role="dialog" aria-labelledby="receipt-modal-title" aria-modal="true">
+        <dialog class="m-auto w-full max-w-xl overflow-visible border-0 bg-transparent p-0 backdrop:bg-slate-950/70" data-receipt-modal aria-labelledby="receipt-modal-title">
             <div class="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-rose-200 bg-white p-5 shadow-lift sm:p-6">
-                <div class="flex items-start justify-between gap-4 border-b-2 border-slate-100 pb-4">
+                <div class="flex items-start justify-between gap-4 border-b border-rose-100 pb-4">
                     <div>
                         <p class="text-sm font-bold text-rose-600">Receipt preview</p>
                         <h2 class="mt-1 text-xl font-bold" id="receipt-modal-title">Sales Receipt</h2>
@@ -143,7 +143,7 @@
                     <a class="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 transition hover:bg-rose-600 hover:text-white" data-receipt-download href="#">Download Receipt</a>
                 </div>
             </div>
-        </div>
+        </dialog>
 
         <script>
             const receiptModal = document.querySelector('[data-receipt-modal]');
@@ -151,9 +151,9 @@
             const receiptDownload = receiptModal?.querySelector('[data-receipt-download]');
 
             function closeReceiptModal() {
-                receiptModal?.classList.add('hidden');
-                receiptModal?.classList.remove('flex');
-                document.body.classList.remove('overflow-hidden');
+                if (receiptModal?.open) {
+                    receiptModal.close();
+                }
             }
 
             document.querySelectorAll('[data-receipt-open]').forEach((button) => {
@@ -161,9 +161,7 @@
                     const template = document.getElementById(`receipt-template-${button.dataset.receiptOpen}`);
                     receiptModalContent.replaceChildren(template.content.cloneNode(true));
                     receiptDownload.href = button.closest('td').querySelector('a').href;
-                    receiptModal.classList.remove('hidden');
-                    receiptModal.classList.add('flex');
-                    document.body.classList.add('overflow-hidden');
+                    receiptModal.showModal();
                 });
             });
 
@@ -172,9 +170,6 @@
                 if (event.target === receiptModal) closeReceiptModal();
             });
             receiptModal?.querySelector('[data-receipt-print]')?.addEventListener('click', () => window.print());
-            document.addEventListener('keydown', (event) => {
-                if (event.key === 'Escape') closeReceiptModal();
-            });
         </script>
     @endif
 @endsection

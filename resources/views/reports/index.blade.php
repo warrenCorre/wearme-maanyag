@@ -107,7 +107,7 @@
                     <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Total Revenue</dt><dd class="font-bold tabular-nums text-slate-900">{{ Number::currency($report['summary']['total_sales'], 'PHP') }}</dd></div>
                     <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Total Transactions</dt><dd class="font-bold tabular-nums text-slate-900">{{ $report['summary']['transaction_count'] }}</dd></div>
                     <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Average Sale</dt><dd class="font-bold tabular-nums text-slate-900">{{ Number::currency($report['summary']['average_sale'], 'PHP') }}</dd></div>
-                    <div class="flex items-baseline justify-between gap-3 border-t-2 border-slate-100 pt-3"><dt class="font-semibold text-slate-500">Available Stock</dt><dd class="font-bold tabular-nums text-slate-900">{{ number_format($inventoryStats['total_units']) }}</dd></div>
+                    <div class="flex items-baseline justify-between gap-3 border-t border-rose-100 pt-3"><dt class="font-semibold text-slate-500">Available Stock</dt><dd class="font-bold tabular-nums text-slate-900">{{ number_format($inventoryStats['total_units']) }}</dd></div>
                     <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Low-Stock Products</dt><dd class="font-bold tabular-nums text-slate-900">{{ $lowStockCount }}</dd></div>
                 </dl>
             </section>
@@ -134,7 +134,7 @@
                                 <th class="py-3 text-right">Total</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-slate-200">
+                        <tbody class="divide-y divide-rose-100">
                             @foreach ($report['rows'] as $row)
                                 <tr>
                                     <td data-label="Date" class="py-3 pr-4 font-bold text-slate-900">{{ $row['label'] }}</td>
@@ -194,7 +194,7 @@
                     <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Available Stock</dt><dd class="font-bold tabular-nums text-slate-900">{{ number_format($inventoryStats['total_units']) }}</dd></div>
                     <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Low-Stock Products</dt><dd class="font-bold tabular-nums text-slate-900">{{ $lowStockCount }}</dd></div>
                     <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Out of Stock</dt><dd class="font-bold tabular-nums text-slate-900">{{ $products->where('quantity', '<=', 0)->count() }}</dd></div>
-                    <div class="flex items-baseline justify-between gap-3 border-t-2 border-slate-100 pt-3"><dt class="font-semibold text-slate-500">Units Sold ({{ ucfirst($period) }})</dt><dd class="font-bold tabular-nums text-slate-900">{{ number_format(array_sum($soldQuantities)) }}</dd></div>
+                    <div class="flex items-baseline justify-between gap-3 border-t border-rose-100 pt-3"><dt class="font-semibold text-slate-500">Units Sold ({{ ucfirst($period) }})</dt><dd class="font-bold tabular-nums text-slate-900">{{ number_format(array_sum($soldQuantities)) }}</dd></div>
                     <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Revenue ({{ ucfirst($period) }})</dt><dd class="font-bold tabular-nums text-slate-900">{{ Number::currency($report['summary']['total_sales'], 'PHP') }}</dd></div>
                 </dl>
             </section>
@@ -231,7 +231,7 @@
                                 <th class="py-3 text-right">Stock Status</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-slate-200">
+                        <tbody class="divide-y divide-rose-100">
                             @foreach ($products as $product)
                                 @php($isLowStock = $product->quantity <= $product->low_stock_threshold)
                                 <tr class="{{ $isLowStock ? 'bg-amber-50' : '' }}">
@@ -279,7 +279,7 @@
                                 <th class="px-3 py-3">Owner</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-slate-100">
+                        <tbody class="divide-y divide-rose-100">
                             @foreach ($adjustments as $adjustment)
                                 <tr>
                                     <td data-label="Recorded" class="px-3 py-4 text-slate-600">{{ $adjustment->created_at->setTimezone('Asia/Manila')->format('M d, Y g:i A') }}</td>

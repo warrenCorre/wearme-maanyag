@@ -46,7 +46,7 @@
     </section>
 
     <section class="mt-6 rounded-2xl border border-rose-200 bg-white p-5 shadow-card sm:p-6">
-        <div class="border-b-2 border-slate-100 pb-4">
+        <div class="border-b border-rose-100 pb-4">
             <p class="text-sm font-bold text-rose-600">
                 Payment tracking
             </p>
@@ -136,7 +136,7 @@
                         </tr>
                     </thead>
 
-                    <tbody class="divide-y divide-slate-100">
+                    <tbody class="divide-y divide-rose-100">
                         @foreach ($transactions as $transaction)
                             @php
                                 $payment = $transaction->unpaidPayment;
@@ -303,7 +303,7 @@
             aria-labelledby="transaction-modal-title"
         >
             <div class="p-5 sm:p-6">
-                <div class="flex items-start justify-between gap-4 border-b-2 border-slate-100 pb-4">
+                <div class="flex items-start justify-between gap-4 border-b border-rose-100 pb-4">
                     <div>
                         <p class="text-sm font-bold text-rose-600">
                             Transaction update
@@ -482,7 +482,7 @@
                             Payment history
                         </p>
 
-                        <ul class="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-100 text-sm" data-payment-history></ul>
+                        <ul class="mt-2 divide-y divide-rose-100 rounded-xl border border-slate-100 text-sm" data-payment-history></ul>
                     </div>
 
                     <div class="flex justify-end gap-3 pt-2">
@@ -694,7 +694,7 @@
             aria-labelledby="receipt-modal-title"
         >
             <div class="p-5 sm:p-6">
-                <div class="flex items-start justify-between gap-4 border-b-2 border-slate-100 pb-4">
+                <div class="flex items-start justify-between gap-4 border-b border-rose-100 pb-4">
                     <div>
                         <p class="text-sm font-bold text-rose-600">Receipt</p>
                         <h2 class="mt-1 text-xl font-bold" id="receipt-modal-title" data-receipt-title>Receipt</h2>

@@ -198,3 +198,104 @@
         text-align: left;
     }
 }
+
+/* Form states: unlayered so they win over per-field utility classes. */
+input[type="radio"],
+input[type="checkbox"] {
+    accent-color: var(--color-rose-600);
+}
+
+input[aria-invalid="true"],
+select[aria-invalid="true"],
+textarea[aria-invalid="true"] {
+    border-color: var(--color-rose-500);
+    background-color: var(--color-rose-50);
+    box-shadow: 0 0 0 3px rgb(229 73 127 / 0.15);
+}
+
+input:disabled,
+select:disabled,
+textarea:disabled {
+    background-color: var(--color-slate-100);
+    color: var(--color-slate-400);
+    cursor: not-allowed;
+}
+
+input[readonly]:not([type="hidden"]) {
+    background-color: var(--color-slate-50);
+    color: var(--color-slate-600);
+}
+
+button:disabled,
+a[aria-disabled="true"] {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+button[aria-busy="true"] {
+    cursor: progress;
+    opacity: 0.7;
+}
+
+/* Touch devices: comfortable targets, and 16px text so phones do not zoom on focus. */
+@media (pointer: coarse) {
+    input:not([type="radio"]):not([type="checkbox"]):not([type="hidden"]),
+    select,
+    textarea {
+        min-height: 2.75rem;
+    }
+
+    button,
+    [type="submit"] {
+        min-height: 2.5rem;
+    }
+}
+
+@media (max-width: 639.98px) {
+    input:not([type="radio"]):not([type="checkbox"]),
+    select,
+    textarea {
+        font-size: 1rem;
+    }
+}
+
+/* Native dialogs: soft entrance, dimmed backdrop, and no page scroll behind them. */
+@media (max-width: 639.98px) {
+    dialog {
+        width: calc(100vw - 1.5rem);
+    }
+}
+
+dialog[open] {
+    animation: dialog-in 200ms var(--ease-out-expo) both;
+}
+
+dialog[open]::backdrop {
+    animation: backdrop-in 200ms var(--ease-standard) both;
+}
+
+body:has(dialog[open]) {
+    overflow: hidden;
+}
+
+@keyframes dialog-in {
+    from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.98);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes backdrop-in {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}

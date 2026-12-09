@@ -27,7 +27,7 @@
             </div>
         </div>
 
-        <dl class="mt-6 grid gap-5 border-t-2 border-slate-100 pt-6 md:grid-cols-2">
+        <dl class="mt-6 grid gap-5 border-t border-rose-100 pt-6 md:grid-cols-2">
             <div>
                 <dt class="text-sm font-bold text-slate-700">Full Name</dt>
                 <dd class="mt-1 text-sm font-medium text-slate-900">{{ $user->name }}</dd>

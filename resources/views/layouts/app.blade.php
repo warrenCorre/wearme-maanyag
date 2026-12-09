@@ -23,6 +23,9 @@
     <link rel="icon" type="image/webp" href="{{ asset('images/wear-me-maanyag-logo.webp') }}">
     @vite('resources/css/app.css')
     @vite('resources/js/app.js')
+    @if ($errors->any())
+        <script>window.maanyagFormErrors = {!! Js::from($errors->messages()) !!};</script>
+    @endif
 </head>
 
 <body class="min-h-screen text-slate-900">
@@ -153,7 +156,7 @@
                 @endif
 
                 @if ($errors->any())
-                    <div class="mt-6 rounded-xl border border-rose-700 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800" role="alert">
+                    <div class="mt-6 rounded-xl border border-rose-700 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800" role="alert" aria-live="assertive">
                         <ul class="list-disc space-y-1 pl-5">
                             @foreach ($errors->all() as $error)
                                 <li>{{ $error }}</li>

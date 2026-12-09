@@ -61,7 +61,7 @@
                             <th class="px-3 py-3">Actions</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100">
+                    <tbody class="divide-y divide-rose-100">
                         @foreach ($cashiers as $cashier)
                             <tr class="transition hover:bg-slate-50">
                                 <td data-label="Name" class="px-3 py-4"><p class="font-bold text-slate-900">{{ $cashier->name }}</p></td>

@@ -83,7 +83,7 @@
             @if ($lowStockProducts->isEmpty())
                 <p class="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">All products are above their reorder level.</p>
             @else
-                <ul class="mt-4 divide-y divide-slate-200 border-t border-slate-200">
+                <ul class="mt-4 divide-y divide-rose-100 border-t border-slate-200">
                     @foreach ($lowStockProducts as $product)
                         <li class="flex items-center justify-between gap-3 py-3">
                             <div class="min-w-0">
@@ -111,7 +111,7 @@
             @if ($unpaidSummary['recent']->isEmpty())
                 <p class="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">No pending unpaid records.</p>
             @else
-                <ul class="mt-4 divide-y divide-slate-200 border-t border-slate-200">
+                <ul class="mt-4 divide-y divide-rose-100 border-t border-slate-200">
                     @foreach ($unpaidSummary['recent'] as $unpaid)
                         <li class="flex items-center justify-between gap-3 py-3">
                             <div class="min-w-0">

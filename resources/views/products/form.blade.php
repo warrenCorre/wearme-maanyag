@@ -20,7 +20,7 @@
         @endif
 
         <section class="rounded-2xl border border-rose-200 bg-white p-6 shadow-card">
-            <div class="flex items-center gap-3 border-b-2 border-slate-100 pb-4">
+            <div class="flex items-center gap-3 border-b border-rose-100 pb-4">
                 <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-xl">▣</div>
                 <div>
                     <h2 class="text-lg font-bold">Product details</h2>
