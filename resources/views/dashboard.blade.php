@@ -99,7 +99,7 @@
                 </ul>
             </div>
 
-            <dl class="mt-5 grid grid-cols-2 gap-3 border-t border-rose-100 pt-4 text-sm">
+            <dl class="mt-5 grid grid-cols-2 gap-3 border-t border-rose-200 pt-4 text-sm">
                 <div>
                     <dt class="text-xs font-medium text-slate-500">In Stock (units)</dt>
                     <dd class="mt-0.5 font-bold tabular-nums">{{ number_format($inventoryStats['total_units']) }}</dd>
@@ -150,7 +150,7 @@
                 </div>
             </div>
 
-            <dl class="mt-5 grid grid-cols-2 gap-3 border-t border-rose-100 pt-4">
+            <dl class="mt-5 grid grid-cols-2 gap-3 border-t border-rose-200 pt-4">
                 <div class="rounded-2xl bg-slate-50 px-4 py-3">
                     <dt class="text-xs font-medium text-slate-500">Online Orders</dt>
                     <dd class="mt-0.5 font-display text-xl font-extrabold tabular-nums">{{ $unpaidSummary['online_count'] }}</dd>
@@ -176,7 +176,7 @@
             @if ($lowStockProducts->isEmpty())
                 <p class="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">All products are above their reorder level.</p>
             @else
-                <ul class="mt-4 divide-y divide-rose-100">
+                <ul class="mt-4 divide-y divide-rose-200/80">
                     @foreach ($lowStockProducts as $product)
                         <li class="flex items-center justify-between gap-3 py-3">
                             <div class="min-w-0">
@@ -202,7 +202,7 @@
             @if ($unpaidSummary['recent']->isEmpty())
                 <p class="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">No pending unpaid records.</p>
             @else
-                <ul class="mt-4 divide-y divide-rose-100">
+                <ul class="mt-4 divide-y divide-rose-200/80">
                     @foreach ($unpaidSummary['recent'] as $unpaid)
                         <li class="flex items-center justify-between gap-3 py-3">
                             <div class="min-w-0">
