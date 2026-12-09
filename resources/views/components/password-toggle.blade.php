@@ -35,5 +35,77 @@
                 button.setAttribute('aria-pressed', show ? 'true' : 'false');
             });
         });
+
+        const addNote = (input) => {
+            const note = document.createElement('div');
+
+            note.className = 'mt-2 hidden';
+            note.setAttribute('aria-live', 'polite');
+            (input.closest('[data-password-field]') ?? input).insertAdjacentElement('afterend', note);
+
+            return note;
+        };
+
+        document.querySelectorAll('input[data-password-strength]').forEach((input) => {
+            const note = addNote(input);
+            const levels = [
+                ['Too short', 'bg-rose-500', 'text-rose-700', 'Use at least 8 characters.'],
+                ['Weak', 'bg-rose-500', 'text-rose-700', 'Add numbers, capitals or symbols.'],
+                ['Fair', 'bg-amber-400', 'text-amber-800', 'Mix in another kind of character.'],
+                ['Good', 'bg-emerald-400', 'text-emerald-700', 'Longer passwords are even safer.'],
+                ['Strong', 'bg-emerald-600', 'text-emerald-800', 'Nice, hard to guess.'],
+            ];
+
+            input.addEventListener('input', () => {
+                const value = input.value;
+
+                if (value === '') {
+                    note.classList.add('hidden');
+
+                    return;
+                }
+
+                let level = 0;
+
+                if (value.length >= 8) {
+                    const kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((pattern) => pattern.test(value)).length;
+
+                    level = Math.min(4, Math.max(1, kinds - 1 + (value.length >= 12 ? 1 : 0)));
+                }
+
+                const [label, bar, text, hint] = levels[level];
+                const segments = [1, 2, 3, 4].map((step) => `<span class="h-1.5 flex-1 rounded-full ${step <= Math.max(level, 1) ? bar : 'bg-rose-100'}"></span>`).join('');
+
+                note.innerHTML = `<div class="flex gap-1">${segments}</div><p class="mt-1.5 text-xs font-semibold ${text}"><span data-strength-label></span> · <span class="font-medium text-slate-500" data-strength-hint></span></p>`;
+                note.querySelector('[data-strength-label]').textContent = label;
+                note.querySelector('[data-strength-hint]').textContent = hint;
+                note.classList.remove('hidden');
+            });
+        });
+
+        document.querySelectorAll('input[data-password-match]').forEach((input) => {
+            const source = document.getElementById(input.dataset.passwordMatch);
+            const note = addNote(input);
+
+            if (!source) {
+                return;
+            }
+
+            const check = () => {
+                if (input.value === '') {
+                    note.classList.add('hidden');
+
+                    return;
+                }
+
+                const matches = input.value === source.value;
+
+                note.className = `mt-2 text-xs font-semibold ${matches ? 'text-emerald-700' : 'text-rose-700'}`;
+                note.textContent = matches ? '✓ Passwords match' : 'Passwords do not match yet';
+            };
+
+            input.addEventListener('input', check);
+            source.addEventListener('input', check);
+        });
     })();
 </script>
