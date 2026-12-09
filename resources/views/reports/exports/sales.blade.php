@@ -60,6 +60,9 @@
             @if (isset($chartImages[$period]))
                 <div class="chart-block">
                     <p class="section-title">{{ ucfirst($period) }} Sales Graph (PHP)</p>
+                    @if (! empty($trendNote))
+                        <p>{{ $trendNote }}</p>
+                    @endif
                     <img src="data:image/png;base64,{{ $chartImages[$period] }}" alt="{{ ucfirst($period) }} sales by time bucket" width="520">
                 </div>
             @endif

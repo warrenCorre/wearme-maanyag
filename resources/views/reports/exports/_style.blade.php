@@ -25,7 +25,8 @@
     .chart-block img { display: block; width: 100%; height: auto; }
 
     table.report th { background-color: #0f172a; color: #ffffff; font-size: 9.5px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; padding: 8px; text-align: left; border: 1px solid #0f172a; }
-    table.report td { padding: 7px 8px; font-size: 11px; border: 1px solid #cbd5e1; }
+    table.report { table-layout: fixed; }
+    table.report td { padding: 6px 7px; font-size: 10px; border: 1px solid #cbd5e1; word-wrap: break-word; }
     table.report .alt td { background-color: #f8fafc; }
     table.report .total-row td { background-color: #e11d48; color: #ffffff; font-weight: bold; border: 1px solid #e11d48; }
     .num { text-align: right; }

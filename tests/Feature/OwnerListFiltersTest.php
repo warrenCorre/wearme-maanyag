@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\ReportService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use Tests\TestCase;
 
 class OwnerListFiltersTest extends TestCase
@@ -160,5 +161,37 @@ class OwnerListFiltersTest extends TestCase
 
         $this->assertSame(['Dec 4', 'Dec 5', 'Dec 6', 'Dec 7', 'Dec 8', 'Dec 9', 'Dec 10'], $series['labels']);
         $this->assertSame([0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 200.0], $series['totals']);
+    }
+
+    public function test_exports_follow_the_selected_period_and_include_sold_quantity(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-10 04:00:00', 'UTC'));
+        $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
+        $jacket = $this->makeProduct($owner, 'Denim Jacket', 7);
+        $this->makeSale($owner, $jacket, 'TXN-1', '2026-12-10 01:00:00', 3);
+
+        $pdf = $this->actingAs($owner)->get(route('reports.sales.export', ['period' => 'weekly', 'date' => '2026-12-10', 'format' => 'pdf']));
+        $pdf->assertOk();
+        $this->assertStringContainsString('sales-report-weekly-2026-12-10.pdf', $pdf->headers->get('content-disposition'));
+
+        $all = $this->actingAs($owner)->get(route('reports.sales.export', ['date' => '2026-12-10', 'format' => 'pdf']));
+        $this->assertStringContainsString('sales-report-all-periods-2026-12-10.pdf', $all->headers->get('content-disposition'));
+
+        $this->actingAs($owner)->get(route('reports.sales.export', ['period' => 'hourly', 'format' => 'pdf']))
+            ->assertSessionHasErrors('period');
+
+        $inventory = $this->actingAs($owner)->get(route('reports.inventory.export', ['period' => 'daily', 'date' => '2026-12-10', 'format' => 'excel']));
+        $inventory->assertOk();
+        $sheet = IOFactory::load($inventory->baseResponse->getFile()->getPathname())->getActiveSheet();
+        $found = false;
+        foreach ($sheet->toArray(null, true, false) as $row) {
+            if (($row[8] ?? null) === 'Sold Qty. - Daily (2026-12-10)') {
+                $found = true;
+            }
+            if (($row[1] ?? null) === 'Denim Jacket' && isset($row[8])) {
+                $this->assertSame(3, $row[8]);
+            }
+        }
+        $this->assertTrue($found);
     }
 }

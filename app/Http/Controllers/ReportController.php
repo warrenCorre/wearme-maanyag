@@ -62,6 +62,7 @@ class ReportController extends Controller
     {
         $validated = $request->validate([
             'date' => ['nullable', 'date'],
+            'period' => ['nullable', Rule::in(['daily', 'weekly', 'monthly', 'yearly'])],
             'format' => ['required', Rule::in(['pdf', 'excel'])],
         ]);
 
@@ -70,16 +71,24 @@ class ReportController extends Controller
             'Asia/Manila',
         );
 
-        return $exportService->salesReport($date, $validated['format']);
+        return $exportService->salesReport($date, $validated['format'], $validated['period'] ?? null);
     }
 
     public function exportInventory(Request $request, ReportExportService $exportService): Response
     {
         $validated = $request->validate([
             'format' => ['required', Rule::in(['pdf', 'excel'])],
+            'period' => ['nullable', Rule::in(['daily', 'weekly', 'monthly', 'yearly'])],
+            'date' => ['nullable', 'date'],
         ]);
 
-        return $exportService->inventoryReport($validated['format']);
+        $period = $validated['period'] ?? null;
+        $date = $period === null ? null : CarbonImmutable::parse(
+            $validated['date'] ?? CarbonImmutable::today('Asia/Manila')->toDateString(),
+            'Asia/Manila',
+        );
+
+        return $exportService->inventoryReport($validated['format'], $period, $date);
     }
 
     public function assistantSalesPdf(Request $request, ReportExportService $exportService, AssistantSalesCalendarDate $salesCalendarDate): Response
