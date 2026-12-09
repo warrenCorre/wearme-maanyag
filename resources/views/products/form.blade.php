@@ -45,7 +45,7 @@
                             <option value="{{ $category->id }}" @selected((string) old('category_id', $product->category_id) === (string) $category->id)>{{ $category->category_name }}</option>
                         @endforeach
                     </select>
-                    <p class="mt-1 text-xs font-medium text-slate-500">Need a new one? <a class="font-bold text-rose-700 underline-offset-2 hover:underline" href="{{ route('categories.index') }}">Manage categories</a></p>
+                    <a class="mt-2 inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-white px-3.5 py-1.5 text-xs font-bold text-rose-700 transition hover:border-rose-300 hover:bg-rose-50" href="{{ route('categories.index') }}"><x-icon name="plus" class="h-3.5 w-3.5" /> Add or manage categories</a>
                 </div>
                 <div>
                     <label class="text-sm font-bold text-slate-700" for="collection_date">Collection Date</label>
