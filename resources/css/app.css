@@ -140,3 +140,61 @@
         box-shadow: none !important;
     }
 }
+
+/*
+ * Below the desktop layout, wide data tables turn into stacked cards: the header
+ * row is hidden visually and each cell shows its column name from data-label.
+ * Unlayered on purpose so it wins over the utility classes on the table markup.
+ */
+@media (max-width: 1023.98px) {
+    table.stack-table,
+    table.stack-table tbody {
+        display: block;
+        width: 100%;
+        min-width: 0;
+    }
+
+    table.stack-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+    }
+
+    table.stack-table tbody > tr {
+        display: block;
+        margin-bottom: 0.75rem;
+        padding: 0.25rem 1rem;
+        border: 1px solid var(--color-rose-100);
+        border-radius: 1rem;
+        background: #fff;
+        box-shadow: var(--shadow-card);
+    }
+
+    table.stack-table tbody > tr > td {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.65rem 0;
+        border: 0;
+        border-bottom: 1px dashed var(--color-rose-100);
+        text-align: right;
+    }
+
+    table.stack-table tbody > tr > td:last-child {
+        border-bottom: 0;
+    }
+
+    table.stack-table tbody > tr > td::before {
+        content: attr(data-label);
+        flex: 0 0 auto;
+        max-width: 45%;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--color-slate-500);
+        text-align: left;
+    }
+}

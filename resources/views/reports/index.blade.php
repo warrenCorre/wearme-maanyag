@@ -126,7 +126,7 @@
                 <p class="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">No sales recorded for this period.</p>
             @else
                 <div class="mt-4 overflow-x-auto">
-                    <table class="w-full text-left text-sm">
+                    <table class="stack-table w-full text-left text-sm">
                         <thead>
                             <tr class="border-b border-rose-100 text-xs font-bold text-slate-500">
                                 <th class="py-3 pr-4">Date</th>
@@ -137,9 +137,9 @@
                         <tbody class="divide-y divide-slate-200">
                             @foreach ($report['rows'] as $row)
                                 <tr>
-                                    <td class="py-3 pr-4 font-bold text-slate-900">{{ $row['label'] }}</td>
-                                    <td class="py-3 pr-4 text-right font-semibold tabular-nums text-slate-700">{{ $row['transactions'] }}</td>
-                                    <td class="py-3 text-right font-bold tabular-nums text-slate-900">{{ Number::currency($row['total'], 'PHP') }}</td>
+                                    <td data-label="Date" class="py-3 pr-4 font-bold text-slate-900">{{ $row['label'] }}</td>
+                                    <td data-label="Transactions" class="py-3 pr-4 text-right font-semibold tabular-nums text-slate-700">{{ $row['transactions'] }}</td>
+                                    <td data-label="Total" class="py-3 text-right font-bold tabular-nums text-slate-900">{{ Number::currency($row['total'], 'PHP') }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -217,7 +217,7 @@
                 <p class="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">No active products yet.</p>
             @else
                 <div class="mt-4 overflow-x-auto">
-                    <table class="w-full text-left text-sm">
+                    <table class="stack-table w-full text-left text-sm">
                         <thead>
                             <tr class="border-b border-rose-100 text-xs font-bold text-slate-500">
                                 <th class="py-3 pr-4">Code</th>
@@ -235,15 +235,15 @@
                             @foreach ($products as $product)
                                 @php($isLowStock = $product->quantity <= $product->low_stock_threshold)
                                 <tr class="{{ $isLowStock ? 'bg-amber-50' : '' }}">
-                                    <td class="py-3 pr-4 font-bold tabular-nums text-slate-900">{{ $product->product_code }}</td>
-                                    <td class="py-3 pr-4 font-bold text-slate-900">{{ $product->product_name }}</td>
-                                    <td class="py-3 pr-4 font-medium text-slate-600">{{ $product->category?->category_name ?? 'Uncategorized' }}</td>
-                                    <td class="py-3 pr-4 font-medium tabular-nums text-slate-600">{{ $product->collection_date?->toDateString() ?? 'Not recorded' }}</td>
-                                    <td class="py-3 pr-4 text-right font-semibold tabular-nums text-slate-700">{{ Number::currency($product->price, 'PHP') }}</td>
-                                    <td class="py-3 pr-4 text-right font-bold tabular-nums text-slate-900">{{ $product->quantity }}</td>
-                                    <td class="py-3 pr-4 text-right font-semibold tabular-nums text-slate-600">{{ $product->low_stock_threshold }}</td>
-                                    <td class="py-3 pr-4 text-right font-bold tabular-nums text-slate-900">{{ $soldQuantities[$product->id] ?? 0 }}</td>
-                                    <td class="py-3 text-right">
+                                    <td data-label="Code" class="py-3 pr-4 font-bold tabular-nums text-slate-900">{{ $product->product_code }}</td>
+                                    <td data-label="Product" class="py-3 pr-4 font-bold text-slate-900">{{ $product->product_name }}</td>
+                                    <td data-label="Category" class="py-3 pr-4 font-medium text-slate-600">{{ $product->category?->category_name ?? 'Uncategorized' }}</td>
+                                    <td data-label="Collection Date" class="py-3 pr-4 font-medium tabular-nums text-slate-600">{{ $product->collection_date?->toDateString() ?? 'Not recorded' }}</td>
+                                    <td data-label="Price" class="py-3 pr-4 text-right font-semibold tabular-nums text-slate-700">{{ Number::currency($product->price, 'PHP') }}</td>
+                                    <td data-label="Qty" class="py-3 pr-4 text-right font-bold tabular-nums text-slate-900">{{ $product->quantity }}</td>
+                                    <td data-label="Reorder At" class="py-3 pr-4 text-right font-semibold tabular-nums text-slate-600">{{ $product->low_stock_threshold }}</td>
+                                    <td data-label="Sold Qty. ({{ ucfirst($period) }})" class="py-3 pr-4 text-right font-bold tabular-nums text-slate-900">{{ $soldQuantities[$product->id] ?? 0 }}</td>
+                                    <td data-label="Stock Status" class="py-3 text-right">
                                         @if ($product->quantity <= 0)
                                             <span class="rounded-xl border border-rose-300 bg-rose-100 px-3 py-1 text-xs font-bold text-rose-800">Out of Stock</span>
                                         @elseif ($isLowStock)
@@ -267,7 +267,7 @@
                 <p class="mt-6 rounded-xl bg-slate-50 p-4 text-sm font-medium text-slate-500">{{ $adjustments->total() === 0 ? 'No non-sales stock adjustments recorded yet.' : 'No adjustments on this page.' }}</p>
             @else
                 <div class="mt-4 overflow-x-auto">
-                    <table class="w-full min-w-[800px] text-left text-sm">
+                    <table class="stack-table w-full min-w-[800px] text-left text-sm">
                         <thead class="border-b border-rose-100 text-xs uppercase tracking-wide text-slate-500">
                             <tr>
                                 <th class="px-3 py-3">Recorded</th>
@@ -282,13 +282,13 @@
                         <tbody class="divide-y divide-slate-100">
                             @foreach ($adjustments as $adjustment)
                                 <tr>
-                                    <td class="px-3 py-4 text-slate-600">{{ $adjustment->created_at->setTimezone('Asia/Manila')->format('M d, Y g:i A') }}</td>
-                                    <td class="px-3 py-4 font-bold text-slate-900">{{ $adjustment->product?->product_name ?? 'Unknown product' }}</td>
-                                    <td class="px-3 py-4 font-bold {{ $adjustment->direction === 'increase' ? 'text-emerald-700' : 'text-rose-700' }}">{{ $adjustment->direction === 'increase' ? '+' : '-' }}{{ $adjustment->quantity }}</td>
-                                    <td class="px-3 py-4 text-slate-600">{{ $adjustment->quantity_before }}</td>
-                                    <td class="px-3 py-4 text-slate-600">{{ $adjustment->quantity_after }}</td>
-                                    <td class="px-3 py-4 font-medium text-slate-700">{{ $adjustment->reason }}</td>
-                                    <td class="px-3 py-4 text-slate-600">{{ $adjustment->adjustedBy?->name ?? 'Unknown owner' }}</td>
+                                    <td data-label="Recorded" class="px-3 py-4 text-slate-600">{{ $adjustment->created_at->setTimezone('Asia/Manila')->format('M d, Y g:i A') }}</td>
+                                    <td data-label="Product" class="px-3 py-4 font-bold text-slate-900">{{ $adjustment->product?->product_name ?? 'Unknown product' }}</td>
+                                    <td data-label="Change" class="px-3 py-4 font-bold {{ $adjustment->direction === 'increase' ? 'text-emerald-700' : 'text-rose-700' }}">{{ $adjustment->direction === 'increase' ? '+' : '-' }}{{ $adjustment->quantity }}</td>
+                                    <td data-label="Before" class="px-3 py-4 text-slate-600">{{ $adjustment->quantity_before }}</td>
+                                    <td data-label="After" class="px-3 py-4 text-slate-600">{{ $adjustment->quantity_after }}</td>
+                                    <td data-label="Reason" class="px-3 py-4 font-medium text-slate-700">{{ $adjustment->reason }}</td>
+                                    <td data-label="Owner" class="px-3 py-4 text-slate-600">{{ $adjustment->adjustedBy?->name ?? 'Unknown owner' }}</td>
                                 </tr>
                             @endforeach
                         </tbody>

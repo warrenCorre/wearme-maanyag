@@ -70,7 +70,7 @@
             <p class="mt-6 rounded-xl bg-slate-50 p-4 text-sm font-medium text-slate-500">{{ $availableCount + $lowStockCount === 0 ? 'No active products have been created yet.' : 'No products match these filters.' }}</p>
         @else
             <div class="mt-6 overflow-x-auto">
-                <table class="w-full min-w-[1050px] text-left text-sm">
+                <table class="stack-table w-full min-w-[1050px] text-left text-sm">
                     <thead class="border-b border-rose-100 text-xs uppercase tracking-wide text-slate-500">
                         <tr>
                             <th class="px-3 py-3">Photo</th>
@@ -88,23 +88,23 @@
                             @php($isOut = $product->quantity <= 0)
                             @php($isLowStock = $product->quantity <= $product->low_stock_threshold)
                             <tr class="transition hover:bg-slate-50">
-                                <td class="px-3 py-4">
+                                <td data-label="Photo" class="px-3 py-4">
                                     @if ($product->image)
                                         <img class="h-11 w-11 rounded-xl border border-slate-200 object-cover" src="{{ asset('storage/' . $product->image) }}" alt="{{ $product->product_name }}">
                                     @else
                                         <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-xs font-bold text-slate-400">N/A</div>
                                     @endif
                                 </td>
-                                <td class="px-3 py-4">
+                                <td data-label="Product Name" class="px-3 py-4">
                                     <p class="font-bold text-slate-900">{{ $product->product_name }}</p>
                                     <p class="text-xs font-medium text-slate-500">{{ $product->product_code }}</p>
                                 </td>
-                                <td class="px-3 py-4 font-semibold text-slate-600">{{ $product->category->category_name }}</td>
-                                <td class="px-3 py-4 font-semibold text-slate-600">{{ $product->collection_date?->toDateString() ?? 'Not recorded' }}@if ($product->collection_date && isset($collectionLabels[$product->collection_date->toDateString()]))<span class="block text-xs font-medium text-slate-500">{{ $collectionLabels[$product->collection_date->toDateString()] }}</span>@endif</td>
-                                <td class="px-3 py-4 font-bold text-slate-700">₱{{ number_format((float) $product->price, 2) }}</td>
-                                <td class="px-3 py-4"><span class="font-bold {{ $isLowStock ? 'text-rose-600' : 'text-slate-700' }}">{{ $product->quantity }}</span><span class="block text-xs font-medium text-slate-500">Alert at {{ $product->low_stock_threshold }}</span></td>
-                                <td class="px-3 py-4"><span class="inline-flex rounded-full px-2.5 py-1 text-xs font-bold {{ $isOut ? 'bg-rose-100 text-rose-700' : ($isLowStock ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700') }}">{{ $isOut ? 'Out of Stock' : ($isLowStock ? 'Low-Stock' : 'Available') }}</span></td>
-                                <td class="px-3 py-4">
+                                <td data-label="Category" class="px-3 py-4 font-semibold text-slate-600">{{ $product->category->category_name }}</td>
+                                <td data-label="Collection Date" class="px-3 py-4 font-semibold text-slate-600">{{ $product->collection_date?->toDateString() ?? 'Not recorded' }}@if ($product->collection_date && isset($collectionLabels[$product->collection_date->toDateString()]))<span class="block text-xs font-medium text-slate-500">{{ $collectionLabels[$product->collection_date->toDateString()] }}</span>@endif</td>
+                                <td data-label="Price" class="px-3 py-4 font-bold text-slate-700">₱{{ number_format((float) $product->price, 2) }}</td>
+                                <td data-label="Stock" class="px-3 py-4"><span class="font-bold {{ $isLowStock ? 'text-rose-600' : 'text-slate-700' }}">{{ $product->quantity }}</span><span class="block text-xs font-medium text-slate-500">Alert at {{ $product->low_stock_threshold }}</span></td>
+                                <td data-label="Status" class="px-3 py-4"><span class="inline-flex rounded-full px-2.5 py-1 text-xs font-bold {{ $isOut ? 'bg-rose-100 text-rose-700' : ($isLowStock ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700') }}">{{ $isOut ? 'Out of Stock' : ($isLowStock ? 'Low-Stock' : 'Available') }}</span></td>
+                                <td data-label="Actions" class="px-3 py-4">
                                     <div class="flex flex-wrap gap-2">
                                         <a class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 transition hover:border-rose-400 hover:text-rose-700" href="{{ route('products.edit', $product) }}">Edit</a>
                                         <a class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 transition hover:border-rose-400 hover:text-rose-700" href="{{ route('products.adjustments.create', $product) }}">Adjust Stock</a>

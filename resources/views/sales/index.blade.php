@@ -71,7 +71,7 @@
             <p class="mt-6 rounded-xl bg-slate-50 p-4 text-sm font-medium text-slate-500">{{ $activeRange === 'all' && empty($filters['q']) ? 'No sales have been recorded yet. Create the first sale to begin the transaction history.' : 'No sales match these filters.' }}</p>
         @else
             <div class="mt-6 overflow-x-auto">
-                <table class="w-full min-w-[900px] text-left text-sm">
+                <table class="stack-table w-full min-w-[900px] text-left text-sm">
                     <thead class="border-b border-rose-100 text-xs uppercase tracking-wide text-slate-500">
                         <tr>
                             <th class="px-3 py-3">Transaction No.</th>
@@ -89,22 +89,22 @@
                     <tbody class="divide-y divide-slate-100">
                         @foreach ($transactions as $transaction)
                             <tr class="transition hover:bg-slate-50">
-                                <td class="px-3 py-4 font-bold text-slate-900">{{ $transaction->transaction_no }}</td>
-                                <td class="px-3 py-4 text-slate-600">{{ $transaction->transaction_date?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') }}</td>
-                                <td class="px-3 py-4 font-bold text-slate-700">{{ $transaction->items->sum('quantity') }}</td>
-                                <td class="px-3 py-4 text-slate-600">{{ $transaction->user->name }}</td>
-                                <td class="px-3 py-4 font-bold text-slate-700">₱{{ number_format((float) $transaction->total_amount, 2) }}</td>
-                                <td class="px-3 py-4 text-slate-600">
+                                <td data-label="Transaction No." class="px-3 py-4 font-bold text-slate-900">{{ $transaction->transaction_no }}</td>
+                                <td data-label="Date / Time" class="px-3 py-4 text-slate-600">{{ $transaction->transaction_date?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') }}</td>
+                                <td data-label="Items" class="px-3 py-4 font-bold text-slate-700">{{ $transaction->items->sum('quantity') }}</td>
+                                <td data-label="Recorded By" class="px-3 py-4 text-slate-600">{{ $transaction->user->name }}</td>
+                                <td data-label="Total" class="px-3 py-4 font-bold text-slate-700">₱{{ number_format((float) $transaction->total_amount, 2) }}</td>
+                                <td data-label="Sale Type" class="px-3 py-4 text-slate-600">
                                     {{ $transaction->sale_type === 'walk_in' ? 'Walk-In' : 'Online' }}
                                     @if ($transaction->online_platform)
                                         <span class="block text-xs font-medium text-slate-400">{{ $transaction->online_platform }}</span>
                                     @endif
                                 </td>
-                                <td class="px-3 py-4">
+                                <td data-label="Status" class="px-3 py-4">
                                     <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-bold {{ $transaction->payment_status === 'paid' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800' }}">{{ ucfirst(str_replace('_', ' ', $transaction->payment_status)) }}</span>
                                 </td>
                                 @if ($isOwner)
-                                    <td class="px-3 py-4">
+                                    <td data-label="Receipt" class="px-3 py-4">
                                         @if ($transaction->payment_status === 'paid')
                                             <div class="flex flex-wrap gap-2">
                                                 <button class="rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-800 transition hover:bg-rose-600 hover:text-white" data-receipt-open="{{ $transaction->id }}" type="button">Print</button>

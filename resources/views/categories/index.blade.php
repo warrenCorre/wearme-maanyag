@@ -37,7 +37,7 @@
                 <p class="mt-6 rounded-xl bg-slate-50 p-4 text-sm font-medium text-slate-500">No categories have been created yet.</p>
             @else
                 <div class="mt-6 overflow-x-auto">
-                    <table class="w-full min-w-[620px] text-left text-sm">
+                    <table class="stack-table w-full min-w-[620px] text-left text-sm">
                         <thead class="border-b border-rose-100 text-xs uppercase tracking-wide text-slate-500">
                             <tr>
                                 <th class="px-3 py-3">Name</th>
@@ -49,7 +49,7 @@
                         <tbody class="divide-y divide-slate-100">
                             @foreach ($categories as $category)
                                 <tr>
-                                    <td class="px-3 py-4 align-top">
+                                    <td data-label="Name" class="px-3 py-4 align-top">
                                         <form class="flex flex-wrap items-center gap-2" method="POST" action="{{ route('categories.update', $category) }}">
                                             @csrf
                                             @method('PUT')
@@ -59,9 +59,9 @@
                                             <button class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 transition hover:border-rose-400 hover:text-rose-700" type="submit">Save</button>
                                         </form>
                                     </td>
-                                    <td class="px-3 py-4 align-top"><span class="inline-flex rounded-full px-2.5 py-1 text-xs font-bold {{ $category->status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600' }}">{{ ucfirst($category->status) }}</span></td>
-                                    <td class="px-3 py-4 align-top font-bold text-slate-700">{{ $category->products_count }}</td>
-                                    <td class="px-3 py-4 align-top">
+                                    <td data-label="Status" class="px-3 py-4 align-top"><span class="inline-flex rounded-full px-2.5 py-1 text-xs font-bold {{ $category->status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600' }}">{{ ucfirst($category->status) }}</span></td>
+                                    <td data-label="Products" class="px-3 py-4 align-top font-bold text-slate-700">{{ $category->products_count }}</td>
+                                    <td data-label="Actions" class="px-3 py-4 align-top">
                                         <form method="POST" action="{{ route('categories.status', $category) }}">
                                             @csrf
                                             @method('PATCH')

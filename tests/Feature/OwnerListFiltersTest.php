@@ -234,4 +234,19 @@ class OwnerListFiltersTest extends TestCase
 
         $this->actingAs($cashier)->get(route('sales'))->assertOk()->assertDontSee('id="ask-maanyag"', false);
     }
+
+    public function test_owner_tables_label_every_cell_for_the_phone_card_layout(): void
+    {
+        $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
+        $product = $this->makeProduct($owner, 'Label Tee', 4);
+        $this->makeSale($owner, $product, 'TXN-LBL', '2026-12-08 02:00:00', 1);
+        $this->makeUser('cashier', 'Cash Label', 'cl@example.test');
+
+        foreach (['products.index', 'sales', 'cashiers.index'] as $routeName) {
+            $this->actingAs($owner)->get(route($routeName))
+                ->assertOk()
+                ->assertSee('stack-table', false)
+                ->assertSee('data-label="', false);
+        }
+    }
 }

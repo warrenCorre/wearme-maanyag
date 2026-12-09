@@ -27,7 +27,7 @@
             <p class="mt-6 rounded-xl bg-slate-50 p-4 text-sm font-medium text-slate-500">The Archive is empty.</p>
         @else
             <div class="mt-6 overflow-x-auto">
-                <table class="w-full min-w-[900px] text-left text-sm">
+                <table class="stack-table w-full min-w-[900px] text-left text-sm">
                     <thead class="border-b border-rose-100 text-xs uppercase tracking-wide text-slate-500">
                         <tr>
                             <th class="px-3 py-3">Product</th>
@@ -39,13 +39,13 @@
                     <tbody class="divide-y divide-slate-100">
                         @foreach ($products as $product)
                             <tr>
-                                <td class="px-3 py-4">
+                                <td data-label="Product" class="px-3 py-4">
                                     <p class="font-bold text-slate-900">{{ $product->product_name }}</p>
                                     <p class="text-xs font-medium text-slate-500">{{ $product->product_code }}</p>
                                 </td>
-                                <td class="px-3 py-4 font-semibold text-slate-600">{{ $product->category->category_name }}</td>
-                                <td class="px-3 py-4 text-slate-600">{{ $product->deleted_at?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') }}</td>
-                                <td class="px-3 py-4">
+                                <td data-label="Category" class="px-3 py-4 font-semibold text-slate-600">{{ $product->category->category_name }}</td>
+                                <td data-label="Archived On" class="px-3 py-4 text-slate-600">{{ $product->deleted_at?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') }}</td>
+                                <td data-label="Actions" class="px-3 py-4">
                                     <div class="flex flex-wrap gap-2">
                                         <form method="POST" action="{{ route('products.restore', $product->id) }}">
                                             @csrf

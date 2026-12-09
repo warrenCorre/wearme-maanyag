@@ -123,7 +123,7 @@
             </p>
         @else
             <div class="mt-6 overflow-x-auto">
-                <table class="w-full min-w-[1100px] text-left text-sm">
+                <table class="stack-table w-full min-w-[1100px] text-left text-sm">
                     <thead class="border-b border-rose-100 text-xs uppercase tracking-wide text-slate-500">
                         <tr>
                             <th class="px-3 py-3">Customer</th>
@@ -174,7 +174,7 @@
                             @endphp
 
                             <tr class="transition hover:bg-slate-50">
-                                <td class="px-3 py-4">
+                                <td data-label="Customer" class="px-3 py-4">
                                     <p class="font-bold text-slate-900">
                                         {{ $customerName }}
                                     </p>
@@ -184,7 +184,7 @@
                                     </p>
                                 </td>
 
-                                <td class="px-3 py-4">
+                                <td data-label="Item(s)" class="px-3 py-4">
                                     @if ($transaction->items->isNotEmpty())
                                         <div class="space-y-1">
                                             @foreach ($transaction->items as $item)
@@ -204,7 +204,7 @@
 
                                 </td>
 
-                                <td class="px-3 py-4 text-slate-600">
+                                <td data-label="Sales Type" class="px-3 py-4 text-slate-600">
                                     {{ $transaction->sale_type === 'online' ? 'Online' : 'Walk-In' }}
 
                                     @if ($transaction->online_platform)
@@ -214,7 +214,7 @@
                                     @endif
                                 </td>
 
-                                <td class="px-3 py-4">
+                                <td data-label="{{ $isHistory ? 'Amount' : 'Total / Balance' }}" class="px-3 py-4">
                                     <p class="font-bold text-slate-700">
                                         ₱{{ number_format((float) $transaction->total_amount, 2) }}
                                     </p>
@@ -226,7 +226,7 @@
                                     @endunless
                                 </td>
 
-                                <td class="px-3 py-4">
+                                <td data-label="Status" class="px-3 py-4">
                                     <span
                                         class="inline-flex rounded-full px-2.5 py-1 text-xs font-bold
                                         {{ match ($transaction->payment_status) {
@@ -239,7 +239,7 @@
                                     </span>
                                 </td>
 
-                                <td class="px-3 py-4 text-slate-600">
+                                <td data-label="{{ $isHistory ? 'Settled / Recorded' : 'Date / Time' }}" class="px-3 py-4 text-slate-600">
                                     @if ($isHistory)
                                         @php($settledAt = $payment?->payment_date ?? $date)
                                         <p class="font-bold text-slate-700">
@@ -253,7 +253,7 @@
                                     @endif
                                 </td>
 
-                                <td class="px-3 py-4">
+                                <td data-label="Actions" class="px-3 py-4">
                                     @if ($isHistory)
                                         <button
                                             type="button"

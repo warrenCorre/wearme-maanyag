@@ -67,7 +67,7 @@
             <p class="mt-6 rounded-xl bg-slate-50 p-4 text-sm font-medium text-slate-500">No stock adjustments have been recorded for this product.</p>
         @else
             <div class="mt-6 overflow-x-auto">
-                <table class="w-full min-w-[800px] text-left text-sm">
+                <table class="stack-table w-full min-w-[800px] text-left text-sm">
                     <thead class="border-b border-rose-100 text-xs uppercase tracking-wide text-slate-500">
                         <tr>
                             <th class="px-3 py-3">Recorded</th>
@@ -81,12 +81,12 @@
                     <tbody class="divide-y divide-slate-100">
                         @foreach ($adjustments as $adjustment)
                             <tr>
-                                <td class="px-3 py-4 text-slate-600">{{ $adjustment->created_at->copy()->setTimezone('Asia/Manila')->format('M d, Y g:i A') }}</td>
-                                <td class="px-3 py-4 font-bold {{ $adjustment->direction === 'increase' ? 'text-emerald-700' : 'text-rose-700' }}">{{ $adjustment->direction === 'increase' ? '+' : '-' }}{{ $adjustment->quantity }}</td>
-                                <td class="px-3 py-4 text-slate-600">{{ $adjustment->quantity_before }}</td>
-                                <td class="px-3 py-4 text-slate-600">{{ $adjustment->quantity_after }}</td>
-                                <td class="px-3 py-4 font-medium text-slate-700">{{ $adjustment->reason }}</td>
-                                <td class="px-3 py-4 text-slate-600">{{ $adjustment->adjustedBy->name }}</td>
+                                <td data-label="Recorded" class="px-3 py-4 text-slate-600">{{ $adjustment->created_at->copy()->setTimezone('Asia/Manila')->format('M d, Y g:i A') }}</td>
+                                <td data-label="Change" class="px-3 py-4 font-bold {{ $adjustment->direction === 'increase' ? 'text-emerald-700' : 'text-rose-700' }}">{{ $adjustment->direction === 'increase' ? '+' : '-' }}{{ $adjustment->quantity }}</td>
+                                <td data-label="Before" class="px-3 py-4 text-slate-600">{{ $adjustment->quantity_before }}</td>
+                                <td data-label="After" class="px-3 py-4 text-slate-600">{{ $adjustment->quantity_after }}</td>
+                                <td data-label="Reason" class="px-3 py-4 font-medium text-slate-700">{{ $adjustment->reason }}</td>
+                                <td data-label="Owner" class="px-3 py-4 text-slate-600">{{ $adjustment->adjustedBy->name }}</td>
                             </tr>
                         @endforeach
                     </tbody>

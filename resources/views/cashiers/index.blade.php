@@ -51,7 +51,7 @@
             <p class="mt-6 rounded-xl bg-slate-50 p-4 text-sm font-medium text-slate-500">{{ $totalCount === 0 ? 'No cashier accounts have been created yet.' : 'No cashier accounts match these filters.' }}</p>
         @else
             <div class="mt-6 overflow-x-auto">
-                <table class="w-full min-w-[760px] text-left text-sm">
+                <table class="stack-table w-full min-w-[760px] text-left text-sm">
                     <thead class="border-b border-rose-100 text-xs uppercase tracking-wide text-slate-500">
                         <tr>
                             <th class="px-3 py-3">Name</th>
@@ -64,13 +64,13 @@
                     <tbody class="divide-y divide-slate-100">
                         @foreach ($cashiers as $cashier)
                             <tr class="transition hover:bg-slate-50">
-                                <td class="px-3 py-4"><p class="font-bold text-slate-900">{{ $cashier->name }}</p></td>
-                                <td class="px-3 py-4 font-semibold text-slate-600">{{ $cashier->email }}</td>
-                                <td class="px-3 py-4 font-semibold text-slate-600">{{ $cashier->phone ?: '—' }}</td>
-                                <td class="px-3 py-4">
+                                <td data-label="Name" class="px-3 py-4"><p class="font-bold text-slate-900">{{ $cashier->name }}</p></td>
+                                <td data-label="Email" class="px-3 py-4 font-semibold text-slate-600">{{ $cashier->email }}</td>
+                                <td data-label="Phone" class="px-3 py-4 font-semibold text-slate-600">{{ $cashier->phone ?: '—' }}</td>
+                                <td data-label="Status" class="px-3 py-4">
                                     <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-bold {{ $cashier->status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600' }}">{{ $cashier->status === 'active' ? 'Active' : 'Inactive' }}</span>
                                 </td>
-                                <td class="px-3 py-4">
+                                <td data-label="Actions" class="px-3 py-4">
                                     <div class="flex flex-wrap gap-2">
                                         <a class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 transition hover:border-rose-400 hover:text-rose-700" href="{{ route('cashiers.edit', $cashier) }}">Edit</a>
                                         @if ($cashier->id !== auth()->id())
