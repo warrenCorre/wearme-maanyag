@@ -6,10 +6,12 @@ use App\Models\Product;
 use App\Models\SalesTransaction;
 use App\Models\UnpaidPayment;
 use App\Services\UnpaidPaymentService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -66,13 +68,31 @@ class UnpaidPaymentController extends Controller
         ]);
     }
 
-    public function show(SalesTransaction $transaction): View
+    public function receipt(SalesTransaction $transaction): View
     {
-        abort_unless($transaction->unpaidPayment()->exists(), 404);
+        return view('unpaid.receipt', ['transaction' => $this->settledTransaction($transaction)]);
+    }
 
-        $transaction->load(['user', 'items.product', 'unpaidPayment.updatedBy']);
+    public function receiptPdf(Request $request, SalesTransaction $transaction): Response
+    {
+        $transaction = $this->settledTransaction($transaction);
+        $widthMillimetres = $request->query('width') === '58' ? 58 : 80;
+        $widthPoints = $widthMillimetres * 72 / 25.4;
+        $heightPoints = 330 + ($transaction->items->count() * 42);
 
-        return view('unpaid.show', compact('transaction'));
+        return Pdf::loadView('unpaid.receipt-pdf', ['transaction' => $transaction])
+            ->setPaper([0, 0, $widthPoints, $heightPoints])
+            ->download('receipt-'.$transaction->transaction_no.'.pdf');
+    }
+
+    private function settledTransaction(SalesTransaction $transaction): SalesTransaction
+    {
+        abort_unless(
+            $transaction->payment_status === 'paid' && $transaction->unpaidPayment()->exists(),
+            404
+        );
+
+        return $transaction->load(['user', 'items.product', 'unpaidPayment']);
     }
 
     /**

@@ -225,12 +225,16 @@
 
                                 <td class="px-3 py-4">
                                     @if ($isHistory)
-                                        <a
+                                        <button
+                                            type="button"
                                             class="rounded-lg border-2 border-slate-900 bg-white px-3 py-1.5 text-xs font-black text-slate-800 transition hover:bg-slate-900 hover:text-white focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
-                                            href="{{ route('unpaid.show', $transaction) }}"
+                                            data-receipt-open
+                                            data-receipt-url="{{ route('unpaid.receipt', $transaction) }}"
+                                            data-receipt-pdf-url="{{ route('unpaid.receipt.pdf', $transaction) }}"
+                                            data-receipt-title="{{ $transaction->transaction_no }}"
                                         >
                                             View
-                                        </a>
+                                        </button>
                                     @else
                                     <button
                                         type="button"
@@ -262,7 +266,7 @@
 
     @if (! $isHistory && $transactions->isNotEmpty())
         <dialog
-            class="w-full max-w-lg rounded-2xl border-2 border-slate-900 bg-white p-0 shadow-[7px_7px_0_0_#0f172a] backdrop:bg-slate-950/70"
+            class="m-auto w-full max-w-lg rounded-2xl border-2 border-slate-900 bg-white p-0 shadow-[7px_7px_0_0_#0f172a] backdrop:bg-slate-950/70"
             data-transaction-modal
             aria-labelledby="transaction-modal-title"
         >
@@ -506,6 +510,145 @@
             transactionModal?.addEventListener('close', () => {
                 document.body.classList.remove('overflow-hidden');
             });
+        </script>
+    @endif
+
+    @if ($isHistory)
+        <style id="receipt-screen-style">
+            #receipt-print-root { display: none; }
+            @media print {
+                body > *:not(#receipt-print-root) { display: none !important; }
+                #receipt-print-root { display: block !important; }
+                #receipt-print-root .receipt-print-area { max-width: none !important; width: 100% !important; margin: 0 !important; padding: 3mm !important; box-shadow: none !important; }
+                html, body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
+            }
+        </style>
+
+        <dialog
+            class="m-auto w-full max-w-md rounded-2xl border-2 border-slate-900 bg-white p-0 shadow-[7px_7px_0_0_#0f172a] backdrop:bg-slate-950/70"
+            data-receipt-modal
+            aria-labelledby="receipt-modal-title"
+        >
+            <div class="p-5 sm:p-6">
+                <div class="flex items-start justify-between gap-4 border-b-2 border-slate-100 pb-4">
+                    <div>
+                        <p class="text-sm font-black uppercase tracking-wide text-rose-500">Receipt</p>
+                        <h2 class="mt-1 text-xl font-black" id="receipt-modal-title" data-receipt-title>Receipt</h2>
+                    </div>
+                    <button
+                        type="button"
+                        class="rounded-lg border-2 border-slate-900 px-3 py-1.5 text-sm font-black transition hover:bg-slate-900 hover:text-white focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                        data-receipt-close
+                    >
+                        Close
+                    </button>
+                </div>
+
+                <fieldset class="mt-4 flex items-center gap-4 text-sm font-bold text-slate-700">
+                    <legend class="sr-only">Receipt paper width</legend>
+                    <span>Paper width</span>
+                    <label class="flex items-center gap-1.5"><input type="radio" name="receipt_width" value="80" checked> 80 mm</label>
+                    <label class="flex items-center gap-1.5"><input type="radio" name="receipt_width" value="58"> 58 mm</label>
+                </fieldset>
+
+                <div class="mt-4 max-h-[55vh] overflow-y-auto rounded-xl border-2 border-slate-200 bg-slate-50 p-2" data-receipt-body>
+                    <p class="p-4 text-sm font-medium text-slate-500">Loading receipt...</p>
+                </div>
+
+                <div class="mt-5 flex flex-wrap gap-3">
+                    <button
+                        type="button"
+                        class="rounded-xl border-2 border-slate-900 bg-slate-900 px-4 py-2.5 text-sm font-black text-white transition hover:bg-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                        data-receipt-print
+                    >
+                        Print Receipt
+                    </button>
+                    <a
+                        class="rounded-xl border-2 border-slate-900 bg-white px-4 py-2.5 text-sm font-black text-slate-800 transition hover:bg-slate-900 hover:text-white focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                        href="#"
+                        data-receipt-pdf
+                    >
+                        Download PDF
+                    </a>
+                </div>
+            </div>
+        </dialog>
+
+        <div id="receipt-print-root" aria-hidden="true"></div>
+
+        <script>
+            (() => {
+                const modal = document.querySelector('[data-receipt-modal]');
+                const body = modal.querySelector('[data-receipt-body]');
+                const title = modal.querySelector('[data-receipt-title]');
+                const pdfLink = modal.querySelector('[data-receipt-pdf]');
+                const printRoot = document.getElementById('receipt-print-root');
+                let pdfBase = '';
+
+                const width = () => modal.querySelector('input[name="receipt_width"]:checked').value;
+
+                const syncPdfLink = () => {
+                    pdfLink.href = pdfBase + '?width=' + width();
+                    body.style.maxWidth = width() === '58' ? '260px' : '340px';
+                    body.style.marginInline = 'auto';
+                };
+
+                const closeModal = () => {
+                    modal.close();
+                    document.body.classList.remove('overflow-hidden');
+                };
+
+                document.querySelectorAll('[data-receipt-open]').forEach((button) => {
+                    button.addEventListener('click', async () => {
+                        pdfBase = button.dataset.receiptPdfUrl;
+                        title.textContent = button.dataset.receiptTitle;
+                        body.innerHTML = '<p class="p-4 text-sm font-medium text-slate-500">Loading receipt...</p>';
+                        syncPdfLink();
+                        modal.showModal();
+                        document.body.classList.add('overflow-hidden');
+
+                        try {
+                            const response = await fetch(button.dataset.receiptUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+
+                            if (!response.ok) {
+                                throw new Error('Receipt unavailable');
+                            }
+
+                            body.innerHTML = await response.text();
+                        } catch (error) {
+                            body.innerHTML = '<p class="p-4 text-sm font-bold text-rose-700">This receipt could not be loaded.</p>';
+                        }
+                    });
+                });
+
+                modal.querySelectorAll('input[name="receipt_width"]').forEach((input) => input.addEventListener('change', syncPdfLink));
+                modal.querySelector('[data-receipt-close]').addEventListener('click', closeModal);
+                modal.addEventListener('close', () => document.body.classList.remove('overflow-hidden'));
+
+                modal.addEventListener('click', (event) => {
+                    const rect = modal.getBoundingClientRect();
+                    const inside = event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom;
+
+                    if (!inside) {
+                        closeModal();
+                    }
+                });
+
+                modal.querySelector('[data-receipt-print]').addEventListener('click', () => {
+                    const pageStyle = document.createElement('style');
+                    pageStyle.id = 'receipt-page-style';
+                    pageStyle.textContent = '@page { size: ' + width() + 'mm auto; margin: 0; }';
+                    document.head.appendChild(pageStyle);
+                    printRoot.innerHTML = body.innerHTML;
+
+                    window.addEventListener('afterprint', () => {
+                        pageStyle.remove();
+                        printRoot.innerHTML = '';
+                    }, { once: true });
+
+                    window.print();
+                });
+            })();
         </script>
     @endif
 @endsection

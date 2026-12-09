@@ -130,7 +130,7 @@ class UnpaidPaymentControllerTest extends TestCase
         $this->assertDatabaseHas('tbl_unpaid_payments', ['id' => $payment->id, 'balance' => '15.00']);
     }
 
-    public function test_history_tab_lists_only_settled_sales_and_view_shows_read_only_details(): void
+    public function test_history_tab_lists_only_settled_sales_and_receipt_fragment_shows_details(): void
     {
         [$owner, $products] = $this->createOwnerAndProducts();
         $pending = $this->recordSale($owner, $products[0], ['customer_name' => 'Pending Buyer']);
@@ -144,14 +144,32 @@ class UnpaidPaymentControllerTest extends TestCase
 
         $this->actingAs($owner)->get(route('unpaid.index', ['tab' => 'history']))
             ->assertOk()->assertSee('Settled Buyer')->assertDontSee('Pending Buyer')
-            ->assertSee('Paid')->assertSee(route('unpaid.show', $settled), false);
+            ->assertSee('Paid')->assertSee(route('unpaid.receipt', $settled), false);
 
-        $this->actingAs($owner)->get(route('unpaid.show', $settled))
-            ->assertOk()->assertSee('Settled Buyer')->assertSee('Synthetic Jacket')->assertDontSee('Update');
-        $this->actingAs($owner)->get(route('unpaid.show', $pending))->assertOk()->assertSee('Pending Buyer');
+        $this->actingAs($owner)->get(route('unpaid.receipt', $settled))
+            ->assertOk()->assertSee('Settled Buyer')->assertSee('Synthetic Jacket')->assertSee('PAID IN FULL')
+            ->assertDontSee('<html', false);
+        $this->actingAs($owner)->get(route('unpaid.receipt', $pending))->assertNotFound();
     }
 
-    public function test_view_rejects_sales_without_an_unpaid_record(): void
+    public function test_owner_downloads_a_receipt_roll_pdf_for_a_settled_sale_only(): void
+    {
+        [$owner, $products] = $this->createOwnerAndProducts();
+        $pending = $this->recordSale($owner, $products[0], ['customer_name' => 'Pending Buyer']);
+        $settled = $this->recordSale($owner, $products[1], ['customer_name' => 'Settled Buyer']);
+        $this->actingAs($owner)->patch(route('unpaid.payment.update', $settled->unpaidPayment), ['amount_paid' => '10.00']);
+
+        foreach (['80', '58'] as $width) {
+            $response = $this->actingAs($owner)->get(route('unpaid.receipt.pdf', [$settled, 'width' => $width]))->assertOk();
+            $this->assertSame('application/pdf', $response->headers->get('Content-Type'));
+            $this->assertStringContainsString('receipt-'.$settled->transaction_no.'.pdf', $response->headers->get('Content-Disposition'));
+            $this->assertStringStartsWith('%PDF', $response->getContent());
+        }
+
+        $this->actingAs($owner)->get(route('unpaid.receipt.pdf', $pending))->assertNotFound();
+    }
+
+    public function test_receipt_rejects_sales_without_an_unpaid_record(): void
     {
         [$owner, $products] = $this->createOwnerAndProducts();
         $this->recordSale($owner, $products[0]);
@@ -161,7 +179,8 @@ class UnpaidPaymentControllerTest extends TestCase
             'recorded_by' => $owner->id,
         ]);
 
-        $this->actingAs($owner)->get(route('unpaid.show', $paidSale))->assertNotFound();
+        $this->actingAs($owner)->get(route('unpaid.receipt', $paidSale))->assertNotFound();
+        $this->actingAs($owner)->get(route('unpaid.receipt.pdf', $paidSale))->assertNotFound();
     }
 
     public function test_type_filter_search_and_manila_date_range_narrow_the_list(): void
@@ -208,9 +227,11 @@ class UnpaidPaymentControllerTest extends TestCase
         $cashier = $this->createUser('cashier');
 
         auth()->logout();
-        $this->get(route('unpaid.show', $sale))->assertRedirect(route('login'));
+        $this->get(route('unpaid.receipt', $sale))->assertRedirect(route('login'));
+        $this->get(route('unpaid.receipt.pdf', $sale))->assertRedirect(route('login'));
         $this->actingAs($cashier)->get(route('unpaid.index', ['tab' => 'history']))->assertForbidden();
-        $this->actingAs($cashier)->get(route('unpaid.show', $sale))->assertForbidden();
+        $this->actingAs($cashier)->get(route('unpaid.receipt', $sale))->assertForbidden();
+        $this->actingAs($cashier)->get(route('unpaid.receipt.pdf', $sale))->assertForbidden();
     }
 
     /** @param array<string, mixed> $overrides */
