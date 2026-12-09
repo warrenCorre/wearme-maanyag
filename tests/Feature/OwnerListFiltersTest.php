@@ -351,6 +351,23 @@ class OwnerListFiltersTest extends TestCase
         $response->assertOk()->assertSee('window.maanyagFormErrors', false);
     }
 
+    public function test_dashboard_shows_maanyag_daily_note_with_attention_links(): void
+    {
+        $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
+
+        $this->actingAs($owner)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('data-maanyag-note', false)
+            ->assertSee('Stock and balances look healthy right now.');
+
+        $this->makeProduct($owner, 'Empty Rack Tee', 0);
+
+        $this->actingAs($owner)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('1 out of stock')
+            ->assertSee(route('products.index', ['status' => 'out_of_stock']), false);
+    }
+
     public function test_validation_messages_use_plain_field_names(): void
     {
         $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');

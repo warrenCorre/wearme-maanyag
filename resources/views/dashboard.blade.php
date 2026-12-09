@@ -5,10 +5,12 @@
 @section('page_description', 'A live overview of daily sales, inventory health, and outstanding balances.')
 
 @section('content')
-    @php($outOfStock = $productStats['out_of_stock'])
-    @php($lowOnly = max(0, $lowStockCount - $outOfStock))
-    @php($healthy = max(0, $inventoryStats['product_count'] - $lowStockCount))
-    @php($sevenDayTotal = array_sum($salesStats['last_seven_days']['totals']))
+    @php
+        $outOfStock = $productStats['out_of_stock'];
+        $lowOnly = max(0, $lowStockCount - $outOfStock);
+        $healthy = max(0, $inventoryStats['product_count'] - $lowStockCount);
+        $sevenDayTotal = array_sum($salesStats['last_seven_days']['totals']);
+    @endphp
 
     <script>
         window.maanyagChartData = {!! Js::from([
@@ -21,6 +23,39 @@
             'out' => $outOfStock,
         ]) !!};
     </script>
+
+    @php
+        $hour = now('Asia/Manila')->hour;
+        $greeting = $hour < 12 ? 'Good morning' : ($hour < 18 ? 'Good afternoon' : 'Good evening');
+        $notices = array_values(array_filter([
+            $outOfStock > 0 ? ['label' => $outOfStock.' out of stock', 'href' => route('products.index', ['status' => 'out_of_stock']), 'tone' => 'bg-rose-600 text-white'] : null,
+            $lowOnly > 0 ? ['label' => $lowOnly.' running low', 'href' => route('products.index', ['status' => 'low_stock']), 'tone' => 'bg-amber-100 text-amber-900 ring-1 ring-amber-200'] : null,
+            $unpaidSummary['pending_count'] > 0 ? ['label' => $unpaidSummary['pending_count'].' unpaid '.($unpaidSummary['pending_count'] === 1 ? 'balance' : 'balances'), 'href' => route('unpaid.index'), 'tone' => 'bg-rose-50 text-rose-800 ring-1 ring-rose-200'] : null,
+        ]));
+        $maanyagMood = $outOfStock > 0 ? 'concerned' : ($notices === [] ? 'happy' : 'idle');
+    @endphp
+
+    <section class="reveal mb-5 flex flex-col gap-4 rounded-3xl border border-rose-100 bg-white/90 p-4 shadow-card sm:flex-row sm:items-center sm:p-5" aria-label="Maanyag daily note" data-maanyag-note>
+        <x-maanyag-avatar :mood="$maanyagMood" size="56" framed aria-hidden="true" />
+        <div class="min-w-0 flex-1">
+            <p class="font-display text-base font-bold text-slate-900">{{ $greeting }}, {{ auth()->user()->name }}!</p>
+            <p class="mt-0.5 text-sm font-medium text-slate-600">
+                @if ($notices === [])
+                    Maanyag here. Stock and balances look healthy right now.
+                @else
+                    Maanyag here. A few things could use your attention:
+                @endif
+            </p>
+            @if ($notices !== [])
+                <div class="mt-2.5 flex flex-wrap gap-2">
+                    @foreach ($notices as $notice)
+                        <a class="rounded-full px-3 py-1 text-xs font-bold transition hover:-translate-y-0.5 hover:shadow-card {{ $notice['tone'] }}" href="{{ $notice['href'] }}">{{ $notice['label'] }}</a>
+                    @endforeach
+                </div>
+            @endif
+        </div>
+        <a class="shrink-0 self-start rounded-full border border-rose-200 bg-white px-4 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50 sm:self-center" href="{{ route('assistant.index') }}">Ask Maanyag</a>
+    </section>
 
     <section class="grid gap-5 xl:grid-cols-12">
         <div class="reveal relative min-w-0 overflow-hidden rounded-3xl bg-gradient-to-br from-rose-700 via-rose-600 to-rose-400 p-6 text-white shadow-pop xl:col-span-4" style="--i: 0">
