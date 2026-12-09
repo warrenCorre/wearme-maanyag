@@ -12,28 +12,19 @@
 </head>
 
 <body class="min-h-screen text-slate-900">
-    <div class="min-h-screen lg:grid lg:grid-cols-2">
-        <aside class="relative hidden overflow-hidden bg-gradient-to-br from-rose-100 via-rose-50 to-white text-slate-900 lg:flex lg:flex-col lg:items-center lg:justify-center lg:p-12">
-            <div class="relative z-10 max-w-md text-center">
-                <img class="mx-auto h-56 w-56 drop-shadow-lg" src="{{ asset('images/wear-me-maanyag-logo.webp') }}" alt="Wear Me Maanyag logo" width="224" height="224">
-                <h1 class="mt-8 text-3xl font-extrabold leading-tight tracking-tight text-rose-800">Manage your store in one place.</h1>
-                <p class="mt-3 text-sm leading-relaxed text-slate-600">Products, walk-in and online sales, unpaid balances, receipts, and reports, built for the Wear Me Maanyag team.</p>
-            </div>
-            <p class="absolute bottom-8 text-xs font-medium text-slate-500">&copy; {{ date('Y') }} Wear Me Maanyag Thrift Store</p>
-            <div class="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-rose-200/50"></div>
-            <div class="pointer-events-none absolute -bottom-32 -left-20 h-96 w-96 rounded-full bg-rose-200/40"></div>
-        </aside>
+    <div class="relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-5 py-10 sm:px-8">
+        <div class="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-rose-200/50" aria-hidden="true"></div>
+        <div class="pointer-events-none absolute -bottom-32 -left-24 h-[28rem] w-[28rem] rounded-full bg-rose-200/40" aria-hidden="true"></div>
 
-        <main class="flex min-h-screen flex-col px-5 py-8 sm:px-10 lg:justify-center lg:px-16">
-            <div class="mb-8 flex items-center gap-3 lg:hidden">
-                <img class="h-14 w-14 rounded-full" src="{{ asset('images/wear-me-maanyag-logo.webp') }}" alt="Wear Me Maanyag logo" width="64" height="64">
-                <p class="font-display text-lg font-extrabold leading-tight text-rose-700">Wear Me Maanyag<span class="block text-xs font-medium text-slate-500">Thrift Store</span></p>
-            </div>
+        <main class="page-enter relative z-10 w-full max-w-md">
+            <img class="mx-auto h-28 w-28 drop-shadow-md sm:h-36 sm:w-36" src="{{ asset('images/wear-me-maanyag-logo.webp') }}" alt="Wear Me Maanyag logo" width="144" height="144">
 
-            <div class="mx-auto w-full max-w-md">
+            <div class="mt-6">
                 @yield('content')
             </div>
         </main>
+
+        <p class="relative z-10 mt-10 text-xs font-medium text-slate-500">&copy; {{ date('Y') }} Wear Me Maanyag Thrift Store</p>
     </div>
 </body>
 </html>

@@ -3,7 +3,7 @@
 @section('title', 'Login - Wear Me Maanyag')
 
 @section('content')
-    <div>
+    <div class="text-center">
         <h1 class="text-3xl font-bold tracking-tight">Welcome back</h1>
         <p class="mt-2 text-sm font-medium text-slate-500">Sign in to your account to continue.</p>
     </div>

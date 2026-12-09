@@ -3,7 +3,7 @@
 @section('title', 'Reset Password - Wear Me Maanyag')
 
 @section('content')
-    <div>
+    <div class="text-center">
         <h1 class="text-3xl font-bold tracking-tight">Set a new password</h1>
         <p class="mt-2 text-sm font-medium leading-relaxed text-slate-500">Choose a strong password to secure your account.</p>
     </div>
