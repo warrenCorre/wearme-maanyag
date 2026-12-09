@@ -168,7 +168,15 @@
                 @endif
 
                 @if (session('status'))
-                    <div class="mt-6 rounded-xl border border-emerald-700 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800" role="status">{{ session('status') }}</div>
+                    <div class="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex justify-center px-4 lg:bottom-6 lg:justify-end lg:px-8" data-toast-region>
+                        <div class="toast-in pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-2xl border border-emerald-100 bg-white p-4 shadow-pop" role="status" data-toast>
+                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">{!! $icon('check', 'h-5 w-5') !!}</span>
+                            <p class="min-w-0 flex-1 pt-1.5 text-sm font-semibold text-slate-800">{{ session('status') }}</p>
+                            <button class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700" type="button" data-toast-close aria-label="Dismiss message">
+                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                            </button>
+                        </div>
+                    </div>
                 @endif
 
                 @if ($errors->any())

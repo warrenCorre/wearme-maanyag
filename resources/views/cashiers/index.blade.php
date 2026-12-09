@@ -66,13 +66,13 @@
                                     <div class="flex flex-wrap gap-2">
                                         <a class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 transition hover:border-rose-400 hover:text-rose-700" href="{{ route('cashiers.edit', $cashier) }}">Edit</a>
                                         @if ($cashier->id !== auth()->id())
-                                            <form method="POST" action="{{ route('cashiers.status', $cashier) }}" onsubmit="return confirm('{{ $cashier->status === 'active' ? 'Deactivate' : 'Reactivate' }} this cashier account?');">
+                                            <form method="POST" action="{{ route('cashiers.status', $cashier) }}" onsubmit="return confirm('{{ $cashier->status === 'active' ? 'Deactivate' : 'Reactivate' }} this cashier account?');" data-confirm="{{ $cashier->status === 'active' ? 'They will not be able to log in until you reactivate the account. Sales history is kept.' : 'They will be able to log in again.' }}" data-confirm-title="{{ $cashier->status === 'active' ? 'Deactivate' : 'Reactivate' }} this cashier?" data-confirm-label="{{ $cashier->status === 'active' ? 'Deactivate' : 'Reactivate' }}">
                                                 @csrf
                                                 @method('PATCH')
                                                 <button class="rounded-lg bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-100" type="submit">{{ $cashier->status === 'active' ? 'Deactivate' : 'Reactivate' }}</button>
                                             </form>
                                             @if ($cashier->status === 'inactive')
-                                                <form method="POST" action="{{ route('cashiers.destroy', $cashier) }}" onsubmit="return confirm('Permanently delete this cashier account? Past sales keep the cashier name, but the account cannot be restored.');">
+                                                <form method="POST" action="{{ route('cashiers.destroy', $cashier) }}" onsubmit="return confirm('Permanently delete this cashier account? Past sales keep the cashier name, but the account cannot be restored.');" data-confirm="Past sales keep the cashier name, but the account cannot be restored." data-confirm-title="Delete this cashier account?" data-confirm-label="Delete account">
                                                     @csrf
                                                     @method('DELETE')
                                                     <button class="rounded-lg bg-rose-600 px-3 py-2 text-xs font-bold text-white transition hover:bg-rose-700" type="submit">Delete</button>

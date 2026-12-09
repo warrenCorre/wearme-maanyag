@@ -52,7 +52,7 @@
                                             @method('PATCH')
                                             <button class="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100" type="submit">Restore</button>
                                         </form>
-                                        <form method="POST" action="{{ route('products.permanent', $product->id) }}" onsubmit="return confirm('Permanently remove this product? This cannot be undone.');">
+                                        <form method="POST" action="{{ route('products.permanent', $product->id) }}" onsubmit="return confirm('Permanently remove this product? This cannot be undone.');" data-confirm="This product will be permanently removed. This cannot be undone." data-confirm-title="Remove permanently?" data-confirm-label="Remove permanently">
                                             @csrf
                                             @method('DELETE')
                                             <button class="rounded-lg bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-100" type="submit">Remove Permanently</button>

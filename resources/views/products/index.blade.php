@@ -106,7 +106,7 @@
                                             <x-icon name="sliders" class="h-4 w-4" />
                                             <span class="lg:sr-only">Adjust Stock</span>
                                         </a>
-                                        <form method="POST" action="{{ route('products.archive', $product) }}" onsubmit="return confirm('Move this product to the Archive?');">
+                                        <form method="POST" action="{{ route('products.archive', $product) }}" onsubmit="return confirm('Move this product to the Archive?');" data-confirm="It will be hidden from active inventory and can be restored from the Archive any time." data-confirm-title="Move to Archive?" data-confirm-label="Move to Archive">
                                             @csrf
                                             @method('PATCH')
                                             <button class="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-100" type="submit" title="Move to Archive">
