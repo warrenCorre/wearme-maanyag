@@ -35,7 +35,7 @@ class UnpaidPaymentController extends Controller
         $isHistory = ($filters['tab'] ?? 'transactions') === 'history';
 
         $query = SalesTransaction::query()
-            ->with(['user', 'items.product', 'unpaidPayment.updatedBy'])
+            ->with(['user', 'items.product', 'unpaidPayment.updatedBy', 'unpaidPayment.entries.recordedBy'])
             ->orderByDesc('transaction_date');
 
         if ($isHistory) {
@@ -227,8 +227,17 @@ class UnpaidPaymentController extends Controller
             ],
             'products.*.quantity' => ['required', 'integer', 'min:1'],
 
-            'amount_paid' => ['required', 'numeric', 'min:0'],
+            'amount_paid' => ['nullable', 'numeric', 'min:0', 'required_without:expected_amount_paid'],
+            'expected_amount_paid' => ['nullable', 'numeric', 'min:0', 'required_without:amount_paid', 'required_with:payment_amount'],
+            'payment_amount' => ['nullable', 'numeric', 'min:0.01'],
         ]);
+
+        if (isset($validated['payment_amount'])) {
+            unset($validated['amount_paid']);
+        } else {
+            unset($validated['payment_amount']);
+            $validated['amount_paid'] ??= $validated['expected_amount_paid'];
+        }
 
         $updatedTransaction = $unpaidPaymentService->updateTransaction(
             $transaction,

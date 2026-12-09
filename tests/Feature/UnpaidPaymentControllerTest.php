@@ -6,10 +6,12 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\SalesTransaction;
 use App\Models\UnpaidPayment;
+use App\Models\UnpaidPaymentEntry;
 use App\Models\User;
 use App\Services\DashboardService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class UnpaidPaymentControllerTest extends TestCase
@@ -232,6 +234,112 @@ class UnpaidPaymentControllerTest extends TestCase
         $this->actingAs($cashier)->get(route('unpaid.index', ['tab' => 'history']))->assertForbidden();
         $this->actingAs($cashier)->get(route('unpaid.receipt', $sale))->assertForbidden();
         $this->actingAs($cashier)->get(route('unpaid.receipt.pdf', $sale))->assertForbidden();
+    }
+
+    public function test_ledger_records_initial_and_later_payments_and_matches_the_cumulative_total(): void
+    {
+        [$owner, $products] = $this->createOwnerAndProducts();
+        $sale = $this->recordSale($owner, $products[0], ['amount_paid' => '3.00']);
+        $payment = $sale->unpaidPayment;
+
+        $this->actingAs($owner)->patch(route('unpaid.transaction.update', $sale), $this->detailsPayload() + [
+            'payment_amount' => '2.50', 'expected_amount_paid' => '3.00',
+        ])->assertSessionHasNoErrors();
+        $this->actingAs($owner)->patch(route('unpaid.payment.update', $payment), ['amount_paid' => '10.00'])->assertSessionHasNoErrors();
+
+        $entries = $payment->fresh()->entries;
+        $this->assertSame(['initial', 'payment', 'payment'], $entries->pluck('entry_type')->all());
+        $this->assertSame(['3.00', '2.50', '4.50'], $entries->pluck('amount')->all());
+        $this->assertSame(['7.00', '4.50', '0.00'], $entries->pluck('balance_after')->all());
+        $this->assertEqualsWithDelta(10.0, (float) $entries->sum('amount'), 0.001);
+        $this->assertDatabaseHas('tbl_unpaid_payments', ['id' => $payment->id, 'amount_paid' => '10.00', 'balance' => '0.00', 'status' => 'settled']);
+        $this->assertSame($owner->id, $entries->last()->recorded_by);
+    }
+
+    public function test_new_payment_workflow_rejects_stale_forms_overpayment_and_blank_saves_without_entries(): void
+    {
+        [$owner, $products] = $this->createOwnerAndProducts();
+        $sale = $this->recordSale($owner, $products[0]);
+        $payment = $sale->unpaidPayment;
+
+        $this->actingAs($owner)->patch(route('unpaid.transaction.update', $sale), $this->detailsPayload() + [
+            'payment_amount' => '1.00', 'expected_amount_paid' => '2.00',
+        ])->assertSessionHasErrors('payment_amount');
+        $this->actingAs($owner)->patch(route('unpaid.transaction.update', $sale), $this->detailsPayload() + [
+            'payment_amount' => '5.01', 'expected_amount_paid' => '5.00',
+        ])->assertSessionHasErrors('payment_amount');
+        $this->actingAs($owner)->patch(route('unpaid.transaction.update', $sale), $this->detailsPayload() + [
+            'payment_amount' => '0', 'expected_amount_paid' => '5.00',
+        ])->assertSessionHasErrors('payment_amount');
+        $this->actingAs($owner)->patch(route('unpaid.transaction.update', $sale), $this->detailsPayload() + [
+            'payment_amount' => '', 'expected_amount_paid' => '5.00',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('tbl_unpaid_payments', ['id' => $payment->id, 'amount_paid' => '5.00', 'balance' => '5.00']);
+        $this->assertSame(1, $payment->entries()->count());
+        $this->assertSame('Renamed Buyer', $sale->fresh()->customer_name);
+    }
+
+    public function test_pay_full_balance_through_the_workflow_settles_the_sale(): void
+    {
+        [$owner, $products] = $this->createOwnerAndProducts();
+        $sale = $this->recordSale($owner, $products[0]);
+
+        $this->actingAs($owner)->patch(route('unpaid.transaction.update', $sale), $this->detailsPayload() + [
+            'payment_amount' => '5.00', 'expected_amount_paid' => '5.00',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('tbl_sales_transactions', ['id' => $sale->id, 'payment_status' => 'paid']);
+        $this->assertDatabaseHas('tbl_unpaid_payment_entries', ['unpaid_payment_id' => $sale->unpaidPayment->id, 'amount' => '5.00', 'balance_after' => '0.00']);
+        $this->assertSame(2, $products[0]->fresh()->quantity);
+    }
+
+    public function test_update_modal_markup_lists_items_payment_controls_and_history(): void
+    {
+        [$owner, $products] = $this->createOwnerAndProducts();
+        $this->recordSale($owner, $products[0], ['customer_name' => 'Pending Buyer']);
+
+        $this->actingAs($owner)->get(route('unpaid.index'))->assertOk()
+            ->assertSee('Items in this sale')->assertSee('Record New Payment')->assertSee('Pay Full Balance')
+            ->assertSee('Payment history')->assertSee('Remaining balance after this payment')
+            ->assertSee('SYN-0')->assertSee('Synthetic Shirt')->assertSee('Paid at recording')
+            ->assertDontSee('Total Amount Paid So Far');
+    }
+
+    public function test_migration_backfills_one_legacy_entry_for_sales_with_prior_payments(): void
+    {
+        [$owner, $products] = $this->createOwnerAndProducts();
+        $sale = $this->recordSale($owner, $products[0]);
+        $payment = $sale->unpaidPayment;
+
+        Schema::drop('tbl_unpaid_payment_entries');
+        (require base_path('database/migrations/2026_12_09_153646_create_tbl_unpaid_payment_entries_table.php'))->up();
+
+        $entry = $payment->fresh()->entries->sole();
+        $this->assertSame('legacy', $entry->entry_type);
+        $this->assertSame('5.00', $entry->amount);
+        $this->assertSame('5.00', $entry->balance_after);
+        $this->assertSame($owner->id, $entry->recorded_by);
+
+        $factoryEntry = UnpaidPaymentEntry::factory()->create(['unpaid_payment_id' => $payment->id, 'recorded_by' => $owner->id]);
+        $this->assertSame($payment->id, $factoryEntry->unpaidPayment->id);
+    }
+
+    public function test_cashier_cannot_record_new_payments(): void
+    {
+        [$owner, $products] = $this->createOwnerAndProducts();
+        $sale = $this->recordSale($owner, $products[0]);
+
+        $this->actingAs($this->createUser('cashier'))->patch(route('unpaid.transaction.update', $sale), $this->detailsPayload() + [
+            'payment_amount' => '1.00', 'expected_amount_paid' => '5.00',
+        ])->assertForbidden();
+        $this->assertDatabaseCount('tbl_unpaid_payment_entries', 1);
+    }
+
+    /** @return array<string, string> */
+    private function detailsPayload(): array
+    {
+        return ['customer_name' => 'Renamed Buyer', 'customer_contact' => '0000000009'];
     }
 
     /** @param array<string, mixed> $overrides */

@@ -96,7 +96,7 @@ class UnpaidPaymentService
                 ]);
             }
 
-            $transaction->unpaidPayment()->create([
+            $unpaidPayment = $transaction->unpaidPayment()->create([
                 'amount_paid' => $this->formatCents($amountPaidCents),
                 'balance' => $this->formatCents($totalCents - $amountPaidCents),
                 'payment_date' => null,
@@ -106,6 +106,7 @@ class UnpaidPaymentService
 
             $this->activities->record('sale_created_unpaid', 'sale', $transaction->id, $updatedBy->id);
             if ($amountPaidCents > 0) {
+                $this->recordEntry($unpaidPayment, $amountPaidCents, $totalCents - $amountPaidCents, 'initial', $updatedBy);
                 $this->activities->record('payment_partial', 'sale', $transaction->id, $updatedBy->id);
             }
 
@@ -182,10 +183,29 @@ class UnpaidPaymentService
             }
 
             $totalCents = $this->toCents($transaction->items()->sum('subtotal'));
-            $amountPaidCents = $this->toCents($data['amount_paid']);
             $previousPaidCents = $this->toCents($payment->amount_paid);
 
-            if ($amountPaidCents < $this->toCents($payment->amount_paid) || $amountPaidCents > $totalCents) {
+            if (isset($data['payment_amount'])) {
+                if ($this->toCents($data['expected_amount_paid'] ?? null) !== $previousPaidCents) {
+                    throw ValidationException::withMessages([
+                        'payment_amount' => 'This balance changed since the form was opened. Reload and try again.',
+                    ]);
+                }
+
+                $paymentCents = $this->toCents($data['payment_amount']);
+
+                if ($paymentCents <= 0 || $previousPaidCents + $paymentCents > $totalCents) {
+                    throw ValidationException::withMessages([
+                        'payment_amount' => 'The payment must be more than zero and cannot exceed the remaining balance.',
+                    ]);
+                }
+
+                $amountPaidCents = $previousPaidCents + $paymentCents;
+            } else {
+                $amountPaidCents = $this->toCents($data['amount_paid']);
+            }
+
+            if ($amountPaidCents < $previousPaidCents || $amountPaidCents > $totalCents) {
                 throw ValidationException::withMessages([
                     'amount_paid' => 'The cumulative payment cannot decrease or exceed the transaction total.',
                 ]);
@@ -216,6 +236,7 @@ class UnpaidPaymentService
                 $this->activities->record('sale_updated', 'sale', $transaction->id, $updatedBy->id);
             }
             if ($amountPaidCents > $previousPaidCents) {
+                $this->recordEntry($payment, $amountPaidCents - $previousPaidCents, $totalCents - $amountPaidCents, 'payment', $updatedBy);
                 $this->activities->record($settled ? 'payment_settled' : 'payment_partial', 'sale', $transaction->id, $updatedBy->id);
             }
 
@@ -282,11 +303,23 @@ class UnpaidPaymentService
             ]);
 
             if ($amountPaidCents > $currentPaidCents) {
+                $this->recordEntry($payment, $amountPaidCents - $currentPaidCents, $balanceCents, 'payment', $updatedBy);
                 $this->activities->record($settled ? 'payment_settled' : 'payment_partial', 'sale', $transaction->id, $updatedBy->id);
             }
 
             return $payment->load(['salesTransaction', 'updatedBy']);
         });
+    }
+
+    private function recordEntry(UnpaidPayment $payment, int $amountCents, int $balanceAfterCents, string $type, User $recordedBy): void
+    {
+        $payment->entries()->create([
+            'amount' => $this->formatCents($amountCents),
+            'balance_after' => $this->formatCents($balanceAfterCents),
+            'entry_type' => $type,
+            'recorded_by' => $recordedBy->id,
+            'created_at' => now(),
+        ]);
     }
 
     private function rejectDuplicateProducts(array $rows): void

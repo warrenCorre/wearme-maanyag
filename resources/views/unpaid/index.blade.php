@@ -146,6 +146,26 @@
 
                                 $date = $transaction->transaction_date;
 
+                                $itemRows = $transaction->items->map(fn ($item) => [
+                                    'name' => $item->product?->product_name ?? 'Product unavailable',
+                                    'code' => $item->product?->product_code,
+                                    'image' => $item->product?->image ? asset('storage/'.$item->product->image) : null,
+                                    'quantity' => (int) $item->quantity,
+                                    'unit_price' => number_format((float) $item->unit_price, 2),
+                                    'subtotal' => number_format((float) $item->subtotal, 2),
+                                ])->values();
+                                $historyRows = ($payment?->entries ?? collect())->map(fn ($entry) => [
+                                    'at' => $entry->created_at?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A'),
+                                    'type' => match ($entry->entry_type) {
+                                        'initial' => 'Paid at recording',
+                                        'legacy' => 'Earlier payments (before history tracking)',
+                                        default => 'Payment',
+                                    },
+                                    'amount' => number_format((float) $entry->amount, 2),
+                                    'balance_after' => number_format((float) $entry->balance_after, 2),
+                                    'by' => $entry->recordedBy?->name,
+                                ])->values();
+
                                 $paymentStatus = match ($transaction->payment_status) {
                                     'paid' => 'Paid',
                                     'partially_paid' => 'Partially Paid',
@@ -247,6 +267,8 @@
                                         data-amount-paid="{{ number_format((float) ($payment?->amount_paid ?? 0), 2, '.', '') }}"
                                         data-total-amount="{{ number_format((float) $transaction->total_amount, 2, '.', '') }}"
                                         data-balance="{{ number_format($totalBalance, 2, '.', '') }}"
+                                        data-items="{{ $itemRows->toJson() }}"
+                                        data-history="{{ $historyRows->toJson() }}"
                                     >
                                         Update
                                     </button>
@@ -266,7 +288,7 @@
 
     @if (! $isHistory && $transactions->isNotEmpty())
         <dialog
-            class="m-auto w-full max-w-lg rounded-2xl border-2 border-slate-900 bg-white p-0 shadow-[7px_7px_0_0_#0f172a] backdrop:bg-slate-950/70"
+            class="m-auto max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border-2 border-slate-900 bg-white p-0 shadow-[7px_7px_0_0_#0f172a] backdrop:bg-slate-950/70"
             data-transaction-modal
             aria-labelledby="transaction-modal-title"
         >
@@ -326,6 +348,14 @@
                             </p>
                         </div>
                     </div>
+                </div>
+
+                <div class="mt-5">
+                    <p class="text-xs font-black uppercase tracking-wide text-slate-400">
+                        Items in this sale
+                    </p>
+
+                    <ul class="mt-2 space-y-2" data-transaction-items></ul>
                 </div>
 
                 <form
@@ -389,32 +419,60 @@
                     </div>
 
                     <div>
+                        <input type="hidden" name="expected_amount_paid" data-expected-paid>
+
                         <label
                             class="text-sm font-bold text-slate-700"
-                            for="transaction_amount_paid"
+                            for="transaction_payment_amount"
                         >
-                            Total Amount Paid So Far
+                            Record New Payment (optional)
                         </label>
 
-                        <div class="relative mt-2">
-                            <span class="absolute left-3 top-2.5 text-sm font-bold text-slate-500">
-                                ₱
-                            </span>
+                        <div class="mt-2 flex gap-2">
+                            <div class="relative flex-1">
+                                <span class="absolute left-3 top-2.5 text-sm font-bold text-slate-500">
+                                    ₱
+                                </span>
 
-                            <input
-                                class="w-full rounded-xl border-2 border-slate-300 py-2.5 pl-8 pr-3 text-sm outline-none transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100"
-                                id="transaction_amount_paid"
-                                name="amount_paid"
-                                type="number"
-                                min="0"
-                                step="0.01"
-                                required
+                                <input
+                                    class="w-full rounded-xl border-2 border-slate-300 py-2.5 pl-8 pr-3 text-sm outline-none transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100"
+                                    id="transaction_payment_amount"
+                                    name="payment_amount"
+                                    type="number"
+                                    min="0.01"
+                                    step="0.01"
+                                    inputmode="decimal"
+                                    data-payment-amount
+                                >
+                            </div>
+
+                            <button
+                                type="button"
+                                class="rounded-xl border-2 border-slate-900 bg-white px-3 py-2.5 text-xs font-black text-slate-800 transition hover:bg-slate-900 hover:text-white focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                                data-pay-full
                             >
+                                Pay Full Balance
+                            </button>
                         </div>
 
-                        <p class="mt-1 text-xs font-medium text-slate-500">
-                            Enter the customer's cumulative total payment, not only the new payment.
+                        <p class="mt-2 text-sm font-bold text-slate-700">
+                            Remaining balance after this payment:
+                            <span class="text-rose-600">₱<span data-remaining-balance>0.00</span></span>
                         </p>
+
+                        <p class="mt-1 text-xs font-bold text-rose-700" data-payment-error role="alert" hidden></p>
+
+                        <p class="mt-1 text-xs font-medium text-slate-500">
+                            Enter only the new payment. Leave blank to save customer details without a payment.
+                        </p>
+                    </div>
+
+                    <div>
+                        <p class="text-xs font-black uppercase tracking-wide text-slate-400">
+                            Payment history
+                        </p>
+
+                        <ul class="mt-2 divide-y divide-slate-100 rounded-xl border-2 border-slate-100 text-sm" data-payment-history></ul>
                     </div>
 
                     <div class="flex justify-end gap-3 pt-2">
@@ -444,7 +502,98 @@
             const customerNameInput = transactionModal?.querySelector('#transaction_customer_name');
             const customerContactInput = transactionModal?.querySelector('#transaction_customer_contact');
             const deliveryAddressInput = transactionModal?.querySelector('#transaction_delivery_address');
-            const amountPaidInput = transactionModal?.querySelector('#transaction_amount_paid');
+            const paymentInput = transactionModal?.querySelector('[data-payment-amount]');
+            const expectedPaidInput = transactionModal?.querySelector('[data-expected-paid]');
+            const remainingBalance = transactionModal?.querySelector('[data-remaining-balance]');
+            const paymentError = transactionModal?.querySelector('[data-payment-error]');
+            const itemsList = transactionModal?.querySelector('[data-transaction-items]');
+            const historyList = transactionModal?.querySelector('[data-payment-history]');
+            let currentBalanceCents = 0;
+
+            function textElement(tag, className, text) {
+                const element = document.createElement(tag);
+                element.className = className;
+                element.textContent = text;
+
+                return element;
+            }
+
+            function renderItems(items) {
+                itemsList.replaceChildren(...items.map((item) => {
+                    const row = document.createElement('li');
+                    row.className = 'flex items-center gap-3 rounded-xl border-2 border-slate-100 p-2';
+
+                    if (item.image) {
+                        const image = document.createElement('img');
+                        image.className = 'h-12 w-12 rounded-lg border-2 border-slate-200 object-cover';
+                        image.src = item.image;
+                        image.alt = item.name;
+                        row.append(image);
+                    } else {
+                        row.append(textElement('div', 'flex h-12 w-12 items-center justify-center rounded-lg bg-slate-100 text-[10px] font-bold text-slate-400', 'No image'));
+                    }
+
+                    const details = document.createElement('div');
+                    details.className = 'min-w-0 flex-1';
+                    details.append(
+                        textElement('p', 'truncate text-sm font-black text-slate-900', item.name),
+                        textElement('p', 'text-xs font-medium text-slate-500', (item.code ? item.code + ' · ' : '') + 'Qty ' + item.quantity + ' × ₱' + item.unit_price)
+                    );
+
+                    row.append(details, textElement('p', 'text-sm font-black text-slate-900', '₱' + item.subtotal));
+
+                    return row;
+                }));
+            }
+
+            function renderHistory(entries) {
+                if (entries.length === 0) {
+                    historyList.replaceChildren(textElement('li', 'p-3 text-slate-500', 'No payments recorded yet.'));
+
+                    return;
+                }
+
+                historyList.replaceChildren(...entries.map((entry) => {
+                    const row = document.createElement('li');
+                    row.className = 'flex items-start justify-between gap-3 p-3';
+
+                    const left = document.createElement('div');
+                    left.append(
+                        textElement('p', 'font-bold text-slate-800', entry.type),
+                        textElement('p', 'text-xs font-medium text-slate-500', [entry.at, entry.by].filter(Boolean).join(' · '))
+                    );
+
+                    const right = document.createElement('div');
+                    right.className = 'text-right';
+                    right.append(
+                        textElement('p', 'font-black text-emerald-600', '₱' + entry.amount),
+                        textElement('p', 'text-xs font-medium text-slate-500', 'Balance ₱' + entry.balance_after)
+                    );
+
+                    row.append(left, right);
+
+                    return row;
+                }));
+            }
+
+            function updateRemaining() {
+                const entered = Math.round((parseFloat(paymentInput.value) || 0) * 100);
+                const tooMuch = entered > currentBalanceCents;
+
+                remainingBalance.textContent = (Math.max(currentBalanceCents - entered, 0) / 100).toFixed(2);
+                paymentError.hidden = !tooMuch;
+                paymentError.textContent = tooMuch ? 'The payment cannot exceed the remaining balance.' : '';
+                transactionForm.querySelector('[type="submit"]').disabled = tooMuch;
+            }
+
+            paymentInput?.addEventListener('input', updateRemaining);
+            transactionModal?.querySelector('[data-pay-full]')?.addEventListener('click', () => {
+                paymentInput.value = (currentBalanceCents / 100).toFixed(2);
+                updateRemaining();
+            });
+            transactionForm?.addEventListener('submit', () => {
+                transactionForm.querySelector('[type="submit"]').disabled = true;
+            });
 
             const transactionTotal = transactionModal?.querySelector('[data-transaction-total]');
             const transactionPaid = transactionModal?.querySelector('[data-transaction-paid]');
@@ -470,7 +619,12 @@
                     customerNameInput.value = button.dataset.customerName ?? '';
                     customerContactInput.value = button.dataset.customerContact ?? '';
                     deliveryAddressInput.value = button.dataset.deliveryAddress ?? '';
-                    amountPaidInput.value = button.dataset.amountPaid ?? '0';
+                    expectedPaidInput.value = button.dataset.amountPaid ?? '0';
+                    paymentInput.value = '';
+                    currentBalanceCents = Math.round(parseFloat(button.dataset.balance ?? '0') * 100);
+                    renderItems(JSON.parse(button.dataset.items ?? '[]'));
+                    renderHistory(JSON.parse(button.dataset.history ?? '[]'));
+                    updateRemaining();
 
                     transactionTotal.textContent = button.dataset.totalAmount ?? '0.00';
                     transactionPaid.textContent = button.dataset.amountPaid ?? '0.00';
