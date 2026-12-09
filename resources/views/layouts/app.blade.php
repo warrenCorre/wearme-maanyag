@@ -91,7 +91,7 @@
                                 }
                             @endphp
 
-                            <a class="group flex items-center gap-3.5 rounded-xl px-4 py-2.5 text-sm font-semibold transition [@media(min-height:820px)]:py-3 {{ $isActive ? 'bg-rose-100 text-rose-700' : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700' }}" href="{{ route($item['route']) }}" @if ($isActive) aria-current="page" @endif>
+                            <a class="group flex items-center gap-3.5 rounded-xl px-4 py-2.5 [@media(max-height:739px)]:py-2 text-sm font-semibold transition [@media(min-height:820px)]:py-3 {{ $isActive ? 'bg-rose-100 text-rose-700' : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700' }}" href="{{ route($item['route']) }}" @if ($isActive) aria-current="page" @endif>
                                 <span class="{{ $isActive ? 'text-rose-600' : 'text-slate-400 group-hover:text-rose-600' }}">{!! $icon($item['icon']) !!}</span>
                                 <span>{{ $item['label'] }}</span>
                             </a>
@@ -99,49 +99,43 @@
                     @endforeach
 
                     @if (!$isOwner)
-                        <div class="flex cursor-not-allowed items-center gap-3.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-400 [@media(min-height:820px)]:py-3" title="This module is currently available for Store Owners first">
+                        <div class="flex cursor-not-allowed items-center gap-3.5 rounded-xl px-4 py-2.5 [@media(max-height:739px)]:py-2 text-sm font-semibold text-slate-400 [@media(min-height:820px)]:py-3" title="This module is currently available for Store Owners first">
                             <span>{!! $icon('unpaid') !!}</span>
                             <span>Unpaid Transactions</span>
                         </div>
                         @php($receiptActive = request()->routeIs('receipts.*'))
-                        <a class="group flex items-center gap-3.5 rounded-xl px-4 py-2.5 text-sm font-semibold transition [@media(min-height:820px)]:py-3 {{ $receiptActive ? 'bg-rose-100 text-rose-700' : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700' }}" href="{{ route('receipts.index') }}" @if ($receiptActive) aria-current="page" @endif>
+                        <a class="group flex items-center gap-3.5 rounded-xl px-4 py-2.5 [@media(max-height:739px)]:py-2 text-sm font-semibold transition [@media(min-height:820px)]:py-3 {{ $receiptActive ? 'bg-rose-100 text-rose-700' : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700' }}" href="{{ route('receipts.index') }}" @if ($receiptActive) aria-current="page" @endif>
                             <span class="{{ $receiptActive ? 'text-rose-600' : 'text-slate-400 group-hover:text-rose-600' }}">{!! $icon('receipt') !!}</span>
                             <span>Receipt Generation</span>
                         </a>
                     @endif
                 </nav>
 
-                <div class="mt-auto space-y-3 px-4 pb-4">
+                <div class="px-4 pb-2 pt-1 [@media(min-height:820px)]:pt-3">
                     @if ($isOwner)
                         @php($onAssistant = request()->routeIs('assistant.*'))
-                        <a class="group relative block overflow-hidden rounded-2xl bg-gradient-to-br from-rose-700 via-rose-600 to-rose-400 p-4 text-white shadow-pop transition hover:shadow-lift {{ $onAssistant ? 'ring-2 ring-rose-300 ring-offset-2' : '' }}" href="{{ route('assistant.index') }}" title="Ask supported questions about sales, inventory, aggregate unpaid balances, and read-only stock-adjustment totals." @if ($onAssistant) aria-current="page" @endif>
+                        <a class="group relative block overflow-hidden rounded-2xl bg-gradient-to-br from-rose-700 via-rose-600 to-rose-400 p-4 [@media(max-height:739px)]:p-3 text-center text-white shadow-pop transition hover:shadow-lift {{ $onAssistant ? 'ring-2 ring-rose-300 ring-offset-2' : '' }}" href="{{ route('assistant.index') }}" title="Ask supported questions about sales, inventory, aggregate unpaid balances, and read-only stock-adjustment totals." @if ($onAssistant) aria-current="page" @endif>
                             <span class="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-white/10" aria-hidden="true"></span>
                             <span class="pointer-events-none absolute -bottom-10 -left-6 h-24 w-24 rounded-full bg-white/10" aria-hidden="true"></span>
-                            <span class="relative flex items-center gap-3">
-                                <span class="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/20 ring-2 ring-white/40 transition group-hover:scale-105">
-                                    {!! $icon('assistant', 'h-6 w-6') !!}
-                                    <span class="absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full bg-emerald-300 ring-2 ring-rose-500" title="Online" aria-hidden="true"></span>
-                                </span>
-                                <span class="min-w-0">
-                                    <span class="block font-display text-lg font-extrabold leading-none">Maanyag</span>
-                                    <span class="mt-1 block text-xs font-medium text-rose-100">Maanyag Assistant · online</span>
-                                </span>
+                            <span class="relative mx-auto flex h-12 w-12 [@media(max-height:739px)]:h-10 [@media(max-height:739px)]:w-10 items-center justify-center rounded-full bg-white/20 ring-2 ring-white/40 transition group-hover:scale-105">
+                                {!! $icon('assistant', 'h-6 w-6') !!}
+                                <span class="absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full bg-emerald-300 ring-2 ring-rose-500" title="Online" aria-hidden="true"></span>
                             </span>
-                            <span class="relative mt-3 hidden text-xs leading-relaxed text-rose-50 [@media(min-height:740px)]:block">Ask about sales, stock and unpaid balances. Read-only, always.</span>
-                            <span class="relative mt-3 inline-flex rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-rose-700 transition group-hover:bg-rose-50">Chat with Maanyag</span>
+                            <span class="relative mt-2.5 [@media(max-height:739px)]:mt-1.5 block font-display text-xl font-extrabold leading-none">Maanyag</span>
+                            <span class="relative mt-1.5 hidden text-xs font-medium text-rose-100 [@media(min-height:740px)]:block">Maanyag Assistant · online</span>
+                            <span class="relative mt-2.5 hidden text-xs leading-relaxed text-rose-50 [@media(min-height:740px)]:block">Ask about sales, stock and unpaid balances. Read-only, always.</span>
+                            <span class="relative mt-3 [@media(max-height:739px)]:mt-2 block rounded-full bg-white px-3.5 py-2 [@media(max-height:739px)]:py-1.5 text-xs font-semibold text-rose-700 transition group-hover:bg-rose-50">Chat with Maanyag</span>
                         </a>
                     @else
-                        <div class="rounded-2xl border border-dashed border-rose-200 bg-rose-50/60 p-4">
-                            <div class="flex items-center gap-3">
-                                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-500">{!! $icon('assistant') !!}</span>
-                                <div>
-                                    <p class="font-display text-base font-extrabold leading-none text-slate-700">Maanyag</p>
-                                    <p class="mt-1 text-xs text-slate-500">Available to the Store Owner</p>
-                                </div>
-                            </div>
+                        <div class="rounded-2xl border border-dashed border-rose-200 bg-rose-50/60 p-4 text-center">
+                            <span class="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-rose-100 text-rose-500">{!! $icon('assistant') !!}</span>
+                            <p class="mt-2 font-display text-base font-extrabold leading-none text-slate-700">Maanyag</p>
+                            <p class="mt-1 text-xs text-slate-500">Available to the Store Owner</p>
                         </div>
                     @endif
+                </div>
 
+                <div class="mt-auto px-4 pb-4 pt-2">
                     <form method="POST" action="{{ route('logout') }}">
                         @csrf
                         <button class="group flex w-full items-center gap-3.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-rose-50 hover:text-rose-700" type="submit">
