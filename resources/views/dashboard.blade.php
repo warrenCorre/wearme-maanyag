@@ -213,12 +213,14 @@
             @else
                 <ul class="mt-4 divide-y divide-rose-200/80">
                     @foreach ($lowStockProducts as $product)
-                        <li class="flex items-center justify-between gap-3 py-3">
-                            <div class="min-w-0">
-                                <p class="truncate text-sm font-semibold text-slate-900">{{ $product->product_name }}</p>
-                                <p class="text-xs text-slate-500">{{ $product->category?->category_name ?? 'Uncategorized' }}</p>
-                            </div>
-                            <span class="shrink-0 rounded-full {{ $product->quantity <= 0 ? 'bg-slate-800 text-white' : 'bg-rose-100 text-rose-700' }} px-3 py-1 text-xs font-semibold">{{ $product->quantity <= 0 ? 'Out of stock' : $product->quantity.' left' }}</span>
+                        <li>
+                            <a class="group -mx-2 flex items-center justify-between gap-3 rounded-xl px-2 py-3 transition hover:bg-rose-50" href="{{ route('products.adjustments.create', $product) }}" title="Restock {{ $product->product_name }}">
+                                <div class="min-w-0">
+                                    <p class="truncate text-sm font-semibold text-slate-900">{{ $product->product_name }}</p>
+                                    <p class="text-xs text-slate-500">{{ $product->category?->category_name ?? 'Uncategorized' }}<span class="ml-1.5 hidden font-semibold text-rose-600 group-hover:inline group-focus-visible:inline">· Restock →</span></p>
+                                </div>
+                                <span class="shrink-0 rounded-full {{ $product->quantity <= 0 ? 'bg-slate-800 text-white' : 'bg-rose-100 text-rose-700' }} px-3 py-1 text-xs font-semibold">{{ $product->quantity <= 0 ? 'Out of stock' : $product->quantity.' left' }}</span>
+                            </a>
                         </li>
                     @endforeach
                 </ul>
