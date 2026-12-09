@@ -66,7 +66,12 @@
                     <tbody class="divide-y divide-rose-200/80">
                         @foreach ($cashiers as $cashier)
                             <tr class="transition hover:bg-rose-50/40">
-                                <td data-label="Name" class="px-3 py-4"><p class="font-bold text-slate-900">{{ $cashier->name }}</p></td>
+                                <td data-label="Name" class="px-3 py-4">
+                                    <div class="flex items-center gap-3">
+                                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-display text-xs font-extrabold {{ $cashier->status === 'active' ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-500' }}" aria-hidden="true">{{ \Illuminate\Support\Str::of($cashier->name)->explode(' ')->filter()->take(2)->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))->implode('') }}</span>
+                                        <p class="font-bold text-slate-900">{{ $cashier->name }}</p>
+                                    </div>
+                                </td>
                                 <td data-label="Email" class="px-3 py-4 font-semibold text-slate-600">{{ $cashier->email }}</td>
                                 <td data-label="Phone" class="px-3 py-4 font-semibold text-slate-600">{{ $cashier->phone ?: '—' }}</td>
                                 <td data-label="Status" class="px-3 py-4">
