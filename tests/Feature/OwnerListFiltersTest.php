@@ -147,4 +147,18 @@ class OwnerListFiltersTest extends TestCase
             ->assertOk()->assertSee('Sold Qty. (Daily)')->assertSee('Out of Stock');
         $this->assertArrayNotHasKey($belt->id, $daily);
     }
+
+    public function test_daily_trend_shows_the_seven_days_ending_on_the_selected_manila_date(): void
+    {
+        $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
+        $jacket = $this->makeProduct($owner, 'Denim Jacket');
+        $this->makeSale($owner, $jacket, 'TXN-D1', '2026-12-09 17:00:00', 2);
+        $this->makeSale($owner, $jacket, 'TXN-D2', '2026-12-05 02:00:00', 1);
+        $this->makeSale($owner, $jacket, 'TXN-OUT', '2026-11-20 02:00:00', 1);
+
+        $series = app(ReportService::class)->trailingDaysSeries(CarbonImmutable::parse('2026-12-10', 'Asia/Manila'));
+
+        $this->assertSame(['Dec 4', 'Dec 5', 'Dec 6', 'Dec 7', 'Dec 8', 'Dec 9', 'Dec 10'], $series['labels']);
+        $this->assertSame([0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 200.0], $series['totals']);
+    }
 }

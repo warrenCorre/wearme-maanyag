@@ -44,6 +44,34 @@ class ReportService
         ];
     }
 
+    /**
+     * Daily totals for the days ending on the given Manila date, for the on-screen trend chart.
+     *
+     * @return array{labels: array<int, string>, totals: array<int, float>}
+     */
+    public function trailingDaysSeries(CarbonInterface $date, int $days = 7): array
+    {
+        $end = CarbonImmutable::instance($date)->setTimezone('Asia/Manila')->startOfDay()->addDay();
+        $start = $end->subDays($days);
+
+        $rows = SalesTransaction::query()
+            ->where('transaction_date', '>=', $start->utc()->format('Y-m-d H:i:s'))
+            ->where('transaction_date', '<', $end->utc()->format('Y-m-d H:i:s'))
+            ->selectRaw('DATE('.$this->manilaTransactionDateExpression().') as sale_day')
+            ->selectRaw('SUM(total_amount) as day_total')
+            ->groupBy('sale_day')
+            ->pluck('day_total', 'sale_day');
+
+        $labels = [];
+        $totals = [];
+        for ($day = $start; $day->lt($end); $day = $day->addDay()) {
+            $labels[] = $day->format('M j');
+            $totals[] = (float) ($rows[$day->toDateString()] ?? 0);
+        }
+
+        return ['labels' => $labels, 'totals' => $totals];
+    }
+
     /** @return array{0: string, 1: string} inclusive UTC start, exclusive UTC end */
     public function salesRangeUtc(string $period, CarbonInterface $date): array
     {

@@ -7,8 +7,9 @@
 @section('content')
     <script>
         window.maanyagReportData = {!! Js::from([
-            'labels' => $report['chart']['labels'],
-            'totals' => $report['chart']['totals'],
+            'labels' => $trend['labels'],
+            'totals' => $trend['totals'],
+            'highlightLast' => $period === 'daily',
             'inventory' => [
                 'labels' => $stockChart['labels'],
                 'stock' => $stockChart['stock'],
@@ -83,19 +84,19 @@
                 <h2 class="text-lg font-black text-slate-900">Revenue Trend</h2>
                 <p class="mt-1 text-xs font-bold uppercase tracking-wide text-rose-500">
                     @switch($period)
-                        @case('daily') Hourly sales @break
+                        @case('daily') Last 7 days, ending on the selected date @break
                         @case('weekly') Daily sales - week @break
                         @case('monthly') Daily sales - month @break
                         @default Monthly sales - year
                     @endswitch
                 </p>
-                @if (array_sum($report['chart']['totals']) > 0)
+                @if (array_sum($trend['totals']) > 0)
                     <div class="mt-4 h-64 sm:h-72">
                         <canvas id="reportSalesChart" aria-label="Sales chart for the selected period" role="img"></canvas>
                     </div>
                 @else
                     <div class="mt-4 flex h-64 items-center justify-center rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 px-6 text-center sm:h-72">
-                        <p class="text-sm font-semibold text-slate-600">No sales recorded for the selected period.</p>
+                        <p class="text-sm font-semibold text-slate-600">No sales recorded in this range.</p>
                     </div>
                 @endif
             </section>
@@ -312,7 +313,9 @@
                         datasets: [{
                             label: 'Sales (PHP)',
                             data: window.maanyagReportData.totals,
-                            backgroundColor: '#f43f5e',
+                            backgroundColor: window.maanyagReportData.totals.map(function (_, index, all) {
+                                return window.maanyagReportData.highlightLast && index !== all.length - 1 ? '#fda4af' : '#f43f5e';
+                            }),
                             borderRadius: 8,
                         }],
                     },

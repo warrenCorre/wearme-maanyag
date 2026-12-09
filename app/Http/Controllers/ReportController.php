@@ -35,7 +35,11 @@ class ReportController extends Controller
         $soldQuantities = $reportService->soldQuantities($period, $date);
         $topProducts = $products->sortByDesc('quantity')->take(8)->values();
 
+        $report = $reportService->salesReport($period, $date);
+        $trend = $period === 'daily' ? $reportService->trailingDaysSeries($date) : $report['chart'];
+
         return view('reports.index', [
+            'trend' => $trend,
             'stockChart' => [
                 'labels' => $topProducts->pluck('product_name')->all(),
                 'stock' => $topProducts->pluck('quantity')->map(fn ($quantity) => (int) $quantity)->all(),
@@ -43,7 +47,7 @@ class ReportController extends Controller
             ],
             'period' => $period,
             'date' => $date->toDateString(),
-            'report' => $reportService->salesReport($period, $date),
+            'report' => $report,
             'products' => $products,
             'soldQuantities' => $soldQuantities,
             'adjustments' => $reportService->paginatedInventoryAdjustments()
