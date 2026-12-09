@@ -6,26 +6,18 @@
 
 @section('header_actions')
     <div class="flex flex-wrap gap-3">
-        <a class="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 transition hover:bg-rose-600 hover:text-white" href="{{ route('products.archive.index') }}">Archive</a>
-        <a class="rounded-xl border border-rose-600 bg-rose-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-rose-700" href="{{ route('products.create') }}">Add Product +</a>
+        <a class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" href="{{ route('products.archive.index') }}">Archive</a>
+        <a class="rounded-full border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-rose-700 hover:shadow-lift" href="{{ route('products.create') }}">Add Product +</a>
     </div>
 @endsection
 
 @section('content')
     <section class="grid gap-4 sm:grid-cols-2">
-        <div class="rounded-2xl border border-rose-200 bg-white p-5 shadow-card">
-            <p class="text-sm font-bold text-slate-500">Available</p>
-            <p class="mt-2 text-3xl font-bold text-slate-900">{{ $availableCount }}</p>
-            <p class="mt-1 text-xs font-bold text-slate-500">Products above their low-stock alert</p>
-        </div>
-        <div class="rounded-2xl border border-rose-200 bg-rose-50 p-5 shadow-card">
-            <p class="text-sm font-bold text-rose-600">Low-stock</p>
-            <p class="mt-2 text-3xl font-bold text-slate-900">{{ $lowStockCount }}</p>
-            <p class="mt-1 text-xs font-bold text-slate-600">Products needing attention</p>
-        </div>
+        <x-stat-card label="Available" :value="$availableCount" hint="Products above their low-stock alert" icon="check" tone="good" :index="0" />
+        <x-stat-card label="Low-stock" :value="$lowStockCount" hint="Products needing attention" icon="alert" tone="alert" :index="1" />
     </section>
 
-    <section class="mt-6 rounded-2xl border border-rose-200 bg-white p-5 shadow-card sm:p-6">
+    <section class="mt-6 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
                 <p class="text-sm font-bold text-rose-600">Inventory catalog</p>
@@ -67,11 +59,11 @@
         </form>
 
         @if ($products->isEmpty())
-            <p class="mt-6 rounded-xl bg-slate-50 p-4 text-sm font-medium text-slate-500">{{ $availableCount + $lowStockCount === 0 ? 'No active products have been created yet.' : 'No products match these filters.' }}</p>
+            <x-empty-state>{{ $availableCount + $lowStockCount === 0 ? 'No active products have been created yet.' : 'No products match these filters.' }}</x-empty-state>
         @else
             <div class="mt-6 overflow-x-auto">
-                <table class="stack-table w-full min-w-[1050px] text-left text-sm">
-                    <thead class="border-b border-rose-100 text-xs uppercase tracking-wide text-slate-500">
+                <table class="stack-table w-full min-w-[900px] text-left text-sm">
+                    <thead class="border-b border-rose-100 bg-rose-50/60 text-xs font-bold uppercase tracking-wider text-rose-800/70">
                         <tr>
                             <th class="px-3 py-3">Photo</th>
                             <th class="px-3 py-3">Product Name</th>
@@ -87,7 +79,7 @@
                         @foreach ($products as $product)
                             @php($isOut = $product->quantity <= 0)
                             @php($isLowStock = $product->quantity <= $product->low_stock_threshold)
-                            <tr class="transition hover:bg-slate-50">
+                            <tr class="transition hover:bg-rose-50/40">
                                 <td data-label="Photo" class="px-3 py-4">
                                     @if ($product->image)
                                         <img class="h-11 w-11 rounded-xl border border-slate-200 object-cover" src="{{ asset('storage/' . $product->image) }}" alt="{{ $product->product_name }}">
@@ -105,13 +97,22 @@
                                 <td data-label="Stock" class="px-3 py-4"><span class="font-bold {{ $isLowStock ? 'text-rose-600' : 'text-slate-700' }}">{{ $product->quantity }}</span><span class="block text-xs font-medium text-slate-500">Alert at {{ $product->low_stock_threshold }}</span></td>
                                 <td data-label="Status" class="px-3 py-4"><span class="inline-flex rounded-full px-2.5 py-1 text-xs font-bold {{ $isOut ? 'bg-rose-100 text-rose-700' : ($isLowStock ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700') }}">{{ $isOut ? 'Out of Stock' : ($isLowStock ? 'Low-Stock' : 'Available') }}</span></td>
                                 <td data-label="Actions" class="px-3 py-4">
-                                    <div class="flex flex-wrap gap-2">
-                                        <a class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 transition hover:border-rose-400 hover:text-rose-700" href="{{ route('products.edit', $product) }}">Edit</a>
-                                        <a class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 transition hover:border-rose-400 hover:text-rose-700" href="{{ route('products.adjustments.create', $product) }}">Adjust Stock</a>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <a class="inline-flex items-center gap-1.5 rounded-full border border-rose-100 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" href="{{ route('products.edit', $product) }}" title="Edit product">
+                                            <x-icon name="pencil" class="h-4 w-4" />
+                                            <span class="lg:sr-only">Edit</span>
+                                        </a>
+                                        <a class="inline-flex items-center gap-1.5 rounded-full border border-rose-100 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" href="{{ route('products.adjustments.create', $product) }}" title="Adjust stock">
+                                            <x-icon name="sliders" class="h-4 w-4" />
+                                            <span class="lg:sr-only">Adjust Stock</span>
+                                        </a>
                                         <form method="POST" action="{{ route('products.archive', $product) }}" onsubmit="return confirm('Move this product to the Archive?');">
                                             @csrf
                                             @method('PATCH')
-                                            <button class="rounded-lg bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-100" type="submit">Archive</button>
+                                            <button class="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-100" type="submit" title="Move to Archive">
+                                                <x-icon name="archive" class="h-4 w-4" />
+                                                <span class="lg:sr-only">Archive</span>
+                                            </button>
                                         </form>
                                     </div>
                                 </td>

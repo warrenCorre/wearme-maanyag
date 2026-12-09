@@ -6,7 +6,7 @@
 
 @section('header_actions')
     <a
-        class="rounded-xl border border-rose-600 bg-rose-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-rose-700"
+        class="rounded-full border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-rose-700 hover:shadow-lift"
         href="{{ route('unpaid.create') }}"
     >
         Record Unpaid Sale +
@@ -24,28 +24,11 @@
     @endphp
 
     <section class="grid gap-4 sm:grid-cols-2">
-        <div class="rounded-2xl border border-rose-200 bg-white p-5 shadow-card">
-            <p class="text-sm font-bold text-slate-500">
-                Unpaid transactions
-            </p>
-
-            <p class="mt-2 text-3xl font-bold">
-                {{ $pendingCount }}
-            </p>
-        </div>
-
-        <div class="rounded-2xl border border-rose-200 bg-rose-50 p-5 shadow-card">
-            <p class="text-sm font-bold text-rose-600">
-                Outstanding balance
-            </p>
-
-            <p class="mt-2 text-2xl font-bold">
-                ₱{{ number_format($pendingBalance, 2) }}
-            </p>
-        </div>
+        <x-stat-card label="Unpaid transactions" :value="$pendingCount" icon="clock" :index="0" />
+        <x-stat-card label="Outstanding balance" :value="'₱'.number_format($pendingBalance, 2)" icon="unpaid" tone="alert" :index="1" />
     </section>
 
-    <section class="mt-6 rounded-2xl border border-rose-200 bg-white p-5 shadow-card sm:p-6">
+    <section class="mt-6 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
         <div class="border-b border-rose-100 pb-4">
             <p class="text-sm font-bold text-rose-600">
                 Payment tracking
@@ -112,7 +95,7 @@
         </form>
 
         @if ($transactions->isEmpty())
-            <p class="mt-6 rounded-xl bg-slate-50 p-4 text-sm font-medium text-slate-500">
+            <x-empty-state>
                 @if ($isHistory)
                     No settled unpaid transactions match these filters.
                 @elseif ($pendingCount === 0)
@@ -120,11 +103,11 @@
                 @else
                     No unpaid transactions match these filters.
                 @endif
-            </p>
+            </x-empty-state>
         @else
             <div class="mt-6 overflow-x-auto">
-                <table class="stack-table w-full min-w-[1100px] text-left text-sm">
-                    <thead class="border-b border-rose-100 text-xs uppercase tracking-wide text-slate-500">
+                <table class="stack-table w-full min-w-[940px] text-left text-sm">
+                    <thead class="border-b border-rose-100 bg-rose-50/60 text-xs font-bold uppercase tracking-wider text-rose-800/70">
                         <tr>
                             <th class="px-3 py-3">Customer</th>
                             <th class="px-3 py-3">Item(s)</th>
@@ -173,7 +156,7 @@
                                 };
                             @endphp
 
-                            <tr class="transition hover:bg-slate-50">
+                            <tr class="transition hover:bg-rose-50/40">
                                 <td data-label="Customer" class="px-3 py-4">
                                     <p class="font-bold text-slate-900">
                                         {{ $customerName }}
@@ -257,7 +240,7 @@
                                     @if ($isHistory)
                                         <button
                                             type="button"
-                                            class="rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 transition hover:bg-rose-600 hover:text-white focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                                            class="rounded-full border border-rose-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
                                             data-receipt-open
                                             data-receipt-url="{{ route('unpaid.receipt', $transaction) }}"
                                             data-receipt-pdf-url="{{ route('unpaid.receipt.pdf', $transaction) }}"
@@ -268,7 +251,7 @@
                                     @else
                                     <button
                                         type="button"
-                                        class="rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 transition hover:bg-rose-600 hover:text-white focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                                        class="rounded-full border border-rose-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
                                         data-transaction-open
                                         data-transaction-url="{{ route('unpaid.transaction.update', $transaction) }}"
                                         data-customer-name="{{ $customerName }}"
@@ -319,7 +302,7 @@
 
                     <button
                         type="button"
-                        class="rounded-lg border border-rose-200 px-3 py-1.5 text-sm font-bold transition hover:bg-rose-600 hover:text-white focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                        class="rounded-full border border-rose-200 px-3 py-1.5 text-sm font-bold transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
                         data-transaction-close
                     >
                         Close
@@ -458,7 +441,7 @@
 
                             <button
                                 type="button"
-                                class="rounded-xl border border-rose-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-800 transition hover:bg-rose-600 hover:text-white focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                                class="rounded-full border border-rose-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
                                 data-pay-full
                             >
                                 Pay Full Balance
@@ -496,7 +479,7 @@
 
                         <button
                             type="submit"
-                            class="rounded-xl border border-rose-600 bg-rose-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                            class="rounded-full border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-rose-700 hover:shadow-lift focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
                         >
                             Save Changes
                         </button>
@@ -701,7 +684,7 @@
                     </div>
                     <button
                         type="button"
-                        class="rounded-lg border border-rose-200 px-3 py-1.5 text-sm font-bold transition hover:bg-rose-600 hover:text-white focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                        class="rounded-full border border-rose-200 px-3 py-1.5 text-sm font-bold transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
                         data-receipt-close
                     >
                         Close
@@ -722,13 +705,13 @@
                 <div class="mt-5 flex flex-wrap gap-3">
                     <button
                         type="button"
-                        class="rounded-xl border border-rose-600 bg-rose-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                        class="rounded-full border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-rose-700 hover:shadow-lift focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
                         data-receipt-print
                     >
                         Print Receipt
                     </button>
                     <a
-                        class="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 transition hover:bg-rose-600 hover:text-white focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                        class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
                         href="#"
                         data-receipt-pdf
                     >

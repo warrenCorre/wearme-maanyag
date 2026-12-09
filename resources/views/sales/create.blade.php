@@ -5,7 +5,7 @@
 @section('page_description', 'Create a paid sale while the system validates and deducts shared inventory atomically.')
 
 @section('header_actions')
-    <a class="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 transition hover:bg-rose-600 hover:text-white" href="{{ route('sales') }}">Back to Sales</a>
+    <a class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" href="{{ route('sales') }}">Back to Sales</a>
 @endsection
 
 @section('content')
@@ -17,7 +17,7 @@
         @csrf
         <input type="hidden" name="payment_status" value="paid">
 
-        <section class="rounded-2xl border border-rose-200 bg-white p-6 shadow-card">
+        <section class="rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
             <div class="flex items-center gap-3 border-b border-rose-100 pb-4">
                 <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-xl">▤</div>
                 <div>
@@ -53,13 +53,13 @@
             </div>
         </section>
 
-        <section class="rounded-2xl border border-rose-200 bg-white p-6 shadow-card">
+        <section class="rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
             <div class="flex flex-wrap items-end justify-between gap-3 border-b border-rose-100 pb-4">
                 <div>
                     <p class="text-sm font-bold text-rose-600">Shared inventory</p>
                     <h2 class="mt-1 text-lg font-bold">Products in this sale</h2>
                 </div>
-                <button class="rounded-xl border border-rose-200 px-3 py-2 text-xs font-bold text-slate-800 transition hover:bg-rose-600 hover:text-white" id="add-item" type="button" {{ $products->isEmpty() ? 'disabled' : '' }}>Add Item +</button>
+                <button class="rounded-full border border-rose-200 px-3 py-2 text-xs font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" id="add-item" type="button" {{ $products->isEmpty() ? 'disabled' : '' }}>Add Item +</button>
             </div>
 
             <div class="mt-5 space-y-3" id="sale-items">

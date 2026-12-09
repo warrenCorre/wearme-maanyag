@@ -6,16 +6,16 @@
 
 @section('header_actions')
     <div class="flex flex-wrap gap-3">
-        <a class="rounded-xl border border-rose-600 bg-rose-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-rose-700" href="{{ route('profile.edit') }}">Edit Profile</a>
+        <a class="rounded-full border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-rose-700 hover:shadow-lift" href="{{ route('profile.edit') }}">Edit Profile</a>
         <form method="POST" action="{{ route('logout') }}">
             @csrf
-            <button class="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 transition hover:bg-rose-600 hover:text-white" type="submit">Logout</button>
+            <button class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" type="submit">Logout</button>
         </form>
     </div>
 @endsection
 
 @section('content')
-    <section class="rounded-2xl border border-rose-200 bg-white p-6 shadow-card">
+    <section class="rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
         <div class="flex flex-col gap-5 sm:flex-row sm:items-center">
             <div class="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-rose-600 text-3xl font-bold text-white">
                 {{ strtoupper(substr($user->name, 0, 1)) }}

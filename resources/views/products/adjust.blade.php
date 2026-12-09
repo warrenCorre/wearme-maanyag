@@ -5,24 +5,16 @@
 @section('page_description', 'Record a non-sales stock change and keep its history.')
 
 @section('header_actions')
-    <a class="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 transition hover:bg-rose-600 hover:text-white" href="{{ route('products.index') }}">Back to Products</a>
+    <a class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" href="{{ route('products.index') }}">Back to Products</a>
 @endsection
 
 @section('content')
     <section class="grid gap-4 sm:grid-cols-2">
-        <div class="rounded-2xl border border-rose-200 bg-white p-5 shadow-card">
-            <p class="text-sm font-bold text-rose-600">Product</p>
-            <h2 class="mt-2 text-xl font-bold text-slate-900">{{ $product->product_name }}</h2>
-            <p class="text-xs font-bold text-slate-500">{{ $product->product_code }}</p>
-        </div>
-        <div class="rounded-2xl border border-rose-200 bg-rose-50 p-5 shadow-card">
-            <p class="text-sm font-bold text-rose-600">Current stock</p>
-            <p class="mt-2 text-3xl font-bold text-slate-900">{{ $product->quantity }}</p>
-            <p class="mt-1 text-xs font-bold text-slate-600">Sales deduct stock through the sales workflow.</p>
-        </div>
+        <x-stat-card label="Product" :value="$product->product_name" :hint="$product->product_code" icon="tag" :index="0" />
+        <x-stat-card label="Current stock" :value="$product->quantity" hint="Sales deduct stock through the sales workflow." icon="package" tone="alert" :index="1" />
     </section>
 
-    <section class="mt-6 rounded-2xl border border-rose-200 bg-white p-5 shadow-card sm:p-6">
+    <section class="mt-6 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
         <h2 class="text-xl font-bold text-slate-900">New adjustment</h2>
         <p class="mt-1 text-sm font-medium text-slate-600">Choose the direction, enter the number of units, and explain why the stock is changing.</p>
 
@@ -53,22 +45,22 @@
                 <textarea class="mt-2 min-h-28 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" id="reason" name="reason" maxlength="240" required>{{ old('reason') }}</textarea>
             </div>
             <div class="flex flex-wrap justify-end gap-3 md:col-span-2">
-                <a class="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-rose-600 hover:text-white" href="{{ route('products.index') }}">Cancel</a>
+                <a class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" href="{{ route('products.index') }}">Cancel</a>
                 <button class="rounded-xl border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-rose-700" type="submit">Record Adjustment</button>
             </div>
         </form>
     </section>
 
-    <section class="mt-6 rounded-2xl border border-rose-200 bg-white p-5 shadow-card sm:p-6">
+    <section class="mt-6 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
         <h2 class="text-xl font-bold text-slate-900">Adjustment history</h2>
         <p class="mt-1 text-sm font-medium text-slate-600">Past adjustments are read-only.</p>
 
         @if ($adjustments->isEmpty())
-            <p class="mt-6 rounded-xl bg-slate-50 p-4 text-sm font-medium text-slate-500">No stock adjustments have been recorded for this product.</p>
+            <x-empty-state>No stock adjustments have been recorded for this product.</x-empty-state>
         @else
             <div class="mt-6 overflow-x-auto">
                 <table class="stack-table w-full min-w-[800px] text-left text-sm">
-                    <thead class="border-b border-rose-100 text-xs uppercase tracking-wide text-slate-500">
+                    <thead class="border-b border-rose-100 bg-rose-50/60 text-xs font-bold uppercase tracking-wider text-rose-800/70">
                         <tr>
                             <th class="px-3 py-3">Recorded</th>
                             <th class="px-3 py-3">Change</th>

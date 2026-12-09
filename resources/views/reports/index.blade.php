@@ -18,7 +18,7 @@
         ]) !!};
     </script>
 
-    <section class="rounded-2xl border border-rose-200 bg-white p-6 shadow-card">
+    <section class="rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
         <div class="flex flex-wrap items-end justify-between gap-4">
             <div>
                 <p class="text-sm font-bold text-rose-600">Report Period</p>
@@ -60,27 +60,13 @@
 
     <div class="mt-5" id="sales-report-panel" role="tabpanel" aria-labelledby="sales-tab-button">
         <section class="grid gap-5 sm:grid-cols-3">
-            <div class="rounded-2xl border border-rose-200 bg-white p-6 shadow-card">
-                <p class="text-sm font-bold text-rose-600">Total Sales</p>
-                <p class="mt-3 text-3xl font-bold tabular-nums">{{ Number::currency($report['summary']['total_sales'], 'PHP') }}</p>
-                <p class="mt-2 text-sm font-medium text-slate-500">for the selected period</p>
-            </div>
-
-            <div class="rounded-2xl border border-rose-200 bg-white p-6 shadow-card">
-                <p class="text-sm font-bold text-rose-600">Transactions</p>
-                <p class="mt-3 text-3xl font-bold tabular-nums">{{ $report['summary']['transaction_count'] }}</p>
-                <p class="mt-2 text-sm font-medium text-slate-500">recorded sale{{ $report['summary']['transaction_count'] === 1 ? '' : 's' }}</p>
-            </div>
-
-            <div class="rounded-2xl border border-rose-200 bg-white p-6 shadow-card">
-                <p class="text-sm font-bold text-rose-600">Average Sale</p>
-                <p class="mt-3 text-3xl font-bold tabular-nums">{{ Number::currency($report['summary']['average_sale'], 'PHP') }}</p>
-                <p class="mt-2 text-sm font-medium text-slate-500">per transaction</p>
-            </div>
+            <x-stat-card label="Total Sales" :value="Number::currency($report['summary']['total_sales'], 'PHP')" hint="for the selected period" icon="trend" tone="alert" :index="0" />
+            <x-stat-card label="Transactions" :value="$report['summary']['transaction_count']" :hint="'recorded sale'.($report['summary']['transaction_count'] === 1 ? '' : 's')" icon="receipt" :index="1" />
+            <x-stat-card label="Average Sale" :value="Number::currency($report['summary']['average_sale'], 'PHP')" hint="per transaction" icon="activity" :index="2" />
         </section>
 
         <div class="mt-5 grid gap-5 lg:grid-cols-3">
-            <section class="rounded-2xl border border-rose-200 bg-white p-6 shadow-card lg:col-span-2">
+            <section class="rounded-3xl border border-rose-100 bg-white p-6 shadow-card lg:col-span-2">
                 <h2 class="text-lg font-bold text-slate-900">Revenue Trend</h2>
                 <p class="mt-1 text-xs font-bold text-rose-600">
                     @switch($period)
@@ -101,7 +87,7 @@
                 @endif
             </section>
 
-            <section class="rounded-2xl border border-rose-200 bg-white p-6 shadow-card">
+            <section class="rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
                 <h2 class="text-lg font-bold text-slate-900">Summary</h2>
                 <dl class="mt-4 space-y-3 text-sm">
                     <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Total Revenue</dt><dd class="font-bold tabular-nums text-slate-900">{{ Number::currency($report['summary']['total_sales'], 'PHP') }}</dd></div>
@@ -113,7 +99,7 @@
             </section>
         </div>
 
-        <section class="mt-5 rounded-2xl border border-rose-200 bg-white p-6 shadow-card">
+        <section class="mt-5 rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div><p class="text-sm font-bold text-rose-600">Sales Breakdown</p><p class="mt-1 text-xs font-medium text-slate-500">Exports follow the Period and Date chosen above.</p></div>
                 <div class="flex flex-wrap gap-2">
@@ -151,30 +137,14 @@
 
     <div class="mt-5 hidden" id="inventory-report-panel" role="tabpanel" aria-labelledby="inventory-tab-button">
         <section class="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-            <div class="rounded-2xl border border-rose-200 bg-white p-6 shadow-card">
-                <p class="text-sm font-bold text-rose-600">Active Products</p>
-                <p class="mt-3 text-3xl font-bold tabular-nums">{{ number_format($inventoryStats['product_count']) }}</p>
-            </div>
-
-            <div class="rounded-2xl border border-rose-200 bg-white p-6 shadow-card">
-                <p class="text-sm font-bold text-rose-600">Units in Stock</p>
-                <p class="mt-3 text-3xl font-bold tabular-nums">{{ number_format($inventoryStats['total_units']) }}</p>
-            </div>
-
-            <div class="rounded-2xl border border-rose-200 bg-white p-6 shadow-card">
-                <p class="text-sm font-bold text-rose-600">Stock Value</p>
-                <p class="mt-3 text-3xl font-bold tabular-nums">{{ Number::currency($inventoryStats['stock_value'], 'PHP') }}</p>
-            </div>
-
-            <div class="rounded-2xl border border-rose-200 {{ $lowStockCount > 0 ? 'bg-rose-50' : 'bg-white' }} p-6 shadow-card">
-                <p class="text-sm font-bold text-rose-600">Low Stock</p>
-                <p class="mt-3 text-3xl font-bold tabular-nums">{{ $lowStockCount }}</p>
-                <p class="mt-2 text-sm font-medium text-slate-500">product{{ $lowStockCount === 1 ? '' : 's' }} at or below reorder level</p>
-            </div>
+            <x-stat-card label="Active Products" :value="number_format($inventoryStats['product_count'])" icon="tag" :index="0" />
+            <x-stat-card label="Units in Stock" :value="number_format($inventoryStats['total_units'])" icon="package" :index="1" />
+            <x-stat-card label="Stock Value" :value="Number::currency($inventoryStats['stock_value'], 'PHP')" icon="peso" :index="2" />
+            <x-stat-card label="Low Stock" :value="$lowStockCount" :hint="'product'.($lowStockCount === 1 ? '' : 's').' at or below reorder level'" icon="alert" :tone="$lowStockCount > 0 ? 'alert' : 'default'" :index="3" />
         </section>
 
         <div class="mt-5 grid gap-5 lg:grid-cols-3">
-            <section class="rounded-2xl border border-rose-200 bg-white p-6 shadow-card lg:col-span-2">
+            <section class="rounded-3xl border border-rose-100 bg-white p-6 shadow-card lg:col-span-2">
                 <h2 class="text-lg font-bold text-slate-900">Stock vs. Sold</h2>
                 <p class="mt-1 text-xs font-bold text-rose-600">Top products by current stock, with {{ $period }} units sold</p>
                 @if (count($stockChart['labels']) > 0)
@@ -188,7 +158,7 @@
                 @endif
             </section>
 
-            <section class="rounded-2xl border border-rose-200 bg-white p-6 shadow-card">
+            <section class="rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
                 <h2 class="text-lg font-bold text-slate-900">Summary</h2>
                 <dl class="mt-4 space-y-3 text-sm">
                     <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Available Stock</dt><dd class="font-bold tabular-nums text-slate-900">{{ number_format($inventoryStats['total_units']) }}</dd></div>
@@ -200,7 +170,7 @@
             </section>
         </div>
 
-        <section class="mt-5 rounded-2xl border border-rose-200 bg-white p-6 shadow-card">
+        <section class="mt-5 rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <p class="text-sm font-bold text-rose-600">All Active Products</p>
@@ -259,16 +229,16 @@
                 </div>
             @endif
         </section>
-        <section class="mt-5 rounded-2xl border border-rose-200 bg-white p-6 shadow-card">
+        <section class="mt-5 rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
             <h2 class="text-sm font-bold text-rose-600">Stock Adjustment History</h2>
             <p class="mt-1 text-sm font-medium text-slate-500">Non-sales stock changes, including adjustments to archived products. Browse pages for the complete history.</p>
 
             @if ($adjustments->isEmpty())
-                <p class="mt-6 rounded-xl bg-slate-50 p-4 text-sm font-medium text-slate-500">{{ $adjustments->total() === 0 ? 'No non-sales stock adjustments recorded yet.' : 'No adjustments on this page.' }}</p>
+                <x-empty-state>{{ $adjustments->total() === 0 ? 'No non-sales stock adjustments recorded yet.' : 'No adjustments on this page.' }}</x-empty-state>
             @else
                 <div class="mt-4 overflow-x-auto">
                     <table class="stack-table w-full min-w-[800px] text-left text-sm">
-                        <thead class="border-b border-rose-100 text-xs uppercase tracking-wide text-slate-500">
+                        <thead class="border-b border-rose-100 bg-rose-50/60 text-xs font-bold uppercase tracking-wider text-rose-800/70">
                             <tr>
                                 <th class="px-3 py-3">Recorded</th>
                                 <th class="px-3 py-3">Product</th>

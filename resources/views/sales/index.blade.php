@@ -5,32 +5,20 @@
 @section('page_description', 'Record and review walk-in and manually entered online sales.')
 
 @section('header_actions')
-    <a class="rounded-xl border border-rose-600 bg-rose-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-rose-700" href="{{ route('sales.create') }}">New Sale +</a>
+    <a class="rounded-full border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-rose-700 hover:shadow-lift" href="{{ route('sales.create') }}">New Sale +</a>
 @endsection
 
 @section('content')
     @php($isOwner = auth()->user()->role === 'store_owner')
 
     <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div class="rounded-2xl border border-rose-200 bg-white p-5 text-center shadow-card">
-            <p class="text-2xl font-bold tabular-nums">₱{{ number_format($todayTotal, 2) }}</p>
-            <p class="mt-1 text-xs font-bold text-slate-500">Today</p>
-        </div>
-        <div class="rounded-2xl border border-rose-200 bg-white p-5 text-center shadow-card">
-            <p class="text-2xl font-bold tabular-nums">₱{{ number_format($weekTotal, 2) }}</p>
-            <p class="mt-1 text-xs font-bold text-slate-500">This week</p>
-        </div>
-        <div class="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-center shadow-card">
-            <p class="text-2xl font-bold tabular-nums">{{ number_format($filteredCount) }}</p>
-            <p class="mt-1 text-xs font-bold text-slate-500">Transactions (shown)</p>
-        </div>
-        <div class="rounded-2xl border border-rose-200 bg-white p-5 text-center shadow-card">
-            <p class="text-2xl font-bold tabular-nums">₱{{ number_format($averageSale, 2) }}</p>
-            <p class="mt-1 text-xs font-bold text-slate-500">Avg. sale (shown)</p>
-        </div>
+        <x-stat-card label="Today" :value="'₱'.number_format($todayTotal, 2)" icon="peso" :index="0" />
+        <x-stat-card label="This week" :value="'₱'.number_format($weekTotal, 2)" icon="calendar" :index="1" />
+        <x-stat-card label="Transactions (shown)" :value="number_format($filteredCount)" icon="receipt" tone="alert" :index="2" />
+        <x-stat-card label="Avg. sale (shown)" :value="'₱'.number_format($averageSale, 2)" icon="activity" :index="3" />
     </section>
 
-    <section class="mt-6 rounded-2xl border border-rose-200 bg-white p-5 shadow-card sm:p-6">
+    <section class="mt-6 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
         <div>
             <p class="text-sm font-bold text-rose-600">Transaction history</p>
             <h2 class="mt-1 text-xl font-bold">Sales</h2>
@@ -68,11 +56,11 @@
         </form>
 
         @if ($transactions->isEmpty())
-            <p class="mt-6 rounded-xl bg-slate-50 p-4 text-sm font-medium text-slate-500">{{ $activeRange === 'all' && empty($filters['q']) ? 'No sales have been recorded yet. Create the first sale to begin the transaction history.' : 'No sales match these filters.' }}</p>
+            <x-empty-state>{{ $activeRange === 'all' && empty($filters['q']) ? 'No sales have been recorded yet. Create the first sale to begin the transaction history.' : 'No sales match these filters.' }}</x-empty-state>
         @else
             <div class="mt-6 overflow-x-auto">
                 <table class="stack-table w-full min-w-[900px] text-left text-sm">
-                    <thead class="border-b border-rose-100 text-xs uppercase tracking-wide text-slate-500">
+                    <thead class="border-b border-rose-100 bg-rose-50/60 text-xs font-bold uppercase tracking-wider text-rose-800/70">
                         <tr>
                             <th class="px-3 py-3">Transaction No.</th>
                             <th class="px-3 py-3">Date / Time</th>
@@ -88,7 +76,7 @@
                     </thead>
                     <tbody class="divide-y divide-rose-100">
                         @foreach ($transactions as $transaction)
-                            <tr class="transition hover:bg-slate-50">
+                            <tr class="transition hover:bg-rose-50/40">
                                 <td data-label="Transaction No." class="px-3 py-4 font-bold text-slate-900">{{ $transaction->transaction_no }}</td>
                                 <td data-label="Date / Time" class="px-3 py-4 text-slate-600">{{ $transaction->transaction_date?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') }}</td>
                                 <td data-label="Items" class="px-3 py-4 font-bold text-slate-700">{{ $transaction->items->sum('quantity') }}</td>
@@ -107,8 +95,8 @@
                                     <td data-label="Receipt" class="px-3 py-4">
                                         @if ($transaction->payment_status === 'paid')
                                             <div class="flex flex-wrap gap-2">
-                                                <button class="rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-800 transition hover:bg-rose-600 hover:text-white" data-receipt-open="{{ $transaction->id }}" type="button">Print</button>
-                                                <a class="rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-800 transition hover:bg-rose-600 hover:text-white" href="{{ route('receipts.download', $transaction) }}">Download</a>
+                                                <button class="rounded-full border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" data-receipt-open="{{ $transaction->id }}" type="button">Print</button>
+                                                <a class="rounded-full border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" href="{{ route('receipts.download', $transaction) }}">Download</a>
                                             </div>
                                             <template id="receipt-template-{{ $transaction->id }}">
                                                 @include('receipts.partials.document', ['transaction' => $transaction])
@@ -135,12 +123,12 @@
                         <p class="text-sm font-bold text-rose-600">Receipt preview</p>
                         <h2 class="mt-1 text-xl font-bold" id="receipt-modal-title">Sales Receipt</h2>
                     </div>
-                    <button class="rounded-lg border border-rose-200 px-3 py-1.5 text-sm font-bold transition hover:bg-rose-600 hover:text-white" data-receipt-close type="button" aria-label="Close receipt preview">Close</button>
+                    <button class="rounded-full border border-rose-200 px-3 py-1.5 text-sm font-bold transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" data-receipt-close type="button" aria-label="Close receipt preview">Close</button>
                 </div>
                 <div class="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:p-5" data-receipt-modal-content></div>
                 <div class="mt-5 flex flex-wrap justify-end gap-3">
-                    <button class="rounded-xl border border-rose-600 bg-rose-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-rose-700" data-receipt-print type="button">Print Receipt</button>
-                    <a class="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 transition hover:bg-rose-600 hover:text-white" data-receipt-download href="#">Download Receipt</a>
+                    <button class="rounded-full border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-rose-700 hover:shadow-lift" data-receipt-print type="button">Print Receipt</button>
+                    <a class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" data-receipt-download href="#">Download Receipt</a>
                 </div>
             </div>
         </dialog>

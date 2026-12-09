@@ -5,12 +5,12 @@
 @section('page_description', 'Supporting data used by the Category field inside Product Management.')
 
 @section('header_actions')
-    <a class="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 transition hover:bg-rose-600 hover:text-white" href="{{ route('products.index') }}">Back to Products</a>
+    <a class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" href="{{ route('products.index') }}">Back to Products</a>
 @endsection
 
 @section('content')
     <div class="grid gap-6 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.6fr)]">
-        <section class="min-w-0 rounded-2xl border border-rose-200 bg-white p-6 shadow-card">
+        <section class="min-w-0 rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
             <p class="text-sm font-bold text-rose-600">Supporting data</p>
             <h2 class="mt-1 text-xl font-bold">Add Category</h2>
 
@@ -20,11 +20,11 @@
                     <label class="text-sm font-bold text-slate-700" for="category_name">Category Name</label>
                     <input class="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100" type="text" id="category_name" name="category_name" value="{{ old('category_name') }}" maxlength="100" required>
                 </div>
-                <button class="w-full rounded-xl border border-rose-600 bg-rose-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-rose-700" type="submit">Add Category</button>
+                <button class="w-full rounded-full border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-rose-700 hover:shadow-lift" type="submit">Add Category</button>
             </form>
         </section>
 
-        <section class="min-w-0 rounded-2xl border border-rose-200 bg-white p-6 shadow-card">
+        <section class="min-w-0 rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
             <div class="flex items-center justify-between gap-4">
                 <div>
                     <p class="text-sm font-bold text-rose-600">Product labels</p>
@@ -34,11 +34,11 @@
             </div>
 
             @if ($categories->isEmpty())
-                <p class="mt-6 rounded-xl bg-slate-50 p-4 text-sm font-medium text-slate-500">No categories have been created yet.</p>
+                <x-empty-state>No categories have been created yet.</x-empty-state>
             @else
                 <div class="mt-6 overflow-x-auto">
                     <table class="stack-table w-full min-w-[620px] text-left text-sm">
-                        <thead class="border-b border-rose-100 text-xs uppercase tracking-wide text-slate-500">
+                        <thead class="border-b border-rose-100 bg-rose-50/60 text-xs font-bold uppercase tracking-wider text-rose-800/70">
                             <tr>
                                 <th class="px-3 py-3">Name</th>
                                 <th class="px-3 py-3">Status</th>

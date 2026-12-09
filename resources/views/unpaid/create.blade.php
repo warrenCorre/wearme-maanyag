@@ -5,7 +5,7 @@
 @section('page_description', 'Record a sale with an outstanding balance against the shared inventory.')
 
 @section('header_actions')
-    <a class="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 transition hover:bg-rose-600 hover:text-white" href="{{ route('unpaid.index') }}">Back to Unpaid</a>
+    <a class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" href="{{ route('unpaid.index') }}">Back to Unpaid</a>
 @endsection
 
 @section('content')
@@ -16,7 +16,7 @@
     <form class="space-y-6" method="POST" action="{{ route('unpaid.store') }}">
         @csrf
 
-        <section class="rounded-2xl border border-rose-200 bg-white p-6 shadow-card">
+        <section class="rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
             <div class="border-b border-rose-100 pb-4">
                 <p class="text-sm font-bold text-rose-600">Transaction details</p>
                 <h2 class="mt-1 text-xl font-bold">Sale and Items</h2>
@@ -53,7 +53,7 @@
                         <button
                             type="button"
                             id="add-product"
-                            class="inline-flex min-h-11 items-center justify-center rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-900 transition hover:bg-rose-600 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                            class="inline-flex min-h-11 items-center justify-center rounded-full border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-900 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                             {{ $products->isEmpty() ? 'disabled' : '' }}
                         >
                             <span class="mr-2 text-lg leading-none">+</span>
@@ -150,7 +150,7 @@
             </div>
         </section>
 
-        <section class="rounded-2xl border border-rose-200 bg-white p-6 shadow-card">
+        <section class="rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
             <div class="border-b border-rose-100 pb-4">
                 <p class="text-sm font-bold text-rose-600">Customer details</p>
                 <h2 class="mt-1 text-xl font-bold">Follow-up Information</h2>

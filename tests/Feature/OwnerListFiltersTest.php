@@ -251,6 +251,23 @@ class OwnerListFiltersTest extends TestCase
         }
     }
 
+    public function test_owner_pages_use_stat_cards_and_keep_icon_actions_labelled(): void
+    {
+        $owner = $this->makeUser('store_owner', 'Owner One', 'o2@example.test');
+        $this->makeProduct($owner, 'Icon Tee', 4);
+
+        $this->actingAs($owner)->get(route('products.index'))
+            ->assertOk()
+            ->assertSee('Products above their low-stock alert')
+            ->assertSee('title="Edit product"', false)
+            ->assertSee('title="Adjust stock"', false)
+            ->assertSee('title="Move to Archive"', false)
+            ->assertSeeInOrder(['lg:sr-only">Edit', 'lg:sr-only">Adjust Stock', 'lg:sr-only">Archive'], false);
+
+        $this->actingAs($owner)->get(route('products.archive.index'))->assertOk();
+        $this->actingAs($owner)->get(route('cashiers.index'))->assertOk()->assertSee('Cashiers able to log in');
+    }
+
     public function test_validation_errors_are_passed_to_the_page_for_inline_field_messages(): void
     {
         $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');

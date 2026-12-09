@@ -6,18 +6,18 @@
 
 @section('content')
     <section class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.9fr)]">
-        <div class="rounded-2xl border border-rose-200 bg-white p-5 shadow-card sm:p-6">
+        <div class="rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
             <div class="border-b border-rose-100 pb-4">
                 <p class="text-sm font-bold text-rose-600">Receipt history</p>
                 <h2 class="mt-1 text-xl font-bold">Recent Transactions</h2>
             </div>
 
             @if ($transactions->isEmpty())
-                <p class="mt-6 rounded-xl bg-slate-50 p-4 text-sm font-medium text-slate-500">No paid transactions are available for receipt generation yet.</p>
+                <x-empty-state>No paid transactions are available for receipt generation yet.</x-empty-state>
             @else
                 <div class="mt-5 space-y-3">
                     @foreach ($transactions as $transactionItem)
-                        <a class="block rounded-xl border-2 px-4 py-3 transition {{ $selectedTransaction?->id === $transactionItem->id ? 'border-rose-500 bg-rose-50' : 'border-slate-200 hover:border-slate-900 hover:bg-slate-50' }}" href="{{ route('receipts.index', ['transaction' => $transactionItem]) }}">
+                        <a class="block rounded-xl border-2 px-4 py-3 transition {{ $selectedTransaction?->id === $transactionItem->id ? 'border-rose-500 bg-rose-50' : 'border-slate-200 hover:border-slate-900 hover:bg-rose-50/40' }}" href="{{ route('receipts.index', ['transaction' => $transactionItem]) }}">
                             <div class="flex flex-wrap items-center justify-between gap-3">
                                 <div>
                                     <p class="text-sm font-bold">{{ $transactionItem->transaction_no }}</p>
@@ -34,7 +34,7 @@
             @endif
         </div>
 
-        <div class="rounded-2xl border border-rose-200 bg-white p-5 shadow-card sm:p-6">
+        <div class="rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
             <div class="border-b border-rose-100 pb-4">
                 <p class="text-sm font-bold text-rose-600">Receipt preview</p>
                 <h2 class="mt-1 text-xl font-bold">{{ $selectedTransaction?->transaction_no ?? 'No receipt selected' }}</h2>
@@ -45,11 +45,11 @@
                     @include('receipts.partials.document', ['transaction' => $selectedTransaction])
                 </div>
                 <div class="mt-5 flex flex-wrap gap-3">
-                    <button class="rounded-xl border border-rose-600 bg-rose-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-rose-700" data-print-receipt type="button">Print Receipt</button>
-                    <a class="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 transition hover:bg-rose-600 hover:text-white" href="{{ route('receipts.download', $selectedTransaction) }}">Download Receipt</a>
+                    <button class="rounded-full border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-rose-700 hover:shadow-lift" data-print-receipt type="button">Print Receipt</button>
+                    <a class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" href="{{ route('receipts.download', $selectedTransaction) }}">Download Receipt</a>
                 </div>
             @else
-                <p class="mt-6 rounded-xl bg-slate-50 p-4 text-sm font-medium text-slate-500">Choose a transaction to preview its receipt.</p>
+                <x-empty-state>Choose a transaction to preview its receipt.</x-empty-state>
             @endif
         </div>
     </section>

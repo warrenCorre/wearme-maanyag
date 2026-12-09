@@ -5,7 +5,7 @@
 @section('page_description', 'Record the product details used by the shared store inventory.')
 
 @section('header_actions')
-    <a class="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 transition hover:bg-rose-600 hover:text-white" href="{{ route('products.index') }}">Back to Products</a>
+    <a class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" href="{{ route('products.index') }}">Back to Products</a>
 @endsection
 
 @section('content')
@@ -19,7 +19,7 @@
             @method('PUT')
         @endif
 
-        <section class="rounded-2xl border border-rose-200 bg-white p-6 shadow-card">
+        <section class="rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
             <div class="flex items-center gap-3 border-b border-rose-100 pb-4">
                 <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-xl">▣</div>
                 <div>
@@ -84,7 +84,7 @@
         </section>
 
         <div class="flex flex-wrap items-center justify-end gap-3">
-            <a class="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-rose-600 hover:text-white" href="{{ route('products.index') }}">Cancel</a>
+            <a class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" href="{{ route('products.index') }}">Cancel</a>
             <button class="rounded-xl border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50" type="submit" {{ $categories->isEmpty() ? 'disabled' : '' }}>{{ $product->exists ? 'Save Product' : 'Create Product' }}</button>
         </div>
     </form>
