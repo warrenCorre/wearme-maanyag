@@ -31,9 +31,10 @@ function clearFieldError(field) {
 
 function showFieldError(field, message, index) {
     const messageId = `field-error-${index}`;
-    const wrapper = field.parentElement && field.parentElement.classList.contains('flex') && field.parentElement.children.length > 1
+    const radioGroup = field.type === 'radio' ? field.closest('fieldset') : null;
+    const wrapper = radioGroup ?? (field.parentElement && field.parentElement.classList.contains('flex') && field.parentElement.children.length > 1
         ? field.parentElement
-        : field;
+        : field);
     const element = document.createElement('p');
 
     element.id = messageId;

@@ -20,14 +20,20 @@
 
         <form class="mt-6 grid gap-5 md:grid-cols-2" method="POST" action="{{ route('products.adjustments.store', $product) }}">
             @csrf
-            <div>
-                <label class="text-sm font-bold text-slate-700" for="direction">Direction</label>
-                <select class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="direction" name="direction" required>
-                    <option value="">Select direction</option>
-                    <option value="increase" @selected(old('direction') === 'increase')>Increase stock</option>
-                    <option value="decrease" @selected(old('direction') === 'decrease')>Decrease stock</option>
-                </select>
-            </div>
+            <fieldset>
+                <legend class="text-sm font-bold text-slate-700">Direction</legend>
+                <div class="mt-2 grid grid-cols-2 gap-3">
+                    @foreach (['increase' => ['Add stock', 'Found, returned or restocked', 'text-emerald-700', 'has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50'], 'decrease' => ['Remove stock', 'Damaged, lost or pulled out', 'text-rose-700', 'has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50']] as $value => [$label, $hint, $tone, $checked])
+                        <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-rose-200 bg-white px-4 py-3 transition hover:border-rose-300 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-rose-100 {{ $checked }}">
+                            <input class="mt-1 accent-rose-600" type="radio" name="direction" value="{{ $value }}" @checked(old('direction') === $value) required>
+                            <span>
+                                <span class="block text-sm font-bold {{ $tone }}">{{ $value === 'increase' ? '+' : '−' }} {{ $label }}</span>
+                                <span class="mt-0.5 block text-xs font-medium text-slate-500">{{ $hint }}</span>
+                            </span>
+                        </label>
+                    @endforeach
+                </div>
+            </fieldset>
             <div>
                 <label class="text-sm font-bold text-slate-700" for="adjustment_quantity">Quantity</label>
                 <input class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="number" id="adjustment_quantity" name="quantity" value="{{ old('quantity') }}" min="1" max="2147483647" required>
@@ -97,10 +103,11 @@
     <script>
         (() => {
             const preview = document.querySelector('[data-stock-preview]');
-            const direction = document.getElementById('direction');
+            const directions = document.querySelectorAll('input[name="direction"]');
             const quantity = document.getElementById('adjustment_quantity');
+            const direction = { get value() { return document.querySelector('input[name="direction"]:checked')?.value ?? ''; } };
 
-            if (!preview || !direction || !quantity) {
+            if (!preview || directions.length === 0 || !quantity) {
                 return;
             }
 
@@ -127,7 +134,7 @@
                     : `${current} ${direction.value === 'increase' ? '+' : '−'} ${units}`;
             }
 
-            direction.addEventListener('change', refreshPreview);
+            directions.forEach((radio) => radio.addEventListener('change', refreshPreview));
             quantity.addEventListener('input', refreshPreview);
             refreshPreview();
         })();
