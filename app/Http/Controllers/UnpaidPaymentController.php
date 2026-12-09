@@ -6,27 +6,116 @@ use App\Models\Product;
 use App\Models\SalesTransaction;
 use App\Models\UnpaidPayment;
 use App\Services\UnpaidPaymentService;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class UnpaidPaymentController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
-        $transactions = SalesTransaction::query()
-            ->with([
-                'user',
-                'items.product',
-                'unpaidPayment.updatedBy',
-            ])
-            ->whereIn('payment_status', ['unpaid', 'partially_paid'])
-            ->orderByDesc('transaction_date')
-            ->get();
+        $validator = Validator::make($request->query(), [
+            'tab' => ['nullable', Rule::in(['transactions', 'history'])],
+            'type' => ['nullable', Rule::in(['all', 'online', 'walk_in'])],
+            'range' => ['nullable', Rule::in(['custom'])],
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+            'q' => ['nullable', 'string', 'max:100'],
+        ]);
 
-        return view('unpaid.index', compact('transactions'));
+        $filterErrors = $validator->errors();
+        $filters = $validator->fails() ? [] : $validator->validated();
+        $isHistory = ($filters['tab'] ?? 'transactions') === 'history';
+
+        $query = SalesTransaction::query()
+            ->with(['user', 'items.product', 'unpaidPayment.updatedBy'])
+            ->orderByDesc('transaction_date');
+
+        if ($isHistory) {
+            $query->where('payment_status', 'paid')->whereHas('unpaidPayment');
+        } else {
+            $query->whereIn('payment_status', ['unpaid', 'partially_paid']);
+        }
+
+        $this->applyFilters($query, $filters);
+
+        $transactions = $query->paginate(15)->withQueryString();
+
+        $pendingCount = SalesTransaction::query()
+            ->whereIn('payment_status', ['unpaid', 'partially_paid'])
+            ->count();
+
+        $pendingBalance = (float) UnpaidPayment::query()
+            ->whereHas('salesTransaction', function ($query) {
+                $query->whereIn('payment_status', ['unpaid', 'partially_paid']);
+            })
+            ->sum('balance');
+
+        return view('unpaid.index', [
+            'transactions' => $transactions,
+            'isHistory' => $isHistory,
+            'filters' => $filters,
+            'filterErrors' => $filterErrors,
+            'pendingCount' => $pendingCount,
+            'pendingBalance' => $pendingBalance,
+        ]);
+    }
+
+    public function show(SalesTransaction $transaction): View
+    {
+        abort_unless($transaction->unpaidPayment()->exists(), 404);
+
+        $transaction->load(['user', 'items.product', 'unpaidPayment.updatedBy']);
+
+        return view('unpaid.show', compact('transaction'));
+    }
+
+    /**
+     * @param  Builder<SalesTransaction>  $query
+     * @param  array<string, mixed>  $filters
+     */
+    private function applyFilters(Builder $query, array $filters): void
+    {
+        $type = $filters['type'] ?? 'all';
+
+        if (in_array($type, ['online', 'walk_in'], true)) {
+            $query->where('sale_type', $type);
+        }
+
+        if (! empty($filters['from'])) {
+            $query->where(
+                'transaction_date',
+                '>=',
+                CarbonImmutable::createFromFormat('Y-m-d', $filters['from'], 'Asia/Manila')->startOfDay()->utc()
+            );
+        }
+
+        if (! empty($filters['to'])) {
+            $query->where(
+                'transaction_date',
+                '<=',
+                CarbonImmutable::createFromFormat('Y-m-d', $filters['to'], 'Asia/Manila')->endOfDay()->utc()
+            );
+        }
+
+        $term = trim((string) ($filters['q'] ?? ''));
+
+        if ($term !== '') {
+            $like = '%'.addcslashes($term, '\\%_').'%';
+
+            $query->where(function (Builder $query) use ($like) {
+                $query->where('customer_name', 'like', $like)
+                    ->orWhere('customer_contact', 'like', $like)
+                    ->orWhereHas('items.product', function (Builder $query) use ($like) {
+                        $query->where('product_name', 'like', $like);
+                    });
+            });
+        }
     }
 
     public function create(): View

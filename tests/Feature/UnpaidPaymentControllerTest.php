@@ -130,6 +130,99 @@ class UnpaidPaymentControllerTest extends TestCase
         $this->assertDatabaseHas('tbl_unpaid_payments', ['id' => $payment->id, 'balance' => '15.00']);
     }
 
+    public function test_history_tab_lists_only_settled_sales_and_view_shows_read_only_details(): void
+    {
+        [$owner, $products] = $this->createOwnerAndProducts();
+        $pending = $this->recordSale($owner, $products[0], ['customer_name' => 'Pending Buyer']);
+        $settled = $this->recordSale($owner, $products[1], ['customer_name' => 'Settled Buyer']);
+        $this->actingAs($owner)->patch(route('unpaid.payment.update', $settled->unpaidPayment), ['amount_paid' => '10.00']);
+        $this->flushSession();
+
+        $this->actingAs($owner)->get(route('unpaid.index'))
+            ->assertOk()->assertSee('Pending Buyer')->assertDontSee('Settled Buyer')
+            ->assertSee('Transaction History');
+
+        $this->actingAs($owner)->get(route('unpaid.index', ['tab' => 'history']))
+            ->assertOk()->assertSee('Settled Buyer')->assertDontSee('Pending Buyer')
+            ->assertSee('Paid')->assertSee(route('unpaid.show', $settled), false);
+
+        $this->actingAs($owner)->get(route('unpaid.show', $settled))
+            ->assertOk()->assertSee('Settled Buyer')->assertSee('Synthetic Jacket')->assertDontSee('Update');
+        $this->actingAs($owner)->get(route('unpaid.show', $pending))->assertOk()->assertSee('Pending Buyer');
+    }
+
+    public function test_view_rejects_sales_without_an_unpaid_record(): void
+    {
+        [$owner, $products] = $this->createOwnerAndProducts();
+        $this->recordSale($owner, $products[0]);
+        $paidSale = SalesTransaction::query()->create([
+            'transaction_no' => 'SYN-PAID-1', 'sale_type' => 'walk_in', 'online_platform' => '', 'total_amount' => '10.00',
+            'payment_status' => 'paid', 'transaction_date' => now(),
+            'recorded_by' => $owner->id,
+        ]);
+
+        $this->actingAs($owner)->get(route('unpaid.show', $paidSale))->assertNotFound();
+    }
+
+    public function test_type_filter_search_and_manila_date_range_narrow_the_list(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 02:00:00', 'UTC'));
+        [$owner, $products] = $this->createOwnerAndProducts();
+        $this->recordSale($owner, $products[0], ['customer_name' => 'Alpha Buyer']);
+        $this->travelTo(CarbonImmutable::parse('2026-12-05 02:00:00', 'UTC'));
+        $this->recordSale($owner, $products[1], ['customer_name' => 'Bravo Buyer', 'sale_type' => 'walk_in', 'online_platform' => null]);
+
+        $this->actingAs($owner)->get(route('unpaid.index', ['type' => 'online']))
+            ->assertSee('Alpha Buyer')->assertDontSee('Bravo Buyer');
+        $this->actingAs($owner)->get(route('unpaid.index', ['type' => 'walk_in']))
+            ->assertSee('Bravo Buyer')->assertDontSee('Alpha Buyer');
+        $this->actingAs($owner)->get(route('unpaid.index', ['q' => 'jacket']))
+            ->assertSee('Bravo Buyer')->assertDontSee('Alpha Buyer');
+        $this->actingAs($owner)->get(route('unpaid.index', ['q' => '%']))
+            ->assertDontSee('Alpha Buyer')->assertDontSee('Bravo Buyer');
+
+        $this->actingAs($owner)->get(route('unpaid.index', ['range' => 'custom', 'from' => '2026-12-03', 'to' => '2026-12-03']))
+            ->assertSee('Alpha Buyer')->assertDontSee('Bravo Buyer');
+        $this->actingAs($owner)->get(route('unpaid.index', ['from' => '2026-12-04']))
+            ->assertSee('Bravo Buyer')->assertDontSee('Alpha Buyer');
+    }
+
+    public function test_summary_cards_ignore_filters_and_invalid_filters_fall_back_to_unfiltered_results(): void
+    {
+        [$owner, $products] = $this->createOwnerAndProducts();
+        $this->recordSale($owner, $products[0], ['customer_name' => 'Alpha Buyer']);
+        $this->recordSale($owner, $products[1], ['customer_name' => 'Bravo Buyer']);
+
+        $this->actingAs($owner)->get(route('unpaid.index', ['q' => 'Alpha']))
+            ->assertSee('Alpha Buyer')->assertDontSee('Bravo Buyer')->assertSee('₱10.00');
+
+        $this->actingAs($owner)->get(route('unpaid.index', ['from' => '2026-12-05', 'to' => '2026-12-01']))
+            ->assertOk()->assertSee('Showing unfiltered results.')
+            ->assertSee('Alpha Buyer')->assertSee('Bravo Buyer');
+    }
+
+    public function test_cashier_cannot_open_history_or_sale_details(): void
+    {
+        [$owner, $products] = $this->createOwnerAndProducts();
+        $sale = $this->recordSale($owner, $products[0]);
+        $cashier = $this->createUser('cashier');
+
+        auth()->logout();
+        $this->get(route('unpaid.show', $sale))->assertRedirect(route('login'));
+        $this->actingAs($cashier)->get(route('unpaid.index', ['tab' => 'history']))->assertForbidden();
+        $this->actingAs($cashier)->get(route('unpaid.show', $sale))->assertForbidden();
+    }
+
+    /** @param array<string, mixed> $overrides */
+    private function recordSale(User $owner, Product $product, array $overrides = []): SalesTransaction
+    {
+        $payload = array_merge($this->salePayload([$product]), $overrides);
+        $this->actingAs($owner)->post(route('unpaid.store'), $payload)->assertSessionHasNoErrors();
+        $this->flushSession();
+
+        return SalesTransaction::query()->latest('id')->firstOrFail();
+    }
+
     /** @return array{0: User, 1: array<int, Product>} */
     private function createOwnerAndProducts(): array
     {

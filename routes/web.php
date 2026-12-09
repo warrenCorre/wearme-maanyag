@@ -170,6 +170,11 @@ Route::get('/unpaid-transactions', [UnpaidPaymentController::class, 'index'])
     ->middleware(['auth', 'role:store_owner'])
     ->name('unpaid.index');
 
+Route::get('/unpaid-transactions/{transaction}', [UnpaidPaymentController::class, 'show'])
+    ->whereNumber('transaction')
+    ->middleware(['auth', 'role:store_owner'])
+    ->name('unpaid.show');
+
 Route::get('/unpaid-transactions/create', [UnpaidPaymentController::class, 'create'])
     ->middleware(['auth', 'role:store_owner'])
     ->name('unpaid.create');

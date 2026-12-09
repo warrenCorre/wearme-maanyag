@@ -15,9 +15,12 @@
 
 @section('content')
     @php
-        $pendingTransactions = $transactions->whereIn('payment_status', ['unpaid', 'partially_paid']);
-
-        $pendingBalance = $pendingTransactions->sum(fn ($transaction) => (float) ($transaction->unpaidPayment?->balance ?? 0));
+        $activeType = $filters['type'] ?? 'all';
+        $isCustomRange = ($filters['range'] ?? null) === 'custom' || ! empty($filters['from']) || ! empty($filters['to']);
+        $baseQuery = ['tab' => $isHistory ? 'history' : 'transactions'];
+        $pillBase = 'rounded-full border-2 border-slate-900 px-4 py-1.5 text-xs font-black transition focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2';
+        $pillOn = 'bg-slate-900 text-white';
+        $pillOff = 'bg-white text-slate-800 hover:bg-slate-100';
     @endphp
 
     <section class="grid gap-4 sm:grid-cols-2">
@@ -27,7 +30,7 @@
             </p>
 
             <p class="mt-2 text-3xl font-black">
-                {{ $pendingTransactions->count() }}
+                {{ $pendingCount }}
             </p>
         </div>
 
@@ -49,13 +52,74 @@
             </p>
 
             <h2 class="mt-1 text-xl font-black">
-                Customer Balances
+                {{ $isHistory ? 'Settled Transactions' : 'Customer Balances' }}
             </h2>
         </div>
 
-        @if ($pendingTransactions->isEmpty())
+        <div class="mt-4 flex flex-wrap gap-2" aria-label="Unpaid transaction views">
+            <a
+                class="{{ $pillBase }} {{ ! $isHistory ? $pillOn : $pillOff }}"
+                href="{{ route('unpaid.index') }}"
+                @if (! $isHistory) aria-current="page" @endif
+            >Transactions</a>
+            <a
+                class="{{ $pillBase }} {{ $isHistory ? $pillOn : $pillOff }}"
+                href="{{ route('unpaid.index', ['tab' => 'history']) }}"
+                @if ($isHistory) aria-current="page" @endif
+            >Transaction History</a>
+        </div>
+
+        <form method="GET" action="{{ route('unpaid.index') }}" class="mt-3 space-y-3">
+            <input type="hidden" name="tab" value="{{ $baseQuery['tab'] }}">
+
+            <div class="flex flex-wrap items-center gap-2">
+                <a class="{{ $pillBase }} {{ $activeType === 'all' && ! $isCustomRange ? $pillOn : $pillOff }}" href="{{ route('unpaid.index', $baseQuery) }}">All</a>
+                <a class="{{ $pillBase }} {{ $activeType === 'online' ? $pillOn : $pillOff }}" href="{{ route('unpaid.index', $baseQuery + ['type' => 'online']) }}">Online Orders</a>
+                <a class="{{ $pillBase }} {{ $activeType === 'walk_in' ? $pillOn : $pillOff }}" href="{{ route('unpaid.index', $baseQuery + ['type' => 'walk_in']) }}">Walk-In</a>
+                <a class="{{ $pillBase }} {{ $isCustomRange ? $pillOn : $pillOff }}" href="{{ route('unpaid.index', $baseQuery + ['type' => $activeType, 'range' => 'custom']) }}">Custom Range</a>
+
+                <input type="hidden" name="type" value="{{ $activeType }}">
+                @if ($isCustomRange)
+                    <input type="hidden" name="range" value="custom">
+                @endif
+
+                <input
+                    class="ml-auto w-full rounded-full border-2 border-slate-900 px-4 py-1.5 text-sm font-medium sm:w-64"
+                    type="search"
+                    name="q"
+                    value="{{ $filters['q'] ?? '' }}"
+                    maxlength="100"
+                    placeholder="Search customer or item..."
+                    aria-label="Search unpaid transactions"
+                >
+            </div>
+
+            @if ($isCustomRange)
+                <div class="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-700">
+                    <label for="filter_from">From</label>
+                    <input class="rounded-lg border-2 border-slate-900 px-3 py-1.5" type="date" id="filter_from" name="from" value="{{ $filters['from'] ?? '' }}">
+                    <label for="filter_to">To</label>
+                    <input class="rounded-lg border-2 border-slate-900 px-3 py-1.5" type="date" id="filter_to" name="to" value="{{ $filters['to'] ?? '' }}">
+                    <button class="rounded-lg border-2 border-slate-900 bg-slate-900 px-3 py-1.5 text-xs font-black text-white" type="submit">Apply</button>
+                </div>
+            @endif
+
+            @if ($filterErrors->any())
+                <p class="rounded-xl bg-rose-50 p-3 text-sm font-bold text-rose-700" role="alert">
+                    {{ $filterErrors->first() }} Showing unfiltered results.
+                </p>
+            @endif
+        </form>
+
+        @if ($transactions->isEmpty())
             <p class="mt-6 rounded-xl bg-slate-50 p-4 text-sm font-medium text-slate-500">
-                No unpaid transactions have been recorded yet.
+                @if ($isHistory)
+                    No settled unpaid transactions match these filters.
+                @elseif ($pendingCount === 0)
+                    No unpaid transactions have been recorded yet.
+                @else
+                    No unpaid transactions match these filters.
+                @endif
             </p>
         @else
             <div class="mt-6 overflow-x-auto">
@@ -65,7 +129,7 @@
                             <th class="px-3 py-3">Customer</th>
                             <th class="px-3 py-3">Item(s)</th>
                             <th class="px-3 py-3">Sales Type</th>
-                            <th class="px-3 py-3">Total / Balance</th>
+                            <th class="px-3 py-3">{{ $isHistory ? 'Amount' : 'Total / Balance' }}</th>
                             <th class="px-3 py-3">Status</th>
                             <th class="px-3 py-3">Date / Time</th>
                             <th class="px-3 py-3">Actions</th>
@@ -73,7 +137,7 @@
                     </thead>
 
                     <tbody class="divide-y divide-slate-100">
-                        @foreach ($pendingTransactions as $transaction)
+                        @foreach ($transactions as $transaction)
                             @php
                                 $payment = $transaction->unpaidPayment;
                                 $customerName = $transaction->customer_name ?? 'Unknown Customer';
@@ -82,9 +146,11 @@
 
                                 $date = $transaction->transaction_date;
 
-                                $paymentStatus = $transaction->payment_status === 'partially_paid'
-                                    ? 'Partially Paid'
-                                    : 'Unpaid';
+                                $paymentStatus = match ($transaction->payment_status) {
+                                    'paid' => 'Paid',
+                                    'partially_paid' => 'Partially Paid',
+                                    default => 'Unpaid',
+                                };
                             @endphp
 
                             <tr class="transition hover:bg-slate-50">
@@ -133,17 +199,21 @@
                                         ₱{{ number_format((float) $transaction->total_amount, 2) }}
                                     </p>
 
-                                    <p class="mt-1 text-xs font-bold text-rose-600">
-                                        Balance: ₱{{ number_format($totalBalance, 2) }}
-                                    </p>
+                                    @unless ($isHistory)
+                                        <p class="mt-1 text-xs font-bold text-rose-600">
+                                            Balance: ₱{{ number_format($totalBalance, 2) }}
+                                        </p>
+                                    @endunless
                                 </td>
 
                                 <td class="px-3 py-4">
                                     <span
                                         class="inline-flex rounded-full px-2.5 py-1 text-xs font-black
-                                        {{ $transaction->payment_status === 'partially_paid'
-                                            ? 'bg-blue-100 text-blue-700'
-                                            : 'bg-amber-100 text-amber-800' }}"
+                                        {{ match ($transaction->payment_status) {
+                                            'paid' => 'bg-emerald-100 text-emerald-700',
+                                            'partially_paid' => 'bg-blue-100 text-blue-700',
+                                            default => 'bg-amber-100 text-amber-800',
+                                        } }}"
                                     >
                                         {{ $paymentStatus }}
                                     </span>
@@ -154,6 +224,14 @@
                                 </td>
 
                                 <td class="px-3 py-4">
+                                    @if ($isHistory)
+                                        <a
+                                            class="rounded-lg border-2 border-slate-900 bg-white px-3 py-1.5 text-xs font-black text-slate-800 transition hover:bg-slate-900 hover:text-white focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                                            href="{{ route('unpaid.show', $transaction) }}"
+                                        >
+                                            View
+                                        </a>
+                                    @else
                                     <button
                                         type="button"
                                         class="rounded-lg border-2 border-slate-900 bg-white px-3 py-1.5 text-xs font-black text-slate-800 transition hover:bg-slate-900 hover:text-white focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
@@ -168,16 +246,21 @@
                                     >
                                         Update
                                     </button>
+                                    @endif
                                 </td>
                             </tr>
                         @endforeach
                     </tbody>
                 </table>
             </div>
+
+            <div class="mt-4">
+                {{ $transactions->links() }}
+            </div>
         @endif
     </section>
 
-    @if ($pendingTransactions->isNotEmpty())
+    @if (! $isHistory && $transactions->isNotEmpty())
         <dialog
             class="w-full max-w-lg rounded-2xl border-2 border-slate-900 bg-white p-0 shadow-[7px_7px_0_0_#0f172a] backdrop:bg-slate-950/70"
             data-transaction-modal
