@@ -59,7 +59,17 @@
         </form>
 
         @if ($products->isEmpty())
-            <x-empty-state>{{ $availableCount + $lowStockCount === 0 ? 'No active products have been created yet.' : 'No products match these filters.' }}</x-empty-state>
+            @if ($availableCount + $lowStockCount === 0)
+                <x-empty-state mood="waving" title="No products yet">
+                    No active products have been created yet.
+                    <x-slot:actions><a class="rounded-full border border-rose-600 bg-rose-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-700" href="{{ route('products.create') }}">Add your first product</a></x-slot:actions>
+                </x-empty-state>
+            @else
+                <x-empty-state mood="thinking" title="Nothing found">
+                    No products match these filters.
+                    <x-slot:actions><a class="rounded-full border border-rose-200 bg-white px-4 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50" href="{{ route('products.index') }}">Clear filters</a></x-slot:actions>
+                </x-empty-state>
+            @endif
         @else
             <div class="mt-6 overflow-x-auto">
                 <table class="stack-table w-full min-w-[900px] text-left text-sm">

@@ -34,7 +34,7 @@
             </div>
 
             @if ($categories->isEmpty())
-                <x-empty-state>No categories have been created yet.</x-empty-state>
+                <x-empty-state mood="waving" title="No categories yet">No categories have been created yet.</x-empty-state>
             @else
                 <div class="mt-6 overflow-x-auto">
                     <table class="stack-table w-full min-w-[620px] text-left text-sm">

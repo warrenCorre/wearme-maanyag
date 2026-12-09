@@ -40,7 +40,17 @@
         </form>
 
         @if ($cashiers->isEmpty())
-            <x-empty-state>{{ $totalCount === 0 ? 'No cashier accounts have been created yet.' : 'No cashier accounts match these filters.' }}</x-empty-state>
+            @if ($totalCount === 0)
+                <x-empty-state mood="waving" title="No cashiers yet">
+                    No cashier accounts have been created yet.
+                    <x-slot:actions><a class="rounded-full border border-rose-600 bg-rose-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-700" href="{{ route('cashiers.create') }}">Add a cashier</a></x-slot:actions>
+                </x-empty-state>
+            @else
+                <x-empty-state mood="thinking" title="Nothing found">
+                    No cashier accounts match these filters.
+                    <x-slot:actions><a class="rounded-full border border-rose-200 bg-white px-4 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50" href="{{ route('cashiers.index') }}">Clear filters</a></x-slot:actions>
+                </x-empty-state>
+            @endif
         @else
             <div class="mt-6 overflow-x-auto">
                 <table class="stack-table w-full min-w-[760px] text-left text-sm">

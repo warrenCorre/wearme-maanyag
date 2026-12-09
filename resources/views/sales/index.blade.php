@@ -56,7 +56,17 @@
         </form>
 
         @if ($transactions->isEmpty())
-            <x-empty-state>{{ $activeRange === 'all' && empty($filters['q']) ? 'No sales have been recorded yet. Create the first sale to begin the transaction history.' : 'No sales match these filters.' }}</x-empty-state>
+            @if ($activeRange === 'all' && empty($filters['q']))
+                <x-empty-state mood="waving" title="No sales yet">
+                    No sales have been recorded yet. Create the first sale to begin the transaction history.
+                    <x-slot:actions><a class="rounded-full border border-rose-600 bg-rose-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-700" href="{{ route('sales.create') }}">Record a sale</a></x-slot:actions>
+                </x-empty-state>
+            @else
+                <x-empty-state mood="thinking" title="Nothing found">
+                    No sales match these filters.
+                    <x-slot:actions><a class="rounded-full border border-rose-200 bg-white px-4 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50" href="{{ route('sales') }}">Clear filters</a></x-slot:actions>
+                </x-empty-state>
+            @endif
         @else
             <div class="mt-6 overflow-x-auto">
                 <table class="stack-table w-full min-w-[900px] text-left text-sm">

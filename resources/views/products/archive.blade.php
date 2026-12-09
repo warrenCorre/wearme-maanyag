@@ -24,7 +24,7 @@
         </div>
 
         @if ($products->isEmpty())
-            <x-empty-state>The Archive is empty.</x-empty-state>
+            <x-empty-state mood="sleeping" title="Nothing archived">The Archive is empty.</x-empty-state>
         @else
             <div class="mt-6 overflow-x-auto">
                 <table class="stack-table w-full min-w-[900px] text-left text-sm">
