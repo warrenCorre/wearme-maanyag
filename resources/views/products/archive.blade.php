@@ -40,8 +40,15 @@
                         @foreach ($products as $product)
                             <tr>
                                 <td data-label="Product" class="px-3 py-4">
-                                    <p class="font-bold text-slate-900">{{ $product->product_name }}</p>
-                                    <p class="text-xs font-medium text-slate-500">{{ $product->product_code }}</p>
+                                    <div class="flex items-center gap-3">
+                                        @if ($product->image)
+                                            <img class="h-11 w-11 shrink-0 rounded-xl border border-slate-200 object-cover opacity-80 grayscale-[35%]" src="{{ asset('storage/'.$product->image) }}" alt="" loading="lazy">
+                                        @endif
+                                        <div class="min-w-0">
+                                            <p class="font-bold text-slate-900">{{ $product->product_name }}</p>
+                                            <p class="text-xs font-medium text-slate-500">{{ $product->product_code }}</p>
+                                        </div>
+                                    </div>
                                 </td>
                                 <td data-label="Category" class="px-3 py-4 font-semibold text-slate-600">{{ $product->category->category_name }}</td>
                                 <td data-label="Archived On" class="px-3 py-4 text-slate-600">{{ $product->deleted_at?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') }}</td>
