@@ -213,7 +213,7 @@ class OwnerListFiltersTest extends TestCase
 
         $service = app(DashboardService::class);
         $this->assertSame(['total' => 200.0, 'count' => 1], $service->weekStats());
-        $this->assertSame(['new_arrivals' => 1, 'available' => 1, 'archived' => 1], $service->productStats());
+        $this->assertSame(['new_arrivals' => 1, 'available' => 1, 'out_of_stock' => 1, 'archived' => 1], $service->productStats());
         $this->assertSame(0, $service->unpaidSummary()['online_count']);
 
         $this->actingAs($owner)->get(route('dashboard'))

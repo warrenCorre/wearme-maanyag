@@ -69,7 +69,7 @@ class DashboardService
     /**
      * New arrivals are active products whose collection date falls in the last 30 Manila days.
      *
-     * @return array{new_arrivals: int, available: int, archived: int}
+     * @return array{new_arrivals: int, available: int, out_of_stock: int, archived: int}
      */
     public function productStats(): array
     {
@@ -78,6 +78,7 @@ class DashboardService
         return [
             'new_arrivals' => Product::query()->where('status', 'active')->where('collection_date', '>=', $since)->count(),
             'available' => Product::query()->where('status', 'active')->where('quantity', '>', 0)->count(),
+            'out_of_stock' => Product::query()->where('status', 'active')->where('quantity', '<=', 0)->count(),
             'archived' => Product::onlyTrashed()->count(),
         ];
     }
