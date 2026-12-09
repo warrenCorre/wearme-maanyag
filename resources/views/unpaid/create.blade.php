@@ -113,6 +113,7 @@
                                         required
                                     >
                                     <p class="product-stock mt-1 text-xs font-medium text-slate-500"></p>
+                                    <p class="product-line-total mt-0.5 text-xs font-bold text-rose-700"></p>
                                 </div>
 
                                 <button
@@ -172,8 +173,25 @@
             </div>
         </section>
 
-        <div class="flex justify-end">
-            <button class="rounded-xl border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50" type="submit" {{ $products->isEmpty() ? 'disabled' : '' }}>Record Unpaid Sale</button>
+        <div class="sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-rose-100 bg-white/95 p-4 shadow-pop backdrop-blur">
+            <dl class="flex flex-wrap items-center gap-x-8 gap-y-2">
+                <div>
+                    <dt class="text-xs font-medium text-slate-500">Sale total</dt>
+                    <dd class="font-display text-xl font-extrabold tabular-nums text-slate-900" data-summary-total>₱0.00</dd>
+                </div>
+                <div>
+                    <dt class="text-xs font-medium text-slate-500">Paid now</dt>
+                    <dd class="font-display text-xl font-extrabold tabular-nums text-emerald-700" data-summary-paid>₱0.00</dd>
+                </div>
+                <div>
+                    <dt class="text-xs font-medium text-slate-500">Balance to collect</dt>
+                    <dd class="font-display text-xl font-extrabold tabular-nums text-rose-700" data-summary-balance>₱0.00</dd>
+                </div>
+            </dl>
+            <div class="flex flex-col items-end gap-1">
+                <p class="hidden text-xs font-bold text-rose-700" data-summary-warning role="alert">Initial payment must stay below the sale total.</p>
+                <button class="inline-flex min-h-12 items-center rounded-full border border-rose-600 bg-rose-600 px-7 text-sm font-bold text-white shadow-card transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50" type="submit" {{ $products->isEmpty() ? 'disabled' : '' }}>Record Unpaid Sale</button>
+            </div>
         </div>
     </form>
 
@@ -187,6 +205,37 @@
         const addProductButton = document.getElementById('add-product');
 
         let productIndex = 0;
+
+        const amountPaidInput = document.getElementById('amount_paid');
+        const summaryTotal = document.querySelector('[data-summary-total]');
+        const summaryPaid = document.querySelector('[data-summary-paid]');
+        const summaryBalance = document.querySelector('[data-summary-balance]');
+        const summaryWarning = document.querySelector('[data-summary-warning]');
+        const formatMoney = (value) => '₱' + Number(value).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+        function refreshSummary() {
+            let total = 0;
+
+            productList.querySelectorAll('.product-row').forEach((row) => {
+                const option = row.querySelector('.product-select').selectedOptions[0];
+                const quantity = Math.max(0, parseInt(row.querySelector('.product-quantity').value, 10) || 0);
+                const lineTotal = row.querySelector('.product-line-total');
+                const price = option && option.value !== '' ? parseFloat(option.dataset.price) || 0 : 0;
+                const line = price * quantity;
+
+                total += line;
+                lineTotal.textContent = price > 0 ? `${quantity} × ${formatMoney(price)} = ${formatMoney(line)}` : '';
+            });
+
+            const paid = Math.max(0, parseFloat(amountPaidInput?.value) || 0);
+
+            summaryTotal.textContent = formatMoney(total);
+            summaryPaid.textContent = formatMoney(paid);
+            summaryBalance.textContent = formatMoney(Math.max(0, total - paid));
+            summaryWarning.classList.toggle('hidden', !(total > 0 && paid >= total));
+        }
+
+        amountPaidInput?.addEventListener('input', refreshSummary);
 
         saleType?.addEventListener('change', () => {
             const isOnline = saleType.value === 'online';
@@ -209,6 +258,7 @@
             if (!selectedOption?.value) {
                 quantity.removeAttribute('max');
                 stockMessage.textContent = '';
+                refreshSummary();
                 return;
             }
 
@@ -220,6 +270,8 @@
             if (Number(quantity.value) > stock) {
                 quantity.value = stock > 0 ? stock : 1;
             }
+
+            refreshSummary();
         }
 
         function attachProductRowEvents(row) {
@@ -255,6 +307,7 @@
                 }
 
                 row.remove();
+                refreshSummary();
             });
         }
 
@@ -272,6 +325,7 @@
             attachProductRowEvents(productList.lastElementChild);
 
             productIndex++;
+            refreshSummary();
         }
 
         addProductButton?.addEventListener('click', addProductRow);

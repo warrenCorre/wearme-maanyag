@@ -32,6 +32,10 @@
                 <label class="text-sm font-bold text-slate-700" for="adjustment_quantity">Quantity</label>
                 <input class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="number" id="adjustment_quantity" name="quantity" value="{{ old('quantity') }}" min="1" max="2147483647" required>
             </div>
+            <div class="md:col-span-2 rounded-2xl border border-rose-100 bg-rose-50/60 px-4 py-3 text-sm font-semibold text-slate-700" data-stock-preview data-current-stock="{{ $product->quantity }}" aria-live="polite">
+                Stock after this adjustment: <span class="font-display text-lg font-extrabold text-rose-700" data-stock-preview-value>{{ $product->quantity }}</span>
+                <span class="ml-1 text-xs font-medium text-slate-500" data-stock-preview-note>Choose a direction and quantity to preview.</span>
+            </div>
             <div class="md:col-span-2">
                 <label class="text-sm font-bold text-slate-700" for="reason_kind">Reason type</label>
                 <select class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="reason_kind" name="reason_kind" required>
@@ -88,3 +92,44 @@
         @endif
     </section>
 @endsection
+
+@push('scripts')
+    <script>
+        (() => {
+            const preview = document.querySelector('[data-stock-preview]');
+            const direction = document.getElementById('direction');
+            const quantity = document.getElementById('adjustment_quantity');
+
+            if (!preview || !direction || !quantity) {
+                return;
+            }
+
+            const current = parseInt(preview.dataset.currentStock, 10) || 0;
+            const value = preview.querySelector('[data-stock-preview-value]');
+            const note = preview.querySelector('[data-stock-preview-note]');
+
+            function refreshPreview() {
+                const units = Math.max(0, parseInt(quantity.value, 10) || 0);
+
+                if (direction.value === '' || units === 0) {
+                    value.textContent = current;
+                    note.textContent = 'Choose a direction and quantity to preview.';
+                    value.classList.remove('text-red-700');
+                    return;
+                }
+
+                const result = direction.value === 'increase' ? current + units : current - units;
+
+                value.textContent = result;
+                value.classList.toggle('text-red-700', result < 0);
+                note.textContent = result < 0
+                    ? 'Not allowed: stock cannot go below zero.'
+                    : `${current} ${direction.value === 'increase' ? '+' : '−'} ${units}`;
+            }
+
+            direction.addEventListener('change', refreshPreview);
+            quantity.addEventListener('input', refreshPreview);
+            refreshPreview();
+        })();
+    </script>
+@endpush

@@ -306,6 +306,14 @@ class OwnerListFiltersTest extends TestCase
             ->assertSee('data-price="', false)
             ->assertSee('data-stock="6"', false)
             ->assertSee('data-summary-total', false);
+
+        $this->actingAs($owner)->get(route('unpaid.create'))
+            ->assertSee('data-summary-balance', false)
+            ->assertSee('data-price="', false);
+
+        $this->actingAs($owner)->get(route('products.adjustments.create', $product))
+            ->assertSee('data-stock-preview', false)
+            ->assertSee('data-current-stock="6"', false);
     }
 
     public function test_receipt_generation_opens_without_a_transaction_id_and_previews_the_latest_paid_sale(): void
