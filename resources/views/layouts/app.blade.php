@@ -50,12 +50,12 @@
                         <img class="h-16 w-16 shrink-0 rounded-full drop-shadow-sm lg:[@media(min-height:820px)]:h-[4.5rem] lg:[@media(min-height:820px)]:w-[4.5rem]" src="{{ asset('images/wear-me-maanyag-logo.webp') }}" alt="Wear Me Maanyag logo" width="72" height="72">
                         <div class="min-w-0">
                             <p class="font-display text-lg font-extrabold leading-tight text-rose-700">Wear Me<br>Maanyag</p>
-                            <p class="mt-1 inline-block rounded-full bg-rose-100 px-2.5 py-0.5 text-[0.6875rem] font-bold uppercase tracking-wider text-rose-700">Thrift Store</p>
+                            <p class="mt-0.5 text-sm font-medium text-slate-500">Thrift Store</p>
                         </div>
                     </div>
                 </div>
 
-                <div class="mx-4 border-b border-rose-200 px-2 pb-3">
+                <div class="mx-4 mt-3 border-b border-rose-200 px-2 pb-3 [@media(min-height:770px)]:mt-4 lg:[@media(min-height:820px)]:mt-5">
                     <a class="flex items-center gap-3 rounded-xl" href="{{ route('profile.show') }}" title="My Profile">
                         <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-rose-600 text-lg font-bold text-white ring-2 ring-rose-100">
                             {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
@@ -67,7 +67,7 @@
                     </a>
                 </div>
 
-                <nav class="space-y-1 px-4 py-4 [@media(max-height:769px)]:py-2 lg:[@media(min-height:820px)]:space-y-1.5 lg:[@media(min-height:820px)]:py-6" aria-label="Main navigation">
+                <nav class="space-y-1 px-4 py-4 [@media(max-height:769px)]:space-y-0.5 [@media(max-height:769px)]:pb-2 [@media(max-height:769px)]:pt-3 lg:[@media(min-height:820px)]:space-y-1.5 lg:[@media(min-height:820px)]:py-6" aria-label="Main navigation">
                     @foreach ($navigation as $item)
                         @if ($item['icon'] === 'assistant')
                             @continue
@@ -81,7 +81,7 @@
                                 }
                             @endphp
 
-                            <a class="group flex items-center gap-3.5 rounded-xl px-4 py-2.5 [@media(max-height:769px)]:py-[7px] text-sm font-semibold transition lg:[@media(min-height:820px)]:py-3 {{ $isActive ? 'bg-rose-100 text-rose-700' : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700' }}" href="{{ route($item['route']) }}" @if ($isActive) aria-current="page" @endif>
+                            <a class="group flex items-center gap-3.5 rounded-xl px-4 py-2.5 [@media(max-height:769px)]:py-1.5 text-sm font-semibold transition lg:[@media(min-height:820px)]:py-3 {{ $isActive ? 'bg-rose-100 text-rose-700' : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700' }}" href="{{ route($item['route']) }}" @if ($isActive) aria-current="page" @endif>
                                 <span class="{{ $isActive ? 'text-rose-600' : 'text-slate-400 group-hover:text-rose-600' }}">{!! $icon($item['icon']) !!}</span>
                                 <span>{{ $item['label'] }}</span>
                             </a>
@@ -89,12 +89,12 @@
                     @endforeach
 
                     @if (!$isOwner)
-                        <div class="flex cursor-not-allowed items-center gap-3.5 rounded-xl px-4 py-2.5 [@media(max-height:769px)]:py-[7px] text-sm font-semibold text-slate-400 lg:[@media(min-height:820px)]:py-3" title="This module is currently available for Store Owners first">
+                        <div class="flex cursor-not-allowed items-center gap-3.5 rounded-xl px-4 py-2.5 [@media(max-height:769px)]:py-1.5 text-sm font-semibold text-slate-400 lg:[@media(min-height:820px)]:py-3" title="This module is currently available for Store Owners first">
                             <span>{!! $icon('unpaid') !!}</span>
                             <span>Unpaid Transactions</span>
                         </div>
                         @php($receiptActive = request()->routeIs('receipts.*'))
-                        <a class="group flex items-center gap-3.5 rounded-xl px-4 py-2.5 [@media(max-height:769px)]:py-[7px] text-sm font-semibold transition lg:[@media(min-height:820px)]:py-3 {{ $receiptActive ? 'bg-rose-100 text-rose-700' : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700' }}" href="{{ route('receipts.index') }}" @if ($receiptActive) aria-current="page" @endif>
+                        <a class="group flex items-center gap-3.5 rounded-xl px-4 py-2.5 [@media(max-height:769px)]:py-1.5 text-sm font-semibold transition lg:[@media(min-height:820px)]:py-3 {{ $receiptActive ? 'bg-rose-100 text-rose-700' : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700' }}" href="{{ route('receipts.index') }}" @if ($receiptActive) aria-current="page" @endif>
                             <span class="{{ $receiptActive ? 'text-rose-600' : 'text-slate-400 group-hover:text-rose-600' }}">{!! $icon('receipt') !!}</span>
                             <span>Receipt Generation</span>
                         </a>
