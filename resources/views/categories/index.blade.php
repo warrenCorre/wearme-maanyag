@@ -62,7 +62,7 @@
                                     <td data-label="Status" class="px-3 py-4 align-top"><span class="inline-flex rounded-full px-2.5 py-1 text-xs font-bold {{ $category->status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600' }}">{{ ucfirst($category->status) }}</span></td>
                                     <td data-label="Products" class="px-3 py-4 align-top font-bold text-slate-700">{{ $category->products_count }}</td>
                                     <td data-label="Actions" class="px-3 py-4 align-top">
-                                        <form method="POST" action="{{ route('categories.status', $category) }}">
+                                        <form method="POST" action="{{ route('categories.status', $category) }}" @if ($category->status === 'active') onsubmit="return confirm('Deactivate this category?');" data-confirm="It will no longer appear in the Category list when adding or editing products. Existing products keep it, and you can activate it again any time." data-confirm-title="Deactivate {{ $category->category_name }}?" data-confirm-label="Deactivate" @endif>
                                             @csrf
                                             @method('PATCH')
                                             <button class="rounded-lg px-3 py-2 text-xs font-bold transition {{ $category->status === 'active' ? 'bg-rose-50 text-rose-700 hover:bg-rose-100' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' }}" type="submit">{{ $category->status === 'active' ? 'Deactivate' : 'Activate' }}</button>
