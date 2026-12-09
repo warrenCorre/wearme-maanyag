@@ -11,11 +11,11 @@
 @section('content')
     @php($isOwner = auth()->user()->role === 'store_owner')
 
-    <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <x-stat-card label="Today" :value="'₱'.number_format($todayTotal, 2)" icon="peso" :index="0" />
-        <x-stat-card label="This week" :value="'₱'.number_format($weekTotal, 2)" icon="calendar" :index="1" />
-        <x-stat-card label="Transactions (shown)" :value="number_format($filteredCount)" icon="receipt" tone="alert" :index="2" />
-        <x-stat-card label="Avg. sale (shown)" :value="'₱'.number_format($averageSale, 2)" icon="activity" :index="3" />
+    <section class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <x-stat-card label="Today" compact :value="'₱'.number_format($todayTotal, 2)" icon="peso" :index="0" />
+        <x-stat-card label="This week" compact :value="'₱'.number_format($weekTotal, 2)" icon="calendar" :index="1" />
+        <x-stat-card label="Transactions (shown)" compact :value="number_format($filteredCount)" icon="receipt" tone="alert" :index="2" />
+        <x-stat-card label="Avg. sale (shown)" compact :value="'₱'.number_format($averageSale, 2)" icon="activity" :index="3" />
     </section>
 
     <section class="mt-6 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">

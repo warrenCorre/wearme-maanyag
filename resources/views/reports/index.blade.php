@@ -136,11 +136,11 @@
     </div>
 
     <div class="mt-5 hidden" id="inventory-report-panel" role="tabpanel" aria-labelledby="inventory-tab-button">
-        <section class="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-            <x-stat-card label="Active Products" :value="number_format($inventoryStats['product_count'])" icon="tag" :index="0" />
-            <x-stat-card label="Units in Stock" :value="number_format($inventoryStats['total_units'])" icon="package" :index="1" />
-            <x-stat-card label="Stock Value" :value="Number::currency($inventoryStats['stock_value'], 'PHP')" icon="peso" :index="2" />
-            <x-stat-card label="Low Stock" :value="$lowStockCount" :hint="'product'.($lowStockCount === 1 ? '' : 's').' at or below reorder level'" icon="alert" :tone="$lowStockCount > 0 ? 'alert' : 'default'" :index="3" />
+        <section class="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
+            <x-stat-card label="Active Products" compact :value="number_format($inventoryStats['product_count'])" icon="tag" :index="0" />
+            <x-stat-card label="Units in Stock" compact :value="number_format($inventoryStats['total_units'])" icon="package" :index="1" />
+            <x-stat-card label="Stock Value" compact :value="Number::currency($inventoryStats['stock_value'], 'PHP')" icon="peso" :index="2" />
+            <x-stat-card label="Low Stock" compact :value="$lowStockCount" :hint="'product'.($lowStockCount === 1 ? '' : 's').' at or below reorder level'" icon="alert" :tone="$lowStockCount > 0 ? 'alert' : 'default'" :index="3" />
         </section>
 
         <div class="mt-5 grid gap-5 lg:grid-cols-3">
