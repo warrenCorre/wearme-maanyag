@@ -30,12 +30,24 @@
     <div class="grid gap-5 xl:grid-cols-[16rem_minmax(0,1fr)]">
         <aside class="order-2 space-y-4 xl:order-1" aria-label="Assistant shortcuts and limits">
             <div class="rounded-2xl border border-rose-200 bg-white p-5 shadow-card">
-                <p class="text-xs font-bold text-rose-600">Maanyag</p>
+                <div class="flex items-center gap-3">
+                    <x-maanyag-avatar size="44" framed aria-hidden="true" />
+                    <div>
+                        <p class="font-display text-sm font-bold text-slate-900">Maanyag</p>
+                        <p class="text-xs font-medium text-slate-500">Chats stay in this visit only.</p>
+                    </div>
+                </div>
                 <a class="mt-4 hidden items-center justify-center gap-2 rounded-xl border border-rose-600 bg-rose-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500 xl:flex" href="{{ route('assistant.index') }}">
                     <span aria-hidden="true">＋</span> New Chat
                 </a>
-                <p class="mt-3 text-xs font-medium leading-relaxed text-slate-500">Follow up during this visit. With conversation sharing enabled, up to 40 screened public-chat exchanges are temporarily kept and may be sent to Gemini. New Chat, returning here, or logout clears them; they also expire after 20 minutes of inactivity. No permanent chat archive.</p>
-                <p class="mt-3 text-xs font-medium leading-relaxed text-amber-900">Before enabling conversation sharing: screened, non-identifying store questions may be sent to Gemini only to choose an approved skill. Brief casual replies can reach Gemini as typed after basic privacy checks. Free-text screening can miss a private detail, including a lowercase name. Do not enter names, contacts, sale numbers, or secrets. With separate store-data sharing and a completed store-sharing review, Gemini may phrase approved aggregate summaries (sales, current inventory, aggregate unpaid) and receive them for RAG embeddings; this is allowed on the free tier, where Google may use inputs to improve its products. Product names, private skills, customer details, individual sales and unscreened history stay local. Gemini cannot directly access the database.</p>
+                <details class="group mt-3 rounded-xl border border-rose-100 bg-rose-50/40 px-3 py-2">
+                    <summary class="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-bold text-rose-700 [&::-webkit-details-marker]:hidden">
+                        How chat data is handled
+                        <svg class="h-4 w-4 transition group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                    </summary>
+                    <p class="mt-3 text-xs font-medium leading-relaxed text-slate-500">Follow up during this visit. With conversation sharing enabled, up to 40 screened public-chat exchanges are temporarily kept and may be sent to Gemini. New Chat, returning here, or logout clears them; they also expire after 20 minutes of inactivity. No permanent chat archive.</p>
+                    <p class="mt-3 text-xs font-medium leading-relaxed text-amber-900">Before enabling conversation sharing: screened, non-identifying store questions may be sent to Gemini only to choose an approved skill. Brief casual replies can reach Gemini as typed after basic privacy checks. Free-text screening can miss a private detail, including a lowercase name. Do not enter names, contacts, sale numbers, or secrets. With separate store-data sharing and a completed store-sharing review, Gemini may phrase approved aggregate summaries (sales, current inventory, aggregate unpaid) and receive them for RAG embeddings; this is allowed on the free tier, where Google may use inputs to improve its products. Product names, private skills, customer details, individual sales and unscreened history stay local. Gemini cannot directly access the database.</p>
+                </details>
             </div>
 
             <div class="rounded-2xl border border-rose-200 bg-white p-5">
