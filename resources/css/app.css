@@ -185,7 +185,7 @@
         gap: 1rem;
         padding: 0.65rem 0;
         border: 0;
-        border-bottom: 1px dashed var(--color-rose-100);
+        border-bottom: 1px dashed var(--color-rose-300);
         text-align: right;
     }
 

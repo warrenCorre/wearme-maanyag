@@ -66,15 +66,7 @@
                     <input type="hidden" name="range" value="custom">
                 @endif
 
-                <input
-                    class="ml-auto w-full rounded-full border border-rose-200 px-4 py-1.5 text-sm font-medium sm:w-64"
-                    type="search"
-                    name="q"
-                    value="{{ $filters['q'] ?? '' }}"
-                    maxlength="100"
-                    placeholder="Search customer or item..."
-                    aria-label="Search unpaid transactions"
-                >
+                <x-search-field :value="$filters['q'] ?? ''" placeholder="Search customer or item..." label="Search unpaid transactions" />
             </div>
 
             @if ($isCustomRange)
@@ -107,7 +99,7 @@
         @else
             <div class="mt-6 overflow-x-auto">
                 <table class="stack-table w-full min-w-[940px] text-left text-sm">
-                    <thead class="border-b border-rose-100 bg-rose-50/60 text-xs font-bold uppercase tracking-wider text-rose-800/70">
+                    <thead class="border-b border-rose-200 bg-rose-50/60 text-xs font-bold uppercase tracking-wider text-rose-800/70">
                         <tr>
                             <th class="px-3 py-3">Customer</th>
                             <th class="px-3 py-3">Item(s)</th>
@@ -119,7 +111,7 @@
                         </tr>
                     </thead>
 
-                    <tbody class="divide-y divide-rose-100">
+                    <tbody class="divide-y divide-rose-200/80">
                         @foreach ($transactions as $transaction)
                             @php
                                 $payment = $transaction->unpaidPayment;
@@ -465,7 +457,7 @@
                             Payment history
                         </p>
 
-                        <ul class="mt-2 divide-y divide-rose-100 rounded-xl border border-slate-100 text-sm" data-payment-history></ul>
+                        <ul class="mt-2 divide-y divide-rose-200/80 rounded-xl border border-rose-200 text-sm" data-payment-history></ul>
                     </div>
 
                     <div class="flex justify-end gap-3 pt-2">

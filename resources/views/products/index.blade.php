@@ -42,7 +42,7 @@
                 <a class="{{ $pillBase }} {{ $activeStatus === 'low_stock' ? $pillOn : $pillOff }}" href="{{ route('products.index', $baseQuery + ['status' => 'low_stock']) }}">Low-Stock</a>
                 <a class="{{ $pillBase }} {{ $activeStatus === 'out_of_stock' ? $pillOn : $pillOff }}" href="{{ route('products.index', $baseQuery + ['status' => 'out_of_stock']) }}">Out of Stock</a>
                 <a class="{{ $pillBase }} {{ $isCustomRange ? $pillOn : $pillOff }}" href="{{ route('products.index', $baseQuery + ['status' => $activeStatus, 'range' => 'custom']) }}">Date Range</a>
-                <input class="ml-auto w-full rounded-full border border-rose-200 px-4 py-1.5 text-sm font-medium sm:w-64" type="search" name="q" value="{{ $filters['q'] ?? '' }}" maxlength="100" placeholder="Search products..." aria-label="Search products">
+                <x-search-field :value="$filters['q'] ?? ''" placeholder="Search products..." label="Search products" />
             </div>
             @if ($isCustomRange)
                 <div class="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-700">
@@ -63,7 +63,7 @@
         @else
             <div class="mt-6 overflow-x-auto">
                 <table class="stack-table w-full min-w-[900px] text-left text-sm">
-                    <thead class="border-b border-rose-100 bg-rose-50/60 text-xs font-bold uppercase tracking-wider text-rose-800/70">
+                    <thead class="border-b border-rose-200 bg-rose-50/60 text-xs font-bold uppercase tracking-wider text-rose-800/70">
                         <tr>
                             <th class="px-3 py-3">Photo</th>
                             <th class="px-3 py-3">Product Name</th>
@@ -75,7 +75,7 @@
                             <th class="px-3 py-3">Actions</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-rose-100">
+                    <tbody class="divide-y divide-rose-200/80">
                         @foreach ($products as $product)
                             @php($isOut = $product->quantity <= 0)
                             @php($isLowStock = $product->quantity <= $product->low_stock_threshold)

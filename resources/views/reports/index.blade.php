@@ -114,13 +114,13 @@
                 <div class="mt-4 overflow-x-auto">
                     <table class="stack-table w-full text-left text-sm">
                         <thead>
-                            <tr class="border-b border-rose-100 text-xs font-bold text-slate-500">
+                            <tr class="border-b border-rose-200 text-xs font-bold text-slate-500">
                                 <th class="py-3 pr-4">Date</th>
                                 <th class="py-3 pr-4 text-right">Transactions</th>
                                 <th class="py-3 text-right">Total</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-rose-100">
+                        <tbody class="divide-y divide-rose-200/80">
                             @foreach ($report['rows'] as $row)
                                 <tr>
                                     <td data-label="Date" class="py-3 pr-4 font-bold text-slate-900">{{ $row['label'] }}</td>
@@ -189,7 +189,7 @@
                 <div class="mt-4 overflow-x-auto">
                     <table class="stack-table w-full text-left text-sm">
                         <thead>
-                            <tr class="border-b border-rose-100 text-xs font-bold text-slate-500">
+                            <tr class="border-b border-rose-200 text-xs font-bold text-slate-500">
                                 <th class="py-3 pr-4">Code</th>
                                 <th class="py-3 pr-4">Product</th>
                                 <th class="py-3 pr-4">Category</th>
@@ -201,7 +201,7 @@
                                 <th class="py-3 text-right">Stock Status</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-rose-100">
+                        <tbody class="divide-y divide-rose-200/80">
                             @foreach ($products as $product)
                                 @php($isLowStock = $product->quantity <= $product->low_stock_threshold)
                                 <tr class="{{ $isLowStock ? 'bg-amber-50' : '' }}">
@@ -238,7 +238,7 @@
             @else
                 <div class="mt-4 overflow-x-auto">
                     <table class="stack-table w-full min-w-[800px] text-left text-sm">
-                        <thead class="border-b border-rose-100 bg-rose-50/60 text-xs font-bold uppercase tracking-wider text-rose-800/70">
+                        <thead class="border-b border-rose-200 bg-rose-50/60 text-xs font-bold uppercase tracking-wider text-rose-800/70">
                             <tr>
                                 <th class="px-3 py-3">Recorded</th>
                                 <th class="px-3 py-3">Product</th>
@@ -249,7 +249,7 @@
                                 <th class="px-3 py-3">Owner</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-rose-100">
+                        <tbody class="divide-y divide-rose-200/80">
                             @foreach ($adjustments as $adjustment)
                                 <tr>
                                     <td data-label="Recorded" class="px-3 py-4 text-slate-600">{{ $adjustment->created_at->setTimezone('Asia/Manila')->format('M d, Y g:i A') }}</td>

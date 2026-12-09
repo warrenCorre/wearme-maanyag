@@ -32,7 +32,7 @@
                 <a class="{{ $pillBase }} {{ $activeStatus === 'all' ? $pillOn : $pillOff }}" href="{{ route('cashiers.index', $baseQuery) }}">All</a>
                 <a class="{{ $pillBase }} {{ $activeStatus === 'active' ? $pillOn : $pillOff }}" href="{{ route('cashiers.index', $baseQuery + ['status' => 'active']) }}">Active</a>
                 <a class="{{ $pillBase }} {{ $activeStatus === 'inactive' ? $pillOn : $pillOff }}" href="{{ route('cashiers.index', $baseQuery + ['status' => 'inactive']) }}">Inactive</a>
-                <input class="ml-auto w-full rounded-full border border-rose-200 px-4 py-1.5 text-sm font-medium sm:w-64" type="search" name="q" value="{{ $filters['q'] ?? '' }}" maxlength="100" placeholder="Search name, email or phone..." aria-label="Search cashiers">
+                <x-search-field :value="$filters['q'] ?? ''" placeholder="Search name, email or phone..." label="Search cashiers" />
             </div>
             @if ($filterErrors->any())
                 <p class="rounded-xl bg-rose-50 p-3 text-sm font-bold text-rose-700" role="alert">{{ $filterErrors->first() }} Showing unfiltered results.</p>
@@ -44,7 +44,7 @@
         @else
             <div class="mt-6 overflow-x-auto">
                 <table class="stack-table w-full min-w-[760px] text-left text-sm">
-                    <thead class="border-b border-rose-100 bg-rose-50/60 text-xs font-bold uppercase tracking-wider text-rose-800/70">
+                    <thead class="border-b border-rose-200 bg-rose-50/60 text-xs font-bold uppercase tracking-wider text-rose-800/70">
                         <tr>
                             <th class="px-3 py-3">Name</th>
                             <th class="px-3 py-3">Email</th>
@@ -53,7 +53,7 @@
                             <th class="px-3 py-3">Actions</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-rose-100">
+                    <tbody class="divide-y divide-rose-200/80">
                         @foreach ($cashiers as $cashier)
                             <tr class="transition hover:bg-rose-50/40">
                                 <td data-label="Name" class="px-3 py-4"><p class="font-bold text-slate-900">{{ $cashier->name }}</p></td>

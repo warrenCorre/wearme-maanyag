@@ -67,7 +67,7 @@
                     </a>
                 </div>
 
-                <nav class="space-y-1 px-4 py-4 lg:[@media(min-height:820px)]:space-y-1.5 lg:[@media(min-height:820px)]:py-6" aria-label="Main navigation">
+                <nav class="space-y-1 px-4 py-4 [@media(max-height:769px)]:py-3 lg:[@media(min-height:820px)]:space-y-1.5 lg:[@media(min-height:820px)]:py-6" aria-label="Main navigation">
                     @foreach ($navigation as $item)
                         @if ($item['icon'] === 'assistant')
                             @continue
@@ -81,7 +81,7 @@
                                 }
                             @endphp
 
-                            <a class="group flex items-center gap-3.5 rounded-xl px-4 py-2.5 [@media(max-height:709px)]:py-2 text-sm font-semibold transition lg:[@media(min-height:820px)]:py-3 {{ $isActive ? 'bg-rose-100 text-rose-700' : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700' }}" href="{{ route($item['route']) }}" @if ($isActive) aria-current="page" @endif>
+                            <a class="group flex items-center gap-3.5 rounded-xl px-4 py-2.5 [@media(max-height:769px)]:py-2 text-sm font-semibold transition lg:[@media(min-height:820px)]:py-3 {{ $isActive ? 'bg-rose-100 text-rose-700' : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700' }}" href="{{ route($item['route']) }}" @if ($isActive) aria-current="page" @endif>
                                 <span class="{{ $isActive ? 'text-rose-600' : 'text-slate-400 group-hover:text-rose-600' }}">{!! $icon($item['icon']) !!}</span>
                                 <span>{{ $item['label'] }}</span>
                             </a>
@@ -89,12 +89,12 @@
                     @endforeach
 
                     @if (!$isOwner)
-                        <div class="flex cursor-not-allowed items-center gap-3.5 rounded-xl px-4 py-2.5 [@media(max-height:709px)]:py-2 text-sm font-semibold text-slate-400 lg:[@media(min-height:820px)]:py-3" title="This module is currently available for Store Owners first">
+                        <div class="flex cursor-not-allowed items-center gap-3.5 rounded-xl px-4 py-2.5 [@media(max-height:769px)]:py-2 text-sm font-semibold text-slate-400 lg:[@media(min-height:820px)]:py-3" title="This module is currently available for Store Owners first">
                             <span>{!! $icon('unpaid') !!}</span>
                             <span>Unpaid Transactions</span>
                         </div>
                         @php($receiptActive = request()->routeIs('receipts.*'))
-                        <a class="group flex items-center gap-3.5 rounded-xl px-4 py-2.5 [@media(max-height:709px)]:py-2 text-sm font-semibold transition lg:[@media(min-height:820px)]:py-3 {{ $receiptActive ? 'bg-rose-100 text-rose-700' : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700' }}" href="{{ route('receipts.index') }}" @if ($receiptActive) aria-current="page" @endif>
+                        <a class="group flex items-center gap-3.5 rounded-xl px-4 py-2.5 [@media(max-height:769px)]:py-2 text-sm font-semibold transition lg:[@media(min-height:820px)]:py-3 {{ $receiptActive ? 'bg-rose-100 text-rose-700' : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700' }}" href="{{ route('receipts.index') }}" @if ($receiptActive) aria-current="page" @endif>
                             <span class="{{ $receiptActive ? 'text-rose-600' : 'text-slate-400 group-hover:text-rose-600' }}">{!! $icon('receipt') !!}</span>
                             <span>Receipt Generation</span>
                         </a>
@@ -113,7 +113,7 @@
                             </span>
                             <span class="relative mt-2.5 [@media(max-height:709px)]:mt-1.5 block font-display text-xl font-extrabold leading-none">Maanyag</span>
                             <span class="relative mt-1.5 hidden text-xs font-medium text-rose-100 [@media(min-height:710px)]:block">Maanyag Assistant · online</span>
-                            <span class="relative mt-2.5 hidden text-xs leading-relaxed text-rose-50 lg:[@media(min-height:770px)]:block">Ask about sales, stock and unpaid balances. Read-only, always.</span>
+                            <span class="relative mt-2.5 hidden text-xs leading-relaxed text-rose-50 lg:[@media(min-height:710px)]:block">Ask about sales, stock and unpaid balances. Read-only, always.</span>
                             <span class="relative mt-3 block rounded-full bg-white px-3.5 py-2 [@media(max-height:709px)]:py-1.5 text-xs font-semibold text-rose-700 transition group-hover:bg-rose-50">Chat with Maanyag</span>
                         </a>
                     @else

@@ -39,7 +39,7 @@
                 <a class="{{ $pillBase }} {{ $activeRange === 'week' ? $pillOn : $pillOff }}" href="{{ route('sales', $baseQuery + ['range' => 'week']) }}">This Week</a>
                 <a class="{{ $pillBase }} {{ $activeRange === 'month' ? $pillOn : $pillOff }}" href="{{ route('sales', $baseQuery + ['range' => 'month']) }}">This Month</a>
                 <a class="{{ $pillBase }} {{ $activeRange === 'custom' ? $pillOn : $pillOff }}" href="{{ route('sales', $baseQuery + ['range' => 'custom']) }}">Custom Range</a>
-                <input class="ml-auto w-full rounded-full border border-rose-200 px-4 py-1.5 text-sm font-medium sm:w-64" type="search" name="q" value="{{ $filters['q'] ?? '' }}" maxlength="100" placeholder="Search receipt, cashier or item..." aria-label="Search sales">
+                <x-search-field :value="$filters['q'] ?? ''" placeholder="Search receipt, cashier or item..." label="Search sales" />
             </div>
             @if ($activeRange === 'custom')
                 <div class="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-700">
@@ -60,7 +60,7 @@
         @else
             <div class="mt-6 overflow-x-auto">
                 <table class="stack-table w-full min-w-[900px] text-left text-sm">
-                    <thead class="border-b border-rose-100 bg-rose-50/60 text-xs font-bold uppercase tracking-wider text-rose-800/70">
+                    <thead class="border-b border-rose-200 bg-rose-50/60 text-xs font-bold uppercase tracking-wider text-rose-800/70">
                         <tr>
                             <th class="px-3 py-3">Transaction No.</th>
                             <th class="px-3 py-3">Date / Time</th>
@@ -74,7 +74,7 @@
                             @endif
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-rose-100">
+                    <tbody class="divide-y divide-rose-200/80">
                         @foreach ($transactions as $transaction)
                             <tr class="transition hover:bg-rose-50/40">
                                 <td data-label="Transaction No." class="px-3 py-4 font-bold text-slate-900">{{ $transaction->transaction_no }}</td>

@@ -38,7 +38,7 @@
             @else
                 <div class="mt-6 overflow-x-auto">
                     <table class="stack-table w-full min-w-[620px] text-left text-sm">
-                        <thead class="border-b border-rose-100 bg-rose-50/60 text-xs font-bold uppercase tracking-wider text-rose-800/70">
+                        <thead class="border-b border-rose-200 bg-rose-50/60 text-xs font-bold uppercase tracking-wider text-rose-800/70">
                             <tr>
                                 <th class="px-3 py-3">Name</th>
                                 <th class="px-3 py-3">Status</th>
@@ -46,7 +46,7 @@
                                 <th class="px-3 py-3">Actions</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-rose-100">
+                        <tbody class="divide-y divide-rose-200/80">
                             @foreach ($categories as $category)
                                 <tr>
                                     <td data-label="Name" class="px-3 py-4 align-top">
