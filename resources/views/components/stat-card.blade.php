@@ -15,7 +15,7 @@
     <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl {{ $style['tile'] }}"><x-icon :name="$icon" /></span>
     <div class="min-w-0">
         <p class="text-sm font-medium text-slate-500">{{ $label }}</p>
-        <p class="mt-0.5 font-display font-extrabold tabular-nums tracking-tight {{ $isFigure ? 'whitespace-nowrap text-xl 2xl:text-2xl' : 'break-words text-2xl' }} {{ $style['value'] }}">{{ $value }}</p>
+        <p class="mt-0.5 font-display font-extrabold tabular-nums tracking-tight {{ $isFigure ? 'whitespace-nowrap text-xl 2xl:text-2xl' : 'break-words text-2xl' }} {{ $style['value'] }}" @if ($isFigure) data-count-up @endif>{{ $value }}</p>
         @if ($hint)
             <p class="mt-0.5 text-xs font-medium text-slate-500">{{ $hint }}</p>
         @endif

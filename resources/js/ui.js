@@ -280,9 +280,51 @@ function initCommandPalette() {
     document.querySelectorAll('[data-command-palette-open]').forEach((button) => button.addEventListener('click', open));
 }
 
+/** Count figures up from zero on page load; the server-rendered text is the final value. */
+function initCountUp() {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        return;
+    }
+
+    document.querySelectorAll('[data-count-up]').forEach((element) => {
+        const text = element.textContent.trim();
+        const match = text.match(/^([^\d-]*)(-?[\d,]+(?:\.(\d+))?)(.*)$/);
+
+        if (!match) {
+            return;
+        }
+
+        const [, prefix, number, decimals = '', suffix] = match;
+        const target = parseFloat(number.replace(/,/g, ''));
+
+        if (!Number.isFinite(target) || target === 0) {
+            return;
+        }
+
+        const format = (value) => prefix + value.toLocaleString('en-US', { minimumFractionDigits: decimals.length, maximumFractionDigits: decimals.length }) + suffix;
+        const duration = 700;
+        const started = performance.now();
+
+        const step = (now) => {
+            const progress = Math.min(1, (now - started) / duration);
+            const eased = 1 - Math.pow(1 - progress, 3);
+
+            element.textContent = progress < 1 ? format(target * eased) : text;
+
+            if (progress < 1) {
+                requestAnimationFrame(step);
+            }
+        };
+
+        element.textContent = format(0);
+        requestAnimationFrame(step);
+    });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     initToasts();
     initConfirmations();
     initAskShortcut();
     initCommandPalette();
+    initCountUp();
 });
