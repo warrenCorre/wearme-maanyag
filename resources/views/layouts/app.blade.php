@@ -188,12 +188,16 @@
                 @endif
 
                 @if ($errors->any())
-                    <div class="mt-6 rounded-xl border border-rose-700 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800" role="alert" aria-live="assertive">
-                        <ul class="list-disc space-y-1 pl-5">
-                            @foreach ($errors->all() as $error)
-                                <li>{{ $error }}</li>
-                            @endforeach
-                        </ul>
+                    <div class="mt-6 flex items-start gap-3 rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3.5 text-sm font-semibold text-rose-800 shadow-card" role="alert" aria-live="assertive">
+                        <x-maanyag-avatar mood="concerned" size="40" aria-hidden="true" />
+                        <div class="min-w-0">
+                            <p class="font-display font-bold text-rose-900">{{ $errors->count() === 1 ? 'One thing needs fixing' : $errors->count().' things need fixing' }}</p>
+                            <ul class="mt-1 list-disc space-y-1 pl-5 font-medium">
+                                @foreach ($errors->all() as $error)
+                                    <li>{{ $error }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
                     </div>
                 @endif
 
