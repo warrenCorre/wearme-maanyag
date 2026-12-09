@@ -6,24 +6,24 @@
 
 @section('header_actions')
     <div class="flex flex-wrap gap-3">
-        <a class="rounded-xl border-2 border-slate-900 bg-slate-900 px-4 py-2.5 text-sm font-black text-white transition hover:bg-rose-500" href="{{ route('profile.edit') }}">Edit Profile</a>
+        <a class="rounded-xl border border-rose-600 bg-rose-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-rose-700" href="{{ route('profile.edit') }}">Edit Profile</a>
         <form method="POST" action="{{ route('logout') }}">
             @csrf
-            <button class="rounded-xl border-2 border-slate-900 bg-white px-4 py-2.5 text-sm font-black text-slate-800 transition hover:bg-slate-900 hover:text-white" type="submit">Logout</button>
+            <button class="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 transition hover:bg-rose-600 hover:text-white" type="submit">Logout</button>
         </form>
     </div>
 @endsection
 
 @section('content')
-    <section class="rounded-2xl border-2 border-slate-900 bg-white p-6 shadow-[5px_5px_0_0_#0f172a]">
+    <section class="rounded-2xl border border-rose-200 bg-white p-6 shadow-card">
         <div class="flex flex-col gap-5 sm:flex-row sm:items-center">
-            <div class="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-slate-900 text-3xl font-black text-white">
+            <div class="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-rose-600 text-3xl font-bold text-white">
                 {{ strtoupper(substr($user->name, 0, 1)) }}
             </div>
             <div class="min-w-0">
-                <h2 class="truncate text-2xl font-black">{{ $user->name }}</h2>
+                <h2 class="truncate text-2xl font-bold">{{ $user->name }}</h2>
                 <p class="mt-1 truncate text-sm font-medium text-slate-500">{{ $user->email }}</p>
-                <span class="mt-2 inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-black capitalize text-slate-700">{{ str_replace('_', ' ', $user->role) }}</span>
+                <span class="mt-2 inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold capitalize text-slate-700">{{ str_replace('_', ' ', $user->role) }}</span>
             </div>
         </div>
 

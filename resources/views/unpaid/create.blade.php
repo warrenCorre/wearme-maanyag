@@ -5,27 +5,27 @@
 @section('page_description', 'Record a sale with an outstanding balance against the shared inventory.')
 
 @section('header_actions')
-    <a class="rounded-xl border-2 border-slate-900 bg-white px-4 py-2.5 text-sm font-black text-slate-800 transition hover:bg-slate-900 hover:text-white" href="{{ route('unpaid.index') }}">Back to Unpaid</a>
+    <a class="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 transition hover:bg-rose-600 hover:text-white" href="{{ route('unpaid.index') }}">Back to Unpaid</a>
 @endsection
 
 @section('content')
     @if ($products->isEmpty())
-        <div class="rounded-xl border-2 border-amber-700 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900" role="alert">There are no active products with available stock. Add or restore a product before recording an unpaid item.</div>
+        <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900" role="alert">There are no active products with available stock. Add or restore a product before recording an unpaid item.</div>
     @endif
 
     <form class="space-y-6" method="POST" action="{{ route('unpaid.store') }}">
         @csrf
 
-        <section class="rounded-2xl border-2 border-slate-900 bg-white p-6 shadow-[5px_5px_0_0_#0f172a]">
+        <section class="rounded-2xl border border-rose-200 bg-white p-6 shadow-card">
             <div class="border-b-2 border-slate-100 pb-4">
-                <p class="text-sm font-black uppercase tracking-wide text-rose-500">Transaction details</p>
-                <h2 class="mt-1 text-xl font-black">Sale and Items</h2>
+                <p class="text-sm font-bold text-rose-600">Transaction details</p>
+                <h2 class="mt-1 text-xl font-bold">Sale and Items</h2>
             </div>
 
             <div class="mt-6 grid gap-5 md:grid-cols-2">
                 <div>
                     <label class="text-sm font-bold text-slate-700" for="sale_type">Sales Type</label>
-                    <select class="mt-2 w-full rounded-xl border-2 border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" id="sale_type" name="sale_type" required>
+                    <select class="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" id="sale_type" name="sale_type" required>
                         <option value="walk_in" @selected(old('sale_type', 'walk_in') === 'walk_in')>Walk-In</option>
                         <option value="online" @selected(old('sale_type') === 'online')>Online</option>
                     </select>
@@ -33,7 +33,7 @@
 
                 <div id="online-platform-field" class="{{ old('sale_type') === 'online' ? '' : 'hidden' }}">
                     <label class="text-sm font-bold text-slate-700" for="online_platform">Online Platform</label>
-                    <select class="mt-2 w-full rounded-xl border-2 border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" id="online_platform" name="online_platform">
+                    <select class="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" id="online_platform" name="online_platform">
                         <option value="">Select a platform</option>
                         @foreach (['TikTok', 'Facebook', 'Messenger'] as $platform)
                             <option value="{{ $platform }}" @selected(old('online_platform') === $platform)>{{ $platform }}</option>
@@ -53,7 +53,7 @@
                         <button
                             type="button"
                             id="add-product"
-                            class="inline-flex min-h-11 items-center justify-center rounded-xl border-2 border-slate-900 bg-white px-4 py-2.5 text-sm font-black text-slate-900 transition hover:bg-slate-900 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                            class="inline-flex min-h-11 items-center justify-center rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-900 transition hover:bg-rose-600 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                             {{ $products->isEmpty() ? 'disabled' : '' }}
                         >
                             <span class="mr-2 text-lg leading-none">+</span>
@@ -69,7 +69,7 @@
 
                     <template id="product-row-template">
                         <div
-                            class="product-row rounded-2xl border-2 border-slate-200 bg-slate-50 p-4"
+                            class="product-row rounded-2xl border border-slate-200 bg-slate-50 p-4"
                         >
                             <div class="grid gap-4 md:grid-cols-[minmax(0,1fr)_180px_auto] md:items-end">
                                 <div>
@@ -78,7 +78,7 @@
                                     </label>
 
                                     <select
-                                        class="product-select mt-2 w-full rounded-xl border-2 border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100"
+                                        class="product-select mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100"
                                         name="products[__INDEX__][product_id]"
                                         required
                                     >
@@ -105,7 +105,7 @@
                                     </label>
 
                                     <input
-                                        class="product-quantity mt-2 w-full rounded-xl border-2 border-slate-300 px-3 py-2.5 text-sm outline-none transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100"
+                                        class="product-quantity mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100"
                                         name="products[__INDEX__][quantity]"
                                         type="number"
                                         min="1"
@@ -117,7 +117,7 @@
 
                                 <button
                                     type="button"
-                                    class="remove-product inline-flex min-h-11 items-center justify-center rounded-xl border-2 border-slate-300 bg-white px-4 py-2.5 text-sm font-black text-slate-600 transition hover:border-rose-500 hover:bg-rose-50 hover:text-rose-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2"
+                                    class="remove-product inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-600 transition hover:border-rose-500 hover:bg-rose-50 hover:text-rose-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2"
                                     aria-label="Remove product"
                                 >
                                     Remove
@@ -143,37 +143,37 @@
                     <label class="text-sm font-bold text-slate-700" for="amount_paid">Initial Amount Paid</label>
                     <div class="relative mt-2">
                         <span class="absolute left-3 top-2.5 text-sm font-bold text-slate-500">₱</span>
-                        <input class="w-full rounded-xl border-2 border-slate-300 py-2.5 pl-8 pr-3 text-sm outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" id="amount_paid" name="amount_paid" type="number" min="0" step="0.01" value="{{ old('amount_paid', '0.00') }}" required {{ $products->isEmpty() ? 'disabled' : '' }}>
+                        <input class="w-full rounded-xl border border-slate-300 py-2.5 pl-8 pr-3 text-sm outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" id="amount_paid" name="amount_paid" type="number" min="0" step="0.01" value="{{ old('amount_paid', '0.00') }}" required {{ $products->isEmpty() ? 'disabled' : '' }}>
                     </div>
                     <p class="mt-1 text-xs font-medium text-slate-500">This is the initial payment for the whole sale; it must remain below the sale total.</p>
                 </div>
             </div>
         </section>
 
-        <section class="rounded-2xl border-2 border-slate-900 bg-white p-6 shadow-[5px_5px_0_0_#0f172a]">
+        <section class="rounded-2xl border border-rose-200 bg-white p-6 shadow-card">
             <div class="border-b-2 border-slate-100 pb-4">
-                <p class="text-sm font-black uppercase tracking-wide text-rose-500">Customer details</p>
-                <h2 class="mt-1 text-xl font-black">Follow-up Information</h2>
+                <p class="text-sm font-bold text-rose-600">Customer details</p>
+                <h2 class="mt-1 text-xl font-bold">Follow-up Information</h2>
             </div>
 
             <div class="mt-6 grid gap-5 md:grid-cols-2">
                 <div>
                     <label class="text-sm font-bold text-slate-700" for="customer_name">Customer Name</label>
-                    <input class="mt-2 w-full rounded-xl border-2 border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" id="customer_name" name="customer_name" type="text" maxlength="150" value="{{ old('customer_name') }}" required>
+                    <input class="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" id="customer_name" name="customer_name" type="text" maxlength="150" value="{{ old('customer_name') }}" required>
                 </div>
                 <div>
                     <label class="text-sm font-bold text-slate-700" for="customer_contact">Customer Contact</label>
-                    <input class="mt-2 w-full rounded-xl border-2 border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" id="customer_contact" name="customer_contact" type="text" maxlength="20" value="{{ old('customer_contact') }}" required>
+                    <input class="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" id="customer_contact" name="customer_contact" type="text" maxlength="20" value="{{ old('customer_contact') }}" required>
                 </div>
                 <div class="md:col-span-2">
                     <label class="text-sm font-bold text-slate-700" for="delivery_address">Delivery Address (optional)</label>
-                    <textarea class="mt-2 min-h-24 w-full rounded-xl border-2 border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" id="delivery_address" name="delivery_address" maxlength="255">{{ old('delivery_address') }}</textarea>
+                    <textarea class="mt-2 min-h-24 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" id="delivery_address" name="delivery_address" maxlength="255">{{ old('delivery_address') }}</textarea>
                 </div>
             </div>
         </section>
 
         <div class="flex justify-end">
-            <button class="rounded-xl border-2 border-slate-900 bg-slate-900 px-5 py-2.5 text-sm font-black text-white transition hover:bg-rose-500 disabled:cursor-not-allowed disabled:opacity-50" type="submit" {{ $products->isEmpty() ? 'disabled' : '' }}>Record Unpaid Sale</button>
+            <button class="rounded-xl border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50" type="submit" {{ $products->isEmpty() ? 'disabled' : '' }}>Record Unpaid Sale</button>
         </div>
     </form>
 

@@ -6,7 +6,7 @@
 
 @section('header_actions')
     <a
-        class="rounded-xl border-2 border-slate-900 bg-slate-900 px-4 py-2.5 text-sm font-black text-white transition hover:bg-rose-500"
+        class="rounded-xl border border-rose-600 bg-rose-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-rose-700"
         href="{{ route('unpaid.create') }}"
     >
         Record Unpaid Sale +
@@ -18,40 +18,40 @@
         $activeType = $filters['type'] ?? 'all';
         $isCustomRange = ($filters['range'] ?? null) === 'custom' || ! empty($filters['from']) || ! empty($filters['to']);
         $baseQuery = ['tab' => $isHistory ? 'history' : 'transactions'];
-        $pillBase = 'rounded-full border-2 border-slate-900 px-4 py-1.5 text-xs font-black transition focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2';
-        $pillOn = 'bg-slate-900 text-white';
+        $pillBase = 'rounded-full border border-rose-200 px-4 py-1.5 text-xs font-bold transition focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2';
+        $pillOn = 'bg-rose-600 text-white';
         $pillOff = 'bg-white text-slate-800 hover:bg-slate-100';
     @endphp
 
     <section class="grid gap-4 sm:grid-cols-2">
-        <div class="rounded-2xl border-2 border-slate-900 bg-white p-5 shadow-[4px_4px_0_0_#0f172a]">
-            <p class="text-sm font-black uppercase tracking-wide text-slate-500">
+        <div class="rounded-2xl border border-rose-200 bg-white p-5 shadow-card">
+            <p class="text-sm font-bold text-slate-500">
                 Unpaid transactions
             </p>
 
-            <p class="mt-2 text-3xl font-black">
+            <p class="mt-2 text-3xl font-bold">
                 {{ $pendingCount }}
             </p>
         </div>
 
-        <div class="rounded-2xl border-2 border-slate-900 bg-amber-50 p-5 shadow-[4px_4px_0_0_#0f172a]">
-            <p class="text-sm font-black uppercase tracking-wide text-rose-500">
+        <div class="rounded-2xl border border-rose-200 bg-rose-50 p-5 shadow-card">
+            <p class="text-sm font-bold text-rose-600">
                 Outstanding balance
             </p>
 
-            <p class="mt-2 text-2xl font-black">
+            <p class="mt-2 text-2xl font-bold">
                 ₱{{ number_format($pendingBalance, 2) }}
             </p>
         </div>
     </section>
 
-    <section class="mt-6 rounded-2xl border-2 border-slate-900 bg-white p-5 shadow-[5px_5px_0_0_#0f172a] sm:p-6">
+    <section class="mt-6 rounded-2xl border border-rose-200 bg-white p-5 shadow-card sm:p-6">
         <div class="border-b-2 border-slate-100 pb-4">
-            <p class="text-sm font-black uppercase tracking-wide text-rose-500">
+            <p class="text-sm font-bold text-rose-600">
                 Payment tracking
             </p>
 
-            <h2 class="mt-1 text-xl font-black">
+            <h2 class="mt-1 text-xl font-bold">
                 {{ $isHistory ? 'Settled Transactions' : 'Customer Balances' }}
             </h2>
         </div>
@@ -84,7 +84,7 @@
                 @endif
 
                 <input
-                    class="ml-auto w-full rounded-full border-2 border-slate-900 px-4 py-1.5 text-sm font-medium sm:w-64"
+                    class="ml-auto w-full rounded-full border border-rose-200 px-4 py-1.5 text-sm font-medium sm:w-64"
                     type="search"
                     name="q"
                     value="{{ $filters['q'] ?? '' }}"
@@ -97,10 +97,10 @@
             @if ($isCustomRange)
                 <div class="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-700">
                     <label for="filter_from">From</label>
-                    <input class="rounded-lg border-2 border-slate-900 px-3 py-1.5" type="date" id="filter_from" name="from" value="{{ $filters['from'] ?? '' }}">
+                    <input class="rounded-lg border border-rose-200 px-3 py-1.5" type="date" id="filter_from" name="from" value="{{ $filters['from'] ?? '' }}">
                     <label for="filter_to">To</label>
-                    <input class="rounded-lg border-2 border-slate-900 px-3 py-1.5" type="date" id="filter_to" name="to" value="{{ $filters['to'] ?? '' }}">
-                    <button class="rounded-lg border-2 border-slate-900 bg-slate-900 px-3 py-1.5 text-xs font-black text-white" type="submit">Apply</button>
+                    <input class="rounded-lg border border-rose-200 px-3 py-1.5" type="date" id="filter_to" name="to" value="{{ $filters['to'] ?? '' }}">
+                    <button class="rounded-lg border border-rose-600 bg-rose-600 px-3 py-1.5 text-xs font-bold text-white" type="submit">Apply</button>
                 </div>
             @endif
 
@@ -124,7 +124,7 @@
         @else
             <div class="mt-6 overflow-x-auto">
                 <table class="w-full min-w-[1100px] text-left text-sm">
-                    <thead class="border-b-2 border-slate-900 text-xs uppercase tracking-wide text-slate-500">
+                    <thead class="border-b border-rose-100 text-xs uppercase tracking-wide text-slate-500">
                         <tr>
                             <th class="px-3 py-3">Customer</th>
                             <th class="px-3 py-3">Item(s)</th>
@@ -175,7 +175,7 @@
 
                             <tr class="transition hover:bg-slate-50">
                                 <td class="px-3 py-4">
-                                    <p class="font-black text-slate-900">
+                                    <p class="font-bold text-slate-900">
                                         {{ $customerName }}
                                     </p>
 
@@ -215,7 +215,7 @@
                                 </td>
 
                                 <td class="px-3 py-4">
-                                    <p class="font-black text-slate-700">
+                                    <p class="font-bold text-slate-700">
                                         ₱{{ number_format((float) $transaction->total_amount, 2) }}
                                     </p>
 
@@ -228,7 +228,7 @@
 
                                 <td class="px-3 py-4">
                                     <span
-                                        class="inline-flex rounded-full px-2.5 py-1 text-xs font-black
+                                        class="inline-flex rounded-full px-2.5 py-1 text-xs font-bold
                                         {{ match ($transaction->payment_status) {
                                             'paid' => 'bg-emerald-100 text-emerald-700',
                                             'partially_paid' => 'bg-blue-100 text-blue-700',
@@ -257,7 +257,7 @@
                                     @if ($isHistory)
                                         <button
                                             type="button"
-                                            class="rounded-lg border-2 border-slate-900 bg-white px-3 py-1.5 text-xs font-black text-slate-800 transition hover:bg-slate-900 hover:text-white focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                                            class="rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 transition hover:bg-rose-600 hover:text-white focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
                                             data-receipt-open
                                             data-receipt-url="{{ route('unpaid.receipt', $transaction) }}"
                                             data-receipt-pdf-url="{{ route('unpaid.receipt.pdf', $transaction) }}"
@@ -268,7 +268,7 @@
                                     @else
                                     <button
                                         type="button"
-                                        class="rounded-lg border-2 border-slate-900 bg-white px-3 py-1.5 text-xs font-black text-slate-800 transition hover:bg-slate-900 hover:text-white focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                                        class="rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 transition hover:bg-rose-600 hover:text-white focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
                                         data-transaction-open
                                         data-transaction-url="{{ route('unpaid.transaction.update', $transaction) }}"
                                         data-customer-name="{{ $customerName }}"
@@ -298,19 +298,19 @@
 
     @if (! $isHistory && $transactions->isNotEmpty())
         <dialog
-            class="m-auto max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border-2 border-slate-900 bg-white p-0 shadow-[7px_7px_0_0_#0f172a] backdrop:bg-slate-950/70"
+            class="m-auto max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-rose-200 bg-white p-0 shadow-lift backdrop:bg-slate-950/70"
             data-transaction-modal
             aria-labelledby="transaction-modal-title"
         >
             <div class="p-5 sm:p-6">
                 <div class="flex items-start justify-between gap-4 border-b-2 border-slate-100 pb-4">
                     <div>
-                        <p class="text-sm font-black uppercase tracking-wide text-rose-500">
+                        <p class="text-sm font-bold text-rose-600">
                             Transaction update
                         </p>
 
                         <h2
-                            class="mt-1 text-xl font-black"
+                            class="mt-1 text-xl font-bold"
                             id="transaction-modal-title"
                         >
                             Update Unpaid Transaction
@@ -319,7 +319,7 @@
 
                     <button
                         type="button"
-                        class="rounded-lg border-2 border-slate-900 px-3 py-1.5 text-sm font-black transition hover:bg-slate-900 hover:text-white focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                        class="rounded-lg border border-rose-200 px-3 py-1.5 text-sm font-bold transition hover:bg-rose-600 hover:text-white focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
                         data-transaction-close
                     >
                         Close
@@ -329,31 +329,31 @@
                 <div class="mt-5 rounded-xl bg-slate-50 p-4">
                     <div class="grid gap-3 sm:grid-cols-3">
                         <div>
-                            <p class="text-xs font-black uppercase tracking-wide text-slate-400">
+                            <p class="text-xs font-bold text-slate-400">
                                 Total
                             </p>
 
-                            <p class="mt-1 text-lg font-black text-slate-900">
+                            <p class="mt-1 text-lg font-bold text-slate-900">
                                 ₱<span data-transaction-total>0.00</span>
                             </p>
                         </div>
 
                         <div>
-                            <p class="text-xs font-black uppercase tracking-wide text-slate-400">
+                            <p class="text-xs font-bold text-slate-400">
                                 Paid
                             </p>
 
-                            <p class="mt-1 text-lg font-black text-emerald-600">
+                            <p class="mt-1 text-lg font-bold text-emerald-600">
                                 ₱<span data-transaction-paid>0.00</span>
                             </p>
                         </div>
 
                         <div>
-                            <p class="text-xs font-black uppercase tracking-wide text-slate-400">
+                            <p class="text-xs font-bold text-slate-400">
                                 Balance
                             </p>
 
-                            <p class="mt-1 text-lg font-black text-rose-600">
+                            <p class="mt-1 text-lg font-bold text-rose-600">
                                 ₱<span data-transaction-balance>0.00</span>
                             </p>
                         </div>
@@ -361,7 +361,7 @@
                 </div>
 
                 <div class="mt-5">
-                    <p class="text-xs font-black uppercase tracking-wide text-slate-400">
+                    <p class="text-xs font-bold text-slate-400">
                         Items in this sale
                     </p>
 
@@ -385,7 +385,7 @@
                         </label>
 
                         <input
-                            class="mt-2 w-full rounded-xl border-2 border-slate-300 px-3 py-2.5 text-sm outline-none transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100"
+                            class="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100"
                             id="transaction_customer_name"
                             name="customer_name"
                             type="text"
@@ -403,7 +403,7 @@
                         </label>
 
                         <input
-                            class="mt-2 w-full rounded-xl border-2 border-slate-300 px-3 py-2.5 text-sm outline-none transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100"
+                            class="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100"
                             id="transaction_customer_contact"
                             name="customer_contact"
                             type="text"
@@ -421,7 +421,7 @@
                         </label>
 
                         <textarea
-                            class="mt-2 min-h-24 w-full rounded-xl border-2 border-slate-300 px-3 py-2.5 text-sm outline-none transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100"
+                            class="mt-2 min-h-24 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100"
                             id="transaction_delivery_address"
                             name="delivery_address"
                             maxlength="255"
@@ -445,7 +445,7 @@
                                 </span>
 
                                 <input
-                                    class="w-full rounded-xl border-2 border-slate-300 py-2.5 pl-8 pr-3 text-sm outline-none transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100"
+                                    class="w-full rounded-xl border border-slate-300 py-2.5 pl-8 pr-3 text-sm outline-none transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100"
                                     id="transaction_payment_amount"
                                     name="payment_amount"
                                     type="number"
@@ -458,7 +458,7 @@
 
                             <button
                                 type="button"
-                                class="rounded-xl border-2 border-slate-900 bg-white px-3 py-2.5 text-xs font-black text-slate-800 transition hover:bg-slate-900 hover:text-white focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                                class="rounded-xl border border-rose-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-800 transition hover:bg-rose-600 hover:text-white focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
                                 data-pay-full
                             >
                                 Pay Full Balance
@@ -478,17 +478,17 @@
                     </div>
 
                     <div>
-                        <p class="text-xs font-black uppercase tracking-wide text-slate-400">
+                        <p class="text-xs font-bold text-slate-400">
                             Payment history
                         </p>
 
-                        <ul class="mt-2 divide-y divide-slate-100 rounded-xl border-2 border-slate-100 text-sm" data-payment-history></ul>
+                        <ul class="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-100 text-sm" data-payment-history></ul>
                     </div>
 
                     <div class="flex justify-end gap-3 pt-2">
                         <button
                             type="button"
-                            class="rounded-xl border-2 border-slate-900 px-4 py-2.5 text-sm font-black text-slate-800 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                            class="rounded-xl border border-rose-200 px-4 py-2.5 text-sm font-bold text-slate-800 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
                             data-transaction-cancel
                         >
                             Cancel
@@ -496,7 +496,7 @@
 
                         <button
                             type="submit"
-                            class="rounded-xl border-2 border-slate-900 bg-slate-900 px-4 py-2.5 text-sm font-black text-white transition hover:bg-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                            class="rounded-xl border border-rose-600 bg-rose-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
                         >
                             Save Changes
                         </button>
@@ -531,11 +531,11 @@
             function renderItems(items) {
                 itemsList.replaceChildren(...items.map((item) => {
                     const row = document.createElement('li');
-                    row.className = 'flex items-center gap-3 rounded-xl border-2 border-slate-100 p-2';
+                    row.className = 'flex items-center gap-3 rounded-xl border border-slate-100 p-2';
 
                     if (item.image) {
                         const image = document.createElement('img');
-                        image.className = 'h-12 w-12 rounded-lg border-2 border-slate-200 object-cover';
+                        image.className = 'h-12 w-12 rounded-lg border border-slate-200 object-cover';
                         image.src = item.image;
                         image.alt = item.name;
                         row.append(image);
@@ -546,11 +546,11 @@
                     const details = document.createElement('div');
                     details.className = 'min-w-0 flex-1';
                     details.append(
-                        textElement('p', 'truncate text-sm font-black text-slate-900', item.name),
+                        textElement('p', 'truncate text-sm font-bold text-slate-900', item.name),
                         textElement('p', 'text-xs font-medium text-slate-500', (item.code ? item.code + ' · ' : '') + 'Qty ' + item.quantity + ' × ₱' + item.unit_price)
                     );
 
-                    row.append(details, textElement('p', 'text-sm font-black text-slate-900', '₱' + item.subtotal));
+                    row.append(details, textElement('p', 'text-sm font-bold text-slate-900', '₱' + item.subtotal));
 
                     return row;
                 }));
@@ -576,7 +576,7 @@
                     const right = document.createElement('div');
                     right.className = 'text-right';
                     right.append(
-                        textElement('p', 'font-black text-emerald-600', '₱' + entry.amount),
+                        textElement('p', 'font-bold text-emerald-600', '₱' + entry.amount),
                         textElement('p', 'text-xs font-medium text-slate-500', 'Balance ₱' + entry.balance_after)
                     );
 
@@ -689,19 +689,19 @@
         </style>
 
         <dialog
-            class="m-auto w-full max-w-md rounded-2xl border-2 border-slate-900 bg-white p-0 shadow-[7px_7px_0_0_#0f172a] backdrop:bg-slate-950/70"
+            class="m-auto w-full max-w-md rounded-2xl border border-rose-200 bg-white p-0 shadow-lift backdrop:bg-slate-950/70"
             data-receipt-modal
             aria-labelledby="receipt-modal-title"
         >
             <div class="p-5 sm:p-6">
                 <div class="flex items-start justify-between gap-4 border-b-2 border-slate-100 pb-4">
                     <div>
-                        <p class="text-sm font-black uppercase tracking-wide text-rose-500">Receipt</p>
-                        <h2 class="mt-1 text-xl font-black" id="receipt-modal-title" data-receipt-title>Receipt</h2>
+                        <p class="text-sm font-bold text-rose-600">Receipt</p>
+                        <h2 class="mt-1 text-xl font-bold" id="receipt-modal-title" data-receipt-title>Receipt</h2>
                     </div>
                     <button
                         type="button"
-                        class="rounded-lg border-2 border-slate-900 px-3 py-1.5 text-sm font-black transition hover:bg-slate-900 hover:text-white focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                        class="rounded-lg border border-rose-200 px-3 py-1.5 text-sm font-bold transition hover:bg-rose-600 hover:text-white focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
                         data-receipt-close
                     >
                         Close
@@ -715,20 +715,20 @@
                     <label class="flex items-center gap-1.5"><input type="radio" name="receipt_width" value="58"> 58 mm</label>
                 </fieldset>
 
-                <div class="mt-4 max-h-[55vh] overflow-y-auto rounded-xl border-2 border-slate-200 bg-slate-50 p-2" data-receipt-body>
+                <div class="mt-4 max-h-[55vh] overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-2" data-receipt-body>
                     <p class="p-4 text-sm font-medium text-slate-500">Loading receipt...</p>
                 </div>
 
                 <div class="mt-5 flex flex-wrap gap-3">
                     <button
                         type="button"
-                        class="rounded-xl border-2 border-slate-900 bg-slate-900 px-4 py-2.5 text-sm font-black text-white transition hover:bg-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                        class="rounded-xl border border-rose-600 bg-rose-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
                         data-receipt-print
                     >
                         Print Receipt
                     </button>
                     <a
-                        class="rounded-xl border-2 border-slate-900 bg-white px-4 py-2.5 text-sm font-black text-slate-800 transition hover:bg-slate-900 hover:text-white focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                        class="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 transition hover:bg-rose-600 hover:text-white focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
                         href="#"
                         data-receipt-pdf
                     >
