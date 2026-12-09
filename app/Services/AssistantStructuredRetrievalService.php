@@ -8,6 +8,8 @@ class AssistantStructuredRetrievalService
         'sales_summary' => 'sales_summary',
         'inventory_summary' => 'inventory_summary',
         'unpaid_aggregate' => 'unpaid_summary',
+        'historical_inventory_summary' => 'historical_inventory_summary',
+        'historical_unpaid_summary' => 'historical_unpaid_summary',
     ];
 
     /**

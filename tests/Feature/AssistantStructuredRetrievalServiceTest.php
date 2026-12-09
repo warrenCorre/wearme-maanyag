@@ -2,6 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\AssistantDailySnapshot;
+use App\Models\Embedding;
+use App\Services\AssistantEmbeddingRetrievalService;
+use App\Services\AssistantRetrievalService;
 use App\Services\AssistantStructuredRetrievalService;
 use App\Services\GeminiClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -239,5 +243,113 @@ class AssistantStructuredRetrievalServiceTest extends TestCase
         $this->assertSame([], $retrieval->retrieveLocalOnly('store_signals', ['store_signals' => ['active_products' => 1]]));
         $this->assertSame([], $retrieval->retrieveLocalOnly('recent_activity', []));
         $this->assertDatabaseCount('tbl_ai_embeddings', 0);
+    }
+
+    public function test_historical_snapshot_facts_build_canonical_records_without_an_embedding_call(): void
+    {
+        $client = Mockery::mock(GeminiClient::class);
+        $client->shouldNotReceive('embedContent');
+        $this->app->instance(GeminiClient::class, $client);
+        $retrieval = app(AssistantStructuredRetrievalService::class);
+        config(['assistant.rag_embeddings' => false, 'assistant.send_store_results_to_gemini' => false]);
+
+        $inventory = $retrieval->retrieve('historical_inventory_summary', [
+            'historical_inventory_summary' => [
+                'date' => '2026-12-07', 'product_count' => 4, 'total_units' => 14,
+                'stock_value' => 5750.0, 'accuracy' => 'reconstructed',
+            ],
+            'as_of' => ['historical_inventory_summary' => '2026-12-07'],
+        ]);
+
+        $this->assertCount(1, $inventory);
+        $this->assertSame('historical_inventory_summary:2026-12-07', $inventory[0]['source_key']);
+        $this->assertSame('2026-12-07', $inventory[0]['reference_date']);
+        $this->assertStringContainsString('active products: 4; units in stock: 14; stock value: PHP 5750.00', $inventory[0]['content_text']);
+
+        $unpaid = $retrieval->retrieve('historical_unpaid_summary', [
+            'historical_unpaid_summary' => [
+                'date' => '2026-12-07', 'pending_count' => 2, 'outstanding_balance' => 1180.0,
+                'accuracy' => 'observed', 'observed_at_manila' => '2026-12-08 00:05',
+            ],
+            'as_of' => ['historical_unpaid_summary' => '2026-12-07'],
+        ]);
+
+        $this->assertCount(1, $unpaid);
+        $this->assertStringContainsString('post-midnight observation, not an exact closing balance', $unpaid[0]['content_text']);
+        $this->assertStringContainsString('observed at: 2026-12-08 00:05 Manila time', $unpaid[0]['content_text']);
+        $this->assertDatabaseCount('tbl_ai_embeddings', 0);
+    }
+
+    public function test_historical_embedding_is_not_ranked_after_its_snapshot_becomes_stale(): void
+    {
+        config(['assistant.rag_embeddings' => true]);
+        AssistantDailySnapshot::factory()->create(['snapshot_date' => '2026-12-07', 'status' => 'stale']);
+        $fresh = $this->historicalInventoryRecord();
+
+        $client = Mockery::mock(GeminiClient::class);
+        $client->shouldReceive('embedContent')->once()->andReturn([1.0, 0.0]);
+        $this->app->instance(GeminiClient::class, $client);
+
+        $retriever = Mockery::mock(AssistantRetrievalService::class);
+        $retriever->shouldReceive('retrieve')->once()
+            ->withArgs(fn (array $vector, array $candidates, int $limit): bool => $candidates === [])
+            ->andReturn([]);
+        $this->app->instance(AssistantRetrievalService::class, $retriever);
+
+        $result = app(AssistantEmbeddingRetrievalService::class)->retrieve('Synthetic historical question', [$fresh]);
+
+        $this->assertSame([], $result);
+        $this->assertDatabaseHas('tbl_ai_embeddings', ['source_key' => 'historical_inventory_summary:2026-12-07']);
+    }
+
+    public function test_historical_embedding_is_ranked_for_a_final_snapshot(): void
+    {
+        config(['assistant.rag_embeddings' => true]);
+        AssistantDailySnapshot::factory()->create(['snapshot_date' => '2026-12-07', 'status' => 'final']);
+        $fresh = $this->historicalInventoryRecord();
+
+        $client = Mockery::mock(GeminiClient::class);
+        $client->shouldReceive('embedContent')->once()->andReturn([1.0, 0.0]);
+        $this->app->instance(GeminiClient::class, $client);
+
+        $retriever = Mockery::mock(AssistantRetrievalService::class);
+        $retriever->shouldReceive('retrieve')->once()->andReturn([[
+            'source_type' => 'historical_inventory_summary',
+            'source_key' => 'historical_inventory_summary:2026-12-07',
+            'content_text' => $fresh['content_text'],
+            'score' => 0.92,
+        ]]);
+        $this->app->instance(AssistantRetrievalService::class, $retriever);
+
+        $result = app(AssistantEmbeddingRetrievalService::class)->retrieve('Synthetic historical question', [$fresh]);
+
+        $this->assertCount(1, $result);
+        $this->assertSame('historical_inventory_summary:2026-12-07', $result[0]['source_key']);
+        $this->assertSame('2026-12-07', $result[0]['reference_date']);
+    }
+
+    /** @return array{source_type: string, source_key: string, reference_date: string, content_text: string} */
+    private function historicalInventoryRecord(): array
+    {
+        $content = 'Historical inventory snapshot; date: 2026-12-07; active products: 4; units in stock: 14; stock value: PHP 5750.00; accuracy: reconstructed end-of-day snapshot.';
+
+        Embedding::query()->create([
+            'source_type' => 'historical_inventory_summary',
+            'source_id' => null,
+            'source_key' => 'historical_inventory_summary:2026-12-07',
+            'reference_date' => '2026-12-07',
+            'content_text' => $content,
+            'embedding_vector' => [1.0, 0.0],
+            'content_hash' => hash('sha256', $content),
+            'embedding_model' => (string) config('services.gemini.embedding_model'),
+            'embedding_dimensions' => 2,
+        ]);
+
+        return [
+            'source_type' => 'historical_inventory_summary',
+            'source_key' => 'historical_inventory_summary:2026-12-07',
+            'reference_date' => '2026-12-07',
+            'content_text' => $content,
+        ];
     }
 }

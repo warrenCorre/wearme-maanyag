@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Exports\InventoryReportExport;
+use App\Models\AssistantDailySnapshot;
 use App\Models\Category;
 use App\Models\InventoryAdjustment;
 use App\Models\Product;
@@ -10,6 +11,7 @@ use App\Models\SalesTransaction;
 use App\Models\User;
 use App\Services\AssistantContextService;
 use App\Services\AssistantCurrentActivityService;
+use App\Services\AssistantDailySnapshotService;
 use App\Services\ReportChartImage;
 use App\Services\ReportService;
 use Carbon\CarbonImmutable;
@@ -31,6 +33,7 @@ class ReportControllerTest extends TestCase
         $this->travelTo(CarbonImmutable::parse('2026-12-01 12:00:00', 'Asia/Manila'));
         [$owner] = $this->createProductsWithRecordedAndUnknownDates();
         $this->travelTo(CarbonImmutable::parse('2026-12-03 12:00:00', 'Asia/Manila'));
+        app(AssistantDailySnapshotService::class)->captureDay('2026-12-01', 'manual');
         $arguments = [
             'format' => 'pdf', 'sections' => 'inventory_totals,active_products',
             'as_of' => '2026-12-01', 'date' => '2026-12-03', 'owner' => $owner->id,
@@ -44,6 +47,32 @@ class ReportControllerTest extends TestCase
             ...$arguments, 'as_of' => '2026-11-30',
         ], absolute: false);
         $this->get($beforeHistory)->assertUnprocessable();
+    }
+
+    public function test_historical_inventory_pdf_is_rejected_when_the_snapshot_is_stale_or_tampered(): void
+    {
+        DB::table('product_inventory_revisions')->whereNull('product_id')->update(['recorded_at' => '2026-11-30 14:00:00']);
+        $this->travelTo(CarbonImmutable::parse('2026-12-01 12:00:00', 'Asia/Manila'));
+        [$owner] = $this->createProductsWithRecordedAndUnknownDates();
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 12:00:00', 'Asia/Manila'));
+        app(AssistantDailySnapshotService::class)->captureDay('2026-12-01', 'manual');
+        $url = URL::temporarySignedRoute('assistant.report', now()->addMinutes(20), [
+            'format' => 'pdf', 'sections' => 'inventory_totals,active_products',
+            'as_of' => '2026-12-01', 'date' => '2026-12-03', 'owner' => $owner->id,
+        ], absolute: false);
+
+        $snapshot = AssistantDailySnapshot::query()->firstOrFail();
+        $snapshot->forceFill(['status' => 'stale', 'stale_reason' => 'Synthetic stale snapshot.'])->save();
+        $this->actingAs($owner)->get($url)->assertUnprocessable();
+
+        $snapshot->forceFill([
+            'status' => 'final', 'stale_reason' => null, 'stale_detected_at' => null,
+            'inventory_total_units' => (int) $snapshot->inventory_total_units + 3,
+        ])->save();
+        $this->actingAs($owner)->get($url)->assertUnprocessable();
+
+        $this->assertSame('stale', AssistantDailySnapshot::query()->firstOrFail()->status);
+        $this->assertNotNull(AssistantDailySnapshot::query()->firstOrFail()->stale_reason);
     }
 
     public function test_maanyag_custom_report_is_signed_owner_only_and_streams_a_local_pdf(): void

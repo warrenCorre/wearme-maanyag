@@ -87,6 +87,68 @@ class AssistantKnowledgeRecordBuilder
             ];
         }
 
+        $historicalInventory = $context['historical_inventory_summary'] ?? null;
+
+        if (is_array($historicalInventory)
+            && $this->validDate($historicalInventory['date'] ?? null)
+            && ($historicalInventory['accuracy'] ?? null) === 'reconstructed'
+            && $this->validCount($historicalInventory['product_count'] ?? null)
+            && $this->validCount($historicalInventory['total_units'] ?? null)
+            && $this->validAmount($historicalInventory['stock_value'] ?? null)
+        ) {
+            $date = $historicalInventory['date'];
+            $records[] = [
+                'source_type' => 'historical_inventory_summary',
+                'source_key' => 'historical_inventory_summary:'.$date,
+                'reference_date' => $date,
+                'content_text' => sprintf(
+                    'Historical inventory snapshot; date: %s; active products: %d; units in stock: %d; stock value: PHP %s; accuracy: reconstructed end-of-day snapshot.',
+                    $date,
+                    $historicalInventory['product_count'],
+                    $historicalInventory['total_units'],
+                    $this->formatAmount($historicalInventory['stock_value']),
+                ),
+            ];
+        }
+
+        $historicalUnpaid = $context['historical_unpaid_summary'] ?? null;
+
+        if (is_array($historicalUnpaid)
+            && $this->validDate($historicalUnpaid['date'] ?? null)
+            && in_array($historicalUnpaid['accuracy'] ?? null, ['exact', 'observed'], true)
+            && $this->validCount($historicalUnpaid['pending_count'] ?? null)
+            && $this->validAmount($historicalUnpaid['outstanding_balance'] ?? null)
+        ) {
+            $date = $historicalUnpaid['date'];
+            $observedAt = $historicalUnpaid['observed_at_manila'] ?? null;
+            $observed = $historicalUnpaid['accuracy'] === 'observed';
+
+            if ($observed && (! is_string($observedAt)
+                || preg_match('/\A\d{4}-\d{2}-\d{2} \d{2}:\d{2}\z/D', $observedAt) !== 1)) {
+                return $records;
+            }
+
+            $records[] = [
+                'source_type' => 'historical_unpaid_summary',
+                'source_key' => 'historical_unpaid_summary:'.$date,
+                'reference_date' => $date,
+                'content_text' => $observed
+                    ? sprintf(
+                        'Historical unpaid observation; date: %s; pending sales: %d; outstanding balance: PHP %s; observed at: %s Manila time; accuracy: post-midnight observation, not an exact closing balance.',
+                        $date,
+                        $historicalUnpaid['pending_count'],
+                        $this->formatAmount($historicalUnpaid['outstanding_balance']),
+                        $observedAt,
+                    )
+                    : sprintf(
+                        'Historical unpaid snapshot; date: %s; pending sales: %d; outstanding balance: PHP %s; accuracy: exact closing balance.',
+                        $date,
+                        $historicalUnpaid['pending_count'],
+                        $this->formatAmount($historicalUnpaid['outstanding_balance']),
+                    ),
+            ];
+        }
+
         return $records;
     }
 

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class UnpaidPayment extends Model
 {
@@ -37,5 +38,10 @@ class UnpaidPayment extends Model
     public function updatedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'updated_by');
+    }
+
+    public function entries(): HasMany
+    {
+        return $this->hasMany(UnpaidPaymentEntry::class, 'unpaid_payment_id')->orderBy('created_at')->orderBy('id');
     }
 }

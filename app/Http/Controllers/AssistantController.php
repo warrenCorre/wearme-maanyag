@@ -75,9 +75,9 @@ class AssistantController extends Controller
             $intent = $result['visit_context']['intent'] ?? null;
             $pending = $result['visit_context']['pending'] ?? null;
             $storeTopic = match (true) {
-                ($result['visit_context']['store_topic'] ?? null) === 'unpaid', $intent === 'unpaid_summary', in_array($pending, ['unpaid_goal', 'latest_pending_sale_confirmation'], true) => 'unpaid',
+                ($result['visit_context']['store_topic'] ?? null) === 'unpaid', in_array($intent, ['unpaid_summary', 'historical_unpaid_summary'], true), in_array($pending, ['unpaid_goal', 'latest_pending_sale_confirmation'], true) => 'unpaid',
                 in_array($intent, ['sales_summary', 'best_sellers'], true), in_array($pending, ['sales_goal', 'sales_period'], true) => 'sales',
-                in_array($intent, ['inventory_summary', 'low_stock'], true) => 'inventory',
+                in_array($intent, ['inventory_summary', 'low_stock', 'historical_inventory_summary'], true) => 'inventory',
                 $intent === 'collection_dates' => 'collections',
                 $intent === 'current_activity' => 'activity',
                 default => $trustedPublicChat !== null ? 'other' : null,
@@ -95,9 +95,10 @@ class AssistantController extends Controller
         if ($result['status'] === 'unavailable' && $trustedVisitContext !== null) {
             $request->session()->cache()->put('assistant.visit_context', $trustedVisitContext, now()->addMinutes(20));
         } elseif ($result['status'] === 'answered' && isset($result['visit_context']['intent'])) {
+            $historicalContext = $this->historicalContext($result['visit_context'] ?? [], $salesCalendarDate);
             $request->session()->cache()->put('assistant.visit_context', [
                 'owner_id' => $request->user()->id,
-                'intent' => $result['visit_context']['intent'],
+                ...($historicalContext !== [] ? $historicalContext : ['intent' => $result['visit_context']['intent']]),
                 ...(($result['visit_context']['intent'] === 'sales_summary'
                     && in_array($result['visit_context']['period'] ?? null, ['today', 'yesterday', 'this_week', 'last_week', 'this_month', 'last_month', 'this_year', 'last_year'], true))
                     ? ['period' => $result['visit_context']['period']] : []),
@@ -107,10 +108,11 @@ class AssistantController extends Controller
                     ? ['period' => 'specific_date', 'date' => $result['visit_context']['date']] : []),
             ], now()->addMinutes(20));
         } elseif ($result['status'] === 'clarification' && in_array($result['visit_context']['pending'] ?? null, [
-            'sales_goal', 'sales_period', 'unpaid_goal', 'latest_pending_sale_confirmation', 'store_goal', 'scope_goal', 'offered_tool',
+            'sales_goal', 'sales_period', 'unpaid_goal', 'latest_pending_sale_confirmation', 'store_goal', 'scope_goal', 'offered_tool', 'historical_date',
         ], true)) {
             $request->session()->cache()->put('assistant.visit_context', [
                 'owner_id' => $request->user()->id,
+                ...$this->historicalContext($result['visit_context'] ?? [], $salesCalendarDate),
                 'pending' => $result['visit_context']['pending'],
                 ...($result['visit_context']['pending'] === 'store_goal'
                     ? ['period' => $result['visit_context']['period'] ?? null] : []),
@@ -119,21 +121,29 @@ class AssistantController extends Controller
                 ...(in_array($result['visit_context']['reply_language'] ?? null, ['en', 'ceb', 'mixed'], true)
                     ? ['reply_language' => $result['visit_context']['reply_language']] : []),
             ], now()->addMinutes(20));
+        } elseif ($result['status'] === 'clarification' && $this->historicalContext($result['visit_context'] ?? [], $salesCalendarDate) !== []) {
+            $request->session()->cache()->put('assistant.visit_context', [
+                'owner_id' => $request->user()->id,
+                ...$this->historicalContext($result['visit_context'] ?? [], $salesCalendarDate),
+            ], now()->addMinutes(20));
         } elseif (($result['status'] === 'social' || ($result['visit_context']['social'] ?? false))
             && in_array($trustedVisitContext['intent'] ?? null, [
                 'sales_summary', 'inventory_summary', 'low_stock', 'best_sellers', 'collection_dates', 'unpaid_summary', 'damaged_adjustments', 'stock_adjustments', 'current_activity',
+                'historical_inventory_summary', 'historical_unpaid_summary',
             ], true)) {
+            $historicalContext = $this->historicalContext($trustedVisitContext, $salesCalendarDate);
             $request->session()->cache()->put('assistant.visit_context', [
                 'owner_id' => $request->user()->id,
-                'intent' => $trustedVisitContext['intent'],
+                ...($historicalContext !== [] ? $historicalContext : ['intent' => $trustedVisitContext['intent']]),
             ], now()->addMinutes(20));
         } elseif (($result['status'] === 'social'
             || ($result['status'] === 'general_chat' && config('services.gemini.allow_conversation', false)))
             && in_array($trustedVisitContext['pending'] ?? null, [
-                'sales_goal', 'sales_period', 'unpaid_goal', 'store_goal', 'scope_goal',
+                'sales_goal', 'sales_period', 'unpaid_goal', 'store_goal', 'scope_goal', 'historical_date',
             ], true)) {
             $request->session()->cache()->put('assistant.visit_context', [
                 'owner_id' => $request->user()->id,
+                ...$this->historicalContext($trustedVisitContext, $salesCalendarDate),
                 'pending' => $trustedVisitContext['pending'],
                 ...($trustedVisitContext['pending'] === 'store_goal'
                     ? ['period' => $trustedVisitContext['period'] ?? null] : []),
@@ -157,5 +167,30 @@ class AssistantController extends Controller
             'question' => $validated['question'],
             'result' => $result,
         ]);
+    }
+
+    /**
+     * Keep only a historical tool intent and a valid completed past date.
+     *
+     * @param  array<string, mixed>|null  $context
+     * @return array{intent?: string, date?: string}
+     */
+    private function historicalContext(?array $context, AssistantSalesCalendarDate $salesCalendarDate): array
+    {
+        $intent = $context['intent'] ?? null;
+
+        if (! in_array($intent, ['historical_inventory_summary', 'historical_unpaid_summary'], true)) {
+            return [];
+        }
+
+        $history = ['intent' => $intent];
+        $date = $context['date'] ?? null;
+        $now = now('Asia/Manila');
+
+        if ($salesCalendarDate->validDate($date, $now) && $date < $now->toDateString()) {
+            $history['date'] = $date;
+        }
+
+        return $history;
     }
 }

@@ -6,10 +6,12 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\SalesTransaction;
 use App\Models\UnpaidPayment;
+use App\Models\UnpaidPaymentEntry;
 use App\Models\User;
 use App\Services\DashboardService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class UnpaidPaymentControllerTest extends TestCase
@@ -128,6 +130,226 @@ class UnpaidPaymentControllerTest extends TestCase
         $this->actingAs($cashier)->patch(route('unpaid.payment.update', $payment), ['amount_paid' => '20.00'])->assertForbidden();
         $this->actingAs($cashier)->patch(route('unpaid.transaction.update', $sale), ['amount_paid' => '20.00'])->assertForbidden();
         $this->assertDatabaseHas('tbl_unpaid_payments', ['id' => $payment->id, 'balance' => '15.00']);
+    }
+
+    public function test_history_tab_lists_only_settled_sales_and_receipt_fragment_shows_details(): void
+    {
+        [$owner, $products] = $this->createOwnerAndProducts();
+        $pending = $this->recordSale($owner, $products[0], ['customer_name' => 'Pending Buyer']);
+        $settled = $this->recordSale($owner, $products[1], ['customer_name' => 'Settled Buyer']);
+        $this->actingAs($owner)->patch(route('unpaid.payment.update', $settled->unpaidPayment), ['amount_paid' => '10.00']);
+        $this->flushSession();
+
+        $this->actingAs($owner)->get(route('unpaid.index'))
+            ->assertOk()->assertSee('Pending Buyer')->assertDontSee('Settled Buyer')
+            ->assertSee('Transaction History');
+
+        $this->actingAs($owner)->get(route('unpaid.index', ['tab' => 'history']))
+            ->assertOk()->assertSee('Settled Buyer')->assertDontSee('Pending Buyer')
+            ->assertSee('Paid')->assertSee(route('unpaid.receipt', $settled), false);
+
+        $this->actingAs($owner)->get(route('unpaid.receipt', $settled))
+            ->assertOk()->assertSee('Settled Buyer')->assertSee('Synthetic Jacket')->assertSee('PAID IN FULL')
+            ->assertDontSee('<html', false);
+        $this->actingAs($owner)->get(route('unpaid.receipt', $pending))->assertNotFound();
+    }
+
+    public function test_owner_downloads_a_receipt_roll_pdf_for_a_settled_sale_only(): void
+    {
+        [$owner, $products] = $this->createOwnerAndProducts();
+        $pending = $this->recordSale($owner, $products[0], ['customer_name' => 'Pending Buyer']);
+        $settled = $this->recordSale($owner, $products[1], ['customer_name' => 'Settled Buyer']);
+        $this->actingAs($owner)->patch(route('unpaid.payment.update', $settled->unpaidPayment), ['amount_paid' => '10.00']);
+
+        foreach (['80', '58'] as $width) {
+            $response = $this->actingAs($owner)->get(route('unpaid.receipt.pdf', [$settled, 'width' => $width]))->assertOk();
+            $this->assertSame('application/pdf', $response->headers->get('Content-Type'));
+            $this->assertStringContainsString('receipt-'.$settled->transaction_no.'.pdf', $response->headers->get('Content-Disposition'));
+            $this->assertStringStartsWith('%PDF', $response->getContent());
+        }
+
+        $this->actingAs($owner)->get(route('unpaid.receipt.pdf', $pending))->assertNotFound();
+    }
+
+    public function test_receipt_rejects_sales_without_an_unpaid_record(): void
+    {
+        [$owner, $products] = $this->createOwnerAndProducts();
+        $this->recordSale($owner, $products[0]);
+        $paidSale = SalesTransaction::query()->create([
+            'transaction_no' => 'SYN-PAID-1', 'sale_type' => 'walk_in', 'online_platform' => '', 'total_amount' => '10.00',
+            'payment_status' => 'paid', 'transaction_date' => now(),
+            'recorded_by' => $owner->id,
+        ]);
+
+        $this->actingAs($owner)->get(route('unpaid.receipt', $paidSale))->assertNotFound();
+        $this->actingAs($owner)->get(route('unpaid.receipt.pdf', $paidSale))->assertNotFound();
+    }
+
+    public function test_type_filter_search_and_manila_date_range_narrow_the_list(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 02:00:00', 'UTC'));
+        [$owner, $products] = $this->createOwnerAndProducts();
+        $this->recordSale($owner, $products[0], ['customer_name' => 'Alpha Buyer']);
+        $this->travelTo(CarbonImmutable::parse('2026-12-05 02:00:00', 'UTC'));
+        $this->recordSale($owner, $products[1], ['customer_name' => 'Bravo Buyer', 'sale_type' => 'walk_in', 'online_platform' => null]);
+
+        $this->actingAs($owner)->get(route('unpaid.index', ['type' => 'online']))
+            ->assertSee('Alpha Buyer')->assertDontSee('Bravo Buyer');
+        $this->actingAs($owner)->get(route('unpaid.index', ['type' => 'walk_in']))
+            ->assertSee('Bravo Buyer')->assertDontSee('Alpha Buyer');
+        $this->actingAs($owner)->get(route('unpaid.index', ['q' => 'jacket']))
+            ->assertSee('Bravo Buyer')->assertDontSee('Alpha Buyer');
+        $this->actingAs($owner)->get(route('unpaid.index', ['q' => '%']))
+            ->assertDontSee('Alpha Buyer')->assertDontSee('Bravo Buyer');
+
+        $this->actingAs($owner)->get(route('unpaid.index', ['range' => 'custom', 'from' => '2026-12-03', 'to' => '2026-12-03']))
+            ->assertSee('Alpha Buyer')->assertDontSee('Bravo Buyer');
+        $this->actingAs($owner)->get(route('unpaid.index', ['from' => '2026-12-04']))
+            ->assertSee('Bravo Buyer')->assertDontSee('Alpha Buyer');
+    }
+
+    public function test_summary_cards_ignore_filters_and_invalid_filters_fall_back_to_unfiltered_results(): void
+    {
+        [$owner, $products] = $this->createOwnerAndProducts();
+        $this->recordSale($owner, $products[0], ['customer_name' => 'Alpha Buyer']);
+        $this->recordSale($owner, $products[1], ['customer_name' => 'Bravo Buyer']);
+
+        $this->actingAs($owner)->get(route('unpaid.index', ['q' => 'Alpha']))
+            ->assertSee('Alpha Buyer')->assertDontSee('Bravo Buyer')->assertSee('₱10.00');
+
+        $this->actingAs($owner)->get(route('unpaid.index', ['from' => '2026-12-05', 'to' => '2026-12-01']))
+            ->assertOk()->assertSee('Showing unfiltered results.')
+            ->assertSee('Alpha Buyer')->assertSee('Bravo Buyer');
+    }
+
+    public function test_cashier_cannot_open_history_or_sale_details(): void
+    {
+        [$owner, $products] = $this->createOwnerAndProducts();
+        $sale = $this->recordSale($owner, $products[0]);
+        $cashier = $this->createUser('cashier');
+
+        auth()->logout();
+        $this->get(route('unpaid.receipt', $sale))->assertRedirect(route('login'));
+        $this->get(route('unpaid.receipt.pdf', $sale))->assertRedirect(route('login'));
+        $this->actingAs($cashier)->get(route('unpaid.index', ['tab' => 'history']))->assertForbidden();
+        $this->actingAs($cashier)->get(route('unpaid.receipt', $sale))->assertForbidden();
+        $this->actingAs($cashier)->get(route('unpaid.receipt.pdf', $sale))->assertForbidden();
+    }
+
+    public function test_ledger_records_initial_and_later_payments_and_matches_the_cumulative_total(): void
+    {
+        [$owner, $products] = $this->createOwnerAndProducts();
+        $sale = $this->recordSale($owner, $products[0], ['amount_paid' => '3.00']);
+        $payment = $sale->unpaidPayment;
+
+        $this->actingAs($owner)->patch(route('unpaid.transaction.update', $sale), $this->detailsPayload() + [
+            'payment_amount' => '2.50', 'expected_amount_paid' => '3.00',
+        ])->assertSessionHasNoErrors();
+        $this->actingAs($owner)->patch(route('unpaid.payment.update', $payment), ['amount_paid' => '10.00'])->assertSessionHasNoErrors();
+
+        $entries = $payment->fresh()->entries;
+        $this->assertSame(['initial', 'payment', 'payment'], $entries->pluck('entry_type')->all());
+        $this->assertSame(['3.00', '2.50', '4.50'], $entries->pluck('amount')->all());
+        $this->assertSame(['7.00', '4.50', '0.00'], $entries->pluck('balance_after')->all());
+        $this->assertEqualsWithDelta(10.0, (float) $entries->sum('amount'), 0.001);
+        $this->assertDatabaseHas('tbl_unpaid_payments', ['id' => $payment->id, 'amount_paid' => '10.00', 'balance' => '0.00', 'status' => 'settled']);
+        $this->assertSame($owner->id, $entries->last()->recorded_by);
+    }
+
+    public function test_new_payment_workflow_rejects_stale_forms_overpayment_and_blank_saves_without_entries(): void
+    {
+        [$owner, $products] = $this->createOwnerAndProducts();
+        $sale = $this->recordSale($owner, $products[0]);
+        $payment = $sale->unpaidPayment;
+
+        $this->actingAs($owner)->patch(route('unpaid.transaction.update', $sale), $this->detailsPayload() + [
+            'payment_amount' => '1.00', 'expected_amount_paid' => '2.00',
+        ])->assertSessionHasErrors('payment_amount');
+        $this->actingAs($owner)->patch(route('unpaid.transaction.update', $sale), $this->detailsPayload() + [
+            'payment_amount' => '5.01', 'expected_amount_paid' => '5.00',
+        ])->assertSessionHasErrors('payment_amount');
+        $this->actingAs($owner)->patch(route('unpaid.transaction.update', $sale), $this->detailsPayload() + [
+            'payment_amount' => '0', 'expected_amount_paid' => '5.00',
+        ])->assertSessionHasErrors('payment_amount');
+        $this->actingAs($owner)->patch(route('unpaid.transaction.update', $sale), $this->detailsPayload() + [
+            'payment_amount' => '', 'expected_amount_paid' => '5.00',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('tbl_unpaid_payments', ['id' => $payment->id, 'amount_paid' => '5.00', 'balance' => '5.00']);
+        $this->assertSame(1, $payment->entries()->count());
+        $this->assertSame('Renamed Buyer', $sale->fresh()->customer_name);
+    }
+
+    public function test_pay_full_balance_through_the_workflow_settles_the_sale(): void
+    {
+        [$owner, $products] = $this->createOwnerAndProducts();
+        $sale = $this->recordSale($owner, $products[0]);
+
+        $this->actingAs($owner)->patch(route('unpaid.transaction.update', $sale), $this->detailsPayload() + [
+            'payment_amount' => '5.00', 'expected_amount_paid' => '5.00',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('tbl_sales_transactions', ['id' => $sale->id, 'payment_status' => 'paid']);
+        $this->assertDatabaseHas('tbl_unpaid_payment_entries', ['unpaid_payment_id' => $sale->unpaidPayment->id, 'amount' => '5.00', 'balance_after' => '0.00']);
+        $this->assertSame(2, $products[0]->fresh()->quantity);
+    }
+
+    public function test_update_modal_markup_lists_items_payment_controls_and_history(): void
+    {
+        [$owner, $products] = $this->createOwnerAndProducts();
+        $this->recordSale($owner, $products[0], ['customer_name' => 'Pending Buyer']);
+
+        $this->actingAs($owner)->get(route('unpaid.index'))->assertOk()
+            ->assertSee('Items in this sale')->assertSee('Record New Payment')->assertSee('Pay Full Balance')
+            ->assertSee('Payment history')->assertSee('Remaining balance after this payment')
+            ->assertSee('SYN-0')->assertSee('Synthetic Shirt')->assertSee('Paid at recording')
+            ->assertDontSee('Total Amount Paid So Far');
+    }
+
+    public function test_migration_backfills_one_legacy_entry_for_sales_with_prior_payments(): void
+    {
+        [$owner, $products] = $this->createOwnerAndProducts();
+        $sale = $this->recordSale($owner, $products[0]);
+        $payment = $sale->unpaidPayment;
+
+        Schema::drop('tbl_unpaid_payment_entries');
+        (require base_path('database/migrations/2026_12_09_153646_create_tbl_unpaid_payment_entries_table.php'))->up();
+
+        $entry = $payment->fresh()->entries->sole();
+        $this->assertSame('legacy', $entry->entry_type);
+        $this->assertSame('5.00', $entry->amount);
+        $this->assertSame('5.00', $entry->balance_after);
+        $this->assertSame($owner->id, $entry->recorded_by);
+
+        $factoryEntry = UnpaidPaymentEntry::factory()->create(['unpaid_payment_id' => $payment->id, 'recorded_by' => $owner->id]);
+        $this->assertSame($payment->id, $factoryEntry->unpaidPayment->id);
+    }
+
+    public function test_cashier_cannot_record_new_payments(): void
+    {
+        [$owner, $products] = $this->createOwnerAndProducts();
+        $sale = $this->recordSale($owner, $products[0]);
+
+        $this->actingAs($this->createUser('cashier'))->patch(route('unpaid.transaction.update', $sale), $this->detailsPayload() + [
+            'payment_amount' => '1.00', 'expected_amount_paid' => '5.00',
+        ])->assertForbidden();
+        $this->assertDatabaseCount('tbl_unpaid_payment_entries', 1);
+    }
+
+    /** @return array<string, string> */
+    private function detailsPayload(): array
+    {
+        return ['customer_name' => 'Renamed Buyer', 'customer_contact' => '0000000009'];
+    }
+
+    /** @param array<string, mixed> $overrides */
+    private function recordSale(User $owner, Product $product, array $overrides = []): SalesTransaction
+    {
+        $payload = array_merge($this->salePayload([$product]), $overrides);
+        $this->actingAs($owner)->post(route('unpaid.store'), $payload)->assertSessionHasNoErrors();
+        $this->flushSession();
+
+        return SalesTransaction::query()->latest('id')->firstOrFail();
     }
 
     /** @return array{0: User, 1: array<int, Product>} */

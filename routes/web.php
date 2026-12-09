@@ -170,6 +170,16 @@ Route::get('/unpaid-transactions', [UnpaidPaymentController::class, 'index'])
     ->middleware(['auth', 'role:store_owner'])
     ->name('unpaid.index');
 
+Route::get('/unpaid-transactions/{transaction}/receipt', [UnpaidPaymentController::class, 'receipt'])
+    ->whereNumber('transaction')
+    ->middleware(['auth', 'role:store_owner'])
+    ->name('unpaid.receipt');
+
+Route::get('/unpaid-transactions/{transaction}/receipt.pdf', [UnpaidPaymentController::class, 'receiptPdf'])
+    ->whereNumber('transaction')
+    ->middleware(['auth', 'role:store_owner'])
+    ->name('unpaid.receipt.pdf');
+
 Route::get('/unpaid-transactions/create', [UnpaidPaymentController::class, 'create'])
     ->middleware(['auth', 'role:store_owner'])
     ->name('unpaid.create');

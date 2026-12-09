@@ -18,6 +18,8 @@ class AssistantEmbeddingIndexService
         'sales_summary',
         'inventory_summary',
         'unpaid_summary',
+        'historical_inventory_summary',
+        'historical_unpaid_summary',
     ];
 
     public function __construct(private GeminiClient $geminiClient) {}

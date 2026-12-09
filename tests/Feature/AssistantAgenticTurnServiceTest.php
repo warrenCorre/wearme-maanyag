@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Models\AssistantDailySnapshot;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\AssistantAgenticTurnService;
+use App\Services\AssistantDailySnapshotService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -1889,6 +1891,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-04 10:00:00', 'Asia/Manila'));
         DB::table('product_inventory_revisions')->whereNull('product_id')->update(['recorded_at' => '2026-12-02 14:00:00']);
+        app(AssistantDailySnapshotService::class)->captureDay('2026-12-03', 'manual');
         config(['assistant.agentic_scope_audit' => true]);
         Http::fakeSequence()
             ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_historical_report', 'name' => 'assistant_report', 'arguments' => [
@@ -1900,6 +1903,28 @@ class AssistantAgenticTurnServiceTest extends TestCase
             ]]]]]);
 
         $result = app(AssistantAgenticTurnService::class)->answer("Could you make a PDF for yesterday's Products/Inventory?");
+
+        $this->assertSame('answered', $result['status']);
+        $this->assertStringContainsString('as_of=2026-12-03', $result['download']);
+        Http::assertSentCount(2);
+    }
+
+    public function test_an_explicit_natural_date_inventory_pdf_request_keeps_its_historical_date(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-04 10:00:00', 'Asia/Manila'));
+        DB::table('product_inventory_revisions')->whereNull('product_id')->update(['recorded_at' => '2026-12-02 14:00:00']);
+        app(AssistantDailySnapshotService::class)->captureDay('2026-12-03', 'manual');
+        config(['assistant.agentic_scope_audit' => true]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'call_historical_report', 'name' => 'assistant_report', 'arguments' => [
+                'format' => 'pdf', 'sections' => ['inventory_totals', 'active_products'],
+                'as_of' => '2026-12-03', 'metric_evidence' => 'historical inventory',
+            ]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"historical inventory","time_scope":"specific_date","time_evidence":"December 3, 2026","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('Create a PDF of the historical inventory for December 3, 2026, with inventory totals and active products.');
 
         $this->assertSame('answered', $result['status']);
         $this->assertStringContainsString('as_of=2026-12-03', $result['download']);
@@ -2305,5 +2330,87 @@ class AssistantAgenticTurnServiceTest extends TestCase
         Http::assertSentCount(1);
         Http::assertSent(fn (Request $request): bool => ! str_contains(json_encode($request->data()), 'Store signals;')
             && ! str_contains(json_encode($request->data()), 'knowledge_records'));
+    }
+
+    public function test_historical_inventory_answers_from_the_snapshot_without_provider_phrasing(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-08 10:00:00', 'Asia/Manila'));
+        DB::table('product_inventory_revisions')->whereNull('product_id')->update(['recorded_at' => '2026-12-05 00:00:00']);
+        AssistantDailySnapshot::factory()->create(['snapshot_date' => '2026-12-07', 'status' => 'final']);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'historical_inventory', 'name' => 'historical_inventory_summary', 'arguments' => [
+                'date' => '2026-12-07', 'date_evidence' => 'December 7', 'metric_evidence' => 'inventory',
+            ]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('How much inventory did we have on December 7?');
+
+        $this->assertSame('answered', $result['status']);
+        $this->assertSame('historical_inventory_summary', $result['sources'][0]['type']);
+        $this->assertSame('2026-12-07', $result['sources'][0]['as_of']);
+        $this->assertStringContainsString('On December 7, 2026 Philippine time', $result['message']);
+        $this->assertStringContainsString('0 active products', $result['message']);
+        Http::assertSentCount(1);
+    }
+
+    public function test_historical_unpaid_yesterday_answers_with_the_observed_caveat_without_provider_phrasing(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-08 10:00:00', 'Asia/Manila'));
+        DB::table('product_inventory_revisions')->whereNull('product_id')->update(['recorded_at' => '2026-12-05 00:00:00']);
+        AssistantDailySnapshot::factory()->create([
+            'snapshot_date' => '2026-12-07',
+            'unpaid_pending_count' => 2,
+            'unpaid_outstanding_balance' => '1180.00',
+            'unpaid_accuracy' => 'observed',
+            'unpaid_observed_at' => CarbonImmutable::parse('2026-12-07 16:05:00', 'UTC'),
+            'status' => 'final',
+        ]);
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'historical_unpaid', 'name' => 'historical_unpaid_summary', 'arguments' => [
+                'date' => '2026-12-07', 'date_evidence' => 'yesterday', 'metric_evidence' => 'unpaid',
+            ]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('What was unpaid yesterday?');
+
+        $this->assertSame('answered', $result['status']);
+        $this->assertSame('historical_unpaid_summary', $result['sources'][0]['type']);
+        $this->assertStringContainsString('2 pending sales with PHP 1,180.00', $result['message']);
+        $this->assertStringContainsString('post-midnight observation, not an exact closing balance', $result['message']);
+        Http::assertSentCount(1);
+    }
+
+    public function test_a_historical_tool_call_without_matching_date_evidence_asks_for_the_exact_day(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-08 10:00:00', 'Asia/Manila'));
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'historical_inventory', 'name' => 'historical_inventory_summary', 'arguments' => [
+                'date' => '2026-12-07', 'date_evidence' => '', 'metric_evidence' => 'inventory',
+            ]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('Show me the inventory for that day.');
+
+        $this->assertSame('clarification', $result['status']);
+        $this->assertStringContainsString('Which exact completed calendar day', $result['message']);
+        $this->assertSame('historical_date', $result['visit_context']['pending']);
+        $this->assertSame('historical_inventory_summary', $result['visit_context']['intent']);
+        $this->assertArrayNotHasKey('download', $result);
+        Http::assertSentCount(1);
+    }
+
+    public function test_historical_unpaid_pdf_request_is_explained_instead_of_substituting_current_balances(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-08 10:00:00', 'Asia/Manila'));
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'historical_unpaid_pdf', 'name' => 'assistant_report', 'arguments' => [
+                'format' => 'pdf', 'sections' => ['inventory_totals', 'unpaid_balances'], 'as_of' => '2026-12-07',
+                'metric_evidence' => 'unpaid PDF for December 7',
+            ]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('Create a PDF of unpaid balances for December 7.');
+
+        $this->assertSame('clarification', $result['status']);
+        $this->assertStringContainsString('historical unpaid balances cannot be reconstructed as an exact closing balance', $result['message']);
+        $this->assertArrayNotHasKey('download', $result);
+        $this->assertSame('scope_goal', $result['visit_context']['pending']);
+        Http::assertSentCount(1);
     }
 }
