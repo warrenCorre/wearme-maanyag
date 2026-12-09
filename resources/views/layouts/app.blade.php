@@ -67,7 +67,7 @@
                     </a>
                 </div>
 
-                <nav class="space-y-1 px-4 py-4 [@media(max-height:769px)]:space-y-0.5 [@media(max-height:769px)]:pb-2 [@media(max-height:769px)]:pt-3 lg:[@media(min-height:820px)]:space-y-1.5 lg:[@media(min-height:820px)]:py-6" aria-label="Main navigation">
+                <nav class="space-y-1 px-4 py-4 [@media(max-height:709px)]:space-y-0.5 [@media(min-height:710px)_and_(max-height:769px)]:space-y-1.5 [@media(max-height:769px)]:pb-2 [@media(max-height:769px)]:pt-3 lg:[@media(min-height:820px)]:space-y-1.5 lg:[@media(min-height:820px)]:py-6" aria-label="Main navigation">
                     @foreach ($navigation as $item)
                         @if ($item['icon'] === 'assistant')
                             @continue
@@ -81,7 +81,7 @@
                                 }
                             @endphp
 
-                            <a class="group flex items-center gap-3.5 rounded-xl px-4 py-2.5 [@media(max-height:769px)]:py-1.5 text-sm font-semibold transition lg:[@media(min-height:820px)]:py-3 {{ $isActive ? 'bg-rose-100 text-rose-700' : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700' }}" href="{{ route($item['route']) }}" @if ($isActive) aria-current="page" @endif>
+                            <a class="group flex items-center gap-3.5 rounded-xl px-4 py-2.5 [@media(max-height:709px)]:py-1.5 [@media(min-height:710px)_and_(max-height:769px)]:py-[9px] text-sm font-semibold transition lg:[@media(min-height:820px)]:py-3 {{ $isActive ? 'bg-rose-100 text-rose-700' : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700' }}" href="{{ route($item['route']) }}" @if ($isActive) aria-current="page" @endif>
                                 <span class="{{ $isActive ? 'text-rose-600' : 'text-slate-400 group-hover:text-rose-600' }}">{!! $icon($item['icon']) !!}</span>
                                 <span>{{ $item['label'] }}</span>
                             </a>
@@ -89,12 +89,12 @@
                     @endforeach
 
                     @if (!$isOwner)
-                        <div class="flex cursor-not-allowed items-center gap-3.5 rounded-xl px-4 py-2.5 [@media(max-height:769px)]:py-1.5 text-sm font-semibold text-slate-400 lg:[@media(min-height:820px)]:py-3" title="This module is currently available for Store Owners first">
+                        <div class="flex cursor-not-allowed items-center gap-3.5 rounded-xl px-4 py-2.5 [@media(max-height:709px)]:py-1.5 [@media(min-height:710px)_and_(max-height:769px)]:py-[9px] text-sm font-semibold text-slate-400 lg:[@media(min-height:820px)]:py-3" title="This module is currently available for Store Owners first">
                             <span>{!! $icon('unpaid') !!}</span>
                             <span>Unpaid Transactions</span>
                         </div>
                         @php($receiptActive = request()->routeIs('receipts.*'))
-                        <a class="group flex items-center gap-3.5 rounded-xl px-4 py-2.5 [@media(max-height:769px)]:py-1.5 text-sm font-semibold transition lg:[@media(min-height:820px)]:py-3 {{ $receiptActive ? 'bg-rose-100 text-rose-700' : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700' }}" href="{{ route('receipts.index') }}" @if ($receiptActive) aria-current="page" @endif>
+                        <a class="group flex items-center gap-3.5 rounded-xl px-4 py-2.5 [@media(max-height:709px)]:py-1.5 [@media(min-height:710px)_and_(max-height:769px)]:py-[9px] text-sm font-semibold transition lg:[@media(min-height:820px)]:py-3 {{ $receiptActive ? 'bg-rose-100 text-rose-700' : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700' }}" href="{{ route('receipts.index') }}" @if ($receiptActive) aria-current="page" @endif>
                             <span class="{{ $receiptActive ? 'text-rose-600' : 'text-slate-400 group-hover:text-rose-600' }}">{!! $icon('receipt') !!}</span>
                             <span>Receipt Generation</span>
                         </a>
@@ -107,12 +107,12 @@
                         <a class="group relative block overflow-hidden rounded-2xl bg-gradient-to-br from-rose-700 via-rose-600 to-rose-400 p-4 [@media(max-height:709px)]:p-3 text-center text-white shadow-pop transition hover:shadow-lift {{ $onAssistant ? 'ring-2 ring-rose-300 ring-offset-2' : '' }}" href="{{ route('assistant.index') }}" title="Ask supported questions about sales, inventory, aggregate unpaid balances, and read-only stock-adjustment totals." @if ($onAssistant) aria-current="page" @endif>
                             <span class="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-white/10" aria-hidden="true"></span>
                             <span class="pointer-events-none absolute -bottom-10 -left-6 h-24 w-24 rounded-full bg-white/10" aria-hidden="true"></span>
-                            <span class="relative mx-auto flex h-12 w-12 [@media(max-height:709px)]:h-10 [@media(max-height:709px)]:w-10 items-center justify-center rounded-full bg-white/20 ring-2 ring-white/40 transition group-hover:scale-105">
+                            <span class="relative mx-auto flex h-12 w-12 [@media(max-height:769px)]:h-10 [@media(max-height:769px)]:w-10 items-center justify-center rounded-full bg-white/20 ring-2 ring-white/40 transition group-hover:scale-105">
                                 {!! $icon('assistant', 'h-6 w-6') !!}
                                 <span class="absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full bg-emerald-300 ring-2 ring-rose-500" title="Online" aria-hidden="true"></span>
                             </span>
                             <span class="relative mt-2.5 [@media(max-height:709px)]:mt-1.5 block font-display text-xl font-extrabold leading-none">Maanyag</span>
-                            <span class="relative mt-1.5 hidden text-xs font-medium text-rose-100 [@media(min-height:710px)]:block">Maanyag Assistant · online</span>
+                            <span class="relative mt-1.5 hidden text-xs font-medium text-rose-100 [@media(min-height:770px)]:block">Maanyag Assistant · online</span>
                             <span class="relative mt-2.5 hidden text-xs leading-relaxed text-rose-50 lg:[@media(min-height:710px)]:block">Ask about sales, stock and unpaid balances. Read-only, always.</span>
                             <span class="relative mt-3 block rounded-full bg-white px-3.5 py-2 [@media(max-height:709px)]:py-1.5 text-xs font-semibold text-rose-700 transition group-hover:bg-rose-50">Chat with Maanyag</span>
                         </a>
