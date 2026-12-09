@@ -7,6 +7,8 @@
 </head>
 <body>
     @php($generatedAt = now('Asia/Manila'))
+    @php($soldQuantities = $soldQuantities ?? null)
+    @php($soldLabel = $soldLabel ?? null)
     <table class="topbar" cellpadding="0" cellspacing="0">
         <tr><td>&nbsp;</td></tr>
     </table>
@@ -27,6 +29,9 @@
     <p class="context-line">
         <span class="label">Scope</span><br>
         Complete inventory: stock overview, low-stock details, active products, and all non-sales adjustments
+        @if (! empty($soldLabel))
+            <br>Sold Qty. covers {{ $soldLabel }}
+        @endif
     </p>
 
     <table class="cards" cellspacing="8" cellpadding="0">
@@ -67,12 +72,12 @@
         <table class="report" cellpadding="0" cellspacing="0">
             <thead>
                 <tr>
-                    <th>Code</th>
-                    <th>Product</th>
-                    <th>Category</th>
-                    <th>Collection Date</th>
-                    <th class="num">Quantity</th>
-                    <th class="num">Reorder At</th>
+                    <th width="15%">Code</th>
+                    <th width="27%">Product</th>
+                    <th width="20%">Category</th>
+                    <th width="16%">Collection Date</th>
+                    <th width="11%" class="num">Quantity</th>
+                    <th width="11%" class="num">Reorder At</th>
                 </tr>
             </thead>
             <tbody>
@@ -98,14 +103,17 @@
         <table class="report" cellpadding="0" cellspacing="0">
             <thead>
                 <tr>
-                    <th>Code</th>
-                    <th>Product</th>
-                    <th>Category</th>
-                    <th>Collection Date</th>
-                    <th class="num">Price (PHP)</th>
-                    <th class="num">Qty</th>
-                    <th class="num">Reorder</th>
-                    <th>Status</th>
+                    <th width="{{ $soldQuantities !== null ? 15 : 15 }}%">Code</th>
+                    <th width="{{ $soldQuantities !== null ? 19 : 22 }}%">Product</th>
+                    <th width="{{ $soldQuantities !== null ? 15 : 16 }}%">Category</th>
+                    <th width="{{ $soldQuantities !== null ? 11 : 12 }}%">Collection Date</th>
+                    <th width="{{ $soldQuantities !== null ? 9 : 10 }}%" class="num">Price (PHP)</th>
+                    <th width="{{ $soldQuantities !== null ? 5 : 6 }}%" class="num">Qty</th>
+                    <th width="7%" class="num">Reorder</th>
+                    @if ($soldQuantities !== null)
+                        <th width="5%" class="num">Sold</th>
+                    @endif
+                    <th width="{{ $soldQuantities !== null ? 14 : 12 }}%">Status</th>
                 </tr>
             </thead>
             <tbody>
@@ -118,7 +126,10 @@
                         <td class="num">{{ number_format((float) $product->price, 2) }}</td>
                         <td class="num">{{ $product->quantity }}</td>
                         <td class="num">{{ $product->low_stock_threshold }}</td>
-                        <td>{{ $product->quantity <= $product->low_stock_threshold ? 'Low Stock' : 'OK' }}</td>
+                        @if ($soldQuantities !== null)
+                            <td class="num">{{ $soldQuantities[$product->id] ?? 0 }}</td>
+                        @endif
+                        <td>{{ $product->quantity <= 0 ? 'Out of Stock' : ($product->quantity <= $product->low_stock_threshold ? 'Low Stock' : 'OK') }}</td>
                     </tr>
                 @endforeach
             </tbody>
@@ -134,13 +145,13 @@
         <table class="report" cellpadding="0" cellspacing="0">
             <thead>
                 <tr>
-                    <th>Recorded</th>
-                    <th>Product</th>
-                    <th>Change</th>
-                    <th class="num">Before</th>
-                    <th class="num">After</th>
-                    <th>Reason</th>
-                    <th>Owner</th>
+                    <th width="16%">Recorded</th>
+                    <th width="19%">Product</th>
+                    <th width="8%">Change</th>
+                    <th width="8%" class="num">Before</th>
+                    <th width="8%" class="num">After</th>
+                    <th width="25%">Reason</th>
+                    <th width="16%">Owner</th>
                 </tr>
             </thead>
             <tbody>

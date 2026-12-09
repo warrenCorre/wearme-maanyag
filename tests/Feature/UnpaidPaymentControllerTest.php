@@ -236,6 +236,30 @@ class UnpaidPaymentControllerTest extends TestCase
         $this->actingAs($cashier)->get(route('unpaid.receipt.pdf', $sale))->assertForbidden();
     }
 
+    public function test_history_leads_with_settled_date_and_sorts_and_filters_by_it(): void
+    {
+        [$owner, $products] = $this->createOwnerAndProducts();
+        $this->travelTo(CarbonImmutable::parse('2026-12-01 02:00:00', 'UTC'));
+        $first = $this->recordSale($owner, $products[0], ['customer_name' => 'Recorded First']);
+        $this->travelTo(CarbonImmutable::parse('2026-12-02 02:00:00', 'UTC'));
+        $second = $this->recordSale($owner, $products[1], ['customer_name' => 'Recorded Second']);
+
+        $this->travelTo(CarbonImmutable::parse('2026-12-04 02:00:00', 'UTC'));
+        $this->actingAs($owner)->patch(route('unpaid.payment.update', $second->unpaidPayment), ['amount_paid' => '10.00']);
+        $this->travelTo(CarbonImmutable::parse('2026-12-05 02:00:00', 'UTC'));
+        $this->actingAs($owner)->patch(route('unpaid.payment.update', $first->unpaidPayment), ['amount_paid' => '10.00']);
+        $this->flushSession();
+
+        $this->actingAs($owner)->get(route('unpaid.index', ['tab' => 'history']))->assertOk()
+            ->assertSeeInOrder(['Recorded First', 'Dec 05, 2026 10:00 AM', 'Recorded Dec 01, 2026 10:00 AM', 'Recorded Second', 'Dec 04, 2026 10:00 AM', 'Recorded Dec 02, 2026 10:00 AM'])
+            ->assertSee('Settled / Recorded');
+
+        $this->actingAs($owner)->get(route('unpaid.index', ['tab' => 'history', 'range' => 'custom', 'from' => '2026-12-05', 'to' => '2026-12-05']))
+            ->assertSee('Recorded First')->assertDontSee('Recorded Second');
+        $this->actingAs($owner)->get(route('unpaid.index', ['tab' => 'history', 'from' => '2026-12-01', 'to' => '2026-12-02']))
+            ->assertDontSee('Recorded First')->assertDontSee('Recorded Second');
+    }
+
     public function test_ledger_records_initial_and_later_payments_and_matches_the_cumulative_total(): void
     {
         [$owner, $products] = $this->createOwnerAndProducts();

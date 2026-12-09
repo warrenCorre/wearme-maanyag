@@ -18,6 +18,8 @@ class DashboardController extends Controller
             'lowStockProducts' => $dashboardService->lowStockProducts(),
             'lowStockCount' => $dashboardService->lowStockCount(),
             'unpaidSummary' => $dashboardService->unpaidSummary(),
+            'weekStats' => $dashboardService->weekStats(),
+            'productStats' => $dashboardService->productStats(),
         ]);
     }
 }

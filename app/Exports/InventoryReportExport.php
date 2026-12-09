@@ -23,8 +23,9 @@ class InventoryReportExport implements FromGenerator, WithCharts, WithColumnWidt
 {
     /**
      * @param  array{product_count?: int, total_units?: int, stock_value?: float}  $stats
+     * @param  array<int, int>|null  $soldQuantities
      */
-    public function __construct(private Collection $products, private iterable $adjustments = [], private array $stats = []) {}
+    public function __construct(private Collection $products, private iterable $adjustments = [], private array $stats = [], private ?array $soldQuantities = null, private ?string $soldLabel = null) {}
 
     public function generator(): Generator
     {
@@ -82,10 +83,10 @@ class InventoryReportExport implements FromGenerator, WithCharts, WithColumnWidt
 
         yield [''];
         yield ['All Active Products'];
-        yield ['Code', 'Product', 'Category', 'Collection Date', 'Price (PHP)', 'Quantity', 'Reorder At', 'Stock Status'];
+        yield array_merge(['Code', 'Product', 'Category', 'Collection Date', 'Price (PHP)', 'Quantity', 'Reorder At', 'Stock Status'], $this->soldQuantities !== null ? ['Sold Qty. - '.$this->soldLabel] : []);
 
         foreach ($this->products as $product) {
-            yield [
+            yield array_merge([
                 $this->safeText($product->product_code),
                 $this->safeText($product->product_name),
                 $this->safeText($product->category?->category_name ?? 'Uncategorized'),
@@ -93,8 +94,8 @@ class InventoryReportExport implements FromGenerator, WithCharts, WithColumnWidt
                 (float) $product->price,
                 (int) $product->quantity,
                 (int) $product->low_stock_threshold,
-                $product->quantity <= $product->low_stock_threshold ? 'Low Stock' : 'OK',
-            ];
+                $product->quantity <= 0 ? 'Out of Stock' : ($product->quantity <= $product->low_stock_threshold ? 'Low Stock' : 'OK'),
+            ], $this->soldQuantities !== null ? [(int) ($this->soldQuantities[$product->id] ?? 0)] : []);
         }
 
         if ($this->products->isEmpty()) {

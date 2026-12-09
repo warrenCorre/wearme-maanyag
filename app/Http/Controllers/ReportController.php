@@ -31,11 +31,25 @@ class ReportController extends Controller
             'Asia/Manila',
         );
 
+        $products = $reportService->inventoryProducts();
+        $soldQuantities = $reportService->soldQuantities($period, $date);
+        $topProducts = $products->sortByDesc('quantity')->take(8)->values();
+
+        $report = $reportService->salesReport($period, $date);
+        $trend = $period === 'daily' ? $reportService->trailingDaysSeries($date) : $report['chart'];
+
         return view('reports.index', [
+            'trend' => $trend,
+            'stockChart' => [
+                'labels' => $topProducts->pluck('product_name')->all(),
+                'stock' => $topProducts->pluck('quantity')->map(fn ($quantity) => (int) $quantity)->all(),
+                'sold' => $topProducts->map(fn ($product) => $soldQuantities[$product->id] ?? 0)->all(),
+            ],
             'period' => $period,
             'date' => $date->toDateString(),
-            'report' => $reportService->salesReport($period, $date),
-            'products' => $reportService->inventoryProducts(),
+            'report' => $report,
+            'products' => $products,
+            'soldQuantities' => $soldQuantities,
             'adjustments' => $reportService->paginatedInventoryAdjustments()
                 ->appends(['period' => $period, 'date' => $date->toDateString()])
                 ->fragment('inventory-report-panel'),
@@ -48,6 +62,7 @@ class ReportController extends Controller
     {
         $validated = $request->validate([
             'date' => ['nullable', 'date'],
+            'period' => ['nullable', Rule::in(['daily', 'weekly', 'monthly', 'yearly'])],
             'format' => ['required', Rule::in(['pdf', 'excel'])],
         ]);
 
@@ -56,16 +71,24 @@ class ReportController extends Controller
             'Asia/Manila',
         );
 
-        return $exportService->salesReport($date, $validated['format']);
+        return $exportService->salesReport($date, $validated['format'], $validated['period'] ?? null);
     }
 
     public function exportInventory(Request $request, ReportExportService $exportService): Response
     {
         $validated = $request->validate([
             'format' => ['required', Rule::in(['pdf', 'excel'])],
+            'period' => ['nullable', Rule::in(['daily', 'weekly', 'monthly', 'yearly'])],
+            'date' => ['nullable', 'date'],
         ]);
 
-        return $exportService->inventoryReport($validated['format']);
+        $period = $validated['period'] ?? null;
+        $date = $period === null ? null : CarbonImmutable::parse(
+            $validated['date'] ?? CarbonImmutable::today('Asia/Manila')->toDateString(),
+            'Asia/Manila',
+        );
+
+        return $exportService->inventoryReport($validated['format'], $period, $date);
     }
 
     public function assistantSalesPdf(Request $request, ReportExportService $exportService, AssistantSalesCalendarDate $salesCalendarDate): Response

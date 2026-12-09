@@ -29,17 +29,17 @@
 
     <div class="grid gap-5 xl:grid-cols-[16rem_minmax(0,1fr)]">
         <aside class="order-2 space-y-4 xl:order-1" aria-label="Assistant shortcuts and limits">
-            <div class="rounded-2xl border-2 border-slate-900 bg-white p-5 shadow-[4px_4px_0_0_#0f172a]">
-                <p class="text-xs font-black uppercase tracking-[0.18em] text-rose-500">Maanyag</p>
-                <a class="mt-4 hidden items-center justify-center gap-2 rounded-xl border-2 border-slate-900 bg-slate-900 px-4 py-3 text-sm font-black text-white transition hover:bg-rose-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500 xl:flex" href="{{ route('assistant.index') }}">
+            <div class="rounded-2xl border border-rose-200 bg-white p-5 shadow-card">
+                <p class="text-xs font-bold text-rose-600">Maanyag</p>
+                <a class="mt-4 hidden items-center justify-center gap-2 rounded-xl border border-rose-600 bg-rose-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500 xl:flex" href="{{ route('assistant.index') }}">
                     <span aria-hidden="true">＋</span> New Chat
                 </a>
                 <p class="mt-3 text-xs font-medium leading-relaxed text-slate-500">Follow up during this visit. With conversation sharing enabled, up to 40 screened public-chat exchanges are temporarily kept and may be sent to Gemini. New Chat, returning here, or logout clears them; they also expire after 20 minutes of inactivity. No permanent chat archive.</p>
                 <p class="mt-3 text-xs font-medium leading-relaxed text-amber-900">Before enabling conversation sharing: screened, non-identifying store questions may be sent to Gemini only to choose an approved skill. Brief casual replies can reach Gemini as typed after basic privacy checks. Free-text screening can miss a private detail, including a lowercase name. Do not enter names, contacts, sale numbers, or secrets. With separate store-data sharing and a completed store-sharing review, Gemini may phrase approved aggregate summaries (sales, current inventory, aggregate unpaid) and receive them for RAG embeddings; this is allowed on the free tier, where Google may use inputs to improve its products. Product names, private skills, customer details, individual sales and unscreened history stay local. Gemini cannot directly access the database.</p>
             </div>
 
-            <div class="rounded-2xl border-2 border-slate-900 bg-white p-5">
-                <p class="text-xs font-black uppercase tracking-[0.18em] text-rose-500">Supported questions</p>
+            <div class="rounded-2xl border border-rose-200 bg-white p-5">
+                <p class="text-xs font-bold text-rose-600">Supported questions</p>
                 <div class="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
                     @foreach ($suggestedQuestions as $suggestion)
                         <form method="POST" action="{{ route('assistant.ask') }}" data-assistant-question-form>
@@ -52,16 +52,16 @@
                 </div>
             </div>
 
-            <div class="rounded-2xl border-2 border-slate-900 bg-amber-50 p-5">
-                <p class="text-xs font-black uppercase tracking-[0.18em] text-rose-500">Read-only</p>
+            <div class="rounded-2xl border border-rose-200 bg-rose-50 p-5">
+                <p class="text-xs font-bold text-rose-600">Read-only</p>
                 <p class="mt-2 text-sm font-medium leading-relaxed text-slate-700">
                     The assistant can explain verified totals, but it cannot create, edit, delete, archive, or settle records.
                 </p>
             </div>
 
             @if (! config('services.gemini.allow_store_data', false))
-                <div class="rounded-2xl border-2 border-slate-900 bg-slate-50 p-5">
-                    <p class="text-xs font-black uppercase tracking-[0.18em] text-rose-500">Store summaries paused</p>
+                <div class="rounded-2xl border border-rose-200 bg-slate-50 p-5">
+                    <p class="text-xs font-bold text-rose-600">Store summaries paused</p>
                     <p class="mt-2 text-sm font-medium leading-relaxed text-slate-700">
                         Store-data sharing with Gemini is disabled until the Owner approves the account and data-handling arrangement. Greetings and brief chat still work with a local fallback; conversation sharing has a separate approval setting.
                     </p>
@@ -69,17 +69,17 @@
             @endif
         </aside>
 
-        <section class="order-1 flex min-w-0 flex-col overflow-hidden rounded-2xl border-2 border-slate-900 bg-white shadow-[5px_5px_0_0_#0f172a] xl:sticky xl:top-4 xl:order-2 xl:h-[calc(100vh-2rem)] xl:self-start" aria-label="Assistant conversation">
-            <header class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 bg-amber-50/60 px-5 py-5 sm:px-7">
+        <section class="order-1 flex min-w-0 flex-col overflow-hidden rounded-2xl border border-rose-200 bg-white shadow-card xl:sticky xl:top-4 xl:order-2 xl:h-[calc(100vh-2rem)] xl:self-start" aria-label="Assistant conversation">
+            <header class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 bg-rose-50/70 px-5 py-5 sm:px-7">
                 <div class="flex min-w-0 items-start gap-3">
-                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border-2 border-slate-900 bg-rose-100 text-xl text-rose-600" aria-hidden="true">◌</span>
+                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-rose-200 bg-rose-100 text-xl text-rose-600" aria-hidden="true">◌</span>
                     <div>
-                        <p class="text-xs font-black uppercase tracking-[0.18em] text-rose-500">Owner assistant · Read-only</p>
-                        <h2 class="mt-1 text-lg font-black leading-tight text-slate-900 sm:text-xl">Your smart assistant, Maanyag!</h2>
+                        <p class="text-xs font-bold text-rose-600">Owner assistant · Read-only</p>
+                        <h2 class="mt-1 text-lg font-bold leading-tight text-slate-900 sm:text-xl">Your smart assistant, Maanyag!</h2>
                         <p class="mt-1 text-xs font-medium text-slate-600">Say hi or ask a supported store question grounded in verified records.</p>
                     </div>
                 </div>
-                <a class="rounded-xl border-2 border-slate-900 bg-white px-3 py-2 text-xs font-black text-slate-900 transition hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500 xl:hidden" href="{{ route('assistant.index') }}">New Chat</a>
+                <a class="rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 transition hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500 xl:hidden" href="{{ route('assistant.index') }}">New Chat</a>
             </header>
 
             <div id="assistant-messages" class="flex min-h-[28rem] flex-1 flex-col gap-6 bg-[#fcfcfb] px-5 py-7 sm:px-7 xl:min-h-0 xl:overflow-y-auto" aria-live="polite">
@@ -107,16 +107,16 @@
                     @endphp
 
                     <div class="flex justify-end gap-3">
-                        <div class="min-w-0 max-w-[85%] rounded-2xl rounded-tr-sm bg-slate-900 px-5 py-4 text-white shadow-sm sm:max-w-[75%]">
-                            <p class="text-xs font-black uppercase tracking-[0.14em] text-rose-200">You</p>
+                        <div class="min-w-0 max-w-[85%] rounded-2xl rounded-tr-sm bg-rose-600 px-5 py-4 text-white shadow-sm sm:max-w-[75%]">
+                            <p class="text-xs font-bold text-rose-200">You</p>
                             <p class="mt-2 wrap-break-word whitespace-pre-wrap text-sm font-medium leading-relaxed">{{ $question }}</p>
                         </div>
                     </div>
 
                     <div class="flex items-start gap-3" role="status">
-                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-slate-900 bg-rose-100 text-rose-600" aria-hidden="true">◌</span>
+                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-rose-200 bg-rose-100 text-rose-600" aria-hidden="true">◌</span>
                         <div class="min-w-0 max-w-[85%] rounded-2xl rounded-tl-sm border-2 px-5 py-4 sm:max-w-[75%] {{ $resultClasses }}">
-                            <p class="text-xs font-black uppercase tracking-[0.14em]">Maanyag · {{ $resultLabel }}</p>
+                            <p class="text-xs font-bold ">Maanyag · {{ $resultLabel }}</p>
                             <p class="mt-3 wrap-break-word whitespace-pre-line text-sm font-medium leading-relaxed">{{ $result['message'] }}</p>
                             @if ($result['status'] === 'answered' && ! empty($result['sources']))
                                 @foreach ($result['sources'] as $source)
@@ -124,20 +124,20 @@
                                 @endforeach
                             @endif
                             @if ($result['status'] === 'answered' && isset($result['download']) && (str_starts_with($result['download'], '/assistant/sales-report.pdf?') || str_starts_with($result['download'], '/assistant/store-overview.pdf?') || str_starts_with($result['download'], '/assistant/report?')))
-                                <a class="mt-4 inline-flex rounded-xl border-2 border-emerald-800 bg-white px-4 py-2 text-xs font-black text-emerald-950 hover:bg-emerald-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" href="{{ $result['download'] }}" target="_blank" rel="noopener noreferrer">{{ str_starts_with($result['download'], '/assistant/report?') ? 'Open Maanyag report' : (str_starts_with($result['download'], '/assistant/store-overview.pdf?') ? 'Open store overview PDF' : 'Open sales PDF') }}</a>
+                                <a class="mt-4 inline-flex rounded-xl border border-emerald-800 bg-white px-4 py-2 text-xs font-bold text-emerald-950 hover:bg-emerald-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" href="{{ $result['download'] }}" target="_blank" rel="noopener noreferrer">{{ str_starts_with($result['download'], '/assistant/report?') ? 'Open Maanyag report' : (str_starts_with($result['download'], '/assistant/store-overview.pdf?') ? 'Open store overview PDF' : 'Open sales PDF') }}</a>
                             @endif
                         </div>
                     </div>
                 @else
                     <div id="assistant-welcome" class="flex flex-1 flex-col items-center justify-center text-center">
-                        <span class="flex h-16 w-16 items-center justify-center rounded-3xl border-2 border-slate-900 bg-rose-100 text-3xl text-rose-600 shadow-[4px_4px_0_0_#0f172a]" aria-hidden="true">◌</span>
-                        <h3 class="mt-6 text-2xl font-black tracking-tight text-slate-900">Hi! How can I help you today?</h3>
+                        <span class="flex h-16 w-16 items-center justify-center rounded-3xl border border-rose-200 bg-rose-100 text-3xl text-rose-600 shadow-card" aria-hidden="true">◌</span>
+                        <h3 class="mt-6 text-2xl font-bold tracking-tight text-slate-900">Hi! How can I help you today?</h3>
                         <p class="mt-2 max-w-md text-sm font-medium leading-relaxed text-slate-600">Say hi, ask what happened in the store today, or ask about sales, inventory, best sellers, collection dates, unpaid balances, or aggregate stock-adjustment or damaged-item totals. I can clarify what you need.</p>
                         <div class="mt-6 flex flex-wrap justify-center gap-2">
                             @foreach ($starterPrompts as $starterPrompt)
                                 <form method="POST" action="{{ route('assistant.ask') }}" data-assistant-question-form>
                                     @csrf
-                                    <button class="rounded-full border-2 border-rose-500 bg-white px-4 py-2 text-xs font-black text-rose-600 transition hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" type="submit" name="question" value="{{ $starterPrompt['question'] }}">{{ $starterPrompt['label'] }}</button>
+                                    <button class="rounded-full border border-rose-500 bg-white px-4 py-2 text-xs font-bold text-rose-600 transition hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" type="submit" name="question" value="{{ $starterPrompt['question'] }}">{{ $starterPrompt['label'] }}</button>
                                 </form>
                             @endforeach
                         </div>
@@ -149,15 +149,15 @@
             <template id="assistant-exchange-template">
                 <div data-assistant-exchange class="flex flex-col gap-6">
                     <div class="flex justify-end gap-3">
-                        <div class="min-w-0 max-w-[85%] rounded-2xl rounded-tr-sm bg-slate-900 px-5 py-4 text-white shadow-sm sm:max-w-[75%]">
-                            <p class="text-xs font-black uppercase tracking-[0.14em] text-rose-200">You</p>
+                        <div class="min-w-0 max-w-[85%] rounded-2xl rounded-tr-sm bg-rose-600 px-5 py-4 text-white shadow-sm sm:max-w-[75%]">
+                            <p class="text-xs font-bold text-rose-200">You</p>
                             <p data-assistant-question class="mt-2 wrap-break-word whitespace-pre-wrap text-sm font-medium leading-relaxed"></p>
                         </div>
                     </div>
                     <div class="flex items-start gap-3" role="status">
-                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-slate-900 bg-rose-100 text-rose-600" aria-hidden="true">◌</span>
+                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-rose-200 bg-rose-100 text-rose-600" aria-hidden="true">◌</span>
                         <div data-assistant-result class="min-w-0 max-w-[85%] rounded-2xl rounded-tl-sm border-2 px-5 py-4 sm:max-w-[75%]">
-                            <p data-assistant-label class="text-xs font-black uppercase tracking-[0.14em]"></p>
+                            <p data-assistant-label class="text-xs font-bold "></p>
                             <p data-assistant-answer class="mt-3 wrap-break-word whitespace-pre-line text-sm font-medium leading-relaxed"></p>
                             <div data-assistant-sources></div>
                         </div>
@@ -167,8 +167,8 @@
 
             <form method="POST" action="{{ route('assistant.ask') }}" class="border-t border-slate-200 bg-white px-5 py-5 sm:px-7" data-assistant-question-form>
                 @csrf
-                <label class="text-xs font-black uppercase tracking-[0.18em] text-rose-500" for="question">Ask Maanyag</label>
-                <div class="mt-2 flex items-end gap-2 rounded-2xl border-2 border-slate-900 bg-white p-2 focus-within:border-rose-500">
+                <label class="text-xs font-bold text-rose-600" for="question">Ask Maanyag</label>
+                <div class="mt-2 flex items-end gap-2 rounded-2xl border border-rose-200 bg-white p-2 focus-within:border-rose-500">
                     <textarea
                         class="min-h-12 max-h-40 min-w-0 flex-1 resize-y border-0 px-2 py-2 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none"
                         id="question"
@@ -177,8 +177,8 @@
                         maxlength="500"
                         required
                         placeholder="Say hi or ask a supported store question..."
-                    >{{ old('question') }}</textarea>
-                    <button class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white transition hover:bg-rose-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" type="submit" aria-label="Send question">
+                    >{{ old('question', \Illuminate\Support\Str::limit((string) request()->query('draft', ''), 500, '')) }}</textarea>
+                    <button class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-rose-600 text-white transition hover:bg-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" type="submit" aria-label="Send question">
                         <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6" /></svg>
                     </button>
                 </div>
@@ -252,7 +252,7 @@
                     || result.download.startsWith('/assistant/store-overview.pdf?')
                     || result.download.startsWith('/assistant/report?'))) {
                 const link = document.createElement('a');
-                link.className = 'mt-4 inline-flex rounded-xl border-2 border-emerald-800 bg-white px-4 py-2 text-xs font-black text-emerald-950 hover:bg-emerald-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500';
+                link.className = 'mt-4 inline-flex rounded-xl border border-emerald-800 bg-white px-4 py-2 text-xs font-bold text-emerald-950 hover:bg-emerald-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500';
                 link.href = result.download;
                 link.target = '_blank';
                 link.rel = 'noopener noreferrer';

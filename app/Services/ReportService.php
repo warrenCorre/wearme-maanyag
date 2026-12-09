@@ -44,6 +44,34 @@ class ReportService
         ];
     }
 
+    /**
+     * Daily totals for the days ending on the given Manila date, for the on-screen trend chart.
+     *
+     * @return array{labels: array<int, string>, totals: array<int, float>}
+     */
+    public function trailingDaysSeries(CarbonInterface $date, int $days = 7): array
+    {
+        $end = CarbonImmutable::instance($date)->setTimezone('Asia/Manila')->startOfDay()->addDay();
+        $start = $end->subDays($days);
+
+        $rows = SalesTransaction::query()
+            ->where('transaction_date', '>=', $start->utc()->format('Y-m-d H:i:s'))
+            ->where('transaction_date', '<', $end->utc()->format('Y-m-d H:i:s'))
+            ->selectRaw('DATE('.$this->manilaTransactionDateExpression().') as sale_day')
+            ->selectRaw('SUM(total_amount) as day_total')
+            ->groupBy('sale_day')
+            ->pluck('day_total', 'sale_day');
+
+        $labels = [];
+        $totals = [];
+        for ($day = $start; $day->lt($end); $day = $day->addDay()) {
+            $labels[] = $day->format('M j');
+            $totals[] = (float) ($rows[$day->toDateString()] ?? 0);
+        }
+
+        return ['labels' => $labels, 'totals' => $totals];
+    }
+
     /** @return array{0: string, 1: string} inclusive UTC start, exclusive UTC end */
     public function salesRangeUtc(string $period, CarbonInterface $date): array
     {
@@ -58,6 +86,26 @@ class ReportService
             ->where('status', 'active')
             ->orderBy('product_name')
             ->get();
+    }
+
+    /**
+     * Units sold per product between the period's Manila-day boundaries.
+     *
+     * @return array<int, int> product id => sold quantity
+     */
+    public function soldQuantities(string $period, CarbonInterface $date): array
+    {
+        [$utcStart, $utcEnd] = $this->salesRangeUtc($period, $date);
+
+        return DB::table('tbl_sales_transaction_items')
+            ->join('tbl_sales_transactions', 'tbl_sales_transactions.id', '=', 'tbl_sales_transaction_items.transaction_id')
+            ->where('tbl_sales_transactions.transaction_date', '>=', $utcStart)
+            ->where('tbl_sales_transactions.transaction_date', '<', $utcEnd)
+            ->groupBy('tbl_sales_transaction_items.product_id')
+            ->selectRaw('tbl_sales_transaction_items.product_id as product_id, SUM(tbl_sales_transaction_items.quantity) as sold')
+            ->pluck('sold', 'product_id')
+            ->map(fn ($sold) => (int) $sold)
+            ->all();
     }
 
     public function inventoryAdjustments(): Collection

@@ -49,6 +49,40 @@ class DashboardService
         ];
     }
 
+    /**
+     * Sales total and transaction count for the current Manila week (Monday start).
+     *
+     * @return array{total: float, count: int}
+     */
+    public function weekStats(): array
+    {
+        $start = CarbonImmutable::now('Asia/Manila')->startOfWeek(CarbonImmutable::MONDAY);
+        $stats = SalesTransaction::query()
+            ->where('transaction_date', '>=', $start->utc()->format('Y-m-d H:i:s'))
+            ->where('transaction_date', '<', $start->addWeek()->utc()->format('Y-m-d H:i:s'))
+            ->selectRaw('COUNT(*) as sale_count, COALESCE(SUM(total_amount), 0) as sale_total')
+            ->first();
+
+        return ['total' => (float) $stats->sale_total, 'count' => (int) $stats->sale_count];
+    }
+
+    /**
+     * New arrivals are active products whose collection date falls in the last 30 Manila days.
+     *
+     * @return array{new_arrivals: int, available: int, out_of_stock: int, archived: int}
+     */
+    public function productStats(): array
+    {
+        $since = CarbonImmutable::today('Asia/Manila')->subDays(30)->toDateString();
+
+        return [
+            'new_arrivals' => Product::query()->where('status', 'active')->where('collection_date', '>=', $since)->count(),
+            'available' => Product::query()->where('status', 'active')->where('quantity', '>', 0)->count(),
+            'out_of_stock' => Product::query()->where('status', 'active')->where('quantity', '<=', 0)->count(),
+            'archived' => Product::onlyTrashed()->count(),
+        ];
+    }
+
     public function inventoryStats(): array
     {
         $stats = Product::query()
@@ -98,8 +132,17 @@ class DashboardService
             ->limit(6)
             ->get();
 
+        $bySaleType = UnpaidPayment::query()
+            ->join('tbl_sales_transactions', 'tbl_sales_transactions.id', '=', 'tbl_unpaid_payments.transaction_id')
+            ->where('tbl_unpaid_payments.status', 'pending')
+            ->groupBy('tbl_sales_transactions.sale_type')
+            ->selectRaw('tbl_sales_transactions.sale_type as sale_type, COUNT(*) as total')
+            ->pluck('total', 'sale_type');
+
         return [
             'pending_count' => (int) $stats->pending_count,
+            'online_count' => (int) ($bySaleType['online'] ?? 0),
+            'walk_in_count' => (int) ($bySaleType['walk_in'] ?? 0),
             'outstanding_balance' => (float) $stats->outstanding_balance,
             'recent' => $recent,
         ];

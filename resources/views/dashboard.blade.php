@@ -5,102 +5,211 @@
 @section('page_description', 'A live overview of daily sales, inventory health, and outstanding balances.')
 
 @section('content')
+    @php($outOfStock = $productStats['out_of_stock'])
+    @php($lowOnly = max(0, $lowStockCount - $outOfStock))
+    @php($healthy = max(0, $inventoryStats['product_count'] - $lowStockCount))
+    @php($sevenDayTotal = array_sum($salesStats['last_seven_days']['totals']))
+
     <script>
         window.maanyagChartData = {!! Js::from([
             'labels' => $salesStats['last_seven_days']['labels'],
             'totals' => $salesStats['last_seven_days']['totals'],
         ]) !!};
+        window.maanyagStockHealth = {!! Js::from([
+            'healthy' => $healthy,
+            'low' => $lowOnly,
+            'out' => $outOfStock,
+        ]) !!};
     </script>
 
-    <section class="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-        <div class="rounded-2xl border-2 border-slate-900 bg-white p-6 shadow-[5px_5px_0_0_#0f172a]">
-            <p class="text-sm font-black uppercase tracking-wide text-rose-500">Today's Sales · Philippine time</p>
-            <p class="mt-3 text-3xl font-black tabular-nums">{{ Number::currency($salesStats['today_total'], 'PHP') }}</p>
-            <p class="mt-2 text-sm font-medium text-slate-500">{{ $salesStats['today_count'] }} transaction{{ $salesStats['today_count'] === 1 ? '' : 's' }} today</p>
+    <section class="grid gap-5 xl:grid-cols-12">
+        <div class="reveal relative min-w-0 overflow-hidden rounded-3xl bg-gradient-to-br from-rose-700 via-rose-600 to-rose-400 p-6 text-white shadow-pop xl:col-span-4" style="--i: 0">
+            <div class="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10" aria-hidden="true"></div>
+            <div class="pointer-events-none absolute -bottom-24 -left-10 h-56 w-56 rounded-full bg-white/10" aria-hidden="true"></div>
+
+            <div class="relative flex h-full flex-col">
+                <div class="flex items-center gap-2 text-sm font-semibold text-rose-100">
+                    <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-white/20"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l1 13H5L6 7Z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg></span>
+                    <h2 class="font-display text-base font-bold text-white">Sales Summary</h2>
+                </div>
+
+                <p class="mt-6 text-sm font-medium text-rose-100">Today's Sales · Philippine time</p>
+                <p class="mt-1 font-display text-4xl font-extrabold tabular-nums tracking-tight sm:text-5xl">{{ Number::currency($salesStats['today_total'], 'PHP') }}</p>
+                <p class="mt-2 text-sm text-rose-100">{{ $salesStats['today_count'] }} {{ $salesStats['today_count'] === 1 ? 'transaction' : 'transactions' }} today</p>
+
+                <dl class="mt-auto grid grid-cols-2 gap-3 pt-8">
+                    <div class="rounded-2xl bg-white/15 p-4">
+                        <dt class="text-xs font-medium text-rose-100">This Week</dt>
+                        <dd class="mt-1 text-lg font-bold tabular-nums">{{ Number::currency($weekStats['total'], 'PHP') }}</dd>
+                    </div>
+                    <div class="rounded-2xl bg-white/15 p-4">
+                        <dt class="text-xs font-medium text-rose-100">Total Transactions (this week)</dt>
+                        <dd class="mt-1 text-lg font-bold tabular-nums">{{ $weekStats['count'] }}</dd>
+                    </div>
+                </dl>
+            </div>
         </div>
 
-        <div class="rounded-2xl border-2 border-slate-900 bg-white p-6 shadow-[5px_5px_0_0_#0f172a]">
-            <p class="text-sm font-black uppercase tracking-wide text-rose-500">Inventory Level</p>
-            <p class="mt-3 text-3xl font-black tabular-nums">{{ number_format($inventoryStats['total_units']) }}</p>
-            <p class="mt-2 text-sm font-medium text-slate-500">{{ $inventoryStats['product_count'] }} active product{{ $inventoryStats['product_count'] === 1 ? '' : 's' }}</p>
-            <p class="mt-1 text-sm font-semibold text-slate-600">{{ Number::currency($inventoryStats['stock_value'], 'PHP') }} estimated value</p>
-        </div>
+        <div class="reveal min-w-0 rounded-3xl border border-rose-100 bg-white p-6 shadow-card xl:col-span-8" style="--i: 1">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <h2 class="font-display text-lg font-bold">Sales - Last 7 Days · Philippine time</h2>
+                    <p class="mt-1 text-sm text-slate-500">Daily totals, ending today.</p>
+                </div>
+                <div class="rounded-2xl bg-rose-50 px-4 py-2 text-right">
+                    <p class="text-xs font-medium text-slate-500">7-day total</p>
+                    <p class="font-display text-lg font-bold tabular-nums text-rose-700">{{ Number::currency($sevenDayTotal, 'PHP') }}</p>
+                </div>
+            </div>
 
-        <div class="rounded-2xl border-2 border-slate-900 {{ $lowStockCount > 0 ? 'bg-amber-50' : 'bg-white' }} p-6 shadow-[5px_5px_0_0_#0f172a]">
-            <p class="text-sm font-black uppercase tracking-wide text-rose-500">Low Stock Alerts</p>
-            <p class="mt-3 text-3xl font-black tabular-nums">{{ $lowStockCount }}</p>
-            <p class="mt-2 text-sm font-medium text-slate-500">product{{ $lowStockCount === 1 ? '' : 's' }} at or below reorder level</p>
-        </div>
-
-        <div class="rounded-2xl border-2 border-slate-900 {{ $unpaidSummary['pending_count'] > 0 ? 'bg-amber-50' : 'bg-white' }} p-6 shadow-[5px_5px_0_0_#0f172a]">
-            <p class="text-sm font-black uppercase tracking-wide text-rose-500">Unpaid Balance</p>
-            <p class="mt-3 text-3xl font-black tabular-nums">{{ Number::currency($unpaidSummary['outstanding_balance'], 'PHP') }}</p>
-            <p class="mt-2 text-sm font-medium text-slate-500">{{ $unpaidSummary['pending_count'] }} pending record{{ $unpaidSummary['pending_count'] === 1 ? '' : 's' }}</p>
-        </div>
-    </section>
-
-    <section class="mt-8 grid gap-5 lg:grid-cols-2">
-        <div class="rounded-2xl border-2 border-slate-900 bg-white p-6 shadow-[5px_5px_0_0_#0f172a]">
-            <p class="text-sm font-black uppercase tracking-wide text-rose-500">Sales - Last 7 Days · Philippine time</p>
-            @if (array_sum($salesStats['last_seven_days']['totals']) > 0)
-                <div class="mt-4 h-72">
+            @if ($sevenDayTotal > 0)
+                <div class="mt-4 h-64 sm:h-72">
                     <canvas id="salesTrendChart" aria-label="Sales trend for the last seven days" role="img"></canvas>
                 </div>
             @else
-                <div class="mt-4 flex h-72 items-center justify-center rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 px-6 text-center">
-                    <p class="text-sm font-semibold text-slate-600">No sales recorded in the last seven days.</p>
+                <div class="mt-4 flex h-64 items-center justify-center rounded-2xl border border-dashed border-rose-200 bg-rose-50/50 px-6 text-center sm:h-72">
+                    <div>
+                        <p class="text-sm font-semibold text-slate-700">No sales recorded in the last seven days.</p>
+                        <p class="mt-1 text-sm text-slate-500">Record a sale and the trend will appear here.</p>
+                    </div>
                 </div>
             @endif
         </div>
+    </section>
 
-        <div class="rounded-2xl border-2 border-slate-900 bg-white p-6 shadow-[5px_5px_0_0_#0f172a]">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm font-black uppercase tracking-wide text-rose-500">Low Stock Products</p>
-                    <p class="mt-1 text-sm font-medium text-slate-500">Review these products for restocking.</p>
+    <section class="mt-5 grid gap-5 lg:grid-cols-3">
+        <div class="reveal min-w-0 rounded-3xl border border-rose-100 bg-white p-6 shadow-card" style="--i: 2">
+            <div class="flex items-center gap-3">
+                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-100 text-rose-700"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></span>
+                <h2 class="font-display text-base font-bold">Inventory Status</h2>
+            </div>
+
+            <div class="mt-5 flex items-center gap-5">
+                <div class="relative h-32 w-32 shrink-0">
+                    <canvas id="stockHealthChart" aria-label="Stock health: {{ $healthy }} healthy, {{ $lowOnly }} low, {{ $outOfStock }} out of stock" role="img"></canvas>
+                    <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                        <span class="font-display text-2xl font-extrabold tabular-nums">{{ number_format($inventoryStats['product_count']) }}</span>
+                        <span class="text-[11px] font-medium text-slate-500">Total Products</span>
+                    </div>
                 </div>
-                <a class="rounded-xl border-2 border-slate-900 bg-slate-900 px-4 py-2 text-sm font-black text-white transition hover:bg-rose-500" href="{{ route('products.index') }}">Manage Products</a>
+                <ul class="min-w-0 flex-1 space-y-2 text-sm">
+                    <li class="flex items-center justify-between gap-2"><span class="flex items-center gap-2 text-slate-600"><span class="h-2.5 w-2.5 rounded-full bg-rose-600"></span>Healthy</span><span class="font-bold tabular-nums">{{ $healthy }}</span></li>
+                    <li class="flex items-center justify-between gap-2"><span class="flex items-center gap-2 text-slate-600"><span class="h-2.5 w-2.5 rounded-full bg-rose-300"></span>Low Stock</span><span class="font-bold tabular-nums {{ $lowOnly > 0 ? 'text-rose-600' : '' }}">{{ $lowOnly }}</span></li>
+                    <li class="flex items-center justify-between gap-2"><span class="flex items-center gap-2 text-slate-600"><span class="h-2.5 w-2.5 rounded-full bg-slate-600"></span>Out of Stock</span><span class="font-bold tabular-nums">{{ $outOfStock }}</span></li>
+                </ul>
+            </div>
+
+            <dl class="mt-5 grid grid-cols-2 gap-3 border-t border-rose-100 pt-4 text-sm">
+                <div>
+                    <dt class="text-xs font-medium text-slate-500">In Stock (units)</dt>
+                    <dd class="mt-0.5 font-bold tabular-nums">{{ number_format($inventoryStats['total_units']) }}</dd>
+                </div>
+                <div>
+                    <dt class="text-xs font-medium text-slate-500">Stock Value</dt>
+                    <dd class="mt-0.5 font-bold tabular-nums">{{ Number::currency($inventoryStats['stock_value'], 'PHP') }}</dd>
+                </div>
+            </dl>
+        </div>
+
+        <div class="reveal min-w-0 rounded-3xl border border-rose-100 bg-white p-6 shadow-card" style="--i: 3">
+            <div class="flex items-center gap-3">
+                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-100 text-rose-700"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8L3 12Z"/><circle cx="7.5" cy="8.5" r="1"/></svg></span>
+                <h2 class="font-display text-base font-bold">Products</h2>
+            </div>
+
+            <dl class="mt-5 space-y-3">
+                <div class="flex items-center justify-between gap-3 rounded-2xl bg-rose-50 px-4 py-3">
+                    <dt class="text-sm font-medium text-slate-600">New Arrivals <span class="text-xs text-slate-500">(last 30 days)</span></dt>
+                    <dd class="font-display text-2xl font-extrabold tabular-nums text-rose-700">{{ $productStats['new_arrivals'] }}</dd>
+                </div>
+                <div class="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 px-4 py-3">
+                    <dt class="text-sm font-medium text-slate-600">Available</dt>
+                    <dd class="font-display text-2xl font-extrabold tabular-nums">{{ $productStats['available'] }}</dd>
+                </div>
+                <div class="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 px-4 py-3">
+                    <dt class="text-sm font-medium text-slate-600">Archived</dt>
+                    <dd class="font-display text-2xl font-extrabold tabular-nums text-slate-500">{{ $productStats['archived'] }}</dd>
+                </div>
+            </dl>
+        </div>
+
+        <div class="reveal min-w-0 rounded-3xl border border-rose-100 bg-white p-6 shadow-card" style="--i: 4">
+            <div class="flex items-center gap-3">
+                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-100 text-rose-700"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+                <h2 class="font-display text-base font-bold">Unpaid Transactions</h2>
+            </div>
+
+            <div class="mt-5 flex items-end justify-between gap-3">
+                <div>
+                    <p class="text-xs font-medium text-slate-500">Total Unpaid</p>
+                    <p class="font-display text-3xl font-extrabold tabular-nums tracking-tight {{ $unpaidSummary['pending_count'] > 0 ? 'text-rose-700' : '' }}">{{ Number::currency($unpaidSummary['outstanding_balance'], 'PHP') }}</p>
+                </div>
+                <div class="rounded-2xl bg-rose-50 px-4 py-2 text-center">
+                    <p class="font-display text-2xl font-extrabold tabular-nums text-rose-700">{{ $unpaidSummary['pending_count'] }}</p>
+                    <p class="text-xs font-medium text-slate-500">Pending</p>
+                </div>
+            </div>
+
+            <dl class="mt-5 grid grid-cols-2 gap-3 border-t border-rose-100 pt-4">
+                <div class="rounded-2xl bg-slate-50 px-4 py-3">
+                    <dt class="text-xs font-medium text-slate-500">Online Orders</dt>
+                    <dd class="mt-0.5 font-display text-xl font-extrabold tabular-nums">{{ $unpaidSummary['online_count'] }}</dd>
+                </div>
+                <div class="rounded-2xl bg-slate-50 px-4 py-3">
+                    <dt class="text-xs font-medium text-slate-500">Walk-in Orders</dt>
+                    <dd class="mt-0.5 font-display text-xl font-extrabold tabular-nums">{{ $unpaidSummary['walk_in_count'] }}</dd>
+                </div>
+            </dl>
+        </div>
+    </section>
+
+    <section class="mt-5 grid gap-5 lg:grid-cols-2">
+        <div class="reveal min-w-0 rounded-3xl border border-rose-100 bg-white p-6 shadow-card" style="--i: 5">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h2 class="font-display text-base font-bold">Low Stock Products</h2>
+                    <p class="mt-1 text-sm text-slate-500">Review these products for restocking.</p>
+                </div>
+                <a class="shrink-0 rounded-lg px-3 py-1.5 text-sm font-semibold text-rose-700 transition hover:bg-rose-50" href="{{ route('products.index', ['status' => 'low_stock']) }}">View all</a>
             </div>
 
             @if ($lowStockProducts->isEmpty())
-                <p class="mt-6 rounded-xl border-2 border-emerald-700 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">All products are above their reorder level.</p>
+                <p class="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">All products are above their reorder level.</p>
             @else
-                <ul class="mt-4 divide-y divide-slate-200 border-t border-slate-200">
+                <ul class="mt-4 divide-y divide-rose-100">
                     @foreach ($lowStockProducts as $product)
                         <li class="flex items-center justify-between gap-3 py-3">
                             <div class="min-w-0">
-                                <p class="truncate text-sm font-bold text-slate-900">{{ $product->product_name }}</p>
-                                <p class="text-xs font-medium text-slate-500">{{ $product->category?->category_name ?? 'Uncategorized' }}</p>
+                                <p class="truncate text-sm font-semibold text-slate-900">{{ $product->product_name }}</p>
+                                <p class="text-xs text-slate-500">{{ $product->category?->category_name ?? 'Uncategorized' }}</p>
                             </div>
-                            <span class="shrink-0 rounded-xl border-2 border-rose-700 bg-rose-50 px-3 py-1 text-xs font-black text-rose-700">{{ $product->quantity }} left</span>
+                            <span class="shrink-0 rounded-full {{ $product->quantity <= 0 ? 'bg-slate-800 text-white' : 'bg-rose-100 text-rose-700' }} px-3 py-1 text-xs font-semibold">{{ $product->quantity <= 0 ? 'Out of stock' : $product->quantity.' left' }}</span>
                         </li>
                     @endforeach
                 </ul>
             @endif
         </div>
-    </section>
 
-    <section class="mt-8 grid gap-5 lg:grid-cols-2">
-        <div class="rounded-2xl border-2 border-slate-900 bg-white p-6 shadow-[5px_5px_0_0_#0f172a]">
-            <div class="flex items-center justify-between">
+        <div class="reveal min-w-0 rounded-3xl border border-rose-100 bg-white p-6 shadow-card" style="--i: 6">
+            <div class="flex items-start justify-between gap-3">
                 <div>
-                    <p class="text-sm font-black uppercase tracking-wide text-rose-500">Recent Unpaid Records</p>
-                    <p class="mt-1 text-sm font-medium text-slate-500">Latest pending balances.</p>
+                    <h2 class="font-display text-base font-bold">Recent Unpaid Records</h2>
+                    <p class="mt-1 text-sm text-slate-500">Latest pending balances.</p>
                 </div>
-                <a class="rounded-xl border-2 border-slate-900 bg-slate-900 px-4 py-2 text-sm font-black text-white transition hover:bg-rose-500" href="{{ route('unpaid.index') }}">Manage Unpaid</a>
+                <a class="shrink-0 rounded-lg px-3 py-1.5 text-sm font-semibold text-rose-700 transition hover:bg-rose-50" href="{{ route('unpaid.index') }}">Manage Unpaid</a>
             </div>
 
             @if ($unpaidSummary['recent']->isEmpty())
-                <p class="mt-6 rounded-xl border-2 border-emerald-700 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">No pending unpaid records.</p>
+                <p class="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">No pending unpaid records.</p>
             @else
-                <ul class="mt-4 divide-y divide-slate-200 border-t border-slate-200">
+                <ul class="mt-4 divide-y divide-rose-100">
                     @foreach ($unpaidSummary['recent'] as $unpaid)
                         <li class="flex items-center justify-between gap-3 py-3">
                             <div class="min-w-0">
-                                <p class="truncate text-sm font-bold text-slate-900">{{ $unpaid->salesTransaction->customer_name }}</p>
-                                <p class="truncate text-xs font-medium text-slate-500">{{ $unpaid->salesTransaction->items->pluck('product.product_name')->filter()->join(', ') }}</p>
+                                <p class="truncate text-sm font-semibold text-slate-900">{{ $unpaid->salesTransaction->customer_name }}</p>
+                                <p class="truncate text-xs text-slate-500">{{ $unpaid->salesTransaction->items->pluck('product.product_name')->filter()->join(', ') }}</p>
                             </div>
-                            <span class="shrink-0 rounded-xl border-2 border-slate-900 bg-slate-100 px-3 py-1 text-xs font-black text-slate-900">{{ Number::currency($unpaid->balance, 'PHP') }}</span>
+                            <span class="shrink-0 rounded-full bg-rose-100 px-3 py-1 text-xs font-semibold tabular-nums text-rose-700">{{ Number::currency($unpaid->balance, 'PHP') }}</span>
                         </li>
                     @endforeach
                 </ul>
@@ -112,32 +221,107 @@
 @push('scripts')
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            const canvas = document.getElementById('salesTrendChart');
+            if (!window.Chart) {
+                return;
+            }
 
-            if (canvas && window.Chart && window.maanyagChartData) {
-                new window.Chart(canvas, {
-                    type: 'bar',
+            const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            window.Chart.defaults.font.family = 'Inter, ui-sans-serif, system-ui, sans-serif';
+            window.Chart.defaults.color = '#86707e';
+            if (reduceMotion) {
+                window.Chart.defaults.animation = false;
+            } else {
+                window.Chart.defaults.animation.duration = 700;
+                window.Chart.defaults.animation.easing = 'easeOutQuart';
+            }
+
+            const money = (value) => '₱' + Number(value).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            const trend = document.getElementById('salesTrendChart');
+
+            if (trend && window.maanyagChartData) {
+                const totals = window.maanyagChartData.totals;
+                const lastIndex = totals.length - 1;
+
+                new window.Chart(trend, {
+                    type: 'line',
                     data: {
                         labels: window.maanyagChartData.labels,
                         datasets: [{
-                            label: 'Sales (PHP)',
-                            data: window.maanyagChartData.totals,
-                            backgroundColor: '#f43f5e',
-                            borderRadius: 8,
+                            label: 'Sales',
+                            data: totals,
+                            borderColor: '#cc2a64',
+                            borderWidth: 3,
+                            cubicInterpolationMode: 'monotone',
+                            tension: 0.4,
+                            fill: true,
+                            backgroundColor: (context) => {
+                                const { ctx, chartArea } = context.chart;
+
+                                if (!chartArea) {
+                                    return 'rgba(229, 73, 127, 0.15)';
+                                }
+
+                                const gradient = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+                                gradient.addColorStop(0, 'rgba(229, 73, 127, 0.32)');
+                                gradient.addColorStop(1, 'rgba(229, 73, 127, 0)');
+
+                                return gradient;
+                            },
+                            pointRadius: totals.map((_, index) => (index === lastIndex ? 5 : 0)),
+                            pointHoverRadius: 6,
+                            pointBackgroundColor: '#ffffff',
+                            pointBorderColor: '#cc2a64',
+                            pointBorderWidth: 3,
                         }],
                     },
                     options: {
                         responsive: true,
                         maintainAspectRatio: false,
+                        interaction: { mode: 'index', intersect: false },
                         plugins: {
                             legend: { display: false },
-                        },
-                        scales: {
-                            y: {
-                                beginAtZero: true,
-                                ticks: { callback: (value) => '₱' + value.toLocaleString() },
+                            tooltip: {
+                                backgroundColor: '#34252f',
+                                padding: 12,
+                                cornerRadius: 12,
+                                displayColors: false,
+                                callbacks: { label: (item) => money(item.parsed.y) },
                             },
                         },
+                        scales: {
+                            x: { grid: { display: false }, border: { display: false } },
+                            y: {
+                                beginAtZero: true,
+                                border: { display: false },
+                                grid: { color: '#f7eff3' },
+                                ticks: { maxTicksLimit: 5, callback: (value) => '₱' + Number(value).toLocaleString('en-PH') },
+                            },
+                        },
+                    },
+                });
+            }
+
+            const stock = document.getElementById('stockHealthChart');
+
+            if (stock && window.maanyagStockHealth) {
+                const { healthy, low, out } = window.maanyagStockHealth;
+                const hasData = healthy + low + out > 0;
+
+                new window.Chart(stock, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Healthy', 'Low Stock', 'Out of Stock'],
+                        datasets: [{
+                            data: hasData ? [healthy, low, out] : [1],
+                            backgroundColor: hasData ? ['#cc2a64', '#f8a9c5', '#66525f'] : ['#f7eff3'],
+                            borderWidth: 0,
+                        }],
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '74%',
+                        plugins: { legend: { display: false }, tooltip: { enabled: hasData, displayColors: false } },
                     },
                 });
             }

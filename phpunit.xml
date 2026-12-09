@@ -33,5 +33,8 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <env name="ASSISTANT_SEND_STORE_RESULTS_TO_GEMINI" value="false"/>
+        <env name="ASSISTANT_STORE_SHARING_REVIEWED" value="false"/>
+        <env name="ASSISTANT_RAG_EMBEDDINGS" value="false"/>
     </php>
 </phpunit>
