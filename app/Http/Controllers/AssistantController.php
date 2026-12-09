@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\AssistantRequest;
 use App\Services\AssistantAnswerService;
+use App\Services\AssistantMoodService;
 use App\Services\AssistantSalesCalendarDate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,7 +20,7 @@ class AssistantController extends Controller
         return view('assistant.index');
     }
 
-    public function ask(AssistantRequest $request, AssistantAnswerService $answerService, AssistantSalesCalendarDate $salesCalendarDate): View|JsonResponse
+    public function ask(AssistantRequest $request, AssistantAnswerService $answerService, AssistantSalesCalendarDate $salesCalendarDate, AssistantMoodService $moodService): View|JsonResponse
     {
         /** @var array{question: string} $validated */
         $validated = $request->validated();
@@ -158,6 +159,7 @@ class AssistantController extends Controller
         }
 
         unset($result['visit_context']);
+        $result['mood'] = $moodService->moodFor($validated['question'], $result);
 
         if ($request->expectsJson()) {
             return response()->json(['result' => $result]);

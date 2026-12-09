@@ -11,12 +11,12 @@
      * Maanyag, the assistant's on-screen body: a living Wear Me Maanyag shopping bag
      * with a thrift price-tag charm.
      *
-     * Moods: idle, happy, thinking, talking, waving, sleeping, concerned.
+     * Moods: idle, happy, thinking, talking, waving, sleeping, concerned, caring.
      * Sizes: xs (24px), sm (40px), md (64px), lg (96px), xl (160px), or a pixel number.
      * Pass a label to expose it as an image; without one it is decorative.
      * Set framed to sit it on a white disc, for use on rose gradients.
      */
-    $moods = ['idle', 'happy', 'thinking', 'talking', 'waving', 'sleeping', 'concerned'];
+    $moods = ['idle', 'happy', 'thinking', 'talking', 'waving', 'sleeping', 'concerned', 'caring'];
     $mood = in_array($mood, $moods, true) ? $mood : 'idle';
 
     $sizes = ['xs' => 24, 'sm' => 40, 'md' => 64, 'lg' => 96, 'xl' => 160];
@@ -24,7 +24,7 @@
     $isCompact = $pixels <= 40;
 
     $uid = 'mya-'.\Illuminate\Support\Str::random(8);
-    $hasOpenEyes = in_array($mood, ['idle', 'talking', 'waving', 'thinking', 'concerned'], true);
+    $hasOpenEyes = in_array($mood, ['idle', 'talking', 'waving', 'thinking', 'concerned', 'caring'], true);
     $eyeShift = $mood === 'thinking' ? ['x' => 2, 'y' => -3] : ['x' => 0, 'y' => 0];
 @endphp
 
@@ -82,6 +82,9 @@
                 @if ($mood === 'concerned')
                     <path d="M41 60 L52 57" stroke="#3f0c22" stroke-width="2.6" stroke-linecap="round" />
                     <path d="M79 60 L68 57" stroke="#3f0c22" stroke-width="2.6" stroke-linecap="round" />
+                @elseif ($mood === 'caring')
+                    <path d="M41.5 59.5 Q46 56 52 58.5" fill="none" stroke="#3f0c22" stroke-width="2.4" stroke-linecap="round" />
+                    <path d="M78.5 59.5 Q74 56 68 58.5" fill="none" stroke="#3f0c22" stroke-width="2.4" stroke-linecap="round" />
                 @endif
 
                 @if ($hasOpenEyes)
@@ -115,6 +118,9 @@
                         @break
                     @case('sleeping')
                         <ellipse cx="60" cy="81" rx="2.6" ry="2.1" fill="#3f0c22" />
+                        @break
+                    @case('caring')
+                        <path d="M55 82 Q60 79.5 65 82" fill="none" stroke="#3f0c22" stroke-width="2.6" stroke-linecap="round" />
                         @break
                     @case('concerned')
                         <path d="M52 82.5 Q56 79.5 60 82.5 Q64 85.5 68 82.5" fill="none" stroke="#3f0c22" stroke-width="2.6" stroke-linecap="round" />
@@ -154,6 +160,9 @@
                 <text x="88" y="34" font-size="11">z</text>
                 <text x="97" y="22" font-size="15">z</text>
             </g>
+            @break
+        @case('caring')
+            <path class="mya-heart" d="M100 34 C91 27 91 20 95.8 20 C98 20 99.3 21.6 100 23 C100.7 21.6 102 20 104.2 20 C109 20 109 27 100 34 Z" fill="#e5497f" />
             @break
         @case('concerned')
             <path class="mya-sweat" d="M90 44 Q85.5 52 90 55 Q94.5 52 90 44 Z" fill="#9fd3f5" stroke="#5aa9dc" stroke-width="1" />

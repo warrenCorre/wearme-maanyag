@@ -73,7 +73,7 @@
             <header class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 bg-rose-50/70 px-5 py-5 sm:px-7">
                 <div class="flex min-w-0 items-start gap-3">
                     <span class="relative block h-14 w-14 shrink-0" data-assistant-avatar aria-hidden="true">
-                        @foreach (['idle', 'waving', 'thinking', 'talking', 'happy', 'concerned', 'sleeping'] as $headerMood)
+                        @foreach (['idle', 'waving', 'thinking', 'talking', 'happy', 'concerned', 'caring', 'sleeping'] as $headerMood)
                             <x-maanyag-avatar :class="$headerMood === 'idle' ? 'h-full w-full' : 'hidden h-full w-full'" data-mood-variant="{{ $headerMood }}" :mood="$headerMood" size="56" framed />
                         @endforeach
                     </span>
@@ -108,11 +108,7 @@
                             'invalid' => 'Could not verify',
                             default => 'Temporarily unavailable',
                         };
-                        $resultMood = match ($result['status']) {
-                            'answered', 'social', 'general_chat' => 'happy',
-                            'clarification' => 'thinking',
-                            default => 'concerned',
-                        };
+                        $resultMood = $result['mood'] ?? 'happy';
                     @endphp
 
                     <div class="flex justify-end gap-3">
@@ -175,7 +171,7 @@
                         </div>
                     </div>
                     <div class="flex items-start gap-3" role="status">
-                        @foreach (['happy', 'thinking', 'concerned'] as $replyMood)
+                        @foreach (['happy', 'thinking', 'concerned', 'caring'] as $replyMood)
                             <x-maanyag-avatar data-reply-mood="{{ $replyMood }}" :mood="$replyMood" size="36" :animated="false" />
                         @endforeach
                         <div data-assistant-result class="min-w-0 max-w-[85%] rounded-2xl rounded-tl-sm border-2 px-5 py-4 sm:max-w-[75%]">
@@ -236,10 +232,17 @@
         let assistantSleepTimer = null;
         const assistantSleepAfter = 90000;
 
-        const assistantStatusLabels = { idle: 'Online', waving: 'Online', thinking: 'Thinking…', talking: 'Replying…', happy: 'Online', concerned: 'Having trouble', sleeping: 'Resting' };
-        const assistantReplyMoodFor = (status) => (['answered', 'social', 'general_chat'].includes(status)
-            ? 'happy'
-            : (status === 'clarification' ? 'thinking' : 'concerned'));
+        const assistantStatusLabels = { idle: 'Online', waving: 'Online', thinking: 'Thinking…', talking: 'Replying…', happy: 'Online', concerned: 'Having trouble', caring: 'Here for you', sleeping: 'Resting' };
+        const assistantReplyMoods = ['happy', 'thinking', 'concerned', 'caring'];
+        const assistantReplyMoodFor = (result) => {
+            if (assistantReplyMoods.includes(result.mood)) {
+                return result.mood;
+            }
+
+            return ['answered', 'social', 'general_chat'].includes(result.status)
+                ? 'happy'
+                : (result.status === 'clarification' ? 'thinking' : 'concerned');
+        };
         const typingTemplate = document.getElementById('assistant-typing-template');
 
         const showTyping = (visible) => {
@@ -330,7 +333,7 @@
                 previous.remove();
             }
 
-            const replyMood = assistantReplyMoodFor(result.status);
+            const replyMood = assistantReplyMoodFor(result);
             exchange.querySelectorAll('[data-reply-mood]').forEach((avatar) => {
                 if (avatar.dataset.replyMood !== replyMood) {
                     avatar.remove();
@@ -416,7 +419,7 @@
                     const { result } = await response.json();
                     appendAssistantExchange(question, result);
                     const talkingFor = Math.min(3500, Math.max(1200, String(result.message ?? '').length * 25));
-                    playAssistantMoods([['talking', talkingFor], [assistantReplyMoodFor(result.status), 3000], ['idle']]);
+                    playAssistantMoods([['talking', talkingFor], [assistantReplyMoodFor(result), result.mood === 'caring' ? 6000 : 3000], ['idle']]);
                     if (result.status === 'unavailable') {
                         if (assistantQuestion.value.trim() === '') {
                             assistantQuestion.value = question;

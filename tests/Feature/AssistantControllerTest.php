@@ -1770,7 +1770,7 @@ class AssistantControllerTest extends TestCase
         });
 
         $this->actingAs($owner)->postJson(route('assistant.ask'), ['question' => 'Joke'])
-            ->assertExactJson(['result' => ['status' => 'general_chat', 'message' => 'A jacket found a fresh chapter!']]);
+            ->assertExactJson(['result' => ['status' => 'general_chat', 'message' => 'A jacket found a fresh chapter!', 'mood' => 'happy']]);
         $this->get(route('assistant.index'))->assertOk();
         $this->post(route('assistant.ask'), ['question' => 'What do you think about vintage fashion?'])
             ->assertOk()
@@ -1923,7 +1923,7 @@ class AssistantControllerTest extends TestCase
             ->assertJsonPath('result.status', 'answered')
             ->assertJsonMissingPath('result.visit_context');
         $this->postJson(route('assistant.ask'), ['question' => 'Okay'])
-            ->assertExactJson(['result' => ['status' => 'general_chat', 'message' => 'Got it! Happy to chat more.']]);
+            ->assertExactJson(['result' => ['status' => 'general_chat', 'message' => 'Got it! Happy to chat more.', 'mood' => 'happy']]);
     }
 
     public function test_unsafe_interlude_is_not_forwarded_or_confused_with_the_last_public_chat_turn(): void
@@ -2483,6 +2483,7 @@ class AssistantControllerTest extends TestCase
             ->assertExactJson(['result' => [
                 'status' => 'general_chat',
                 'message' => 'A preloved jacket gets another chapter!',
+                'mood' => 'happy',
             ]]);
         $this->postJson(route('assistant.ask'), ['question' => 'Totals'])
             ->assertJsonPath('result.status', 'clarification')
@@ -2591,6 +2592,26 @@ class AssistantControllerTest extends TestCase
         $response->assertSee('As of 2026-11-06');
     }
 
+    public function test_owner_reply_carries_a_caring_avatar_mood_when_they_say_they_are_sad(): void
+    {
+        $owner = $this->createUser('store_owner');
+
+        $this->mock(AssistantAnswerService::class, function (MockInterface $mock): void {
+            $mock->shouldReceive('answer')->twice()->andReturn([
+                'status' => 'general_chat',
+                'message' => 'Synthetic gentle reply.',
+            ]);
+        });
+
+        $this->actingAs($owner)->postJson(route('assistant.ask'), ['question' => 'Im sad'])
+            ->assertOk()
+            ->assertJsonPath('result.mood', 'caring');
+
+        $this->actingAs($owner)->post(route('assistant.ask'), ['question' => 'Im sad'])
+            ->assertOk()
+            ->assertSee('data-mood="caring"', false);
+    }
+
     public function test_owner_sees_escaped_question_and_answer_in_the_chat(): void
     {
         $owner = $this->createUser('store_owner');
@@ -2643,6 +2664,7 @@ class AssistantControllerTest extends TestCase
                 'sources' => [['type' => 'best_sellers', 'label' => 'Best sellers', 'as_of' => '2026-11-02']],
                 'answer_type' => 'fact',
                 'confidence' => 'high',
+                'mood' => 'happy',
             ]]);
     }
 
@@ -2703,6 +2725,7 @@ class AssistantControllerTest extends TestCase
                 'sources' => [['type' => 'best_sellers', 'label' => 'Best sellers', 'as_of' => '2026-11-02']],
                 'answer_type' => 'summary',
                 'confidence' => 'high',
+                'mood' => 'happy',
             ]]);
 
         $this->assertSame([['product_name' => 'Synthetic Jacket', 'units_sold' => 3, 'sales_total' => 30]], $providerContext['best_sellers']);
@@ -2745,6 +2768,7 @@ class AssistantControllerTest extends TestCase
             ->assertExactJson(['result' => [
                 'status' => 'social',
                 'message' => 'Good evening! I am here for a quick chat or a supported store question.',
+                'mood' => 'happy',
             ]]);
     }
 
@@ -2772,7 +2796,7 @@ class AssistantControllerTest extends TestCase
 
         $this->actingAs($owner)->postJson(route('assistant.ask'), ['question' => 'Show me sales for this month']);
         $this->postJson(route('assistant.ask'), ['question' => 'Hi!'])
-            ->assertExactJson(['result' => ['status' => 'social', 'message' => 'Hi! I am Maanyag.']]);
+            ->assertExactJson(['result' => ['status' => 'social', 'message' => 'Hi! I am Maanyag.', 'mood' => 'happy']]);
         $this->postJson(route('assistant.ask'), ['question' => 'What about yesterday?']);
 
         $this->assertSame([
@@ -3347,6 +3371,7 @@ class AssistantControllerTest extends TestCase
             ->assertExactJson(['result' => [
                 'status' => 'answered',
                 'message' => 'No pending unpaid sale with a positive balance was found.',
+                'mood' => 'happy',
             ]]);
     }
 
@@ -3364,6 +3389,7 @@ class AssistantControllerTest extends TestCase
             ->assertExactJson(['result' => [
                 'status' => 'answered',
                 'message' => 'No pending unpaid sale with a positive balance was found.',
+                'mood' => 'happy',
             ]]);
         $this->postJson(route('assistant.ask'), ['question' => 'Aggregate'])
             ->assertJsonPath('result.status', 'declined');
@@ -3402,6 +3428,7 @@ class AssistantControllerTest extends TestCase
             ->assertExactJson(['result' => [
                 'status' => 'clarification',
                 'message' => 'Do you mean the latest pending unpaid sale? Reply yes to look it up, or no to cancel.',
+                'mood' => 'thinking',
             ]]);
         $this->postJson(route('assistant.ask'), ['question' => 'Yes'])
             ->assertJsonPath('result.status', 'answered')
@@ -3423,7 +3450,7 @@ class AssistantControllerTest extends TestCase
         $this->actingAs($owner)->postJson(route('assistant.ask'), ['question' => 'Latest pending'])
             ->assertJsonPath('result.status', 'clarification');
         $this->postJson(route('assistant.ask'), ['question' => 'No'])
-            ->assertExactJson(['result' => ['status' => 'social', 'message' => "Okay, I won't look up a sale."]]);
+            ->assertExactJson(['result' => ['status' => 'social', 'message' => "Okay, I won't look up a sale.", 'mood' => 'happy']]);
         $this->postJson(route('assistant.ask'), ['question' => 'Yes'])
             ->assertJsonPath('result.status', 'declined');
         $this->postJson(route('assistant.ask'), ['question' => 'Latest pending'])
@@ -3488,6 +3515,7 @@ class AssistantControllerTest extends TestCase
             ->assertExactJson(['result' => [
                 'status' => 'answered',
                 'message' => 'No pending unpaid sale with a positive balance was found.',
+                'mood' => 'happy',
             ]]);
         $this->postJson(route('assistant.ask'), ['question' => 'Aggregate'])
             ->assertJsonPath('result.status', 'declined');
@@ -3575,6 +3603,7 @@ class AssistantControllerTest extends TestCase
             ->assertExactJson(['result' => [
                 'status' => 'social',
                 'message' => 'Hi! I am Maanyag. Happy to chat briefly or help with a supported store question.',
+                'mood' => 'happy',
             ]]);
         $this->postJson(route('assistant.ask'), ['question' => 'Totals'])
             ->assertJsonPath('result.status', 'clarification')
@@ -3674,8 +3703,8 @@ class AssistantControllerTest extends TestCase
         $first = $this->actingAs($owner)->postJson(route('assistant.ask'), ['question' => 'Show me sales for this month']);
         $second = $this->postJson(route('assistant.ask'), ['question' => 'What about inventory?']);
 
-        $first->assertExactJson(['result' => ['status' => 'answered', 'message' => 'Synthetic answer for Show me sales for this month']]);
-        $second->assertExactJson(['result' => ['status' => 'answered', 'message' => 'Synthetic answer for What about inventory?']]);
+        $first->assertExactJson(['result' => ['status' => 'answered', 'message' => 'Synthetic answer for Show me sales for this month', 'mood' => 'happy']]);
+        $second->assertExactJson(['result' => ['status' => 'answered', 'message' => 'Synthetic answer for What about inventory?', 'mood' => 'happy']]);
         $this->assertSame([null, ['owner_id' => $owner->id, 'intent' => 'sales_summary']], $receivedContexts);
     }
 
