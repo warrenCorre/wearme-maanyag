@@ -8,23 +8,42 @@ function initToasts() {
     document.querySelectorAll('[data-toast]').forEach((toast) => {
         let timer = null;
         const remaining = Math.min(12000, 5000 + (toast.textContent ?? '').length * 40);
+        const progress = toast.querySelector('[data-toast-progress]');
 
         const dismiss = () => {
             window.clearTimeout(timer);
             toast.classList.add('toast-out');
-            toast.addEventListener('animationend', () => toast.remove(), { once: true });
+            toast.addEventListener('animationend', (event) => {
+                if (event.target === toast) {
+                    toast.remove();
+                }
+            }, { once: true });
             window.setTimeout(() => toast.remove(), 400);
         };
 
         const start = () => {
             window.clearTimeout(timer);
             timer = window.setTimeout(dismiss, remaining);
+
+            if (progress) {
+                progress.style.animation = 'none';
+                void progress.offsetWidth;
+                progress.style.animation = `toast-progress ${remaining}ms linear forwards`;
+            }
+        };
+
+        const pause = () => {
+            window.clearTimeout(timer);
+
+            if (progress) {
+                progress.style.animationPlayState = 'paused';
+            }
         };
 
         toast.querySelector('[data-toast-close]')?.addEventListener('click', dismiss);
-        toast.addEventListener('mouseenter', () => window.clearTimeout(timer));
+        toast.addEventListener('mouseenter', pause);
         toast.addEventListener('mouseleave', start);
-        toast.addEventListener('focusin', () => window.clearTimeout(timer));
+        toast.addEventListener('focusin', pause);
         toast.addEventListener('focusout', start);
         start();
     });

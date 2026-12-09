@@ -368,6 +368,17 @@ class OwnerListFiltersTest extends TestCase
             ->assertSee(route('products.index', ['status' => 'out_of_stock']), false);
     }
 
+    public function test_status_toast_shows_maanyag_and_a_countdown_bar(): void
+    {
+        $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
+
+        $this->actingAs($owner)->withSession(['status' => 'Product saved.'])->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Product saved.')
+            ->assertSee('data-toast-progress', false)
+            ->assertSee('data-mood="happy"', false);
+    }
+
     public function test_validation_messages_use_plain_field_names(): void
     {
         $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');

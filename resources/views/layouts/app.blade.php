@@ -173,12 +173,16 @@
 
                 @if (session('status'))
                     <div class="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex justify-center px-4 lg:bottom-6 lg:justify-end lg:px-8" data-toast-region>
-                        <div class="toast-in pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-2xl border border-emerald-100 bg-white p-4 shadow-pop" role="status" data-toast>
-                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">{!! $icon('check', 'h-5 w-5') !!}</span>
+                        <div class="toast-in pointer-events-auto relative flex w-full max-w-md items-start gap-3 overflow-hidden rounded-2xl border border-emerald-100 bg-white p-4 shadow-pop" role="status" data-toast>
+                            <span class="relative block h-10 w-10 shrink-0" aria-hidden="true">
+                                <x-maanyag-avatar class="h-full w-full" mood="happy" size="40" />
+                                <span class="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500 text-white ring-2 ring-white">{!! $icon('check', 'h-2.5 w-2.5') !!}</span>
+                            </span>
                             <p class="min-w-0 flex-1 pt-1.5 text-sm font-semibold text-slate-800">{{ session('status') }}</p>
                             <button class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700" type="button" data-toast-close aria-label="Dismiss message">
                                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
                             </button>
+                            <span class="absolute inset-x-0 bottom-0 h-1 bg-emerald-400/80" aria-hidden="true" data-toast-progress></span>
                         </div>
                     </div>
                 @endif

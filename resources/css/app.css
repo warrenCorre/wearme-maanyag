@@ -411,3 +411,17 @@ body:has(dialog[open]) {
 @media (prefers-reduced-motion: reduce) {
     .typing-dot { animation: none; }
 }
+
+/* Toast countdown bar (driven from ui.js). */
+@keyframes toast-progress {
+    from { transform: scaleX(1); }
+    to { transform: scaleX(0); }
+}
+
+[data-toast-progress] {
+    transform-origin: left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    [data-toast-progress] { display: none; }
+}
