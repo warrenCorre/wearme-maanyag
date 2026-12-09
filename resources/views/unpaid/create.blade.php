@@ -2,7 +2,7 @@
 
 @section('title', 'Record Unpaid Sale - Wear Me Maanyag')
 @section('page_title', 'Record Unpaid Sale')
-@section('page_description', 'Record a sale with an outstanding balance against the shared inventory.')
+@section('page_description', 'Record a sale the customer will finish paying later.')
 
 @section('header_actions')
     <a class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" href="{{ route('unpaid.index') }}">Back to Unpaid</a>

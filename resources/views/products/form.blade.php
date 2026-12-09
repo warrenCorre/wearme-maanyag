@@ -2,7 +2,7 @@
 
 @section('title', ($product->exists ? 'Edit Product' : 'Add Product') . ' - Wear Me Maanyag')
 @section('page_title', $product->exists ? 'Edit Product' : 'Add Product')
-@section('page_description', $product->exists ? 'Update the details of this product. Stock changes go through Adjust Stock so history is kept.' : 'Record the product details used by the shared store inventory.')
+@section('page_description', $product->exists ? 'Update the details of this product. Stock changes go through Adjust Stock so history is kept.' : 'Add a new item to the store inventory.')
 
 @section('header_actions')
     <a class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" href="{{ route('products.index') }}">Back to Products</a>
@@ -24,7 +24,7 @@
                 <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600"><x-icon name="tag" /></div>
                 <div>
                     <h2 class="text-lg font-bold">Product details</h2>
-                    <p class="text-xs font-medium text-slate-500">Category belongs inside this Product Management workflow.</p>
+                    <p class="text-xs font-medium text-slate-500">Name, category, price and stock for this item.</p>
                 </div>
             </div>
 

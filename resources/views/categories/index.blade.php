@@ -2,7 +2,7 @@
 
 @section('title', 'Category Configuration - Wear Me Maanyag')
 @section('page_title', 'Category Configuration')
-@section('page_description', 'Supporting data used by the Category field inside Product Management.')
+@section('page_description', 'Create and manage the categories you pick from when adding products.')
 
 @section('header_actions')
     <a class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" href="{{ route('products.index') }}">Back to Products</a>
@@ -11,7 +11,7 @@
 @section('content')
     <div class="grid gap-6 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.6fr)]">
         <section class="min-w-0 rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
-            <p class="text-sm font-bold text-rose-600">Supporting data</p>
+            <p class="text-sm font-bold text-rose-600">New category</p>
             <h2 class="mt-1 text-xl font-bold">Add Category</h2>
 
             <form class="mt-6 space-y-4" method="POST" action="{{ route('categories.store') }}">

@@ -23,7 +23,7 @@
                 <p class="text-sm font-bold text-rose-600">Inventory catalog</p>
                 <h2 class="mt-1 text-xl font-bold">All Products</h2>
             </div>
-            <p class="text-xs font-bold text-slate-500">Category is shown as part of each product record.</p>
+            <p class="text-xs font-bold text-slate-500">Search, filter and manage every item in stock.</p>
         </div>
 
         @php
