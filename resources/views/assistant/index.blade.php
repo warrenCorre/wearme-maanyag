@@ -177,7 +177,7 @@
                         maxlength="500"
                         required
                         placeholder="Say hi or ask a supported store question..."
-                    >{{ old('question') }}</textarea>
+                    >{{ old('question', \Illuminate\Support\Str::limit((string) request()->query('draft', ''), 500, '')) }}</textarea>
                     <button class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white transition hover:bg-rose-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" type="submit" aria-label="Send question">
                         <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6" /></svg>
                     </button>

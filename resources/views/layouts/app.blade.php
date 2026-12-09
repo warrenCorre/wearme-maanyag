@@ -135,8 +135,18 @@
                         @endif
                     </div>
 
-                    @yield('header_actions')
+                    <div class="flex flex-col gap-3 sm:items-end">
+                        @yield('header_actions')
+                    </div>
                 </header>
+
+                @if ($isOwner && ! request()->routeIs('assistant.*'))
+                    <form class="mt-5 flex items-center gap-2" method="GET" action="{{ route('assistant.index') }}" role="search" aria-label="Ask Maanyag">
+                        <label class="sr-only" for="ask-maanyag">Ask Maanyag</label>
+                        <input class="min-w-0 flex-1 rounded-full border-2 border-slate-900 bg-white px-5 py-2.5 text-sm font-medium focus:outline-none focus:ring-4 focus:ring-rose-200" id="ask-maanyag" name="draft" type="text" maxlength="500" placeholder="Hi! I'm Maanyag. Ask Maanyag..." autocomplete="off">
+                        <button class="rounded-full border-2 border-slate-900 bg-slate-900 px-5 py-2.5 text-sm font-black text-white transition hover:bg-rose-500" type="submit">Ask</button>
+                    </form>
+                @endif
 
                 @if (session('status'))
                     <div class="mt-6 rounded-xl border-2 border-emerald-700 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800" role="status">{{ session('status') }}</div>

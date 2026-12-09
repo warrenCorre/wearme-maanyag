@@ -12,30 +12,48 @@
         ]) !!};
     </script>
 
-    <section class="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+    <section class="grid gap-5 sm:grid-cols-2">
         <div class="min-w-0 rounded-2xl border-2 border-slate-900 bg-white p-6 shadow-[5px_5px_0_0_#0f172a]">
-            <p class="text-sm font-black uppercase tracking-wide text-rose-500">Today's Sales · Philippine time</p>
-            <p class="mt-3 text-3xl font-black tabular-nums">{{ Number::currency($salesStats['today_total'], 'PHP') }}</p>
-            <p class="mt-2 text-sm font-medium text-slate-500">{{ $salesStats['today_count'] }} transaction{{ $salesStats['today_count'] === 1 ? '' : 's' }} today</p>
+            <h2 class="text-lg font-black">Sales Summary</h2>
+            <p class="mt-1 text-xs font-bold uppercase tracking-wide text-rose-500">Sales</p>
+            <dl class="mt-4 space-y-3 text-sm">
+                <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Today's Sales · Philippine time</dt><dd class="font-black tabular-nums text-slate-900">{{ Number::currency($salesStats['today_total'], 'PHP') }}</dd></div>
+                <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">This Week</dt><dd class="font-black tabular-nums text-slate-900">{{ Number::currency($weekStats['total'], 'PHP') }}</dd></div>
+                <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Total Transactions (this week)</dt><dd class="font-black tabular-nums text-slate-900">{{ $weekStats['count'] }}</dd></div>
+                <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Transactions today</dt><dd class="font-black tabular-nums text-slate-900">{{ $salesStats['today_count'] }}</dd></div>
+            </dl>
         </div>
 
         <div class="min-w-0 rounded-2xl border-2 border-slate-900 bg-white p-6 shadow-[5px_5px_0_0_#0f172a]">
-            <p class="text-sm font-black uppercase tracking-wide text-rose-500">Inventory Level</p>
-            <p class="mt-3 text-3xl font-black tabular-nums">{{ number_format($inventoryStats['total_units']) }}</p>
-            <p class="mt-2 text-sm font-medium text-slate-500">{{ $inventoryStats['product_count'] }} active product{{ $inventoryStats['product_count'] === 1 ? '' : 's' }}</p>
-            <p class="mt-1 text-sm font-semibold text-slate-600">{{ Number::currency($inventoryStats['stock_value'], 'PHP') }} estimated value</p>
+            <h2 class="text-lg font-black">Inventory Status</h2>
+            <p class="mt-1 text-xs font-bold uppercase tracking-wide text-rose-500">Active products</p>
+            <dl class="mt-4 space-y-3 text-sm">
+                <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Total Products</dt><dd class="font-black tabular-nums text-slate-900">{{ number_format($inventoryStats['product_count']) }}</dd></div>
+                <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">In Stock (units)</dt><dd class="font-black tabular-nums text-slate-900">{{ number_format($inventoryStats['total_units']) }}</dd></div>
+                <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Stock Value</dt><dd class="font-black tabular-nums text-slate-900">{{ Number::currency($inventoryStats['stock_value'], 'PHP') }}</dd></div>
+                <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Low Stock</dt><dd class="font-black tabular-nums {{ $lowStockCount > 0 ? 'text-rose-600' : 'text-slate-900' }}">{{ $lowStockCount }}</dd></div>
+            </dl>
         </div>
 
-        <div class="rounded-2xl border-2 border-slate-900 {{ $lowStockCount > 0 ? 'bg-amber-50' : 'bg-white' }} p-6 shadow-[5px_5px_0_0_#0f172a]">
-            <p class="text-sm font-black uppercase tracking-wide text-rose-500">Low Stock Alerts</p>
-            <p class="mt-3 text-3xl font-black tabular-nums">{{ $lowStockCount }}</p>
-            <p class="mt-2 text-sm font-medium text-slate-500">product{{ $lowStockCount === 1 ? '' : 's' }} at or below reorder level</p>
+        <div class="min-w-0 rounded-2xl border-2 border-slate-900 bg-white p-6 shadow-[5px_5px_0_0_#0f172a]">
+            <h2 class="text-lg font-black">Products</h2>
+            <p class="mt-1 text-xs font-bold uppercase tracking-wide text-rose-500">Catalog</p>
+            <dl class="mt-4 space-y-3 text-sm">
+                <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">New Arrivals (last 30 days)</dt><dd class="font-black tabular-nums text-slate-900">{{ $productStats['new_arrivals'] }}</dd></div>
+                <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Available</dt><dd class="font-black tabular-nums text-slate-900">{{ $productStats['available'] }}</dd></div>
+                <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Archived</dt><dd class="font-black tabular-nums text-slate-900">{{ $productStats['archived'] }}</dd></div>
+            </dl>
         </div>
 
-        <div class="rounded-2xl border-2 border-slate-900 {{ $unpaidSummary['pending_count'] > 0 ? 'bg-amber-50' : 'bg-white' }} p-6 shadow-[5px_5px_0_0_#0f172a]">
-            <p class="text-sm font-black uppercase tracking-wide text-rose-500">Unpaid Balance</p>
-            <p class="mt-3 text-3xl font-black tabular-nums">{{ Number::currency($unpaidSummary['outstanding_balance'], 'PHP') }}</p>
-            <p class="mt-2 text-sm font-medium text-slate-500">{{ $unpaidSummary['pending_count'] }} pending record{{ $unpaidSummary['pending_count'] === 1 ? '' : 's' }}</p>
+        <div class="min-w-0 rounded-2xl border-2 border-slate-900 {{ $unpaidSummary['pending_count'] > 0 ? 'bg-amber-50' : 'bg-white' }} p-6 shadow-[5px_5px_0_0_#0f172a]">
+            <h2 class="text-lg font-black">Unpaid Transactions</h2>
+            <p class="mt-1 text-xs font-bold uppercase tracking-wide text-rose-500">Pending balances</p>
+            <dl class="mt-4 space-y-3 text-sm">
+                <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Pending</dt><dd class="font-black tabular-nums text-slate-900">{{ $unpaidSummary['pending_count'] }}</dd></div>
+                <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Total Unpaid</dt><dd class="font-black tabular-nums text-slate-900">{{ Number::currency($unpaidSummary['outstanding_balance'], 'PHP') }}</dd></div>
+                <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Online Orders</dt><dd class="font-black tabular-nums text-slate-900">{{ $unpaidSummary['online_count'] }}</dd></div>
+                <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Walk-in Orders</dt><dd class="font-black tabular-nums text-slate-900">{{ $unpaidSummary['walk_in_count'] }}</dd></div>
+            </dl>
         </div>
     </section>
 

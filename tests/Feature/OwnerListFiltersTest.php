@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Models\SalesTransaction;
 use App\Models\SalesTransactionItem;
 use App\Models\User;
+use App\Services\DashboardService;
 use App\Services\ReportService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -193,5 +194,44 @@ class OwnerListFiltersTest extends TestCase
             }
         }
         $this->assertTrue($found);
+    }
+
+    public function test_dashboard_shows_week_product_and_unpaid_split_figures(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-10 04:00:00', 'UTC'));
+        $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
+        $recent = $this->makeProduct($owner, 'Recent Tee', 5);
+        $old = $this->makeProduct($owner, 'Old Tee', 0);
+        $recent->update(['collection_date' => '2026-12-01']);
+        $old->update(['collection_date' => '2026-08-01']);
+        $archived = $this->makeProduct($owner, 'Archived Tee', 3);
+        $archived->update(['status' => 'archived']);
+        $archived->delete();
+        $this->makeSale($owner, $recent, 'TXN-W1', '2026-12-08 02:00:00', 2);
+        $this->makeSale($owner, $recent, 'TXN-OLD', '2026-11-20 02:00:00', 1);
+
+        $service = app(DashboardService::class);
+        $this->assertSame(['total' => 200.0, 'count' => 1], $service->weekStats());
+        $this->assertSame(['new_arrivals' => 1, 'available' => 1, 'archived' => 1], $service->productStats());
+        $this->assertSame(0, $service->unpaidSummary()['online_count']);
+
+        $this->actingAs($owner)->get(route('dashboard'))
+            ->assertOk()->assertSee('Sales Summary')->assertSee('Inventory Status')
+            ->assertSee('New Arrivals')->assertSee('Walk-in Orders')->assertSee('Ask Maanyag');
+    }
+
+    public function test_profile_shows_address_and_logout_and_the_ask_bar_prefills_the_assistant(): void
+    {
+        $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
+        $owner->update(['address' => 'Progreso, Alicia, Bohol']);
+        $cashier = $this->makeUser('cashier', 'Cash One', 'c@example.test');
+
+        $this->actingAs($owner)->get(route('profile.show'))
+            ->assertSee('Progreso, Alicia, Bohol')->assertSee('Logout');
+
+        $this->actingAs($owner)->get(route('assistant.index', ['draft' => 'Summarize <b>inventory</b>']))
+            ->assertOk()->assertSee('Summarize &lt;b&gt;inventory&lt;/b&gt;', false);
+
+        $this->actingAs($cashier)->get(route('sales'))->assertOk()->assertDontSee('id="ask-maanyag"', false);
     }
 }

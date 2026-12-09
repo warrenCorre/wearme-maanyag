@@ -5,7 +5,13 @@
 @section('page_description', 'View your account details.')
 
 @section('header_actions')
-    <a class="rounded-xl border-2 border-slate-900 bg-slate-900 px-4 py-2.5 text-sm font-black text-white transition hover:bg-rose-500" href="{{ route('profile.edit') }}">Edit Profile</a>
+    <div class="flex flex-wrap gap-3">
+        <a class="rounded-xl border-2 border-slate-900 bg-slate-900 px-4 py-2.5 text-sm font-black text-white transition hover:bg-rose-500" href="{{ route('profile.edit') }}">Edit Profile</a>
+        <form method="POST" action="{{ route('logout') }}">
+            @csrf
+            <button class="rounded-xl border-2 border-slate-900 bg-white px-4 py-2.5 text-sm font-black text-slate-800 transition hover:bg-slate-900 hover:text-white" type="submit">Logout</button>
+        </form>
+    </div>
 @endsection
 
 @section('content')
@@ -33,6 +39,10 @@
             <div>
                 <dt class="text-sm font-bold text-slate-700">Phone</dt>
                 <dd class="mt-1 text-sm font-medium text-slate-900">{{ $user->phone ?: '—' }}</dd>
+            </div>
+            <div>
+                <dt class="text-sm font-bold text-slate-700">Address</dt>
+                <dd class="mt-1 text-sm font-medium text-slate-900">{{ $user->address ?: '—' }}</dd>
             </div>
             <div>
                 <dt class="text-sm font-bold text-slate-700">Role</dt>
