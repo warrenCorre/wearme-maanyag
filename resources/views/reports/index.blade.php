@@ -84,8 +84,10 @@
                         <canvas id="reportSalesChart" aria-label="Sales chart for the selected period" role="img"></canvas>
                     </div>
                 @else
-                    <div class="mt-4 flex h-64 items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 px-6 text-center sm:h-72">
+                    <div class="mt-4 flex h-64 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-rose-200 bg-rose-50/40 px-6 text-center sm:h-72">
+                        <x-maanyag-avatar mood="sleeping" size="72" framed aria-hidden="true" />
                         <p class="text-sm font-semibold text-slate-600">No sales recorded in this range.</p>
+                        <p class="text-xs font-medium text-slate-500">Try a longer period, like Monthly or Yearly.</p>
                     </div>
                 @endif
             </section>
@@ -112,7 +114,7 @@
             </div>
 
             @if (empty($report['rows']))
-                <p class="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">No sales recorded for this period.</p>
+                <p class="mt-6 rounded-xl border border-dashed border-rose-200 bg-rose-50/40 px-4 py-3 text-sm font-semibold text-slate-600">No sales recorded for this period.</p>
             @else
                 <div class="mt-4 overflow-x-auto">
                     <table class="stack-table w-full text-left text-sm">
