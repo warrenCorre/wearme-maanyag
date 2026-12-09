@@ -107,8 +107,9 @@
                         <a class="group relative block overflow-hidden rounded-2xl bg-gradient-to-br from-rose-700 via-rose-600 to-rose-400 p-4 [@media(max-height:709px)]:p-3 text-center text-white shadow-pop transition hover:shadow-lift {{ $onAssistant ? 'ring-2 ring-rose-300 ring-offset-2' : '' }}" href="{{ route('assistant.index') }}" title="Ask supported questions about sales, inventory, aggregate unpaid balances, and read-only stock-adjustment totals." @if ($onAssistant) aria-current="page" @endif>
                             <span class="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-white/10" aria-hidden="true"></span>
                             <span class="pointer-events-none absolute -bottom-10 -left-6 h-24 w-24 rounded-full bg-white/10" aria-hidden="true"></span>
-                            <span class="relative mx-auto flex h-12 w-12 [@media(max-height:769px)]:h-10 [@media(max-height:769px)]:w-10 items-center justify-center rounded-full bg-white/20 ring-2 ring-white/40 transition group-hover:scale-105">
-                                {!! $icon('assistant', 'h-6 w-6') !!}
+                            <span class="relative mx-auto block h-12 w-12 [@media(max-height:769px)]:h-10 [@media(max-height:769px)]:w-10 lg:[@media(min-height:820px)]:h-16 lg:[@media(min-height:820px)]:w-16 transition group-hover:scale-105">
+                                <x-maanyag-avatar class="h-full w-full group-hover:hidden group-focus-visible:hidden" size="48" framed />
+                                <x-maanyag-avatar class="hidden h-full w-full group-hover:block group-focus-visible:block" mood="waving" size="48" framed />
                                 <span class="absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full bg-emerald-300 ring-2 ring-rose-500" title="Online" aria-hidden="true"></span>
                             </span>
                             <span class="relative mt-2.5 [@media(max-height:709px)]:mt-1.5 block font-display text-xl font-extrabold leading-none">Maanyag</span>
@@ -155,10 +156,11 @@
                 @if ($isOwner && ! request()->routeIs('assistant.*'))
                     <form class="mt-5" method="GET" action="{{ route('assistant.index') }}" role="search" aria-label="Ask Maanyag">
                         <label class="sr-only" for="ask-maanyag">Ask Maanyag</label>
-                        <div class="rounded-full bg-gradient-to-r from-rose-600 via-rose-400 to-rose-300 p-[1.5px] shadow-card transition focus-within:shadow-pop focus-within:ring-4 focus-within:ring-rose-100">
+                        <div class="group/ask rounded-full bg-gradient-to-r from-rose-600 via-rose-400 to-rose-300 p-[1.5px] shadow-card transition focus-within:shadow-pop focus-within:ring-4 focus-within:ring-rose-100">
                             <div class="flex items-center gap-3 rounded-full bg-white py-1.5 pl-1.5 pr-1.5">
-                                <span class="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-rose-600 to-rose-400 text-white" aria-hidden="true">
-                                    {!! $icon('assistant') !!}
+                                <span class="relative block h-10 w-10 shrink-0" aria-hidden="true">
+                                    <x-maanyag-avatar class="h-full w-full group-focus-within/ask:hidden" size="40" />
+                                    <x-maanyag-avatar class="hidden h-full w-full group-focus-within/ask:block" mood="talking" size="40" />
                                     <span class="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-emerald-400 ring-2 ring-white"></span>
                                 </span>
                                 <input class="min-w-0 flex-1 bg-transparent py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus-visible:outline-none" id="ask-maanyag" name="draft" type="text" maxlength="500" placeholder="Hi! I'm Maanyag. Ask Maanyag..." autocomplete="off">

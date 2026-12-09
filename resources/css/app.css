@@ -354,3 +354,57 @@ body:has(dialog[open]) {
 .skip-link:focus {
     transform: translateY(0);
 }
+
+/* Maanyag avatar (x-maanyag-avatar): idle float, blink, tag swing and per-mood motion. */
+.maanyag-avatar :is(.mya-float, .mya-shadow, .mya-eye, .mya-tag, .mya-wave, .mya-mouth-talk, .mya-dots circle, .mya-sparkles path, .mya-zzz text, .mya-sweat) {
+    transform-box: fill-box;
+    transform-origin: center;
+}
+
+.maanyag-avatar .mya-float { animation: mya-float 3.2s ease-in-out infinite; }
+.maanyag-avatar .mya-shadow { animation: mya-shadow 3.2s ease-in-out infinite; }
+.maanyag-avatar .mya-eye { animation: mya-blink 5s infinite; }
+.maanyag-avatar .mya-tag { transform-origin: 85% 0; animation: mya-tag 2.8s ease-in-out infinite; }
+.maanyag-avatar .mya-wave { transform-origin: 0% 100%; animation: mya-wave 1.1s ease-in-out infinite; }
+.maanyag-avatar .mya-mouth-talk { animation: mya-talk 0.36s ease-in-out infinite alternate; }
+.maanyag-avatar .mya-dots circle { animation: mya-dot 1.4s ease-in-out infinite; }
+.maanyag-avatar .mya-dots circle:nth-child(2) { animation-delay: 0.2s; }
+.maanyag-avatar .mya-dots circle:nth-child(3) { animation-delay: 0.4s; }
+.maanyag-avatar .mya-sparkles path { animation: mya-sparkle 1.6s ease-in-out infinite; }
+.maanyag-avatar .mya-sparkles path:nth-child(2) { animation-delay: 0.5s; }
+.maanyag-avatar .mya-zzz text { animation: mya-zzz 2.4s ease-in-out infinite; }
+.maanyag-avatar .mya-zzz text:nth-child(2) { animation-delay: 0.8s; }
+.maanyag-avatar .mya-sweat { animation: mya-sweat 2s ease-in infinite; }
+.maanyag-avatar[data-mood="sleeping"] .mya-float { animation-duration: 5s; }
+.maanyag-avatar[data-mood="happy"] .mya-float { animation: mya-hop 0.9s ease-in-out infinite; }
+.maanyag-avatar[data-mood="thinking"] .mya-body { transform-box: fill-box; transform-origin: 50% 100%; transform: rotate(-4deg); }
+
+.maanyag-avatar.mya-compact :is(.mya-tag, .mya-shadow) { display: none; }
+.maanyag-avatar.mya-still,
+.maanyag-avatar.mya-still * { animation: none !important; }
+
+@keyframes mya-float { 50% { transform: translateY(-4px); } }
+@keyframes mya-shadow { 50% { transform: scaleX(0.82); opacity: 0.09; } }
+@keyframes mya-hop { 0%, 100% { transform: translateY(0) scale(1, 1); } 15% { transform: translateY(0) scale(1.04, 0.95); } 50% { transform: translateY(-7px) scale(0.98, 1.03); } }
+@keyframes mya-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
+@keyframes mya-tag { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
+@keyframes mya-wave { 0%, 100% { transform: rotate(-10deg); } 50% { transform: rotate(18deg); } }
+@keyframes mya-talk { from { transform: scaleY(0.35); } to { transform: scaleY(1); } }
+@keyframes mya-dot { 0%, 100% { opacity: 0.25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-2px); } }
+@keyframes mya-sparkle { 0%, 100% { opacity: 0.2; transform: scale(0.6) rotate(0deg); } 50% { opacity: 1; transform: scale(1.1) rotate(25deg); } }
+@keyframes mya-zzz { 0% { opacity: 0; transform: translate(0, 4px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(4px, -8px); } }
+@keyframes mya-sweat { 0% { opacity: 0; transform: translateY(-3px); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(6px); } }
+
+/* Maanyag typing indicator in the Assistant chat. */
+.typing-dot {
+    animation: typing-dot 1s ease-in-out infinite;
+}
+
+@keyframes typing-dot {
+    0%, 60%, 100% { transform: translateY(0); opacity: 0.5; }
+    30% { transform: translateY(-4px); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .typing-dot { animation: none; }
+}

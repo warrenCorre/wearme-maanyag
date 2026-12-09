@@ -72,9 +72,14 @@
         <section class="order-1 flex min-w-0 flex-col overflow-hidden rounded-2xl border border-rose-200 bg-white shadow-card xl:sticky xl:top-4 xl:order-2 xl:h-[calc(100vh-2rem)] xl:self-start" aria-label="Assistant conversation">
             <header class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 bg-rose-50/70 px-5 py-5 sm:px-7">
                 <div class="flex min-w-0 items-start gap-3">
-                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-rose-200 bg-rose-100 text-xl text-rose-600" aria-hidden="true">◌</span>
+                    <span class="relative block h-14 w-14 shrink-0" data-assistant-avatar aria-hidden="true">
+                        <x-maanyag-avatar class="h-full w-full" data-mood-variant="idle" size="56" framed />
+                        <x-maanyag-avatar class="hidden h-full w-full" data-mood-variant="thinking" mood="thinking" size="56" framed />
+                        <x-maanyag-avatar class="hidden h-full w-full" data-mood-variant="happy" mood="happy" size="56" framed />
+                        <x-maanyag-avatar class="hidden h-full w-full" data-mood-variant="concerned" mood="concerned" size="56" framed />
+                    </span>
                     <div>
-                        <p class="text-xs font-bold text-rose-600">Owner assistant · Read-only</p>
+                        <p class="flex items-center gap-1.5 text-xs font-bold text-rose-600"><span class="h-2 w-2 rounded-full bg-emerald-500" data-assistant-status-dot></span><span data-assistant-status>Online</span> · Owner assistant · Read-only</p>
                         <h2 class="mt-1 text-lg font-bold leading-tight text-slate-900 sm:text-xl">Your smart assistant, Maanyag!</h2>
                         <p class="mt-1 text-xs font-medium text-slate-600">Say hi or ask a supported store question grounded in verified records.</p>
                     </div>
@@ -114,7 +119,7 @@
                     </div>
 
                     <div class="flex items-start gap-3" role="status">
-                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-rose-200 bg-rose-100 text-rose-600" aria-hidden="true">◌</span>
+                        <x-maanyag-avatar size="36" :animated="false" aria-hidden="true" />
                         <div class="min-w-0 max-w-[85%] rounded-2xl rounded-tl-sm border-2 px-5 py-4 sm:max-w-[75%] {{ $resultClasses }}">
                             <p class="text-xs font-bold ">Maanyag · {{ $resultLabel }}</p>
                             <p class="mt-3 wrap-break-word whitespace-pre-line text-sm font-medium leading-relaxed">{{ $result['message'] }}</p>
@@ -130,7 +135,7 @@
                     </div>
                 @else
                     <div id="assistant-welcome" class="flex flex-1 flex-col items-center justify-center text-center">
-                        <span class="flex h-16 w-16 items-center justify-center rounded-3xl border border-rose-200 bg-rose-100 text-3xl text-rose-600 shadow-card" aria-hidden="true">◌</span>
+                        <x-maanyag-avatar mood="waving" size="lg" framed aria-hidden="true" />
                         <h3 class="mt-6 text-2xl font-bold tracking-tight text-slate-900">Hi! How can I help you today?</h3>
                         <p class="mt-2 max-w-md text-sm font-medium leading-relaxed text-slate-600">Say hi, ask what happened in the store today, or ask about sales, inventory, best sellers, collection dates, unpaid balances, or aggregate stock-adjustment or damaged-item totals. I can clarify what you need.</p>
                         <div class="mt-6 flex flex-wrap justify-center gap-2">
@@ -146,6 +151,17 @@
                 @endisset
             </div>
 
+            <template id="assistant-typing-template">
+                <div data-assistant-typing class="flex items-end gap-3" aria-hidden="true">
+                    <x-maanyag-avatar mood="thinking" size="40" />
+                    <div class="flex items-center gap-1.5 rounded-2xl rounded-bl-sm border border-rose-200 bg-white px-4 py-3 shadow-sm">
+                        <span class="typing-dot h-2 w-2 rounded-full bg-rose-400"></span>
+                        <span class="typing-dot h-2 w-2 rounded-full bg-rose-400 [animation-delay:150ms]"></span>
+                        <span class="typing-dot h-2 w-2 rounded-full bg-rose-400 [animation-delay:300ms]"></span>
+                    </div>
+                </div>
+            </template>
+
             <template id="assistant-exchange-template">
                 <div data-assistant-exchange class="flex flex-col gap-6">
                     <div class="flex justify-end gap-3">
@@ -155,7 +171,7 @@
                         </div>
                     </div>
                     <div class="flex items-start gap-3" role="status">
-                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-rose-200 bg-rose-100 text-rose-600" aria-hidden="true">◌</span>
+                        <x-maanyag-avatar size="36" :animated="false" aria-hidden="true" />
                         <div data-assistant-result class="min-w-0 max-w-[85%] rounded-2xl rounded-tl-sm border-2 px-5 py-4 sm:max-w-[75%]">
                             <p data-assistant-label class="text-xs font-bold "></p>
                             <p data-assistant-answer class="mt-3 wrap-break-word whitespace-pre-line text-sm font-medium leading-relaxed"></p>
@@ -208,8 +224,43 @@
         const assistantTemplate = document.getElementById('assistant-exchange-template');
         const assistantForms = document.querySelectorAll('[data-assistant-question-form]');
         let assistantBusy = false;
+        let assistantMoodTimer = null;
+
+        const assistantStatusLabels = { idle: 'Online', thinking: 'Thinking…', happy: 'Online', concerned: 'Having trouble' };
+        const typingTemplate = document.getElementById('assistant-typing-template');
+
+        const showTyping = (visible) => {
+            document.querySelector('[data-assistant-typing]')?.remove();
+
+            if (visible && typingTemplate) {
+                assistantMessages.appendChild(typingTemplate.content.firstElementChild.cloneNode(true));
+                assistantMessages.lastElementChild.scrollIntoView({ block: 'nearest' });
+            }
+        };
+
+        const setAssistantMood = (mood, resetAfter = 0) => {
+            const variants = document.querySelectorAll('[data-assistant-avatar] [data-mood-variant]');
+            const status = document.querySelector('[data-assistant-status]');
+            const dot = document.querySelector('[data-assistant-status-dot]');
+
+            variants.forEach((variant) => variant.classList.toggle('hidden', variant.dataset.moodVariant !== mood));
+
+            if (status) {
+                status.textContent = assistantStatusLabels[mood] ?? 'Online';
+            }
+
+            dot?.classList.toggle('bg-emerald-500', mood !== 'thinking' && mood !== 'concerned');
+            dot?.classList.toggle('bg-amber-400', mood === 'thinking');
+            dot?.classList.toggle('bg-rose-500', mood === 'concerned');
+            clearTimeout(assistantMoodTimer);
+
+            if (resetAfter > 0) {
+                assistantMoodTimer = setTimeout(() => setAssistantMood('idle'), resetAfter);
+            }
+        };
 
         const appendAssistantExchange = (question, result) => {
+            document.querySelector('[data-assistant-typing]')?.remove();
             const exchange = assistantTemplate.content.firstElementChild.cloneNode(true);
             const statuses = {
                 answered: ['Answer', 'border-emerald-700', 'bg-emerald-50', 'text-emerald-950'],
@@ -291,6 +342,8 @@
                 }
 
                 assistantBusy = true;
+                setAssistantMood('thinking');
+                showTyping(true);
 
                 try {
                     const response = await fetch(form.action, {
@@ -306,6 +359,9 @@
 
                     const { result } = await response.json();
                     appendAssistantExchange(question, result);
+                    setAssistantMood(['answered', 'social', 'general_chat', 'clarification'].includes(result.status)
+                        ? 'happy'
+                        : (['unavailable', 'invalid', 'disabled'].includes(result.status) ? 'concerned' : 'idle'), 4000);
                     if (result.status === 'unavailable') {
                         if (assistantQuestion.value.trim() === '') {
                             assistantQuestion.value = question;
@@ -314,6 +370,7 @@
                         assistantQuestion.value = '';
                     }
                 } catch {
+                    setAssistantMood('concerned', 4000);
                     appendAssistantExchange(question, {
                         status: 'unavailable',
                         message: 'Sorry, I’m having trouble continuing our chat right now. Please try again in a moment.',
@@ -322,6 +379,7 @@
                         assistantQuestion.value = question;
                     }
                 } finally {
+                    showTyping(false);
                     assistantBusy = false;
                     assistantQuestion.focus({ preventScroll: true });
                     if (getComputedStyle(assistantMessages).overflowY === 'auto') {
