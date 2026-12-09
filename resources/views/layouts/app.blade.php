@@ -219,5 +219,6 @@
     </script>
 
     @stack('scripts')
+    <x-password-toggle />
 </body>
 </html>

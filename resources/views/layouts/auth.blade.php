@@ -26,5 +26,6 @@
 
         <p class="relative z-10 mt-10 text-xs font-medium text-slate-500">&copy; {{ date('Y') }} Wear Me Maanyag Thrift Store</p>
     </div>
+    <x-password-toggle />
 </body>
 </html>
