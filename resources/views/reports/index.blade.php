@@ -28,14 +28,17 @@
             </div>
 
             <form class="flex flex-wrap items-end gap-3" method="GET" action="{{ route('reports.index') }}">
-                <div>
-                    <label class="block text-xs font-bold text-slate-500" for="period">Period</label>
-                    <select class="mt-1 rounded-xl border border-rose-200 bg-white px-3 py-2 text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-rose-200" id="period" name="period">
+                <fieldset>
+                    <legend class="block text-xs font-bold text-slate-500">Period</legend>
+                    <div class="mt-1 inline-flex rounded-xl border border-rose-200 bg-rose-50/60 p-1" data-period-switch>
                         @foreach (['daily' => 'Daily', 'weekly' => 'Weekly', 'monthly' => 'Monthly', 'yearly' => 'Yearly'] as $value => $label)
-                            <option value="{{ $value }}" @selected(old('period', $period) === $value)>{{ $label }}</option>
+                            <label class="cursor-pointer">
+                                <input class="peer sr-only" type="radio" name="period" value="{{ $value }}" @checked(old('period', $period) === $value)>
+                                <span class="block rounded-lg px-3 py-1.5 text-sm font-bold text-slate-600 transition hover:text-rose-700 peer-checked:bg-white peer-checked:text-rose-700 peer-checked:shadow-card peer-focus-visible:ring-2 peer-focus-visible:ring-rose-400">{{ $label }}</span>
+                            </label>
                         @endforeach
-                    </select>
-                </div>
+                    </div>
+                </fieldset>
 
                 <div>
                     <label class="block text-xs font-bold text-slate-500" for="date">Date</label>
@@ -364,6 +367,11 @@
                 tab.button.classList.toggle('text-slate-900', !isActive);
             });
             if (showInventory) { drawInventoryChart(); }
+        });
+    </script>
+    <script>
+        document.querySelectorAll('[data-period-switch] input[name="period"]').forEach((radio) => {
+            radio.addEventListener('change', () => radio.form.requestSubmit());
         });
     </script>
 @endpush
