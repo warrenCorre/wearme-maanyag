@@ -19,6 +19,8 @@ use Illuminate\View\View;
 
 class UnpaidPaymentController extends Controller
 {
+    private const SETTLED_AT_SQL = '(COALESCE((select payment_date from tbl_unpaid_payments where tbl_unpaid_payments.transaction_id = tbl_sales_transactions.id), tbl_sales_transactions.transaction_date))';
+
     public function index(Request $request): View
     {
         $validator = Validator::make($request->query(), [
@@ -39,12 +41,13 @@ class UnpaidPaymentController extends Controller
             ->orderByDesc('transaction_date');
 
         if ($isHistory) {
-            $query->where('payment_status', 'paid')->whereHas('unpaidPayment');
+            $query->where('payment_status', 'paid')->whereHas('unpaidPayment')
+                ->reorder()->orderByRaw(self::SETTLED_AT_SQL.' desc');
         } else {
             $query->whereIn('payment_status', ['unpaid', 'partially_paid']);
         }
 
-        $this->applyFilters($query, $filters);
+        $this->applyFilters($query, $filters, $isHistory);
 
         $transactions = $query->paginate(15)->withQueryString();
 
@@ -99,7 +102,7 @@ class UnpaidPaymentController extends Controller
      * @param  Builder<SalesTransaction>  $query
      * @param  array<string, mixed>  $filters
      */
-    private function applyFilters(Builder $query, array $filters): void
+    private function applyFilters(Builder $query, array $filters, bool $isHistory): void
     {
         $type = $filters['type'] ?? 'all';
 
@@ -107,19 +110,19 @@ class UnpaidPaymentController extends Controller
             $query->where('sale_type', $type);
         }
 
+        $dateColumn = $isHistory ? self::SETTLED_AT_SQL : 'transaction_date';
+
         if (! empty($filters['from'])) {
-            $query->where(
-                'transaction_date',
-                '>=',
-                CarbonImmutable::createFromFormat('Y-m-d', $filters['from'], 'Asia/Manila')->startOfDay()->utc()
+            $query->whereRaw(
+                $dateColumn.' >= ?',
+                [CarbonImmutable::createFromFormat('Y-m-d', $filters['from'], 'Asia/Manila')->startOfDay()->utc()->toDateTimeString()]
             );
         }
 
         if (! empty($filters['to'])) {
-            $query->where(
-                'transaction_date',
-                '<=',
-                CarbonImmutable::createFromFormat('Y-m-d', $filters['to'], 'Asia/Manila')->endOfDay()->utc()
+            $query->whereRaw(
+                $dateColumn.' <= ?',
+                [CarbonImmutable::createFromFormat('Y-m-d', $filters['to'], 'Asia/Manila')->endOfDay()->utc()->toDateTimeString()]
             );
         }
 

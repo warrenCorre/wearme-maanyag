@@ -131,7 +131,7 @@
                             <th class="px-3 py-3">Sales Type</th>
                             <th class="px-3 py-3">{{ $isHistory ? 'Amount' : 'Total / Balance' }}</th>
                             <th class="px-3 py-3">Status</th>
-                            <th class="px-3 py-3">Date / Time</th>
+                            <th class="px-3 py-3">{{ $isHistory ? 'Settled / Recorded' : 'Date / Time' }}</th>
                             <th class="px-3 py-3">Actions</th>
                         </tr>
                     </thead>
@@ -240,7 +240,17 @@
                                 </td>
 
                                 <td class="px-3 py-4 text-slate-600">
-                                    {{ $date?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') ?? '—' }}
+                                    @if ($isHistory)
+                                        @php($settledAt = $payment?->payment_date ?? $date)
+                                        <p class="font-bold text-slate-700">
+                                            {{ $settledAt?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') ?? '—' }}
+                                        </p>
+                                        <p class="mt-1 text-xs font-medium text-slate-400">
+                                            Recorded {{ $date?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') ?? '—' }}
+                                        </p>
+                                    @else
+                                        {{ $date?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') ?? '—' }}
+                                    @endif
                                 </td>
 
                                 <td class="px-3 py-4">
