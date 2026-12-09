@@ -138,7 +138,7 @@
                 <div class="mt-auto px-4 pb-4 pt-2">
                     <form method="POST" action="{{ route('logout') }}">
                         @csrf
-                        <button class="group flex w-full items-center justify-center gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-bold text-rose-700 transition hover:border-rose-600 hover:bg-rose-600 hover:text-white focus-visible:ring-2 focus-visible:ring-rose-400" type="submit">
+                        <button class="group flex h-11 w-full items-center justify-center gap-2 rounded-full border border-rose-200 bg-rose-50 [--r:1.375rem] px-[calc(var(--r)*0.8)] text-sm font-bold text-rose-700 shadow-card transition hover:border-rose-600 hover:bg-rose-600 hover:text-white focus-visible:ring-2 focus-visible:ring-rose-400" type="submit">
                             <span>{!! $icon('logout', 'h-[18px] w-[18px]') !!}</span>
                             <span>Logout</span>
                         </button>
