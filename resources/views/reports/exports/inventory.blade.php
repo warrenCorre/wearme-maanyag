@@ -118,7 +118,7 @@
                         <td class="num">{{ number_format((float) $product->price, 2) }}</td>
                         <td class="num">{{ $product->quantity }}</td>
                         <td class="num">{{ $product->low_stock_threshold }}</td>
-                        <td>{{ $product->quantity <= $product->low_stock_threshold ? 'Low Stock' : 'OK' }}</td>
+                        <td>{{ $product->quantity <= 0 ? 'Out of Stock' : ($product->quantity <= $product->low_stock_threshold ? 'Low Stock' : 'OK') }}</td>
                     </tr>
                 @endforeach
             </tbody>

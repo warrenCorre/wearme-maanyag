@@ -36,6 +36,7 @@ class ReportController extends Controller
             'date' => $date->toDateString(),
             'report' => $reportService->salesReport($period, $date),
             'products' => $reportService->inventoryProducts(),
+            'soldQuantities' => $reportService->soldQuantities($period, $date),
             'adjustments' => $reportService->paginatedInventoryAdjustments()
                 ->appends(['period' => $period, 'date' => $date->toDateString()])
                 ->fragment('inventory-report-panel'),

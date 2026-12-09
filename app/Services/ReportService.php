@@ -60,6 +60,26 @@ class ReportService
             ->get();
     }
 
+    /**
+     * Units sold per product between the period's Manila-day boundaries.
+     *
+     * @return array<int, int> product id => sold quantity
+     */
+    public function soldQuantities(string $period, CarbonInterface $date): array
+    {
+        [$utcStart, $utcEnd] = $this->salesRangeUtc($period, $date);
+
+        return DB::table('tbl_sales_transaction_items')
+            ->join('tbl_sales_transactions', 'tbl_sales_transactions.id', '=', 'tbl_sales_transaction_items.transaction_id')
+            ->where('tbl_sales_transactions.transaction_date', '>=', $utcStart)
+            ->where('tbl_sales_transactions.transaction_date', '<', $utcEnd)
+            ->groupBy('tbl_sales_transaction_items.product_id')
+            ->selectRaw('tbl_sales_transaction_items.product_id as product_id, SUM(tbl_sales_transaction_items.quantity) as sold')
+            ->pluck('sold', 'product_id')
+            ->map(fn ($sold) => (int) $sold)
+            ->all();
+    }
+
     public function inventoryAdjustments(): Collection
     {
         return InventoryAdjustment::with(['product', 'adjustedBy'])

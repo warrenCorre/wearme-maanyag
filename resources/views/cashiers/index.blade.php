@@ -12,7 +12,7 @@
     <section class="grid gap-4 sm:grid-cols-2">
         <div class="rounded-2xl border-2 border-slate-900 bg-white p-5 shadow-[4px_4px_0_0_#0f172a]">
             <p class="text-sm font-black uppercase tracking-wide text-slate-500">Total cashiers</p>
-            <p class="mt-2 text-3xl font-black text-slate-900">{{ $cashiers->count() }}</p>
+            <p class="mt-2 text-3xl font-black text-slate-900">{{ $totalCount }}</p>
             <p class="mt-1 text-xs font-bold text-slate-500">All cashier accounts</p>
         </div>
         <div class="rounded-2xl border-2 border-slate-900 bg-emerald-50 p-5 shadow-[4px_4px_0_0_#0f172a]">
@@ -31,8 +31,24 @@
             <p class="text-xs font-bold text-slate-500">Deactivation blocks login without deleting history.</p>
         </div>
 
+        @php($pillBase = 'rounded-full border-2 border-slate-900 px-4 py-1.5 text-sm font-black transition')
+        @php($pillOn = 'bg-slate-900 text-white')
+        @php($pillOff = 'bg-white text-slate-800 hover:bg-slate-100')
+        <form method="GET" action="{{ route('cashiers.index') }}" class="mt-4 space-y-3">
+            <input type="hidden" name="status" value="{{ $activeStatus }}">
+            <div class="flex flex-wrap items-center gap-2">
+                <a class="{{ $pillBase }} {{ $activeStatus === 'all' ? $pillOn : $pillOff }}" href="{{ route('cashiers.index', $baseQuery) }}">All</a>
+                <a class="{{ $pillBase }} {{ $activeStatus === 'active' ? $pillOn : $pillOff }}" href="{{ route('cashiers.index', $baseQuery + ['status' => 'active']) }}">Active</a>
+                <a class="{{ $pillBase }} {{ $activeStatus === 'inactive' ? $pillOn : $pillOff }}" href="{{ route('cashiers.index', $baseQuery + ['status' => 'inactive']) }}">Inactive</a>
+                <input class="ml-auto w-full rounded-full border-2 border-slate-900 px-4 py-1.5 text-sm font-medium sm:w-64" type="search" name="q" value="{{ $filters['q'] ?? '' }}" maxlength="100" placeholder="Search name, email or phone..." aria-label="Search cashiers">
+            </div>
+            @if ($filterErrors->any())
+                <p class="rounded-xl bg-rose-50 p-3 text-sm font-bold text-rose-700" role="alert">{{ $filterErrors->first() }} Showing unfiltered results.</p>
+            @endif
+        </form>
+
         @if ($cashiers->isEmpty())
-            <p class="mt-6 rounded-xl bg-slate-50 p-4 text-sm font-medium text-slate-500">No cashier accounts have been created yet.</p>
+            <p class="mt-6 rounded-xl bg-slate-50 p-4 text-sm font-medium text-slate-500">{{ $totalCount === 0 ? 'No cashier accounts have been created yet.' : 'No cashier accounts match these filters.' }}</p>
         @else
             <div class="mt-6 overflow-x-auto">
                 <table class="w-full min-w-[760px] text-left text-sm">

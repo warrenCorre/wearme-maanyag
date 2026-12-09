@@ -1,0 +1,150 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Category;
+use App\Models\Product;
+use App\Models\SalesTransaction;
+use App\Models\SalesTransactionItem;
+use App\Models\User;
+use App\Services\ReportService;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class OwnerListFiltersTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function makeUser(string $role, string $name, string $email, string $status = 'active'): User
+    {
+        return User::query()->create([
+            'name' => $name,
+            'email' => $email,
+            'password' => 'synthetic-password',
+            'phone' => '09'.random_int(100000000, 999999999),
+            'address' => 'Synthetic address',
+            'role' => $role,
+            'profile_image' => 'default-profile.png',
+            'status' => $status,
+        ]);
+    }
+
+    private function makeProduct(User $owner, string $name, int $quantity = 10): Product
+    {
+        $category = Category::query()->firstOrCreate(['category_name' => 'Tops'], ['status' => 'active']);
+
+        return Product::query()->create([
+            'product_code' => 'F-'.strtoupper(substr(md5($name), 0, 5)),
+            'product_name' => $name,
+            'category_id' => $category->id,
+            'description' => 'Synthetic.',
+            'collection_date' => '2026-11-05',
+            'price' => 100,
+            'quantity' => $quantity,
+            'low_stock_threshold' => 2,
+            'image' => 'products/x.jpg',
+            'status' => 'active',
+            'created_by' => $owner->id,
+            'updated_by' => $owner->id,
+        ]);
+    }
+
+    private function makeSale(User $by, Product $product, string $no, string $utcDate, int $qty = 1): SalesTransaction
+    {
+        $sale = SalesTransaction::query()->create([
+            'transaction_no' => $no,
+            'sale_type' => 'walk_in',
+            'online_platform' => '',
+            'total_amount' => 100 * $qty,
+            'payment_status' => 'paid',
+            'recorded_by' => $by->id,
+            'transaction_date' => $utcDate,
+        ]);
+        SalesTransactionItem::query()->create([
+            'transaction_id' => $sale->id,
+            'product_id' => $product->id,
+            'quantity' => $qty,
+            'unit_price' => 100,
+            'subtotal' => 100 * $qty,
+        ]);
+
+        return $sale;
+    }
+
+    public function test_sales_list_filters_by_range_with_manila_boundaries_and_search(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-10 04:00:00', 'UTC'));
+        $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
+        $cashier = $this->makeUser('cashier', 'Michael Cashier', 'c@example.test');
+        $jacket = $this->makeProduct($owner, 'Denim Jacket');
+        $belt = $this->makeProduct($owner, 'Leather Belt');
+        $this->makeSale($cashier, $jacket, 'TXN-TODAY', '2026-12-09 17:00:00');
+        $this->makeSale($owner, $belt, 'TXN-OLD', '2026-11-01 02:00:00');
+
+        $this->actingAs($owner)->get(route('sales', ['range' => 'today']))
+            ->assertSee('TXN-TODAY')->assertDontSee('TXN-OLD');
+        $this->actingAs($owner)->get(route('sales', ['range' => 'month']))
+            ->assertSee('TXN-TODAY')->assertDontSee('TXN-OLD');
+        $this->actingAs($owner)->get(route('sales', ['range' => 'custom', 'from' => '2026-11-01', 'to' => '2026-11-01']))
+            ->assertSee('TXN-OLD')->assertDontSee('TXN-TODAY');
+        $this->actingAs($owner)->get(route('sales', ['q' => 'Michael']))
+            ->assertSee('TXN-TODAY')->assertDontSee('TXN-OLD');
+        $this->actingAs($owner)->get(route('sales', ['q' => 'Leather']))
+            ->assertSee('TXN-OLD')->assertDontSee('TXN-TODAY');
+        $this->actingAs($owner)->get(route('sales', ['q' => '%']))
+            ->assertDontSee('TXN-TODAY')->assertDontSee('TXN-OLD');
+    }
+
+    public function test_sales_cards_show_real_figures_and_invalid_filters_fall_back(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-10 04:00:00', 'UTC'));
+        $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
+        $jacket = $this->makeProduct($owner, 'Denim Jacket');
+        $this->makeSale($owner, $jacket, 'TXN-A', '2026-12-10 01:00:00', 2);
+        $this->makeSale($owner, $jacket, 'TXN-B', '2026-11-01 02:00:00', 1);
+
+        $response = $this->actingAs($owner)->get(route('sales'));
+        $response->assertViewHas('todayTotal', 200.0)->assertViewHas('filteredCount', 2)->assertViewHas('averageSale', 150.0);
+
+        $this->actingAs($owner)->get(route('sales', ['range' => 'bogus']))
+            ->assertSee('Showing unfiltered results')->assertSee('TXN-A')->assertSee('TXN-B');
+    }
+
+    public function test_cashier_management_filters_by_status_and_search(): void
+    {
+        $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
+        $this->makeUser('cashier', 'Warren Corre', 'warren@example.test');
+        $this->makeUser('cashier', 'Michael Salvado', 'michael@example.test', 'inactive');
+
+        $this->actingAs($owner)->get(route('cashiers.index', ['status' => 'active']))
+            ->assertSee('Warren Corre')->assertDontSee('Michael Salvado');
+        $this->actingAs($owner)->get(route('cashiers.index', ['status' => 'inactive']))
+            ->assertSee('Michael Salvado')->assertDontSee('Warren Corre');
+        $this->actingAs($owner)->get(route('cashiers.index', ['q' => 'michael@']))
+            ->assertSee('Michael Salvado')->assertDontSee('Warren Corre');
+        $this->actingAs($owner)->get(route('cashiers.index', ['status' => 'bogus']))
+            ->assertSee('Showing unfiltered results')->assertSee('Warren Corre')->assertSee('Michael Salvado');
+        $this->actingAs($owner)->get(route('cashiers.index', ['status' => 'inactive']))
+            ->assertViewHas('totalCount', 2)->assertViewHas('activeCount', 1);
+    }
+
+    public function test_inventory_report_shows_period_sold_quantity_and_out_of_stock_status(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-10 04:00:00', 'UTC'));
+        $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
+        $jacket = $this->makeProduct($owner, 'Denim Jacket', 7);
+        $belt = $this->makeProduct($owner, 'Leather Belt', 0);
+        $this->makeSale($owner, $jacket, 'TXN-1', '2026-12-10 01:00:00', 3);
+        $this->makeSale($owner, $jacket, 'TXN-2', '2026-11-01 02:00:00', 5);
+
+        $daily = app(ReportService::class)->soldQuantities('daily', CarbonImmutable::parse('2026-12-10', 'Asia/Manila'));
+        $monthly = app(ReportService::class)->soldQuantities('monthly', CarbonImmutable::parse('2026-12-10', 'Asia/Manila'));
+        $this->assertSame([$jacket->id => 3], $daily);
+        $this->assertSame([$jacket->id => 3], $monthly);
+
+        $this->actingAs($owner)->get(route('reports.index', ['period' => 'daily', 'date' => '2026-12-10']))
+            ->assertOk()->assertSee('Sold Qty. (Daily)')->assertSee('Out of Stock');
+        $this->assertArrayNotHasKey($belt->id, $daily);
+    }
+}

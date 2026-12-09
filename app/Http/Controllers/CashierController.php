@@ -8,6 +8,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
@@ -16,19 +17,43 @@ class CashierController extends Controller
 {
     public function __construct(private StoreActivityRecorder $activities) {}
 
-    public function index(): View
+    public function index(Request $request): View
     {
-        $cashiers = User::where('role', 'cashier')
-            ->orderBy('status')
-            ->orderBy('name')
-            ->get();
-
-        $activeCount = $cashiers->where('status', 'active')->count();
-
-        return view('cashiers.index', [
-            'cashiers' => $cashiers,
-            'activeCount' => $activeCount,
+        $validator = Validator::make($request->query(), [
+            'status' => ['nullable', Rule::in(['all', 'active', 'inactive'])],
+            'q' => ['nullable', 'string', 'max:100'],
         ]);
+
+        $filterErrors = $validator->errors();
+        $filters = $validator->fails() ? [] : $validator->validated();
+        $activeStatus = $filters['status'] ?? 'all';
+
+        $query = User::where('role', 'cashier');
+        if ($activeStatus !== 'all') {
+            $query->where('status', $activeStatus);
+        }
+
+        $term = trim((string) ($filters['q'] ?? ''));
+        if ($term !== '') {
+            $like = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $term).'%';
+            $query->where(function ($inner) use ($like): void {
+                $inner->whereRaw("name like ? escape '!'", [$like])
+                    ->orWhereRaw("email like ? escape '!'", [$like])
+                    ->orWhereRaw("phone like ? escape '!'", [$like]);
+            });
+        }
+
+        $cashiers = $query->orderBy('status')->orderBy('name')->get();
+
+        $allCashiers = User::where('role', 'cashier');
+        $totalCount = (clone $allCashiers)->count();
+        $activeCount = (clone $allCashiers)->where('status', 'active')->count();
+
+        $baseQuery = array_filter(['q' => $filters['q'] ?? null], fn ($value) => $value !== null && $value !== '');
+
+        return view('cashiers.index', compact(
+            'cashiers', 'activeCount', 'totalCount', 'filters', 'filterErrors', 'activeStatus', 'baseQuery'
+        ));
     }
 
     public function create(): View

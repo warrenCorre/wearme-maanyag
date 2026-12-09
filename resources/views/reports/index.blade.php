@@ -157,7 +157,7 @@
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <p class="text-sm font-black uppercase tracking-wide text-rose-500">All Active Products</p>
-                    <p class="mt-1 text-sm font-medium text-slate-500">Full inventory list with reorder levels.</p>
+                    <p class="mt-1 text-sm font-medium text-slate-500">Full inventory list with reorder levels. Sold Qty. follows the Period and Date chosen above.</p>
                 </div>
                 <div class="flex gap-2">
                     <a class="rounded-xl border-2 border-slate-900 bg-white px-3 py-2 text-xs font-black text-slate-900 transition hover:bg-rose-500 hover:text-white" href="{{ route('reports.inventory.export', ['format' => 'pdf']) }}">Export Complete PDF</a>
@@ -180,6 +180,7 @@
                                 <th class="py-3 pr-4 text-right">Price</th>
                                 <th class="py-3 pr-4 text-right">Qty</th>
                                 <th class="py-3 pr-4 text-right">Reorder At</th>
+                                <th class="py-3 pr-4 text-right">Sold Qty. ({{ ucfirst($period) }})</th>
                                 <th class="py-3 text-right">Stock Status</th>
                             </tr>
                         </thead>
@@ -194,8 +195,11 @@
                                     <td class="py-3 pr-4 text-right font-semibold tabular-nums text-slate-700">{{ Number::currency($product->price, 'PHP') }}</td>
                                     <td class="py-3 pr-4 text-right font-black tabular-nums text-slate-900">{{ $product->quantity }}</td>
                                     <td class="py-3 pr-4 text-right font-semibold tabular-nums text-slate-600">{{ $product->low_stock_threshold }}</td>
+                                    <td class="py-3 pr-4 text-right font-black tabular-nums text-slate-900">{{ $soldQuantities[$product->id] ?? 0 }}</td>
                                     <td class="py-3 text-right">
-                                        @if ($isLowStock)
+                                        @if ($product->quantity <= 0)
+                                            <span class="rounded-xl border-2 border-rose-700 bg-rose-100 px-3 py-1 text-xs font-black text-rose-800">Out of Stock</span>
+                                        @elseif ($isLowStock)
                                             <span class="rounded-xl border-2 border-rose-700 bg-rose-50 px-3 py-1 text-xs font-black text-rose-700">Low Stock</span>
                                         @else
                                             <span class="rounded-xl border-2 border-emerald-700 bg-emerald-50 px-3 py-1 text-xs font-black text-emerald-700">OK</span>
