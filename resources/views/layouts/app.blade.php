@@ -164,6 +164,7 @@
                                     <span class="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-emerald-400 ring-2 ring-white"></span>
                                 </span>
                                 <input class="min-w-0 flex-1 bg-transparent py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus-visible:outline-none" id="ask-maanyag" name="draft" type="text" maxlength="500" placeholder="Hi! I'm Maanyag. Ask Maanyag..." autocomplete="off">
+                                <button class="hidden h-7 items-center gap-1 rounded-lg border border-rose-200 bg-white px-2 font-sans text-xs font-bold text-slate-500 transition hover:border-rose-300 hover:text-rose-700 lg:inline-flex" type="button" title="Quick jump to any page (Ctrl+K)" data-command-palette-open>Ctrl K</button>
                                 <kbd class="hidden h-7 min-w-7 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 px-2 font-sans text-xs font-bold text-rose-700 lg:inline-flex" title="Press / to jump here" aria-hidden="true">/</kbd>
                                 <button class="rounded-full bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-700" type="submit">Ask</button>
                             </div>
@@ -228,6 +229,25 @@
         })();
     </script>
 
+    @if ($isOwner)
+        <script type="application/json" id="command-palette-data">{!! Js::encode([
+            'assistant' => route('assistant.index'),
+            'items' => array_merge(
+                array_map(fn (array $item): array => ['group' => 'Go to', 'label' => $item['label'], 'url' => route($item['route'])], $navigation),
+                [
+                    ['group' => 'Go to', 'label' => 'Category Configuration', 'url' => route('categories.index')],
+                    ['group' => 'Go to', 'label' => 'Product Archive', 'url' => route('products.archive.index')],
+                    ['group' => 'Go to', 'label' => 'My Profile', 'url' => route('profile.show')],
+                    ['group' => 'Quick actions', 'label' => 'Add a product', 'url' => route('products.create')],
+                    ['group' => 'Quick actions', 'label' => 'Record a paid sale', 'url' => route('sales.create')],
+                    ['group' => 'Quick actions', 'label' => 'Record an unpaid sale', 'url' => route('unpaid.create')],
+                    ['group' => 'Quick actions', 'label' => 'Add a cashier', 'url' => route('cashiers.create')],
+                    ['group' => 'Quick actions', 'label' => 'See low-stock products', 'url' => route('products.index', ['status' => 'low_stock'])],
+                    ['group' => 'Quick actions', 'label' => 'See this month\'s report', 'url' => route('reports.index', ['period' => 'monthly'])],
+                ],
+            ),
+        ]) !!}</script>
+    @endif
     <template id="maanyag-confirm-avatar"><x-maanyag-avatar mood="concerned" size="72" framed aria-hidden="true" /></template>
     @stack('scripts')
     <x-password-toggle />

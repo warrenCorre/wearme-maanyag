@@ -379,6 +379,21 @@ class OwnerListFiltersTest extends TestCase
             ->assertSee('data-mood="happy"', false);
     }
 
+    public function test_quick_jump_palette_is_offered_to_the_owner_only(): void
+    {
+        $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
+        $cashier = $this->makeUser('cashier', 'Cash One', 'c@example.test');
+
+        $this->actingAs($owner)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('id="command-palette-data"', false)
+            ->assertSee('data-command-palette-open', false);
+
+        $this->actingAs($cashier)->get(route('sales'))
+            ->assertOk()
+            ->assertDontSee('id="command-palette-data"', false);
+    }
+
     public function test_validation_messages_use_plain_field_names(): void
     {
         $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
