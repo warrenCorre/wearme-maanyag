@@ -119,7 +119,7 @@
                         </a>
                     @else
                         <div class="rounded-2xl border border-dashed border-rose-200 bg-rose-50/60 p-4 text-center">
-                            <span class="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-rose-100 text-rose-500">{!! $icon('assistant') !!}</span>
+                            <x-maanyag-avatar class="mx-auto" mood="sleeping" size="44" />
                             <p class="mt-2 font-display text-base font-extrabold leading-none text-slate-700">Maanyag</p>
                             <p class="mt-1 text-xs text-slate-500">Available to the Store Owner</p>
                         </div>

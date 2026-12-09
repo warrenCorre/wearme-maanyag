@@ -73,10 +73,9 @@
             <header class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 bg-rose-50/70 px-5 py-5 sm:px-7">
                 <div class="flex min-w-0 items-start gap-3">
                     <span class="relative block h-14 w-14 shrink-0" data-assistant-avatar aria-hidden="true">
-                        <x-maanyag-avatar class="h-full w-full" data-mood-variant="idle" size="56" framed />
-                        <x-maanyag-avatar class="hidden h-full w-full" data-mood-variant="thinking" mood="thinking" size="56" framed />
-                        <x-maanyag-avatar class="hidden h-full w-full" data-mood-variant="happy" mood="happy" size="56" framed />
-                        <x-maanyag-avatar class="hidden h-full w-full" data-mood-variant="concerned" mood="concerned" size="56" framed />
+                        @foreach (['idle', 'waving', 'thinking', 'talking', 'happy', 'concerned', 'sleeping'] as $headerMood)
+                            <x-maanyag-avatar :class="$headerMood === 'idle' ? 'h-full w-full' : 'hidden h-full w-full'" data-mood-variant="{{ $headerMood }}" :mood="$headerMood" size="56" framed />
+                        @endforeach
                     </span>
                     <div>
                         <p class="flex items-center gap-1.5 text-xs font-bold text-rose-600"><span class="h-2 w-2 rounded-full bg-emerald-500" data-assistant-status-dot></span><span data-assistant-status>Online</span> · Owner assistant · Read-only</p>
@@ -109,6 +108,11 @@
                             'invalid' => 'Could not verify',
                             default => 'Temporarily unavailable',
                         };
+                        $resultMood = match ($result['status']) {
+                            'answered', 'social', 'general_chat' => 'happy',
+                            'clarification' => 'thinking',
+                            default => 'concerned',
+                        };
                     @endphp
 
                     <div class="flex justify-end gap-3">
@@ -119,7 +123,7 @@
                     </div>
 
                     <div class="flex items-start gap-3" role="status">
-                        <x-maanyag-avatar size="36" :animated="false" aria-hidden="true" />
+                        <x-maanyag-avatar :mood="$resultMood" size="36" :animated="false" />
                         <div class="min-w-0 max-w-[85%] rounded-2xl rounded-tl-sm border-2 px-5 py-4 sm:max-w-[75%] {{ $resultClasses }}">
                             <p class="text-xs font-bold ">Maanyag · {{ $resultLabel }}</p>
                             <p class="mt-3 wrap-break-word whitespace-pre-line text-sm font-medium leading-relaxed">{{ $result['message'] }}</p>
@@ -171,7 +175,9 @@
                         </div>
                     </div>
                     <div class="flex items-start gap-3" role="status">
-                        <x-maanyag-avatar size="36" :animated="false" aria-hidden="true" />
+                        @foreach (['happy', 'thinking', 'concerned'] as $replyMood)
+                            <x-maanyag-avatar data-reply-mood="{{ $replyMood }}" :mood="$replyMood" size="36" :animated="false" />
+                        @endforeach
                         <div data-assistant-result class="min-w-0 max-w-[85%] rounded-2xl rounded-tl-sm border-2 px-5 py-4 sm:max-w-[75%]">
                             <p data-assistant-label class="text-xs font-bold "></p>
                             <p data-assistant-answer class="mt-3 wrap-break-word whitespace-pre-line text-sm font-medium leading-relaxed"></p>
@@ -226,7 +232,14 @@
         let assistantBusy = false;
         let assistantMoodTimer = null;
 
-        const assistantStatusLabels = { idle: 'Online', thinking: 'Thinking…', happy: 'Online', concerned: 'Having trouble' };
+        let assistantMood = 'idle';
+        let assistantSleepTimer = null;
+        const assistantSleepAfter = 90000;
+
+        const assistantStatusLabels = { idle: 'Online', waving: 'Online', thinking: 'Thinking…', talking: 'Replying…', happy: 'Online', concerned: 'Having trouble', sleeping: 'Resting' };
+        const assistantReplyMoodFor = (status) => (['answered', 'social', 'general_chat'].includes(status)
+            ? 'happy'
+            : (status === 'clarification' ? 'thinking' : 'concerned'));
         const typingTemplate = document.getElementById('assistant-typing-template');
 
         const showTyping = (visible) => {
@@ -238,26 +251,62 @@
             }
         };
 
-        const setAssistantMood = (mood, resetAfter = 0) => {
+        const showAssistantMood = (mood) => {
             const variants = document.querySelectorAll('[data-assistant-avatar] [data-mood-variant]');
             const status = document.querySelector('[data-assistant-status]');
             const dot = document.querySelector('[data-assistant-status-dot]');
 
+            assistantMood = mood;
             variants.forEach((variant) => variant.classList.toggle('hidden', variant.dataset.moodVariant !== mood));
 
             if (status) {
                 status.textContent = assistantStatusLabels[mood] ?? 'Online';
             }
 
-            dot?.classList.toggle('bg-emerald-500', mood !== 'thinking' && mood !== 'concerned');
-            dot?.classList.toggle('bg-amber-400', mood === 'thinking');
+            dot?.classList.toggle('bg-emerald-500', !['thinking', 'talking', 'concerned', 'sleeping'].includes(mood));
+            dot?.classList.toggle('bg-amber-400', mood === 'thinking' || mood === 'talking');
             dot?.classList.toggle('bg-rose-500', mood === 'concerned');
+            dot?.classList.toggle('bg-slate-400', mood === 'sleeping');
+        };
+
+        /**
+         * Play moods in order, e.g. [['talking', 1500], ['happy', 3000], ['idle']].
+         * A step without a duration stays until the next call.
+         */
+        const playAssistantMoods = (steps) => {
             clearTimeout(assistantMoodTimer);
 
-            if (resetAfter > 0) {
-                assistantMoodTimer = setTimeout(() => setAssistantMood('idle'), resetAfter);
+            const [[mood, duration], ...rest] = steps;
+            showAssistantMood(mood);
+
+            if (duration && rest.length > 0) {
+                assistantMoodTimer = setTimeout(() => playAssistantMoods(rest), duration);
             }
         };
+
+        const restartAssistantSleepTimer = () => {
+            clearTimeout(assistantSleepTimer);
+            assistantSleepTimer = setTimeout(() => {
+                if (!assistantBusy) {
+                    playAssistantMoods([['sleeping']]);
+                }
+            }, assistantSleepAfter);
+        };
+
+        const wakeAssistant = () => {
+            if (assistantMood === 'sleeping') {
+                playAssistantMoods([['waving', 1600], ['idle']]);
+            }
+
+            restartAssistantSleepTimer();
+        };
+
+        for (const activity of ['pointerdown', 'keydown', 'focusin', 'wheel']) {
+            document.addEventListener(activity, wakeAssistant, { passive: true });
+        }
+
+        playAssistantMoods(document.getElementById('assistant-welcome') ? [['waving', 2400], ['idle']] : [['idle']]);
+        restartAssistantSleepTimer();
 
         const appendAssistantExchange = (question, result) => {
             document.querySelector('[data-assistant-typing]')?.remove();
@@ -280,6 +329,13 @@
                 && previous.querySelector('[data-assistant-question]')?.textContent === question) {
                 previous.remove();
             }
+
+            const replyMood = assistantReplyMoodFor(result.status);
+            exchange.querySelectorAll('[data-reply-mood]').forEach((avatar) => {
+                if (avatar.dataset.replyMood !== replyMood) {
+                    avatar.remove();
+                }
+            });
 
             exchange.dataset.assistantStatus = result.status;
             exchange.querySelector('[data-assistant-question]').textContent = question;
@@ -342,7 +398,7 @@
                 }
 
                 assistantBusy = true;
-                setAssistantMood('thinking');
+                playAssistantMoods([['thinking']]);
                 showTyping(true);
 
                 try {
@@ -359,9 +415,8 @@
 
                     const { result } = await response.json();
                     appendAssistantExchange(question, result);
-                    setAssistantMood(['answered', 'social', 'general_chat', 'clarification'].includes(result.status)
-                        ? 'happy'
-                        : (['unavailable', 'invalid', 'disabled'].includes(result.status) ? 'concerned' : 'idle'), 4000);
+                    const talkingFor = Math.min(3500, Math.max(1200, String(result.message ?? '').length * 25));
+                    playAssistantMoods([['talking', talkingFor], [assistantReplyMoodFor(result.status), 3000], ['idle']]);
                     if (result.status === 'unavailable') {
                         if (assistantQuestion.value.trim() === '') {
                             assistantQuestion.value = question;
@@ -370,7 +425,7 @@
                         assistantQuestion.value = '';
                     }
                 } catch {
-                    setAssistantMood('concerned', 4000);
+                    playAssistantMoods([['concerned', 4000], ['idle']]);
                     appendAssistantExchange(question, {
                         status: 'unavailable',
                         message: 'Sorry, I’m having trouble continuing our chat right now. Please try again in a moment.',
