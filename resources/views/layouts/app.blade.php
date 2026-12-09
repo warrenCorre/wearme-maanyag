@@ -55,14 +55,14 @@
                     </div>
                 </div>
 
-                <div class="mx-4 rounded-2xl bg-rose-50/70 px-4 py-3">
-                    <a class="flex items-center gap-3 rounded-xl transition hover:opacity-80" href="{{ route('profile.show') }}" title="My Profile">
-                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-600 text-base font-bold text-white">
+                <div class="mx-4 rounded-2xl border border-rose-200 bg-white px-4 py-2.5 shadow-card transition hover:border-rose-300 hover:shadow-lift">
+                    <a class="flex items-center gap-3 rounded-xl" href="{{ route('profile.show') }}" title="My Profile">
+                        <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-rose-600 text-lg font-bold text-white ring-2 ring-rose-100">
                             {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
                         </div>
                         <div class="min-w-0">
-                            <p class="truncate text-sm font-bold text-slate-900">{{ auth()->user()->name }}</p>
-                            <p class="text-xs font-medium capitalize text-slate-500">{{ str_replace('_', ' ', auth()->user()->role) }}</p>
+                            <p class="truncate text-base font-bold leading-tight text-slate-900">{{ auth()->user()->name }}</p>
+                            <p class="mt-0.5 text-xs font-semibold capitalize text-rose-700">{{ str_replace('_', ' ', auth()->user()->role) }}</p>
                         </div>
                     </a>
                 </div>
