@@ -11,7 +11,13 @@ class AssistantSalesCalendarDate
 {
     public function hasCalendarDayReference(string $turn): bool
     {
-        return preg_match('/\b(?:\d{4}-\d{2}-\d{2}|[a-z]{3,12}\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?|\d{1,2}(?:st|nd|rd|th)?\s+[a-z]{3,12}(?:\s+\d{4})?)\b/iu', $turn) === 1;
+        return $this->calendarDayReference($turn) !== null;
+    }
+
+    public function calendarDayReference(string $turn): ?string
+    {
+        return preg_match('/\b(?:\d{4}-\d{2}-\d{2}|[a-z]{3,12}\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?|\d{1,2}(?:st|nd|rd|th)?\s+[a-z]{3,12}(?:\s+\d{4})?)\b/iu', $turn, $matches) === 1
+            ? $matches[0] : null;
     }
 
     public function validDate(mixed $date, CarbonInterface $referenceDate): bool

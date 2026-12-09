@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AssistantDailySnapshot;
 use App\Models\Product;
 use App\Models\ProductInventoryRevision;
 use Carbon\CarbonImmutable;
@@ -19,6 +20,7 @@ class AssistantReportService
         private AssistantStockAdjustmentService $stockAdjustmentService,
         private AssistantDamagedAdjustmentService $damagedAdjustmentService,
         private AssistantStoreSignalsService $storeSignalsService,
+        private AssistantDailySnapshotService $dailySnapshots,
     ) {}
 
     /** @return array{date: string, sections: list<array<string, mixed>>} */
@@ -26,15 +28,29 @@ class AssistantReportService
     {
         if ($spec->asOf !== null) {
             $day = CarbonImmutable::parse($spec->asOf, 'Asia/Manila');
+
             if (! $this->historicalInventory->canReport($day)) {
                 throw new InvalidArgumentException('Inventory history is not available for that complete day.');
             }
 
+            $snapshot = $this->dailySnapshots->find($spec->asOf);
+
+            if ($snapshot === null) {
+                throw new InvalidArgumentException('No verified daily snapshot exists for that date.');
+            }
+
+            $snapshot = $this->dailySnapshots->verifyForRead($snapshot);
+
+            if (! $snapshot->isFinal() || ! $snapshot->hasVerifiedInventory()) {
+                throw new InvalidArgumentException('The verified daily snapshot is not final or has no reconstructed inventory aggregate.');
+            }
+
             $products = $this->historicalInventory->snapshot($day);
+            $this->assertHistoricalRowsMatchSnapshot($snapshot, $products);
 
             return [
                 'date' => $spec->asOf,
-                'sections' => array_map(fn (string $name): array => $this->historicalSection($name, $products, $spec->asOf), $spec->sections),
+                'sections' => array_map(fn (string $name): array => $this->historicalSection($name, $products, $spec->asOf, $snapshot), $spec->sections),
             ];
         }
 
@@ -51,17 +67,17 @@ class AssistantReportService
     /** @param Collection<int, ProductInventoryRevision> $products
      * @return array<string, mixed>
      */
-    private function historicalSection(string $name, Collection $products, string $asOf): array
+    private function historicalSection(string $name, Collection $products, string $asOf, AssistantDailySnapshot $snapshot): array
     {
-        $scope = 'As of end of '.$asOf.' Philippine time; recorded product history';
+        $scope = 'As of end of '.$asOf.' Philippine time; verified daily snapshot and recorded product history';
 
         return match ($name) {
             'inventory_totals' => [
                 'title' => 'Inventory totals', 'scope' => $scope, 'type' => 'metrics',
                 'metrics' => [
-                    ['label' => 'Active products', 'value' => $products->count(), 'format' => 'count'],
-                    ['label' => 'Units in stock', 'value' => $products->sum('quantity'), 'format' => 'count'],
-                    ['label' => 'Stock value', 'value' => $products->sum(fn (ProductInventoryRevision $product): float => $product->quantity * (float) $product->price), 'format' => 'currency'],
+                    ['label' => 'Active products', 'value' => (int) $snapshot->inventory_product_count, 'format' => 'count'],
+                    ['label' => 'Units in stock', 'value' => (int) $snapshot->inventory_total_units, 'format' => 'count'],
+                    ['label' => 'Stock value', 'value' => (float) $snapshot->inventory_stock_value, 'format' => 'currency'],
                 ],
             ],
             'active_products' => [
@@ -161,6 +177,27 @@ class AssistantReportService
                 'lines' => $this->storeSignalsService->reportLines($date),
             ],
         };
+    }
+
+    /**
+     * The PDF rows and its totals must describe the same verified day. A
+     * mismatch blocks the PDF instead of emitting internally inconsistent data.
+     *
+     * @param  Collection<int, ProductInventoryRevision>  $products
+     */
+    private function assertHistoricalRowsMatchSnapshot(AssistantDailySnapshot $snapshot, Collection $products): void
+    {
+        $stockValue = '0.00';
+
+        foreach ($products as $product) {
+            $stockValue = bcadd($stockValue, bcmul((string) $product->quantity, (string) $product->price, 2), 2);
+        }
+
+        if ($products->count() !== (int) $snapshot->inventory_product_count
+            || (int) $products->sum('quantity') !== (int) $snapshot->inventory_total_units
+            || bccomp($stockValue, (string) $snapshot->inventory_stock_value, 2) !== 0) {
+            throw new InvalidArgumentException('Historical inventory rows do not match the verified daily snapshot.');
+        }
     }
 
     /** @return array<string, mixed> */

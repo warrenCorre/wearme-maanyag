@@ -2782,6 +2782,131 @@ class AssistantControllerTest extends TestCase
         ], $receivedContexts);
     }
 
+    public function test_answered_historical_turn_keeps_its_intent_and_completed_day_for_follow_ups(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-08 10:00:00', 'Asia/Manila'));
+        $owner = $this->createUser('store_owner');
+        $receivedContexts = [];
+
+        $this->mock(AssistantAnswerService::class, function (MockInterface $mock) use (&$receivedContexts): void {
+            $mock->shouldReceive('answer')->twice()->andReturnUsing(function (string $question, mixed $date, ?array $context) use (&$receivedContexts): array {
+                $receivedContexts[] = $context;
+
+                return [
+                    'status' => 'answered',
+                    'message' => 'Synthetic historical inventory answer.',
+                    'visit_context' => ['intent' => 'historical_inventory_summary', 'date' => '2026-12-07'],
+                ];
+            });
+        });
+
+        $this->actingAs($owner)->postJson(route('assistant.ask'), ['question' => 'Inventory last December 7?'])
+            ->assertJsonMissingPath('result.visit_context');
+        $this->postJson(route('assistant.ask'), ['question' => 'And the units?']);
+
+        $this->assertSame([
+            null,
+            ['owner_id' => $owner->id, 'intent' => 'historical_inventory_summary', 'date' => '2026-12-07'],
+        ], $receivedContexts);
+    }
+
+    public function test_historical_date_clarification_keeps_the_intent_date_and_pending_state(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-08 10:00:00', 'Asia/Manila'));
+        $owner = $this->createUser('store_owner');
+        $receivedContexts = [];
+
+        $this->mock(AssistantAnswerService::class, function (MockInterface $mock) use (&$receivedContexts): void {
+            $mock->shouldReceive('answer')->twice()->andReturnUsing(function (string $question, mixed $date, ?array $context) use (&$receivedContexts): array {
+                $receivedContexts[] = $context;
+
+                return [
+                    'status' => 'clarification',
+                    'message' => 'Which exact completed calendar day?',
+                    'visit_context' => [
+                        'intent' => 'historical_unpaid_summary',
+                        'date' => '2026-12-06',
+                        'pending' => 'historical_date',
+                    ],
+                ];
+            });
+        });
+
+        $this->actingAs($owner)->postJson(route('assistant.ask'), ['question' => 'Unpaid for December 6?'])
+            ->assertJsonMissingPath('result.visit_context');
+        $this->postJson(route('assistant.ask'), ['question' => 'Yes, December 6.']);
+
+        $this->assertSame([
+            null,
+            [
+                'owner_id' => $owner->id, 'intent' => 'historical_unpaid_summary',
+                'date' => '2026-12-06', 'pending' => 'historical_date',
+            ],
+        ], $receivedContexts);
+    }
+
+    public function test_social_reply_keeps_the_last_verified_historical_intent_and_date(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-08 10:00:00', 'Asia/Manila'));
+        $owner = $this->createUser('store_owner');
+        $receivedContexts = [];
+
+        $this->mock(AssistantAnswerService::class, function (MockInterface $mock) use (&$receivedContexts): void {
+            $mock->shouldReceive('answer')->times(3)->andReturnUsing(function (string $question, mixed $date, ?array $context) use (&$receivedContexts): array {
+                $receivedContexts[] = $context;
+
+                return $question === 'Thank you!'
+                    ? ['status' => 'social', 'message' => 'You are welcome!']
+                    : [
+                        'status' => 'answered',
+                        'message' => 'Synthetic historical unpaid answer.',
+                        'visit_context' => ['intent' => 'historical_unpaid_summary', 'date' => '2026-12-07'],
+                    ];
+            });
+        });
+
+        $this->actingAs($owner)->postJson(route('assistant.ask'), ['question' => 'Unpaid last December 7?']);
+        $this->postJson(route('assistant.ask'), ['question' => 'Thank you!'])
+            ->assertJsonPath('result.status', 'social');
+        $this->postJson(route('assistant.ask'), ['question' => 'And the count?']);
+
+        $this->assertSame([
+            null,
+            ['owner_id' => $owner->id, 'intent' => 'historical_unpaid_summary', 'date' => '2026-12-07'],
+            ['owner_id' => $owner->id, 'intent' => 'historical_unpaid_summary', 'date' => '2026-12-07'],
+        ], $receivedContexts);
+    }
+
+    public function test_historical_visit_context_drops_today_future_and_malformed_dates(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-08 10:00:00', 'Asia/Manila'));
+        $owner = $this->createUser('store_owner');
+        $receivedContexts = [];
+        $dates = ['2026-12-08', '2026-12-09', 'not-a-date'];
+
+        $this->mock(AssistantAnswerService::class, function (MockInterface $mock) use (&$receivedContexts, &$dates): void {
+            $mock->shouldReceive('answer')->times(3)->andReturnUsing(function (string $question, mixed $date, ?array $context) use (&$receivedContexts, &$dates): array {
+                $receivedContexts[] = $context;
+
+                return [
+                    'status' => 'answered',
+                    'message' => 'Synthetic historical answer.',
+                    'visit_context' => ['intent' => 'historical_inventory_summary', 'date' => array_shift($dates)],
+                ];
+            });
+        });
+
+        $this->actingAs($owner)->postJson(route('assistant.ask'), ['question' => 'Inventory December 8?']);
+        $this->postJson(route('assistant.ask'), ['question' => 'Inventory December 9?']);
+        $this->postJson(route('assistant.ask'), ['question' => 'Inventory someday?']);
+
+        $this->assertSame([
+            null,
+            ['owner_id' => $owner->id, 'intent' => 'historical_inventory_summary'],
+            ['owner_id' => $owner->id, 'intent' => 'historical_inventory_summary'],
+        ], $receivedContexts);
+    }
+
     public function test_social_chat_does_not_create_follow_up_context_without_a_verified_answer(): void
     {
         config(['services.gemini.allow_store_data' => false]);

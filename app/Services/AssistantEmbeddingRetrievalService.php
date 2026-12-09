@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AssistantDailySnapshot;
 use App\Models\Embedding;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -51,6 +52,7 @@ class AssistantEmbeddingRetrievalService
                 $key = $this->compositeKey($embedding->source_type, $embedding->source_key);
 
                 if (! isset($freshByKey[$key])
+                    || ! $this->historicalSourceIsUsable($embedding->source_type, $embedding->source_key)
                     || ! $embedding->isFreshFor($freshByKey[$key]['content_text'], $embeddingModel)
                     || ! is_array($embedding->embedding_vector)
                     || count($embedding->embedding_vector) !== count($queryVector)
@@ -99,6 +101,31 @@ class AssistantEmbeddingRetrievalService
             && config('assistant.send_store_results_to_gemini', false)
             && config('assistant.store_sharing_reviewed', false)
             && config('assistant.rag_embeddings', false);
+    }
+
+    /**
+     * Stale embedding deletion is best effort, so retrieval independently
+     * rejects historical candidates unless the dated snapshot is still final.
+     */
+    private function historicalSourceIsUsable(string $sourceType, string $sourceKey): bool
+    {
+        if (! in_array($sourceType, ['historical_inventory_summary', 'historical_unpaid_summary'], true)) {
+            return true;
+        }
+
+        $prefix = $sourceType.':';
+
+        if (! str_starts_with($sourceKey, $prefix)) {
+            return false;
+        }
+
+        $date = substr($sourceKey, strlen($prefix));
+
+        if (preg_match('/\A\d{4}-\d{2}-\d{2}\z/D', $date) !== 1) {
+            return false;
+        }
+
+        return AssistantDailySnapshot::query()->final()->forDate($date)->exists();
     }
 
     private function compositeKey(string $sourceType, string $sourceKey): string

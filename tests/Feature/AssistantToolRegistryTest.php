@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\AssistantDailySnapshot;
+use App\Models\ProductInventoryRevision;
 use App\Models\User;
 use App\Services\AssistantToolRegistry;
 use Carbon\CarbonImmutable;
@@ -226,6 +228,167 @@ class AssistantToolRegistryTest extends TestCase
         $this->assertTrue($signals['local_only']);
         $this->assertSame(['store_signals' => '2026-12-07'], $signals['facts']['as_of']);
         $this->assertSame(7, $signals['facts']['store_signals']['current_days']);
+    }
+
+    public function test_historical_inventory_reads_the_final_snapshot_aggregate_instead_of_current_stock(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-08 10:00:00', 'Asia/Manila'));
+        DB::table('product_inventory_revisions')->whereNull('product_id')->update(['recorded_at' => '2026-12-05 00:00:00']);
+        ProductInventoryRevision::query()->create([
+            'product_id' => 9001, 'product_code' => 'SYN-HIST', 'product_name' => 'Synthetic Historical Shirt',
+            'quantity' => 4, 'price' => 100, 'low_stock_threshold' => 1, 'collection_date' => null,
+            'available' => true, 'recorded_at' => '2026-12-06 10:00:00',
+        ]);
+        AssistantDailySnapshot::factory()->create([
+            'snapshot_date' => '2026-12-07',
+            'inventory_product_count' => 1,
+            'inventory_total_units' => 4,
+            'inventory_stock_value' => '400.00',
+            'inventory_accuracy' => 'reconstructed',
+            'status' => 'final',
+        ]);
+        $this->actingAs($this->owner());
+        config(['services.gemini.allow_conversation' => true, 'services.gemini.allow_store_data' => true]);
+
+        $result = app(AssistantToolRegistry::class)->execute('historical_inventory_summary', ['date' => '2026-12-07']);
+
+        $this->assertSame('answered', $result['answer']['status']);
+        $this->assertSame('historical_inventory_summary', $result['answer']['sources'][0]['type']);
+        $this->assertSame('2026-12-07', $result['answer']['sources'][0]['as_of']);
+        $this->assertStringContainsString('1 active product', $result['answer']['message']);
+        $this->assertStringContainsString('4 units in stock', $result['answer']['message']);
+        $this->assertStringContainsString('PHP 400.00', $result['answer']['message']);
+        $this->assertSame([
+            'date' => '2026-12-07',
+            'product_count' => 1,
+            'total_units' => 4,
+            'stock_value' => 400.0,
+            'accuracy' => 'reconstructed',
+        ], $result['facts']['historical_inventory_summary']);
+        $this->assertSame(['historical_inventory_summary' => '2026-12-07'], $result['facts']['as_of']);
+        $this->assertSame('2026-12-07', $result['answer']['visit_context']['date']);
+    }
+
+    public function test_historical_unpaid_observed_answer_keeps_the_post_midnight_caveat(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-08 10:00:00', 'Asia/Manila'));
+        DB::table('product_inventory_revisions')->whereNull('product_id')->update(['recorded_at' => '2026-12-05 00:00:00']);
+        AssistantDailySnapshot::factory()->create([
+            'snapshot_date' => '2026-12-07',
+            'unpaid_pending_count' => 2,
+            'unpaid_outstanding_balance' => '1180.00',
+            'unpaid_accuracy' => 'observed',
+            'unpaid_observed_at' => CarbonImmutable::parse('2026-12-07 16:05:00', 'UTC'),
+            'status' => 'final',
+        ]);
+        $this->actingAs($this->owner());
+        config(['services.gemini.allow_conversation' => true, 'services.gemini.allow_store_data' => true]);
+
+        $result = app(AssistantToolRegistry::class)->execute('historical_unpaid_summary', ['date' => '2026-12-07']);
+
+        $this->assertSame('answered', $result['answer']['status']);
+        $this->assertStringContainsString('2 pending sales', $result['answer']['message']);
+        $this->assertStringContainsString('PHP 1,180.00', $result['answer']['message']);
+        $this->assertStringContainsString('12:05 AM on December 8, 2026 Manila time', $result['answer']['message']);
+        $this->assertStringContainsString('post-midnight observation, not an exact closing balance', $result['answer']['message']);
+        $this->assertSame('observed', $result['facts']['historical_unpaid_summary']['accuracy']);
+        $this->assertSame('2026-12-08 00:05', $result['facts']['historical_unpaid_summary']['observed_at_manila']);
+    }
+
+    public function test_historical_unpaid_unavailable_is_explained_without_substituting_current_balances(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-08 10:00:00', 'Asia/Manila'));
+        DB::table('product_inventory_revisions')->whereNull('product_id')->update(['recorded_at' => '2026-12-05 00:00:00']);
+        AssistantDailySnapshot::factory()->create(['snapshot_date' => '2026-12-07', 'status' => 'final']);
+        $this->actingAs($this->owner());
+        config(['services.gemini.allow_conversation' => true, 'services.gemini.allow_store_data' => true]);
+
+        $result = app(AssistantToolRegistry::class)->execute('historical_unpaid_summary', ['date' => '2026-12-07']);
+
+        $this->assertSame('clarification', $result['answer']['status']);
+        $this->assertStringContainsString('No valid post-midnight observation was captured', $result['answer']['message']);
+        $this->assertStringContainsString('current payment records were not used to reconstruct it', $result['answer']['message']);
+        $this->assertArrayNotHasKey('download', $result['answer']);
+        $this->assertSame('historical_unpaid_summary', $result['answer']['visit_context']['intent']);
+        $this->assertSame('2026-12-07', $result['answer']['visit_context']['date']);
+    }
+
+    public function test_missing_stale_or_invalid_historical_snapshots_are_never_answered(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-08 10:00:00', 'Asia/Manila'));
+        DB::table('product_inventory_revisions')->whereNull('product_id')->update(['recorded_at' => '2026-12-05 00:00:00']);
+        $this->actingAs($this->owner());
+        config(['services.gemini.allow_conversation' => true, 'services.gemini.allow_store_data' => true]);
+        $registry = app(AssistantToolRegistry::class);
+
+        $missing = $registry->execute('historical_inventory_summary', ['date' => '2026-12-07']);
+        $this->assertSame('clarification', $missing['answer']['status']);
+        $this->assertStringContainsString('don\'t have a verified daily snapshot', $missing['answer']['message']);
+
+        $snapshot = AssistantDailySnapshot::factory()->create(['snapshot_date' => '2026-12-07', 'status' => 'stale']);
+        $stale = $registry->execute('historical_inventory_summary', ['date' => '2026-12-07']);
+        $this->assertSame('clarification', $stale['answer']['status']);
+        $this->assertStringContainsString('currently stale', $stale['answer']['message']);
+
+        $snapshot->forceFill(['status' => 'invalid', 'stale_reason' => 'Synthetic invalid.'])->save();
+        $invalid = $registry->execute('historical_unpaid_summary', ['date' => '2026-12-07']);
+        $this->assertSame('clarification', $invalid['answer']['status']);
+        $this->assertStringContainsString('currently invalid', $invalid['answer']['message']);
+    }
+
+    public function test_historical_inventory_requires_a_complete_reconstructed_aggregate(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-09 10:00:00', 'Asia/Manila'));
+        DB::table('product_inventory_revisions')->whereNull('product_id')->update(['recorded_at' => '2026-12-07 10:00:00']);
+        AssistantDailySnapshot::factory()->create([
+            'snapshot_date' => '2026-12-07',
+            'inventory_product_count' => null,
+            'inventory_total_units' => null,
+            'inventory_stock_value' => null,
+            'inventory_accuracy' => 'unavailable',
+            'status' => 'final',
+        ]);
+        $this->actingAs($this->owner());
+        config(['services.gemini.allow_conversation' => true, 'services.gemini.allow_store_data' => true]);
+
+        $result = app(AssistantToolRegistry::class)->execute('historical_inventory_summary', ['date' => '2026-12-07']);
+
+        $this->assertSame('clarification', $result['answer']['status']);
+        $this->assertStringContainsString('no complete reconstructed inventory aggregate', $result['answer']['message']);
+    }
+
+    public function test_historical_tools_require_an_active_owner_and_a_completed_past_day(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-08 10:00:00', 'Asia/Manila'));
+        config(['services.gemini.allow_conversation' => true, 'services.gemini.allow_store_data' => true]);
+        $registry = app(AssistantToolRegistry::class);
+        $arguments = ['date' => '2026-12-07'];
+
+        $this->assertSame('owner_required', $registry->validate('historical_inventory_summary', $arguments)['reason']);
+
+        $cashier = User::query()->create([
+            'name' => 'Synthetic Cashier', 'email' => 'historical-cashier@example.test', 'password' => 'synthetic-password',
+            'phone' => '0000000001', 'address' => 'Synthetic address', 'role' => 'cashier',
+            'profile_image' => '', 'status' => 'active',
+        ]);
+        $this->actingAs($cashier);
+        $this->assertSame('owner_required', $registry->validate('historical_unpaid_summary', $arguments)['reason']);
+
+        $this->actingAs($this->owner());
+        config(['services.gemini.allow_store_data' => false]);
+        $this->assertSame('sharing_disabled', $registry->validate('historical_inventory_summary', $arguments)['reason']);
+        config(['services.gemini.allow_store_data' => true]);
+
+        $this->assertTrue($registry->validate('historical_inventory_summary', $arguments)['valid']);
+        $this->assertSame('unsupported_scope', $registry->validate('historical_inventory_summary', ['date' => '2026-12-08'])['reason']);
+        $this->assertSame('unsupported_scope', $registry->validate('historical_inventory_summary', ['date' => '2026-12-09'])['reason']);
+        $this->assertSame('unsupported_scope', $registry->validate('historical_inventory_summary', ['date' => '2026-12-07', 'period' => 'last_week'])['reason']);
+        $this->assertTrue($registry->supportsRequestedTime('historical_inventory_summary', $arguments, 'specific_date'));
+        $this->assertTrue($registry->supportsRequestedTime('historical_inventory_summary', $arguments, 'yesterday'));
+        $this->assertFalse($registry->supportsRequestedTime('historical_inventory_summary', ['date' => '2026-12-06'], 'yesterday'));
+        $this->assertFalse($registry->supportsRequestedTime('historical_inventory_summary', ['date' => '2026-12-08'], 'specific_date'));
+        $this->assertFalse($registry->supportsRequestedTime('historical_inventory_summary', ['date' => '2026-12-09'], 'specific_date'));
+        $this->assertFalse($registry->supportsRequestedTime('historical_inventory_summary', $arguments, 'last_week'));
     }
 
     private function owner(): User

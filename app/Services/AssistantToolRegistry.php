@@ -22,6 +22,7 @@ class AssistantToolRegistry
         private AssistantDamagedAdjustmentService $damagedAdjustmentService,
         private AssistantLatestUnpaidSaleService $latestUnpaidSaleService,
         private AssistantHistoricalInventoryService $historicalInventory,
+        private AssistantDailySnapshotService $dailySnapshots,
         private AssistantSalesCalendarDate $salesCalendarDate,
         private AssistantStoreSignalsService $storeSignalsService,
     ) {}
@@ -33,6 +34,8 @@ class AssistantToolRegistry
 
         return [
             'sales_summary' => ['description' => 'Recorded overall sales count and total for one Philippine-time period: today, yesterday, this or last week, month, year, or one exact calendar day. For an exact calendar day use period specific_date and date YYYY-MM-DD; infer an omitted year as the most recent occurrence on or before today, and clarify an ambiguous date. No grouping, comparison, customer or product filter.', 'properties' => ['period' => ['type' => 'string', 'enum' => [...self::PERIODS, 'specific_date']], 'date' => ['type' => 'string', 'description' => 'YYYY-MM-DD Philippine day, only with period specific_date.']], 'required' => ['period'], 'time_scope' => 'period', 'local_only' => false],
+            'historical_inventory_summary' => ['description' => 'Verified end-of-day inventory aggregate for one completed Philippine calendar date, from the audited daily snapshot: active product count, total units and stock value. Use only for an explicit past date. No current inventory substitution, date range, trend, comparison, grouping, product lookup, or current/future day. If no final snapshot exists, Laravel explains the limit instead of guessing.', 'properties' => ['date' => ['type' => 'string', 'description' => 'YYYY-MM-DD Philippine day. Must be a completed day, not today or a future day.']], 'required' => ['date'], 'time_scope' => 'specific_date', 'local_only' => false],
+            'historical_unpaid_summary' => ['description' => 'Verified historical unpaid aggregate for one completed Philippine calendar date, from the audited daily snapshot captured just after midnight: observed pending-sale count and outstanding balance. It is a post-midnight observation, never an exact end-of-day closing balance, and it is unavailable when no valid observation was captured. Use only for an explicit past date. No current unpaid balances, date range, trend, grouping, customer or individual-sale detail.', 'properties' => ['date' => ['type' => 'string', 'description' => 'YYYY-MM-DD Philippine day. Must be a completed day, not today or a future day.']], 'required' => ['date'], 'time_scope' => 'specific_date', 'local_only' => false],
             'store_signals' => ['description' => 'Read-only evidence for an Owner asking what may be behind low sales or how the store is doing. Gives recorded aggregate sales for elapsed days of the current Philippine month and the same starting days of the preceding month, plus current active and low-stock product counts. Labels both windows, including unequal month lengths. These records do not prove a cause or establish whether sales meet a target. No custom period, comparison, forecast, product, customer or individual-sale details. Do not use for a simple sales total request or a requested comparison outside these fixed windows.', 'properties' => [], 'required' => [], 'time_scope' => 'current_month_signals', 'local_only' => true],
             'sales_report_pdf' => ['description' => 'Create an Owner-only PDF file of the overall recorded sales report for one supported Philippine-time period or one exact calendar day. For an exact day use period specific_date and date YYYY-MM-DD; infer an omitted year as the most recent occurrence on or before today, and clarify an ambiguous date. Use only when the Owner explicitly requests PDF, directly or as a continuation of a verified sales summary for the same scope. No Excel, DOCX, comparison, grouping, customer, product, or individual-sale filter. Ask for the measure, format, or period when missing.', 'properties' => ['period' => ['type' => 'string', 'enum' => [...self::PERIODS, 'specific_date']], 'date' => ['type' => 'string', 'description' => 'YYYY-MM-DD Philippine day, only with period specific_date.']], 'required' => ['period'], 'time_scope' => 'period', 'local_only' => true],
             'store_overview_pdf' => ['description' => 'Create an Owner-only PDF of the whole store current overview. It shows today\'s recorded sales and activity in Philippine time, current inventory and low-stock items, current aggregate unpaid balances, scheduled collection dates, and all-time paid best sellers. Each section labels its own scope. No historical whole-store snapshot, selected past period, filter, comparison, individual sale/customer, Excel or DOCX. Use only when the Owner explicitly requests a PDF of the overall store; a broad store question alone is not a file request.', 'properties' => [], 'required' => [], 'time_scope' => 'snapshot', 'local_only' => true],
@@ -88,6 +91,18 @@ class AssistantToolRegistry
                 && $this->salesCalendarDate->validDate($arguments['date'] ?? null, CarbonImmutable::now('Asia/Manila'));
         }
 
+        if (in_array($name, ['historical_inventory_summary', 'historical_unpaid_summary'], true)) {
+            $now = CarbonImmutable::now('Asia/Manila');
+            $today = $now->toDateString();
+            $date = $arguments['date'] ?? null;
+            $specificDay = $requestedTime === 'specific_date'
+                || ($requestedTime === 'yesterday' && $date === $now->subDay()->toDateString());
+
+            return $specificDay
+                && $this->salesCalendarDate->validDate($date, $now)
+                && $date < $today;
+        }
+
         if ($requestedTime === 'specific_date') {
             return false;
         }
@@ -138,6 +153,14 @@ class AssistantToolRegistry
                     'description' => 'Exact quote PDF from the current screened turn. A generic file request without PDF does not authorize this format.',
                 ];
                 $required[] = 'format_evidence';
+            }
+
+            if (in_array($name, ['historical_inventory_summary', 'historical_unpaid_summary'], true)) {
+                $properties['date_evidence'] = [
+                    'type' => 'string',
+                    'description' => 'Exact quote from the current screened turn naming the requested past calendar day. Use an empty string only when the trusted previous store date supplies this same date.',
+                ];
+                $required[] = 'date_evidence';
             }
 
             $tools[] = [
@@ -203,6 +226,19 @@ class AssistantToolRegistry
             }
 
             return ['valid' => true, 'reason' => null, 'local_only' => $localOnly];
+        }
+
+        if (in_array($name, ['historical_inventory_summary', 'historical_unpaid_summary'], true)) {
+            $date = $arguments['date'] ?? null;
+            $today = CarbonImmutable::now('Asia/Manila')->toDateString();
+
+            if (array_diff(array_keys($arguments), ['date']) !== []
+                || ! $this->salesCalendarDate->validDate($date, CarbonImmutable::now('Asia/Manila'))
+                || $date >= $today) {
+                return ['valid' => false, 'reason' => 'unsupported_scope', 'local_only' => false];
+            }
+
+            return ['valid' => true, 'reason' => null, 'local_only' => false];
         }
 
         $keys = array_keys($arguments);
@@ -274,6 +310,10 @@ class AssistantToolRegistry
             ];
         }
 
+        if (in_array($name, ['historical_inventory_summary', 'historical_unpaid_summary'], true)) {
+            return $this->executeHistoricalSnapshot($name, $arguments['date']);
+        }
+
         if ($name === 'sales_report_pdf') {
             $date = $arguments['period'] === 'specific_date'
                 ? CarbonImmutable::parse($arguments['date'], 'Asia/Manila')
@@ -314,18 +354,15 @@ class AssistantToolRegistry
         if ($name === 'assistant_report') {
             $spec = AssistantReportSpec::fromArguments($arguments);
 
-            if ($spec->asOf !== null && ! $this->historicalInventory->canReport(CarbonImmutable::parse($spec->asOf, 'Asia/Manila'))) {
-                $firstDay = $this->historicalInventory->firstCompleteDay();
+            if ($spec->asOf !== null) {
+                $availability = $this->historicalInventoryPdfAvailability($spec->asOf);
 
-                return [
-                    'answer' => [
-                        'status' => 'clarification',
-                        'message' => $firstDay === null
-                            ? 'I cannot verify inventory for that date yet. Product history has not started.'
-                            : 'I cannot verify inventory for that date. Complete recorded inventory history starts on '.$firstDay->toDateString().' Philippine time.',
-                    ],
-                    'facts' => [], 'local_only' => true,
-                ];
+                if ($availability !== null) {
+                    return [
+                        'answer' => ['status' => 'clarification', 'message' => $availability],
+                        'facts' => [], 'local_only' => true,
+                    ];
+                }
             }
 
             return [
@@ -379,6 +416,142 @@ class AssistantToolRegistry
         }
 
         return ['answer' => $answer, 'facts' => $facts, 'local_only' => false];
+    }
+
+    /**
+     * @return array{answer: array<string, mixed>, facts: array<string, mixed>, local_only: bool}
+     */
+    private function executeHistoricalSnapshot(string $name, string $date): array
+    {
+        $day = CarbonImmutable::parse($date, 'Asia/Manila');
+        $label = $day->format('F j, Y');
+        $measure = $name === 'historical_inventory_summary' ? 'inventory' : 'unpaid balance';
+        $snapshot = $this->dailySnapshots->find($date);
+
+        if ($snapshot === null) {
+            return $this->historicalExplanation($name, $date,
+                'I don\'t have a verified daily snapshot for '.$label.', so I cannot verify its '.$measure.' without substituting current records.');
+        }
+
+        $snapshot = $this->dailySnapshots->verifyForRead($snapshot);
+
+        if (! $snapshot->isFinal()) {
+            return $this->historicalExplanation($name, $date,
+                'The verified snapshot for '.$label.' is currently '.($snapshot->isStale() ? 'stale' : 'invalid')
+                .' because recorded sales or inventory changed after capture. I cannot report its '.$measure.' until it is repaired.');
+        }
+
+        if ($name === 'historical_inventory_summary') {
+            if (! $snapshot->hasVerifiedInventory()) {
+                return $this->historicalExplanation($name, $date,
+                    'I cannot verify inventory for '.$label.'. The snapshot has no complete reconstructed inventory aggregate for that day.');
+            }
+
+            $productCount = (int) $snapshot->inventory_product_count;
+            $totalUnits = (int) $snapshot->inventory_total_units;
+            $stockValue = (float) $snapshot->inventory_stock_value;
+            $message = 'On '.$label.' Philippine time, the verified end-of-day snapshot recorded '
+                .$this->countLabel($productCount, 'active product').', '
+                .$this->countLabel($totalUnits, 'unit').' in stock, and PHP '
+                .number_format($stockValue, 2).' in stock value.';
+            $answer = $this->localAnswer($message, 'historical_inventory_summary', 'historical_inventory_summary', 'Verified historical end-of-day inventory aggregate', $date);
+            $answer['visit_context']['date'] = $date;
+
+            return [
+                'answer' => $answer,
+                'facts' => [
+                    'historical_inventory_summary' => [
+                        'date' => $date,
+                        'product_count' => $productCount,
+                        'total_units' => $totalUnits,
+                        'stock_value' => $stockValue,
+                        'accuracy' => 'reconstructed',
+                    ],
+                    'as_of' => ['historical_inventory_summary' => $date],
+                ],
+                'local_only' => false,
+            ];
+        }
+
+        if (! $snapshot->hasObservableUnpaid() || ($snapshot->unpaid_accuracy === 'observed' && $snapshot->unpaid_observed_at === null)) {
+            return $this->historicalExplanation($name, $date,
+                'I cannot verify an end-of-day unpaid balance for '.$label.'. No valid post-midnight observation was captured within the allowed window, and current payment records were not used to reconstruct it.');
+        }
+
+        $pendingCount = (int) $snapshot->unpaid_pending_count;
+        $balance = (float) $snapshot->unpaid_outstanding_balance;
+        $observedAt = $snapshot->unpaid_observed_at?->setTimezone('Asia/Manila');
+
+        $message = $snapshot->unpaid_accuracy === 'exact'
+            ? 'The verified snapshot for '.$label.' recorded an exact end-of-day closing balance: '.$this->countLabel($pendingCount, 'pending sale').' with PHP '.number_format($balance, 2).' outstanding.'
+            : 'The verified snapshot for '.$label.' observed '.$this->countLabel($pendingCount, 'pending sale').' with PHP '.number_format($balance, 2).' outstanding at '
+                .$observedAt?->format('g:i A').' on '.$observedAt?->format('F j, Y').' Manila time. This is a post-midnight observation, not an exact closing balance.';
+        $answer = $this->localAnswer($message, 'historical_unpaid_summary', 'historical_unpaid_summary', 'Verified historical unpaid observation', $date);
+        $answer['visit_context']['date'] = $date;
+
+        return [
+            'answer' => $answer,
+            'facts' => [
+                'historical_unpaid_summary' => [
+                    'date' => $date,
+                    'pending_count' => $pendingCount,
+                    'outstanding_balance' => $balance,
+                    'accuracy' => $snapshot->unpaid_accuracy,
+                    'observed_at_manila' => $observedAt?->format('Y-m-d H:i'),
+                ],
+                'as_of' => ['historical_unpaid_summary' => $date],
+            ],
+            'local_only' => false,
+        ];
+    }
+
+    /** @return array{answer: array<string, mixed>, facts: array<string, mixed>, local_only: bool} */
+    private function historicalExplanation(string $name, string $date, string $message): array
+    {
+        return [
+            'answer' => ['status' => 'clarification', 'message' => $message, 'visit_context' => ['intent' => $name, 'date' => $date]],
+            'facts' => [],
+            'local_only' => false,
+        ];
+    }
+
+    private function historicalInventoryPdfAvailability(string $date): ?string
+    {
+        $label = CarbonImmutable::parse($date, 'Asia/Manila')->format('F j, Y');
+        $snapshot = $this->dailySnapshots->find($date);
+
+        if ($snapshot === null) {
+            $firstDay = $this->historicalInventory->firstCompleteDay();
+            $requestedDay = CarbonImmutable::parse($date, 'Asia/Manila')->startOfDay();
+
+            if ($firstDay === null) {
+                return 'I cannot verify inventory for that date yet. Product history has not started.';
+            }
+
+            if ($requestedDay->lessThan($firstDay)) {
+                return 'I cannot verify inventory for that date. Complete recorded inventory history starts on '.$firstDay->toDateString().' Philippine time.';
+            }
+
+            return 'I cannot verify inventory for '.$label.'. No verified daily snapshot exists for that date.';
+        }
+
+        $snapshot = $this->dailySnapshots->verifyForRead($snapshot);
+
+        if (! $snapshot->isFinal()) {
+            return 'The verified inventory snapshot for '.$label.' is currently '.($snapshot->isStale() ? 'stale' : 'invalid')
+                .' because recorded sales or inventory changed after capture. I cannot create its inventory PDF until it is repaired.';
+        }
+
+        if (! $snapshot->hasVerifiedInventory()) {
+            return 'I cannot verify inventory for '.$label.'. The snapshot has no complete reconstructed inventory aggregate for that day.';
+        }
+
+        return null;
+    }
+
+    private function countLabel(int $count, string $singular): string
+    {
+        return $count.' '.$singular.($count === 1 ? '' : 's');
     }
 
     /** @return array{0: string, 1: CarbonImmutable} */

@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Log;
@@ -21,6 +23,10 @@ class AssistantScopeAuditService
 
     private const STORE_SIGNALS_AUDIT_INSTRUCTION = <<<'INSTRUCTION'
         For store_signals, an Owner asking for possible reasons behind low sales or an evidence-based overall view has selected this measure when they do not require a causal finding. Its answer gives aggregate sales for elapsed days of this Philippine month and the same starting days of the prior month, plus current stock indicators. It says these cannot prove a cause or whether sales meet a target. Do not reject the request merely because causation cannot be established. Reject an explicit different period, custom time comparison, forecast, filtered product, customer or individual detail. Without a stated period, time_scope is none; the fixed windows and current-stock scope are transparent in the answer.
+        INSTRUCTION;
+
+    private const HISTORICAL_AUDIT_INSTRUCTION = <<<'INSTRUCTION'
+        For historical_inventory_summary and historical_unpaid_summary, the current turn must ask about exactly one completed Philippine calendar day in the past and that one measure. Treat an exact named day or yesterday as time_scope specific_date, or yesterday only when the selected date is yesterday. Historical inventory is a reconstructed end-of-day aggregate. Historical unpaid is a post-midnight observation, never an exact closing-balance reconstruction; do not reject it merely because an exact closing balance cannot be proven. Reject a date range, trend, comparison, grouping, product lookup, customer or individual-sale detail, a today or future date, a different measure, or current inventory/unpaid added alongside the historical request. When trusted_previous_historical_date exactly matches the selected date and the turn names no new day or time phrase, a short continuation may use that date with empty time_evidence. Otherwise require exact current-turn date evidence that resolves to the selected date.
         INSTRUCTION;
 
     private const REPORT_AUDIT_INSTRUCTION = <<<'INSTRUCTION'
@@ -169,7 +175,7 @@ class AssistantScopeAuditService
      * @param  array{tool: string, arguments: array<string, string>}|null  $trustedOffer
      * @return array{covered: bool, unavailable: bool, message: ?string, uncovered: string, offer_ungrouped: bool, language: ?string, measure: ?string}
      */
-    public function audit(string $turn, string $tool, array $arguments, string $description, ?array $trustedOffer, ?string $trustedPending = null, bool $continuesSalesSummary = false, int $timeoutSeconds = 7, ?string $pendingStorePeriod = null, bool $trustedPreviousMeasure = false, ?string $trustedPreviousPeriod = null, ?string $currentTurnPeriod = null, ?string $trustedPreviousReportTopic = null, ?string $trustedPreviousDate = null): array
+    public function audit(string $turn, string $tool, array $arguments, string $description, ?array $trustedOffer, ?string $trustedPending = null, bool $continuesSalesSummary = false, int $timeoutSeconds = 7, ?string $pendingStorePeriod = null, bool $trustedPreviousMeasure = false, ?string $trustedPreviousPeriod = null, ?string $currentTurnPeriod = null, ?string $trustedPreviousReportTopic = null, ?string $trustedPreviousDate = null, ?string $trustedHistoricalDate = null): array
     {
         $startedAt = hrtime(true);
         $deadline = $startedAt + $timeoutSeconds * 1_000_000_000;
@@ -191,6 +197,9 @@ class AssistantScopeAuditService
                     && ($arguments['date'] ?? null) === $trustedPreviousDate
                     && $this->salesCalendarDate->validDate($trustedPreviousDate, now('Asia/Manila'))
                         ? $trustedPreviousDate : null,
+                'trusted_previous_historical_date' => in_array($tool, ['historical_inventory_summary', 'historical_unpaid_summary'], true)
+                    && ($arguments['date'] ?? null) === $trustedHistoricalDate
+                        ? $trustedHistoricalDate : null,
                 'trusted_previous_report_topic' => $tool === 'assistant_report'
                     && $this->toolRegistry->reportSectionsForVerifiedTopic($trustedPreviousReportTopic) === ($arguments['sections'] ?? null)
                     ? $trustedPreviousReportTopic : null,
@@ -201,6 +210,9 @@ class AssistantScopeAuditService
             }
             if ($tool === 'store_signals') {
                 $instruction .= "\n".self::STORE_SIGNALS_AUDIT_INSTRUCTION;
+            }
+            if (in_array($tool, ['historical_inventory_summary', 'historical_unpaid_summary'], true)) {
+                $instruction .= "\n".self::HISTORICAL_AUDIT_INSTRUCTION;
             }
             $raw = $this->geminiClient->generateText($input, $instruction, self::RESPONSE_SCHEMA, timeoutSeconds: $timeoutSeconds, retryTransient: true);
             $decoded = json_decode($raw, true, 8, JSON_THROW_ON_ERROR);
@@ -258,7 +270,7 @@ class AssistantScopeAuditService
             }
         }
 
-        if (! $this->validTimeEvidence($decoded, $turn, $tool, $arguments, $trustedPreviousPeriod, $currentTurnPeriod, $pendingStorePeriod, $trustedPreviousDate)) {
+        if (! $this->validTimeEvidence($decoded, $turn, $tool, $arguments, $trustedPreviousPeriod, $currentTurnPeriod, $pendingStorePeriod, $trustedPreviousDate, $trustedHistoricalDate)) {
             if (in_array($tool, ['sales_summary', 'sales_report_pdf'], true) && ($arguments['period'] ?? null) === 'specific_date') {
                 return [
                     'covered' => false, 'unavailable' => false,
@@ -356,7 +368,7 @@ class AssistantScopeAuditService
 
                     if ($this->validAuditShape($recheck) && $recheck['covered']
                         && $this->validMeasureEvidence($recheck, $turn, $trustedMeasure)
-                        && $this->validTimeEvidence($recheck, $turn, $tool, $arguments, $trustedPreviousPeriod, $currentTurnPeriod, $pendingStorePeriod, $trustedPreviousDate)
+                        && $this->validTimeEvidence($recheck, $turn, $tool, $arguments, $trustedPreviousPeriod, $currentTurnPeriod, $pendingStorePeriod, $trustedPreviousDate, $trustedHistoricalDate)
                         && $this->toolRegistry->supportsRequestedTime($tool, $arguments, $recheck['time_scope'])
                         && $recheck['uncovered'] === '' && $recheck['clarification'] === '' && ! $recheck['offer_ungrouped']) {
                         $decoded = $recheck;
@@ -409,9 +421,31 @@ class AssistantScopeAuditService
     }
 
     /** @param array<string, mixed> $decoded */
-    private function validTimeEvidence(array $decoded, string $turn, string $tool, array $arguments, ?string $trustedPreviousPeriod, ?string $currentTurnPeriod, ?string $pendingStorePeriod, ?string $trustedPreviousDate): bool
+    private function validTimeEvidence(array $decoded, string $turn, string $tool, array $arguments, ?string $trustedPreviousPeriod, ?string $currentTurnPeriod, ?string $pendingStorePeriod, ?string $trustedPreviousDate, ?string $trustedHistoricalDate): bool
     {
         $evidence = trim($decoded['time_evidence']);
+
+        if (in_array($tool, ['historical_inventory_summary', 'historical_unpaid_summary'], true)) {
+            $selectedDate = $arguments['date'] ?? null;
+            $reference = now('Asia/Manila');
+
+            if ($decoded['covered'] && $trustedHistoricalDate !== null
+                && $trustedHistoricalDate === $selectedDate
+                && in_array($decoded['time_scope'], ['specific_date', 'none'], true)
+                && $evidence === ''
+                && ! $this->hasHistoricalDayReference($turn)) {
+                return true;
+            }
+
+            $scopeMatches = $decoded['time_scope'] === 'specific_date'
+                || ($decoded['time_scope'] === 'yesterday'
+                    && $selectedDate === $reference->copy()->subDay()->toDateString());
+
+            return $scopeMatches
+                && $evidence !== ''
+                && mb_stripos($turn, $evidence) !== false
+                && $this->historicalEvidenceDate($evidence, $reference) === $selectedDate;
+        }
 
         if (in_array($tool, ['sales_summary', 'sales_report_pdf'], true) && ($arguments['period'] ?? null) === 'specific_date') {
             if ($tool === 'sales_report_pdf' && $decoded['covered'] && $trustedPreviousPeriod === 'specific_date'
@@ -440,6 +474,25 @@ class AssistantScopeAuditService
 
         return mb_strlen($evidence) <= 160
             && ($decoded['time_scope'] === 'none' ? $evidence === '' : $evidence !== '' && mb_stripos($turn, $evidence) !== false);
+    }
+
+    private function hasHistoricalDayReference(string $turn): bool
+    {
+        return $this->salesCalendarDate->hasCalendarDayReference($turn)
+            || preg_match('/\b(?:yesterday|today|tomorrow|day before|last|next|previous|this)\b/iu', $turn) === 1;
+    }
+
+    private function historicalEvidenceDate(string $evidence, CarbonInterface $reference): ?string
+    {
+        $date = $this->salesCalendarDate->dateFromEvidence($evidence, $reference);
+
+        if ($date !== null) {
+            return $date;
+        }
+
+        return preg_match('/\Ayesterday\z/iu', trim($evidence)) === 1
+            ? CarbonImmutable::instance($reference)->setTimezone('Asia/Manila')->subDay()->toDateString()
+            : null;
     }
 
     /** @param array<string, mixed> $decoded */

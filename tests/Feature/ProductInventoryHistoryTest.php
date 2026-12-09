@@ -2,18 +2,23 @@
 
 namespace Tests\Feature;
 
+use App\Models\AssistantDailySnapshot;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductInventoryRevision;
 use App\Models\User;
+use App\Services\AssistantDailySnapshotService;
 use App\Services\AssistantHistoricalInventoryService;
 use App\Services\AssistantReportService;
 use App\Services\AssistantReportSpec;
 use App\Services\InventoryAdjustmentService;
 use App\Services\SalesTransactionService;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+use Mockery\MockInterface;
 use Tests\TestCase;
 
 class ProductInventoryHistoryTest extends TestCase
@@ -41,6 +46,7 @@ class ProductInventoryHistoryTest extends TestCase
         $this->travelTo(CarbonImmutable::parse('2026-12-02 00:00:01', 'Asia/Manila'));
         $product->update(['quantity' => 1, 'price' => 120]);
         $this->travelTo(CarbonImmutable::parse('2026-12-03 10:00:00', 'Asia/Manila'));
+        app(AssistantDailySnapshotService::class)->captureDay('2026-12-01', 'manual');
 
         $history = app(AssistantHistoricalInventoryService::class);
         $this->assertSame('2026-12-01', $history->firstCompleteDay()?->toDateString());
@@ -93,5 +99,61 @@ class ProductInventoryHistoryTest extends TestCase
         $history = app(AssistantHistoricalInventoryService::class);
         $this->assertSame(5, $history->snapshot(CarbonImmutable::parse('2026-12-01', 'Asia/Manila'))->firstOrFail()->quantity);
         $this->assertSame(6, $history->snapshot(CarbonImmutable::parse('2026-12-02', 'Asia/Manila'))->firstOrFail()->quantity);
+    }
+
+    public function test_historical_report_rejects_a_stale_snapshot_or_rows_that_do_not_match(): void
+    {
+        DB::table('product_inventory_revisions')->whereNull('product_id')->update(['recorded_at' => '2026-11-30 14:00:00']);
+        $owner = User::query()->create([
+            'name' => 'Synthetic Owner', 'email' => 'history-report@example.test', 'password' => 'synthetic-password',
+            'phone' => '0000000000', 'address' => 'Synthetic address', 'role' => 'store_owner',
+            'profile_image' => '', 'status' => 'active',
+        ]);
+        $category = Category::query()->create(['category_name' => 'Synthetic Tops', 'status' => 'active']);
+        $this->travelTo(CarbonImmutable::parse('2026-12-01 10:00:00', 'Asia/Manila'));
+        $product = Product::query()->create([
+            'product_code' => 'SYN-REPORT', 'product_name' => 'Synthetic Shirt', 'category_id' => $category->id,
+            'description' => 'Synthetic product.', 'collection_date' => '2026-11-30', 'price' => 100,
+            'quantity' => 3, 'low_stock_threshold' => 2, 'image' => 'products/synthetic.jpg',
+            'status' => 'active', 'created_by' => $owner->id, 'updated_by' => $owner->id,
+        ]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 10:00:00', 'Asia/Manila'));
+        app(AssistantDailySnapshotService::class)->captureDay('2026-12-01', 'manual');
+
+        $spec = AssistantReportSpec::fromArguments([
+            'format' => 'pdf', 'sections' => ['inventory_totals', 'active_products'], 'as_of' => '2026-12-01',
+        ]);
+        $reportService = app(AssistantReportService::class);
+        $snapshot = AssistantDailySnapshot::query()->firstOrFail();
+        $snapshot->forceFill(['status' => 'stale', 'stale_reason' => 'Synthetic stale snapshot.'])->save();
+
+        try {
+            $reportService->build($spec, CarbonImmutable::parse('2026-12-03', 'Asia/Manila'));
+            $this->fail('Expected a stale snapshot to be rejected.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertStringContainsString('not final', $exception->getMessage());
+        }
+
+        $snapshot->forceFill(['status' => 'final', 'stale_reason' => null, 'stale_detected_at' => null])->save();
+        $this->mock(AssistantHistoricalInventoryService::class, function (MockInterface $mock) use ($product): void {
+            $mock->shouldReceive('canReport')->once()->andReturnTrue();
+            $mock->shouldReceive('snapshot')->once()->andReturn(new Collection([
+                new ProductInventoryRevision([
+                    'product_id' => $product->id, 'product_code' => $product->product_code,
+                    'quantity' => 4, 'price' => 100,
+                ]),
+            ]));
+        });
+        $this->mock(AssistantDailySnapshotService::class, function (MockInterface $mock) use ($snapshot): void {
+            $mock->shouldReceive('find')->once()->andReturn($snapshot);
+            $mock->shouldReceive('verifyForRead')->once()->andReturn($snapshot);
+        });
+
+        try {
+            app(AssistantReportService::class)->build($spec, CarbonImmutable::parse('2026-12-03', 'Asia/Manila'));
+            $this->fail('Expected mismatched inventory rows to be rejected.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertStringContainsString('do not match', $exception->getMessage());
+        }
     }
 }
