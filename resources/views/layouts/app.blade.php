@@ -1,14 +1,26 @@
 @php
     $isOwner = auth()->user()->role === 'store_owner';
-    $navigation = [
-        ['label' => 'Dashboard', 'icon' => '⌂', 'route' => 'dashboard', 'pattern' => 'dashboard', 'owner' => true],
-        ['label' => 'Products Management', 'icon' => '▣', 'route' => 'products.index', 'pattern' => 'products.*', 'owner' => true],
-        ['label' => 'Sales Transaction', 'icon' => '▤', 'route' => 'sales', 'pattern' => 'sales', 'owner' => false],
-        ['label' => 'Unpaid Transactions', 'icon' => '₱', 'route' => 'unpaid.index', 'pattern' => 'unpaid.*', 'owner' => true],
-        ['label' => 'Reports', 'icon' => '▥', 'route' => 'reports.index', 'pattern' => 'reports.*', 'owner' => true],
-        ['label' => 'Maanyag Assistant', 'icon' => '◌', 'route' => 'assistant.index', 'pattern' => 'assistant.*', 'owner' => true],
-        ['label' => 'Cashier Management', 'icon' => '♙', 'route' => 'cashiers.index', 'pattern' => 'cashiers.*', 'owner' => true],
+    $icons = [
+        'dashboard' => '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+        'products' => '<path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23Z"/>',
+        'sales' => '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>',
+        'unpaid' => '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
+        'reports' => '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+        'assistant' => '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z"/>',
+        'cashiers' => '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+        'receipt' => '<path d="M4 2v20l3-2 2 2 3-2 3 2 2-2 3 2V2l-3 2-2-2-3 2-3-2-2 2-3-2Z"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+        'logout' => '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
     ];
+    $navigation = [
+        ['label' => 'Dashboard', 'icon' => 'dashboard', 'route' => 'dashboard', 'pattern' => 'dashboard', 'owner' => true],
+        ['label' => 'Products Management', 'icon' => 'products', 'route' => 'products.index', 'pattern' => 'products.*', 'owner' => true],
+        ['label' => 'Sales Transaction', 'icon' => 'sales', 'route' => 'sales', 'pattern' => 'sales', 'owner' => false],
+        ['label' => 'Unpaid Transactions', 'icon' => 'unpaid', 'route' => 'unpaid.index', 'pattern' => 'unpaid.*', 'owner' => true],
+        ['label' => 'Reports', 'icon' => 'reports', 'route' => 'reports.index', 'pattern' => 'reports.*', 'owner' => true],
+        ['label' => 'Maanyag Assistant', 'icon' => 'assistant', 'route' => 'assistant.index', 'pattern' => 'assistant.*', 'owner' => true],
+        ['label' => 'Cashier Management', 'icon' => 'cashiers', 'route' => 'cashiers.index', 'pattern' => 'cashiers.*', 'owner' => true],
+    ];
+    $icon = fn (string $name, string $class = 'h-5 w-5'): string => '<svg class="'.$class.'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'.$icons[$name].'</svg>';
 @endphp
 
 <!DOCTYPE html>
@@ -41,20 +53,21 @@
 
         <aside id="app-sidebar" class="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] -translate-x-full overflow-y-auto border-r border-rose-100 bg-white shadow-lift transition-transform duration-200 lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:shadow-none xl:w-72 lg:w-64">
             <div class="flex min-h-full flex-col">
-                <button class="m-3 ml-auto rounded-lg border border-rose-200 px-3 py-1 text-xs font-bold lg:hidden" type="button" data-sidebar-close aria-label="Close navigation menu">Close</button>
-                <div class="border-b border-rose-100 px-5 py-6">
+                <button class="m-3 ml-auto rounded-lg border border-rose-200 px-3 py-1 text-xs font-semibold lg:hidden" type="button" data-sidebar-close aria-label="Close navigation menu">Close</button>
+
+                <div class="px-5 pb-4 pt-5 lg:pt-6">
                     <div class="flex items-center gap-3">
-                        <img class="h-16 w-16 shrink-0 rounded-full" src="{{ asset('images/wear-me-maanyag-logo.webp') }}" alt="Wear Me Maanyag logo" width="64" height="64">
+                        <img class="h-14 w-14 shrink-0 rounded-full" src="{{ asset('images/wear-me-maanyag-logo.webp') }}" alt="Wear Me Maanyag logo" width="56" height="56">
                         <div>
                             <p class="font-display text-base font-extrabold leading-tight text-rose-700">Wear Me<br>Maanyag</p>
-                            <p class="mt-1 text-xs font-medium text-slate-500">Thrift Store</p>
+                            <p class="mt-0.5 text-xs font-medium text-slate-500">Thrift Store</p>
                         </div>
                     </div>
                 </div>
 
-                <div class="border-b border-slate-200 px-5 py-5">
-                    <a class="flex items-center gap-3 rounded-xl transition hover:bg-slate-50" href="{{ route('profile.show') }}" title="My Profile">
-                        <div class="flex h-11 w-11 items-center justify-center rounded-full bg-rose-600 text-lg font-bold text-white">
+                <div class="mx-3 rounded-2xl bg-rose-50/70 px-3 py-2.5">
+                    <a class="flex items-center gap-3 rounded-xl transition hover:opacity-80" href="{{ route('profile.show') }}" title="My Profile">
+                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-600 text-base font-bold text-white">
                             {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
                         </div>
                         <div class="min-w-0">
@@ -64,7 +77,7 @@
                     </a>
                 </div>
 
-                <nav class="flex-1 space-y-1 px-3 py-5" aria-label="Main navigation">
+                <nav class="flex-1 space-y-0.5 px-3 py-4" aria-label="Main navigation">
                     @foreach ($navigation as $item)
                         @if (!$item['owner'] || $isOwner)
                             @php
@@ -74,55 +87,33 @@
                                 }
                             @endphp
 
-                            @if ($item['route'])
-                                <a class="group flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition {{ $isActive ? 'bg-rose-100 text-rose-700' : 'border-transparent text-slate-700 hover:border-slate-300 hover:bg-slate-50' }}" href="{{ route($item['route']) }}" @if ($isActive) aria-current="page" @endif>
-                                    <span class="flex h-7 w-7 items-center justify-center rounded-lg text-lg {{ $isActive ? 'bg-rose-100' : 'bg-slate-100 group-hover:bg-white' }}">{{ $item['icon'] }}</span>
-                                    <span>{{ $item['label'] }}</span>
-                                </a>
-                            @else
-                                <div class="flex cursor-not-allowed items-center gap-3 rounded-xl border-transparent px-4 py-3 text-sm font-bold text-slate-400" title="This module is coming soon">
-                                    <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-lg">{{ $item['icon'] }}</span>
-                                    <span>{{ $item['label'] }}</span>
-                                </div>
-                            @endif
+                            <a class="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition {{ $isActive ? 'bg-rose-100 text-rose-700' : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700' }}" href="{{ route($item['route']) }}" @if ($item['icon'] === 'assistant') title="Ask supported questions about sales, inventory, aggregate unpaid balances, and read-only stock-adjustment totals." @endif @if ($isActive) aria-current="page" @endif>
+                                <span class="{{ $isActive ? 'text-rose-600' : 'text-slate-400 group-hover:text-rose-600' }}">{!! $icon($item['icon']) !!}</span>
+                                <span>{{ $item['label'] }}</span>
+                            </a>
                         @endif
                     @endforeach
 
                     @if (!$isOwner)
-                        <div class="flex cursor-not-allowed items-center gap-3 rounded-xl border-transparent px-4 py-3 text-sm font-bold text-slate-400" title="This module is currently available for Store Owners first">
-                            <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-lg">₱</span>
+                        <div class="flex cursor-not-allowed items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-400" title="This module is currently available for Store Owners first">
+                            <span>{!! $icon('unpaid') !!}</span>
                             <span>Unpaid Transactions</span>
                         </div>
                         @php($receiptActive = request()->routeIs('receipts.*'))
-                        <a class="group flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition {{ $receiptActive ? 'bg-rose-100 text-rose-700' : 'border-transparent text-slate-700 hover:border-slate-300 hover:bg-slate-50' }}" href="{{ route('receipts.index') }}" @if ($receiptActive) aria-current="page" @endif>
-                            <span class="flex h-7 w-7 items-center justify-center rounded-lg text-lg {{ $receiptActive ? 'bg-rose-100' : 'bg-slate-100 group-hover:bg-white' }}">R</span>
+                        <a class="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition {{ $receiptActive ? 'bg-rose-100 text-rose-700' : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700' }}" href="{{ route('receipts.index') }}" @if ($receiptActive) aria-current="page" @endif>
+                            <span class="{{ $receiptActive ? 'text-rose-600' : 'text-slate-400 group-hover:text-rose-600' }}">{!! $icon('receipt') !!}</span>
                             <span>Receipt Generation</span>
                         </a>
                     @endif
                 </nav>
 
-                <div class="border-t border-slate-200 px-4 py-4">
-                    @if ($isOwner)
-                        <a class="block rounded-2xl border border-rose-200 bg-rose-50 p-4 transition hover:bg-rose-100 hover:shadow-card" href="{{ route('assistant.index') }}">
-                            <div class="flex items-center gap-2 text-slate-900">
-                                <span class="text-2xl">◌</span>
-                                <span class="text-sm font-bold">Maanyag Assistant</span>
-                            </div>
-                            <p class="mt-2 text-xs font-medium leading-relaxed text-slate-600">Ask supported questions about sales, inventory, aggregate unpaid balances, and read-only stock-adjustment totals.</p>
-                        </a>
-                    @else
-                        <div class="rounded-2xl border border-rose-200 bg-rose-50 p-4">
-                            <div class="flex items-center gap-2 text-slate-900">
-                                <span class="text-2xl">◌</span>
-                                <span class="text-sm font-bold">Maanyag Assistant</span>
-                            </div>
-                            <p class="mt-2 text-xs font-medium leading-relaxed text-slate-600">Store Owner AI assistance is available to Store Owners.</p>
-                        </div>
-                    @endif
-
-                    <form class="mt-4" method="POST" action="{{ route('logout') }}">
+                <div class="border-t border-rose-100 px-3 py-3">
+                    <form method="POST" action="{{ route('logout') }}">
                         @csrf
-                        <button class="w-full rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-rose-300 hover:bg-rose-50" type="submit">Logout</button>
+                        <button class="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-rose-50 hover:text-rose-700" type="submit">
+                            <span class="text-slate-400 group-hover:text-rose-600">{!! $icon('logout') !!}</span>
+                            <span>Logout</span>
+                        </button>
                     </form>
                 </div>
             </div>

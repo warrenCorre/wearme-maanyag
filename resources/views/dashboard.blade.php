@@ -4,13 +4,6 @@
 @section('page_title', 'Dashboard')
 @section('page_description', 'A live overview of daily sales, inventory health, and outstanding balances.')
 
-@section('header_actions')
-    <div class="flex flex-wrap gap-3">
-        <a class="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white shadow-pop transition hover:bg-rose-700" href="{{ route('sales.create') }}"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> New Sale</a>
-        <a class="inline-flex items-center gap-2 rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-rose-300 hover:bg-rose-50" href="{{ route('products.create') }}">Add Product</a>
-    </div>
-@endsection
-
 @section('content')
     @php($outOfStock = $productStats['out_of_stock'])
     @php($lowOnly = max(0, $lowStockCount - $outOfStock))
