@@ -425,3 +425,21 @@ body:has(dialog[open]) {
 @media (prefers-reduced-motion: reduce) {
     [data-toast-progress] { display: none; }
 }
+
+/* Cross-page transitions (browsers with View Transitions): the sidebar stays put, the page cross-fades. */
+@media (prefers-reduced-motion: no-preference) {
+    @view-transition {
+        navigation: auto;
+    }
+
+    @media (min-width: 1024px) {
+        #app-sidebar {
+            view-transition-name: app-sidebar;
+        }
+    }
+
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+        animation-duration: 160ms;
+    }
+}
