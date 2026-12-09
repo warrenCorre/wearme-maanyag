@@ -5,11 +5,14 @@ namespace App\Http\Controllers;
 use App\Models\Category;
 use App\Models\Product;
 use App\Services\StoreActivityRecorder;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Number;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -17,18 +20,79 @@ class ProductController extends Controller
 {
     public function __construct(private StoreActivityRecorder $activities) {}
 
-    public function index(): View
+    public function index(Request $request): View
     {
-        $products = Product::with('category')
-            ->where('status', 'active')
-            ->orderBy('product_name')
-            ->get();
+        $validator = Validator::make($request->query(), [
+            'status' => ['nullable', Rule::in(['all', 'available', 'low_stock', 'out_of_stock'])],
+            'range' => ['nullable', Rule::in(['custom'])],
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+            'q' => ['nullable', 'string', 'max:100'],
+        ]);
 
-        $lowStockCount = $products
-            ->filter(fn (Product $product) => $product->quantity <= $product->low_stock_threshold)
-            ->count();
+        $filterErrors = $validator->errors();
+        $filters = $validator->fails() ? [] : $validator->validated();
+        $activeStatus = $filters['status'] ?? 'all';
+        $isCustomRange = ($filters['range'] ?? null) === 'custom';
 
-        return view('products.index', compact('products', 'lowStockCount'));
+        $query = Product::with('category')->where('status', 'active');
+        $this->applyProductFilters($query, $filters, $activeStatus, $isCustomRange);
+
+        $products = $query->orderBy('product_name')->paginate(15)->withQueryString();
+
+        $activeProducts = Product::where('status', 'active');
+        $availableCount = (clone $activeProducts)->whereColumn('quantity', '>', 'low_stock_threshold')->count();
+        $lowStockCount = (clone $activeProducts)->whereColumn('quantity', '<=', 'low_stock_threshold')->count();
+
+        $collectionLabels = Product::where('status', 'active')
+            ->whereNotNull('collection_date')
+            ->distinct()
+            ->orderBy('collection_date')
+            ->pluck('collection_date')
+            ->values()
+            ->mapWithKeys(fn ($date, int $index) => [
+                $date->toDateString() => Number::ordinal($index + 1).' Collection',
+            ]);
+
+        $baseQuery = array_filter(['q' => $filters['q'] ?? null], fn ($value) => $value !== null && $value !== '');
+
+        return view('products.index', compact(
+            'products', 'availableCount', 'lowStockCount', 'filters', 'filterErrors',
+            'activeStatus', 'isCustomRange', 'collectionLabels', 'baseQuery'
+        ));
+    }
+
+    /**
+     * @param  Builder<Product>  $query
+     * @param  array<string, mixed>  $filters
+     */
+    private function applyProductFilters($query, array $filters, string $activeStatus, bool $isCustomRange): void
+    {
+        match ($activeStatus) {
+            'available' => $query->whereColumn('quantity', '>', 'low_stock_threshold'),
+            'low_stock' => $query->where('quantity', '>', 0)->whereColumn('quantity', '<=', 'low_stock_threshold'),
+            'out_of_stock' => $query->where('quantity', '<=', 0),
+            default => null,
+        };
+
+        $term = trim((string) ($filters['q'] ?? ''));
+        if ($term !== '') {
+            $like = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $term).'%';
+            $query->where(function ($inner) use ($like): void {
+                $inner->whereRaw("product_name like ? escape '!'", [$like])
+                    ->orWhereRaw("product_code like ? escape '!'", [$like])
+                    ->orWhereHas('category', fn ($category) => $category->whereRaw("category_name like ? escape '!'", [$like]));
+            });
+        }
+
+        if ($isCustomRange) {
+            if (! empty($filters['from'])) {
+                $query->whereDate('collection_date', '>=', $filters['from']);
+            }
+            if (! empty($filters['to'])) {
+                $query->whereDate('collection_date', '<=', $filters['to']);
+            }
+        }
     }
 
     public function archiveIndex(): View

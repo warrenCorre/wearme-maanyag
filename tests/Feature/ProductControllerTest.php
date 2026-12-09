@@ -46,6 +46,110 @@ class ProductControllerTest extends TestCase
         $response->assertSee('Not recorded');
     }
 
+    /**
+     * @return array<string, Product>
+     */
+    private function seedFilterableProducts(User $owner): array
+    {
+        $category = Category::query()->create(['category_name' => 'Outerwear', 'status' => 'active']);
+        $tops = Category::query()->create(['category_name' => 'Tops', 'status' => 'active']);
+        $make = fn (string $code, string $name, Category $cat, int $qty, ?string $date) => Product::query()->create([
+            'product_code' => $code,
+            'product_name' => $name,
+            'category_id' => $cat->id,
+            'description' => 'Synthetic.',
+            'collection_date' => $date,
+            'price' => 100,
+            'quantity' => $qty,
+            'low_stock_threshold' => 5,
+            'image' => 'products/x.jpg',
+            'status' => 'active',
+            'created_by' => $owner->id,
+            'updated_by' => $owner->id,
+        ]);
+
+        return [
+            'jacket' => $make('F-001', 'Denim Jacket', $category, 20, '2026-08-25'),
+            'tee' => $make('F-002', 'Graphic Tee', $tops, 3, '2026-09-01'),
+            'belt' => $make('F-003', 'Leather Belt', $tops, 0, '2026-09-01'),
+            'coat' => $make('F-004', '100% Wool_Coat', $category, 9, '2026-10-05'),
+        ];
+    }
+
+    public function test_status_filters_split_available_low_stock_and_out_of_stock(): void
+    {
+        $owner = $this->createOwner();
+        $this->seedFilterableProducts($owner);
+
+        $this->actingAs($owner)->get(route('products.index', ['status' => 'available']))
+            ->assertSee('Denim Jacket')->assertSee('100% Wool_Coat')
+            ->assertDontSee('Graphic Tee')->assertDontSee('Leather Belt');
+        $this->actingAs($owner)->get(route('products.index', ['status' => 'low_stock']))
+            ->assertSee('Graphic Tee')->assertDontSee('Leather Belt')->assertDontSee('Denim Jacket');
+        $this->actingAs($owner)->get(route('products.index', ['status' => 'out_of_stock']))
+            ->assertSee('Leather Belt')->assertSee('Out of Stock')->assertDontSee('Graphic Tee');
+    }
+
+    public function test_search_matches_name_code_and_category_and_treats_wildcards_literally(): void
+    {
+        $owner = $this->createOwner();
+        $this->seedFilterableProducts($owner);
+
+        $this->actingAs($owner)->get(route('products.index', ['q' => 'Tops']))
+            ->assertSee('Graphic Tee')->assertSee('Leather Belt')->assertDontSee('Denim Jacket');
+        $this->actingAs($owner)->get(route('products.index', ['q' => 'F-001']))
+            ->assertSee('Denim Jacket')->assertDontSee('Graphic Tee');
+        $this->actingAs($owner)->get(route('products.index', ['q' => '%']))
+            ->assertSee('100% Wool_Coat')->assertDontSee('Denim Jacket');
+        $this->actingAs($owner)->get(route('products.index', ['q' => 'ool_C']))
+            ->assertSee('100% Wool_Coat');
+    }
+
+    public function test_collection_date_range_filters_and_labels_each_collection_in_order(): void
+    {
+        $owner = $this->createOwner();
+        $this->seedFilterableProducts($owner);
+
+        $this->actingAs($owner)->get(route('products.index', ['range' => 'custom', 'from' => '2026-09-01', 'to' => '2026-09-30']))
+            ->assertSee('Graphic Tee')->assertSee('Leather Belt')
+            ->assertDontSee('Denim Jacket')->assertDontSee('100% Wool_Coat');
+
+        $all = $this->actingAs($owner)->get(route('products.index'));
+        $all->assertSeeInOrder(['2026-08-25', '1st Collection']);
+        $all->assertSee('2nd Collection');
+        $all->assertSee('3rd Collection');
+    }
+
+    public function test_invalid_filters_fall_back_to_unfiltered_results_with_a_message(): void
+    {
+        $owner = $this->createOwner();
+        $this->seedFilterableProducts($owner);
+
+        $this->actingAs($owner)->get(route('products.index', ['status' => 'bogus']))
+            ->assertSee('Showing unfiltered results')->assertSee('Denim Jacket')->assertSee('Leather Belt');
+        $this->actingAs($owner)->get(route('products.index', ['range' => 'custom', 'from' => '2026-09-30', 'to' => '2026-09-01']))
+            ->assertSee('Showing unfiltered results')->assertSee('Denim Jacket');
+    }
+
+    public function test_summary_cards_ignore_filters_and_the_list_is_paginated(): void
+    {
+        $owner = $this->createOwner();
+        $products = $this->seedFilterableProducts($owner);
+        foreach (range(1, 14) as $i) {
+            $copy = $products['jacket']->replicate();
+            $copy->product_code = 'P-'.$i;
+            $copy->product_name = 'Bulk Item '.str_pad((string) $i, 2, '0', STR_PAD_LEFT);
+            $copy->save();
+        }
+
+        $response = $this->actingAs($owner)->get(route('products.index', ['status' => 'out_of_stock']));
+        $response->assertViewHas('availableCount', 16)->assertViewHas('lowStockCount', 2);
+
+        $page = $this->actingAs($owner)->get(route('products.index'));
+        $this->assertSame(15, $page->viewData('products')->count());
+        $this->assertSame(18, $page->viewData('products')->total());
+    }
+
     public function test_owner_sees_the_collection_date_field_on_the_product_form(): void
     {
         $owner = $this->createOwner();
