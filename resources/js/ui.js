@@ -69,6 +69,15 @@ function buildConfirmDialog() {
         </div>`;
     document.body.appendChild(dialog);
 
+    const mascot = document.getElementById('maanyag-confirm-avatar');
+
+    if (mascot) {
+        const icon = dialog.querySelector('[data-confirm-icon]');
+
+        icon.className = 'mx-auto flex justify-center';
+        icon.replaceChildren(mascot.content.cloneNode(true));
+    }
+
     return dialog;
 }
 

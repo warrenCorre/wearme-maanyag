@@ -228,6 +228,7 @@
         })();
     </script>
 
+    <template id="maanyag-confirm-avatar"><x-maanyag-avatar mood="concerned" size="72" framed aria-hidden="true" /></template>
     @stack('scripts')
     <x-password-toggle />
 </body>
