@@ -23,13 +23,17 @@
             </div>
 
             <div class="mt-6 grid gap-5 md:grid-cols-2">
-                <div>
-                    <label class="text-sm font-bold text-slate-700" for="sale_type">Sales Type</label>
-                    <select class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="sale_type" name="sale_type" required>
-                        <option value="walk_in" @selected(old('sale_type', 'walk_in') === 'walk_in')>Walk-In</option>
-                        <option value="online" @selected(old('sale_type') === 'online')>Online</option>
-                    </select>
-                </div>
+                <fieldset>
+                    <legend class="text-sm font-bold text-slate-700">Sales Type</legend>
+                    <div class="mt-2 flex gap-3">
+                        @foreach (['walk_in' => 'Walk-In', 'online' => 'Online'] as $value => $label)
+                            <label class="flex min-h-12 flex-1 cursor-pointer items-center gap-2 rounded-xl border border-rose-200 bg-white px-4 text-sm font-bold text-slate-700 transition hover:border-rose-300 has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50 has-[:checked]:text-rose-700 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-rose-100">
+                                <input class="accent-rose-600" type="radio" name="sale_type" value="{{ $value }}" @checked(old('sale_type', 'walk_in') === $value) required>
+                                {{ $label }}
+                            </label>
+                        @endforeach
+                    </div>
+                </fieldset>
 
                 <div id="online-platform-field" class="{{ old('sale_type') === 'online' ? '' : 'hidden' }}">
                     <label class="text-sm font-bold text-slate-700" for="online_platform">Online Platform</label>
@@ -196,7 +200,7 @@
     </form>
 
     <script>
-        const saleType = document.getElementById('sale_type');
+        const saleTypeRadios = document.querySelectorAll('input[name="sale_type"]');
         const platformField = document.getElementById('online-platform-field');
         const platformSelect = document.getElementById('online_platform');
 
@@ -237,8 +241,8 @@
 
         amountPaidInput?.addEventListener('input', refreshSummary);
 
-        saleType?.addEventListener('change', () => {
-            const isOnline = saleType.value === 'online';
+        const syncSaleType = () => {
+            const isOnline = document.querySelector('input[name="sale_type"]:checked')?.value === 'online';
 
             platformField.classList.toggle('hidden', !isOnline);
             platformSelect.required = isOnline;
@@ -246,7 +250,10 @@
             if (!isOnline) {
                 platformSelect.value = '';
             }
-        });
+        };
+
+        saleTypeRadios.forEach((radio) => radio.addEventListener('change', syncSaleType));
+        syncSaleType();
 
         function updateProductStockMessage(row) {
             const select = row.querySelector('.product-select');
