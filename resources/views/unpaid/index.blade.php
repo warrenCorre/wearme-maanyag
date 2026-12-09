@@ -122,6 +122,7 @@
                                 $customerName = $transaction->customer_name ?? 'Unknown Customer';
                                 $customerContact = $transaction->customer_contact ?? 'No contact';
                                 $totalBalance = (float) ($payment?->balance ?? 0);
+                                $paidPercent = (float) $transaction->total_amount > 0 ? (int) round(max(0, min(100, (1 - $totalBalance / (float) $transaction->total_amount) * 100))) : null;
 
                                 $date = $transaction->transaction_date;
 
@@ -202,6 +203,11 @@
                                         <p class="mt-1 text-xs font-bold text-rose-600">
                                             Balance: ₱{{ number_format($totalBalance, 2) }}
                                         </p>
+                                        @if ($paidPercent !== null)
+                                            <div class="mt-2 h-1.5 w-28 overflow-hidden rounded-full bg-rose-100" role="img" aria-label="{{ $paidPercent }}% paid" title="{{ $paidPercent }}% paid">
+                                                <div class="h-full rounded-full bg-emerald-500" style="width: {{ $paidPercent }}%"></div>
+                                            </div>
+                                        @endif
                                     @endunless
                                 </td>
 
