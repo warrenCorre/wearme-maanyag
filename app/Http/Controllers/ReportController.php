@@ -31,12 +31,21 @@ class ReportController extends Controller
             'Asia/Manila',
         );
 
+        $products = $reportService->inventoryProducts();
+        $soldQuantities = $reportService->soldQuantities($period, $date);
+        $topProducts = $products->sortByDesc('quantity')->take(8)->values();
+
         return view('reports.index', [
+            'stockChart' => [
+                'labels' => $topProducts->pluck('product_name')->all(),
+                'stock' => $topProducts->pluck('quantity')->map(fn ($quantity) => (int) $quantity)->all(),
+                'sold' => $topProducts->map(fn ($product) => $soldQuantities[$product->id] ?? 0)->all(),
+            ],
             'period' => $period,
             'date' => $date->toDateString(),
             'report' => $reportService->salesReport($period, $date),
-            'products' => $reportService->inventoryProducts(),
-            'soldQuantities' => $reportService->soldQuantities($period, $date),
+            'products' => $products,
+            'soldQuantities' => $soldQuantities,
             'adjustments' => $reportService->paginatedInventoryAdjustments()
                 ->appends(['period' => $period, 'date' => $date->toDateString()])
                 ->fragment('inventory-report-panel'),

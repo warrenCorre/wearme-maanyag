@@ -23,8 +23,18 @@
 
 <body class="min-h-screen bg-[#f8f8f6] text-slate-900">
     <div class="min-h-screen lg:flex">
-        <aside class="border-b-2 border-slate-900 bg-white lg:sticky lg:top-0 lg:h-screen lg:w-72 lg:shrink-0 lg:border-b-0 lg:border-r-2">
-            <div class="flex h-full flex-col">
+        <header class="sticky top-0 z-30 flex items-center justify-between gap-3 border-b-2 border-slate-900 bg-white px-4 py-3 lg:hidden">
+            <div class="flex items-center gap-3">
+                <div class="flex h-10 w-10 items-center justify-center rounded-full border-2 border-pink-400 bg-amber-50 text-center text-[10px] font-black leading-tight text-pink-500">WM<br>MM</div>
+                <p class="text-base font-black leading-tight">Wear Me Maanyag</p>
+            </div>
+            <button class="rounded-xl border-2 border-slate-900 px-3 py-2 text-sm font-black" type="button" data-sidebar-open aria-controls="app-sidebar" aria-expanded="false" aria-label="Open navigation menu">Menu</button>
+        </header>
+        <div class="fixed inset-0 z-40 hidden bg-slate-950/60 lg:hidden" data-sidebar-overlay></div>
+
+        <aside id="app-sidebar" class="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] -translate-x-full overflow-y-auto border-r-2 border-slate-900 bg-white transition-transform duration-200 lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:max-w-none lg:shrink-0 lg:translate-x-0 xl:w-72 lg:w-64">
+            <div class="flex min-h-full flex-col">
+                <button class="m-3 ml-auto rounded-lg border-2 border-slate-900 px-3 py-1 text-xs font-black lg:hidden" type="button" data-sidebar-close aria-label="Close navigation menu">Close</button>
                 <div class="border-b-2 border-slate-900 px-5 py-6">
                     <div class="flex items-center gap-3">
                         <div class="flex h-14 w-14 items-center justify-center rounded-full border-2 border-pink-400 bg-amber-50 text-center text-xs font-black leading-tight text-pink-500">
@@ -115,7 +125,7 @@
         </aside>
 
         <main class="min-w-0 flex-1">
-            <div class="mx-auto max-w-7xl px-5 py-6 sm:px-8 lg:px-10 lg:py-8">
+            <div class="mx-auto max-w-7xl px-4 py-5 sm:px-8 lg:px-6 lg:py-8 xl:px-10">
                 <header class="flex flex-col gap-5 border-b-2 border-slate-900 pb-6 sm:flex-row sm:items-end sm:justify-between">
                     <div>
                         <p class="text-xs font-black uppercase tracking-[0.2em] text-rose-500">Wear Me Maanyag</p>
@@ -148,6 +158,26 @@
             </div>
         </main>
     </div>
+
+    <script>
+        (function () {
+            const sidebar = document.getElementById('app-sidebar');
+            const overlay = document.querySelector('[data-sidebar-overlay]');
+            const opener = document.querySelector('[data-sidebar-open]');
+            if (!sidebar || !overlay || !opener) { return; }
+            function setOpen(open) {
+                sidebar.classList.toggle('-translate-x-full', !open);
+                overlay.classList.toggle('hidden', !open);
+                opener.setAttribute('aria-expanded', String(open));
+                document.body.classList.toggle('overflow-hidden', open);
+            }
+            opener.addEventListener('click', function () { setOpen(true); });
+            overlay.addEventListener('click', function () { setOpen(false); });
+            sidebar.querySelector('[data-sidebar-close]').addEventListener('click', function () { setOpen(false); });
+            document.addEventListener('keydown', function (event) { if (event.key === 'Escape') { setOpen(false); } });
+            window.addEventListener('resize', function () { if (window.innerWidth >= 1024) { setOpen(false); } });
+        })();
+    </script>
 
     @stack('scripts')
 </body>

@@ -10,7 +10,7 @@
 
 @section('content')
     <div class="grid gap-6 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.6fr)]">
-        <section class="rounded-2xl border-2 border-slate-900 bg-white p-6 shadow-[5px_5px_0_0_#0f172a]">
+        <section class="min-w-0 rounded-2xl border-2 border-slate-900 bg-white p-6 shadow-[5px_5px_0_0_#0f172a]">
             <p class="text-sm font-black uppercase tracking-wide text-rose-500">Supporting data</p>
             <h2 class="mt-1 text-xl font-black">Add Category</h2>
 
@@ -24,7 +24,7 @@
             </form>
         </section>
 
-        <section class="rounded-2xl border-2 border-slate-900 bg-white p-6 shadow-[5px_5px_0_0_#0f172a]">
+        <section class="min-w-0 rounded-2xl border-2 border-slate-900 bg-white p-6 shadow-[5px_5px_0_0_#0f172a]">
             <div class="flex items-center justify-between gap-4">
                 <div>
                     <p class="text-sm font-black uppercase tracking-wide text-rose-500">Product labels</p>

@@ -9,6 +9,11 @@
         window.maanyagReportData = {!! Js::from([
             'labels' => $report['chart']['labels'],
             'totals' => $report['chart']['totals'],
+            'inventory' => [
+                'labels' => $stockChart['labels'],
+                'stock' => $stockChart['stock'],
+                'sold' => $stockChart['sold'],
+            ],
         ]) !!};
     </script>
 
@@ -47,7 +52,7 @@
         @endif
     </section>
 
-    <div class="mt-6 flex gap-3" role="tablist" aria-label="Report type">
+    <div class="mt-6 flex flex-wrap gap-3" role="tablist" aria-label="Report type">
         <button class="report-tab rounded-xl border-2 border-slate-900 px-5 py-2 text-sm font-black transition" id="sales-tab-button" type="button" role="tab" aria-selected="true" aria-controls="sales-report-panel">Sales Reports</button>
         <button class="report-tab rounded-xl border-2 border-slate-900 px-5 py-2 text-sm font-black transition" id="inventory-tab-button" type="button" role="tab" aria-selected="false" aria-controls="inventory-report-panel">Inventory Reports</button>
     </div>
@@ -73,30 +78,44 @@
             </div>
         </section>
 
-        <section class="mt-5 rounded-2xl border-2 border-slate-900 bg-white p-6 shadow-[5px_5px_0_0_#0f172a]">
-            <p class="text-sm font-black uppercase tracking-wide text-rose-500">
-                @switch($period)
-                    @case('daily') Hourly Sales @break
-                    @case('weekly') Daily Sales - Week @break
-                    @case('monthly') Daily Sales - Month @break
-                    @default Monthly Sales - Year
-                @endswitch
-            </p>
-            @if (array_sum($report['chart']['totals']) > 0)
-                <div class="mt-4 h-72">
-                    <canvas id="reportSalesChart" aria-label="Sales chart for the selected period" role="img"></canvas>
-                </div>
-            @else
-                <div class="mt-4 flex h-72 items-center justify-center rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 px-6 text-center">
-                    <p class="text-sm font-semibold text-slate-600">No sales recorded for the selected period.</p>
-                </div>
-            @endif
-        </section>
+        <div class="mt-5 grid gap-5 lg:grid-cols-3">
+            <section class="rounded-2xl border-2 border-slate-900 bg-white p-6 shadow-[5px_5px_0_0_#0f172a] lg:col-span-2">
+                <h2 class="text-lg font-black text-slate-900">Revenue Trend</h2>
+                <p class="mt-1 text-xs font-bold uppercase tracking-wide text-rose-500">
+                    @switch($period)
+                        @case('daily') Hourly sales @break
+                        @case('weekly') Daily sales - week @break
+                        @case('monthly') Daily sales - month @break
+                        @default Monthly sales - year
+                    @endswitch
+                </p>
+                @if (array_sum($report['chart']['totals']) > 0)
+                    <div class="mt-4 h-64 sm:h-72">
+                        <canvas id="reportSalesChart" aria-label="Sales chart for the selected period" role="img"></canvas>
+                    </div>
+                @else
+                    <div class="mt-4 flex h-64 items-center justify-center rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 px-6 text-center sm:h-72">
+                        <p class="text-sm font-semibold text-slate-600">No sales recorded for the selected period.</p>
+                    </div>
+                @endif
+            </section>
+
+            <section class="rounded-2xl border-2 border-slate-900 bg-white p-6 shadow-[5px_5px_0_0_#0f172a]">
+                <h2 class="text-lg font-black text-slate-900">Summary</h2>
+                <dl class="mt-4 space-y-3 text-sm">
+                    <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Total Revenue</dt><dd class="font-black tabular-nums text-slate-900">{{ Number::currency($report['summary']['total_sales'], 'PHP') }}</dd></div>
+                    <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Total Transactions</dt><dd class="font-black tabular-nums text-slate-900">{{ $report['summary']['transaction_count'] }}</dd></div>
+                    <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Average Sale</dt><dd class="font-black tabular-nums text-slate-900">{{ Number::currency($report['summary']['average_sale'], 'PHP') }}</dd></div>
+                    <div class="flex items-baseline justify-between gap-3 border-t-2 border-slate-100 pt-3"><dt class="font-semibold text-slate-500">Available Stock</dt><dd class="font-black tabular-nums text-slate-900">{{ number_format($inventoryStats['total_units']) }}</dd></div>
+                    <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Low-Stock Products</dt><dd class="font-black tabular-nums text-slate-900">{{ $lowStockCount }}</dd></div>
+                </dl>
+            </section>
+        </div>
 
         <section class="mt-5 rounded-2xl border-2 border-slate-900 bg-white p-6 shadow-[5px_5px_0_0_#0f172a]">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <p class="text-sm font-black uppercase tracking-wide text-rose-500">Sales Breakdown</p>
-                <div class="flex gap-2">
+                <div class="flex flex-wrap gap-2">
                     <a class="rounded-xl border-2 border-slate-900 bg-white px-3 py-2 text-xs font-black text-slate-900 transition hover:bg-rose-500 hover:text-white" href="{{ route('reports.sales.export', ['date' => $date, 'format' => 'pdf']) }}">Export All Periods PDF</a>
                     <a class="rounded-xl border-2 border-slate-900 bg-white px-3 py-2 text-xs font-black text-slate-900 transition hover:bg-rose-500 hover:text-white" href="{{ route('reports.sales.export', ['date' => $date, 'format' => 'excel']) }}">Export All Periods Excel</a>
                 </div>
@@ -153,13 +172,40 @@
             </div>
         </section>
 
+        <div class="mt-5 grid gap-5 lg:grid-cols-3">
+            <section class="rounded-2xl border-2 border-slate-900 bg-white p-6 shadow-[5px_5px_0_0_#0f172a] lg:col-span-2">
+                <h2 class="text-lg font-black text-slate-900">Stock vs. Sold</h2>
+                <p class="mt-1 text-xs font-bold uppercase tracking-wide text-rose-500">Top products by current stock, with {{ $period }} units sold</p>
+                @if (count($stockChart['labels']) > 0)
+                    <div class="mt-4 h-64 sm:h-72">
+                        <canvas id="reportInventoryChart" aria-label="Current stock and units sold for the top products" role="img"></canvas>
+                    </div>
+                @else
+                    <div class="mt-4 flex h-64 items-center justify-center rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 px-6 text-center sm:h-72">
+                        <p class="text-sm font-semibold text-slate-600">No active products yet.</p>
+                    </div>
+                @endif
+            </section>
+
+            <section class="rounded-2xl border-2 border-slate-900 bg-white p-6 shadow-[5px_5px_0_0_#0f172a]">
+                <h2 class="text-lg font-black text-slate-900">Summary</h2>
+                <dl class="mt-4 space-y-3 text-sm">
+                    <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Available Stock</dt><dd class="font-black tabular-nums text-slate-900">{{ number_format($inventoryStats['total_units']) }}</dd></div>
+                    <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Low-Stock Products</dt><dd class="font-black tabular-nums text-slate-900">{{ $lowStockCount }}</dd></div>
+                    <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Out of Stock</dt><dd class="font-black tabular-nums text-slate-900">{{ $products->where('quantity', '<=', 0)->count() }}</dd></div>
+                    <div class="flex items-baseline justify-between gap-3 border-t-2 border-slate-100 pt-3"><dt class="font-semibold text-slate-500">Units Sold ({{ ucfirst($period) }})</dt><dd class="font-black tabular-nums text-slate-900">{{ number_format(array_sum($soldQuantities)) }}</dd></div>
+                    <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Revenue ({{ ucfirst($period) }})</dt><dd class="font-black tabular-nums text-slate-900">{{ Number::currency($report['summary']['total_sales'], 'PHP') }}</dd></div>
+                </dl>
+            </section>
+        </div>
+
         <section class="mt-5 rounded-2xl border-2 border-slate-900 bg-white p-6 shadow-[5px_5px_0_0_#0f172a]">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <p class="text-sm font-black uppercase tracking-wide text-rose-500">All Active Products</p>
                     <p class="mt-1 text-sm font-medium text-slate-500">Full inventory list with reorder levels. Sold Qty. follows the Period and Date chosen above.</p>
                 </div>
-                <div class="flex gap-2">
+                <div class="flex flex-wrap gap-2">
                     <a class="rounded-xl border-2 border-slate-900 bg-white px-3 py-2 text-xs font-black text-slate-900 transition hover:bg-rose-500 hover:text-white" href="{{ route('reports.inventory.export', ['format' => 'pdf']) }}">Export Complete PDF</a>
                     <a class="rounded-xl border-2 border-slate-900 bg-white px-3 py-2 text-xs font-black text-slate-900 transition hover:bg-rose-500 hover:text-white" href="{{ route('reports.inventory.export', ['format' => 'excel']) }}">Export Complete Excel</a>
                     <a class="rounded-xl border-2 border-slate-900 bg-slate-900 px-4 py-2 text-sm font-black text-white transition hover:bg-rose-500" href="{{ route('products.index') }}">Manage Products</a>
@@ -289,6 +335,29 @@
                 });
             }
 
+            let inventoryChart = null;
+            function drawInventoryChart() {
+                const canvas = document.getElementById('reportInventoryChart');
+                const data = window.maanyagReportData && window.maanyagReportData.inventory;
+                if (inventoryChart || !canvas || !window.Chart || !data) { return; }
+                inventoryChart = new window.Chart(canvas, {
+                    type: 'bar',
+                    data: {
+                        labels: data.labels,
+                        datasets: [
+                            { label: 'Current stock', data: data.stock, backgroundColor: '#0f172a', borderRadius: 6 },
+                            { label: 'Units sold', data: data.sold, backgroundColor: '#f43f5e', borderRadius: 6 },
+                        ],
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { position: 'bottom' } },
+                        scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { ticks: { autoSkip: false, maxRotation: 45 } } },
+                    },
+                });
+            }
+
             const tabs = [
                 { button: document.getElementById('sales-tab-button'), panel: document.getElementById('sales-report-panel') },
                 { button: document.getElementById('inventory-tab-button'), panel: document.getElementById('inventory-report-panel') },
@@ -305,6 +374,7 @@
                         other.button.classList.toggle('bg-white', !isActive);
                         other.button.classList.toggle('text-slate-900', !isActive);
                     });
+                    if (tab.panel.id === 'inventory-report-panel') { drawInventoryChart(); }
                 });
             });
 
@@ -320,6 +390,7 @@
                 tab.button.classList.toggle('bg-white', !isActive);
                 tab.button.classList.toggle('text-slate-900', !isActive);
             });
+            if (showInventory) { drawInventoryChart(); }
         });
     </script>
 @endpush
