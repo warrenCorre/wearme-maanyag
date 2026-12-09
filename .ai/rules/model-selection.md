@@ -20,6 +20,9 @@ If escalation is justified, state the specific reason, recommend the configurati
 ## Usage and context efficiency
 Prefer targeted inspection over repo-wide scans. Read only the latest handoff entries and the practical-handoff section, not the whole file. Reuse existing architecture and avoid repeating failed approaches. Never trade away correctness, security, tests, or verification to save usage.
 
+## Verification efficiency
+Prefer terminal commands, targeted source inspection, automated tests, and structured page reads (text or accessibility tree) over screenshots whenever they reliably answer the question. Run applicable automated tests before browser verification unless interactive investigation is needed to diagnose a problem. Use screenshot-driven browser or desktop automation for the required foreground check, visual inspection, and workflows that cannot be verified otherwise. Run required browser checks at a full desktop viewport, not a narrow pane. Batch related actions, avoid repeated navigation and redundant screenshots, and stop once the evidence is sufficient. If automation becomes unusually repetitive or resource-heavy, report the blocker and recommend a more efficient approach. Automated tests never replace the mandatory visual check.
+
 ## Prefer larger slices
 Bundle related work under one proposal and one verification pass to finish the capstone sooner. Gates stay in force for each bundle: tests, foreground browser check, privacy limits, a local commit per logical change, and no push.
 
