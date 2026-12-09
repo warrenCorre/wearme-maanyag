@@ -351,6 +351,31 @@ class OwnerListFiltersTest extends TestCase
         $response->assertOk()->assertSee('window.maanyagFormErrors', false);
     }
 
+    public function test_validation_messages_use_plain_field_names(): void
+    {
+        $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
+
+        $this->actingAs($owner)->from(route('products.create'))
+            ->post(route('products.store'), [])
+            ->assertSessionHasErrors([
+                'category_id' => 'The category field is required.',
+                'low_stock_threshold' => 'The low-stock alert field is required.',
+            ]);
+
+        $this->actingAs($owner)->from(route('unpaid.create'))
+            ->post(route('unpaid.store'), [
+                'sale_type' => 'walk_in',
+                'products' => [['product_id' => '', 'quantity' => 0]],
+                'customer_name' => 'Ana',
+                'amount_paid' => 0,
+            ])
+            ->assertSessionHasErrors([
+                'products.0.product_id' => 'The product field is required.',
+                'products.0.quantity' => 'The quantity field must be at least 1.',
+                'customer_contact' => 'The contact number field is required.',
+            ]);
+    }
+
     public function test_sales_receipt_preview_uses_a_native_dialog(): void
     {
         $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');

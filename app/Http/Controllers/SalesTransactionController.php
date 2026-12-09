@@ -137,6 +137,11 @@ class SalesTransactionController extends Controller
                 }),
             ],
             'items.*.quantity' => ['nullable', 'required_with:items.*.product_id', 'integer', 'min:1'],
+        ], [], [
+            'items' => 'items',
+            'items.*.product_id' => 'product',
+            'items.*.quantity' => 'quantity',
+            'online_platform' => 'online platform',
         ]);
 
         $transaction = $salesTransactionService->createPaidSale($validated, Auth::user());
