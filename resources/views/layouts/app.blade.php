@@ -46,8 +46,8 @@
                 <button class="absolute right-3 top-3 z-10 rounded-full border border-rose-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-rose-50 hover:text-rose-700 lg:hidden" type="button" data-sidebar-close aria-label="Close navigation menu">Close</button>
 
                 <div class="px-4 pb-2.5 pt-[3.375rem] lg:pt-3 [@media(min-height:770px)]:pb-3 lg:[@media(min-height:770px)]:pt-4 lg:[@media(min-height:820px)]:pb-4 lg:[@media(min-height:820px)]:pt-6">
-                    <div class="flex items-center gap-3.5 rounded-2xl border border-rose-200 bg-gradient-to-br from-rose-50 via-white to-rose-50 px-3.5 py-2 shadow-card [@media(min-height:770px)]:py-2.5 lg:[@media(min-height:820px)]:py-3.5">
-                        <img class="h-16 w-16 shrink-0 rounded-full ring-2 ring-white drop-shadow-sm lg:[@media(min-height:820px)]:h-[4.5rem] lg:[@media(min-height:820px)]:w-[4.5rem]" src="{{ asset('images/wear-me-maanyag-logo.webp') }}" alt="Wear Me Maanyag logo" width="72" height="72">
+                    <div class="flex items-center gap-3.5 border-b border-rose-200 px-2 pb-3 [@media(min-height:770px)]:pb-3.5 lg:[@media(min-height:820px)]:pb-4">
+                        <img class="h-16 w-16 shrink-0 rounded-full drop-shadow-sm lg:[@media(min-height:820px)]:h-[4.5rem] lg:[@media(min-height:820px)]:w-[4.5rem]" src="{{ asset('images/wear-me-maanyag-logo.webp') }}" alt="Wear Me Maanyag logo" width="72" height="72">
                         <div class="min-w-0">
                             <p class="font-display text-lg font-extrabold leading-tight text-rose-700">Wear Me<br>Maanyag</p>
                             <p class="mt-1 inline-block rounded-full bg-rose-100 px-2.5 py-0.5 text-[0.6875rem] font-bold uppercase tracking-wider text-rose-700">Thrift Store</p>
