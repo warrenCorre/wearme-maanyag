@@ -25,7 +25,7 @@
             <div class="mt-6 grid gap-5 md:grid-cols-2">
                 <div>
                     <label class="text-sm font-bold text-slate-700" for="sale_type">Sales Type</label>
-                    <select class="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" id="sale_type" name="sale_type" required>
+                    <select class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="sale_type" name="sale_type" required>
                         <option value="walk_in" @selected(old('sale_type', 'walk_in') === 'walk_in')>Walk-In</option>
                         <option value="online" @selected(old('sale_type') === 'online')>Online</option>
                     </select>
@@ -33,7 +33,7 @@
 
                 <div id="online-platform-field" class="{{ old('sale_type') === 'online' ? '' : 'hidden' }}">
                     <label class="text-sm font-bold text-slate-700" for="online_platform">Online Platform</label>
-                    <select class="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" id="online_platform" name="online_platform">
+                    <select class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="online_platform" name="online_platform">
                         <option value="">Select a platform</option>
                         @foreach (['TikTok', 'Facebook', 'Messenger'] as $platform)
                             <option value="{{ $platform }}" @selected(old('online_platform') === $platform)>{{ $platform }}</option>
@@ -78,7 +78,7 @@
                                     </label>
 
                                     <select
-                                        class="product-select mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100"
+                                        class="product-select mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100"
                                         name="products[__INDEX__][product_id]"
                                         required
                                     >
@@ -105,7 +105,7 @@
                                     </label>
 
                                     <input
-                                        class="product-quantity mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100"
+                                        class="product-quantity mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100"
                                         name="products[__INDEX__][quantity]"
                                         type="number"
                                         min="1"
@@ -142,8 +142,8 @@
                 <div>
                     <label class="text-sm font-bold text-slate-700" for="amount_paid">Initial Amount Paid</label>
                     <div class="relative mt-2">
-                        <span class="absolute left-3 top-2.5 text-sm font-bold text-slate-500">₱</span>
-                        <input class="w-full rounded-xl border border-slate-300 py-2.5 pl-8 pr-3 text-sm outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" id="amount_paid" name="amount_paid" type="number" min="0" step="0.01" value="{{ old('amount_paid', '0.00') }}" required {{ $products->isEmpty() ? 'disabled' : '' }}>
+                        <span class="absolute left-4 top-3 text-sm font-bold text-rose-600">₱</span>
+                        <input class="w-full rounded-xl border border-rose-200 bg-white py-3 pl-9 pr-4 text-sm text-slate-900 shadow-sm outline-none transition hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="amount_paid" name="amount_paid" type="number" min="0" step="0.01" value="{{ old('amount_paid', '0.00') }}" required {{ $products->isEmpty() ? 'disabled' : '' }}>
                     </div>
                     <p class="mt-1 text-xs font-medium text-slate-500">This is the initial payment for the whole sale; it must remain below the sale total.</p>
                 </div>
@@ -159,15 +159,15 @@
             <div class="mt-6 grid gap-5 md:grid-cols-2">
                 <div>
                     <label class="text-sm font-bold text-slate-700" for="customer_name">Customer Name</label>
-                    <input class="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" id="customer_name" name="customer_name" type="text" maxlength="150" value="{{ old('customer_name') }}" required>
+                    <input class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="customer_name" name="customer_name" type="text" maxlength="150" value="{{ old('customer_name') }}" required>
                 </div>
                 <div>
                     <label class="text-sm font-bold text-slate-700" for="customer_contact">Customer Contact</label>
-                    <input class="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" id="customer_contact" name="customer_contact" type="text" maxlength="20" value="{{ old('customer_contact') }}" required>
+                    <input class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="customer_contact" name="customer_contact" type="text" maxlength="20" value="{{ old('customer_contact') }}" required>
                 </div>
                 <div class="md:col-span-2">
                     <label class="text-sm font-bold text-slate-700" for="delivery_address">Delivery Address (optional)</label>
-                    <textarea class="mt-2 min-h-24 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" id="delivery_address" name="delivery_address" maxlength="255">{{ old('delivery_address') }}</textarea>
+                    <textarea class="mt-2 min-h-24 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="delivery_address" name="delivery_address" maxlength="255">{{ old('delivery_address') }}</textarea>
                 </div>
             </div>
         </section>

@@ -21,7 +21,7 @@
 
         <section class="rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
             <div class="flex items-center gap-3 border-b border-rose-100 pb-4">
-                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-xl">▣</div>
+                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600"><x-icon name="tag" /></div>
                 <div>
                     <h2 class="text-lg font-bold">Product details</h2>
                     <p class="text-xs font-medium text-slate-500">Category belongs inside this Product Management workflow.</p>
@@ -31,15 +31,15 @@
             <div class="mt-6 grid gap-5 md:grid-cols-2">
                 <div>
                     <label class="text-sm font-bold text-slate-700" for="product_code">Product Code / SKU</label>
-                    <input class="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" type="text" id="product_code" name="product_code" value="{{ old('product_code', $product->product_code) }}" maxlength="50" required>
+                    <input class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="text" id="product_code" name="product_code" value="{{ old('product_code', $product->product_code) }}" maxlength="50" required>
                 </div>
                 <div>
                     <label class="text-sm font-bold text-slate-700" for="product_name">Product Name</label>
-                    <input class="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" type="text" id="product_name" name="product_name" value="{{ old('product_name', $product->product_name) }}" maxlength="150" required>
+                    <input class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="text" id="product_name" name="product_name" value="{{ old('product_name', $product->product_name) }}" maxlength="150" required>
                 </div>
                 <div>
                     <label class="text-sm font-bold text-slate-700" for="category_id">Category</label>
-                    <select class="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" id="category_id" name="category_id" required {{ $categories->isEmpty() ? 'disabled' : '' }}>
+                    <select class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="category_id" name="category_id" required {{ $categories->isEmpty() ? 'disabled' : '' }}>
                         <option value="">Select a category</option>
                         @foreach ($categories as $category)
                             <option value="{{ $category->id }}" @selected((string) old('category_id', $product->category_id) === (string) $category->id)>{{ $category->category_name }}</option>
@@ -48,14 +48,14 @@
                 </div>
                 <div>
                     <label class="text-sm font-bold text-slate-700" for="collection_date">Collection Date</label>
-                    <input class="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" type="date" id="collection_date" name="collection_date" value="{{ old('collection_date', $product->collection_date?->toDateString()) }}" max="{{ today('Asia/Manila')->toDateString() }}" required>
+                    <input class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="date" id="collection_date" name="collection_date" value="{{ old('collection_date', $product->collection_date?->toDateString()) }}" max="{{ today('Asia/Manila')->toDateString() }}" required>
                     <p class="mt-2 text-xs font-medium text-slate-500">Enter the actual date the store received this product.</p>
                 </div>
                 <div>
                     <label class="text-sm font-bold text-slate-700" for="price">Price</label>
-                    <div class="mt-2 flex rounded-xl border border-slate-300 bg-white focus-within:border-rose-500 focus-within:ring-2 focus-within:ring-rose-100">
-                        <span class="flex items-center px-3 text-sm font-bold text-slate-500">₱</span>
-                        <input class="w-full rounded-r-xl border-0 px-2 py-2.5 text-sm outline-none" type="number" id="price" name="price" value="{{ old('price', $product->price) }}" min="0" step="0.01" required>
+                    <div class="mt-2 flex rounded-xl border border-rose-200 bg-white shadow-sm transition hover:border-rose-300 focus-within:border-rose-500 focus-within:ring-4 focus-within:ring-rose-100">
+                        <span class="flex items-center pl-4 text-sm font-bold text-rose-600">₱</span>
+                        <input class="w-full rounded-r-xl border-0 bg-transparent px-2 py-3 text-sm text-slate-900 outline-none" type="number" id="price" name="price" value="{{ old('price', $product->price) }}" min="0" step="0.01" required>
                     </div>
                 </div>
                 <div>
@@ -64,16 +64,16 @@
                         <div class="mt-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-bold text-slate-700" id="quantity">{{ $product->quantity }}</div>
                         <p class="mt-2 text-xs font-medium text-slate-500">Use <a class="font-bold text-rose-700 underline" href="{{ route('products.adjustments.create', $product) }}">Adjust Stock</a> to record a change and its reason.</p>
                     @else
-                        <input class="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" type="number" id="quantity" name="quantity" value="{{ old('quantity', $product->quantity) }}" min="0" required>
+                        <input class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="number" id="quantity" name="quantity" value="{{ old('quantity', $product->quantity) }}" min="0" required>
                     @endif
                 </div>
                 <div>
                     <label class="text-sm font-bold text-slate-700" for="low_stock_threshold">Low-stock Threshold</label>
-                    <input class="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" type="number" id="low_stock_threshold" name="low_stock_threshold" value="{{ old('low_stock_threshold', $product->low_stock_threshold) }}" min="0" required>
+                    <input class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="number" id="low_stock_threshold" name="low_stock_threshold" value="{{ old('low_stock_threshold', $product->low_stock_threshold) }}" min="0" required>
                 </div>
                 <div class="md:col-span-2">
                     <label class="text-sm font-bold text-slate-700" for="description">Description</label>
-                    <textarea class="mt-2 min-h-28 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" id="description" name="description" required>{{ old('description', $product->description) }}</textarea>
+                    <textarea class="mt-2 min-h-28 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="description" name="description" required>{{ old('description', $product->description) }}</textarea>
                 </div>
                 <div class="md:col-span-2">
                     <label class="text-sm font-bold text-slate-700" for="image">Product Image {{ $product->exists ? '(optional)' : '' }}</label>

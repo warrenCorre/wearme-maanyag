@@ -368,7 +368,7 @@
                         </label>
 
                         <input
-                            class="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100"
+                            class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100"
                             id="transaction_customer_name"
                             name="customer_name"
                             type="text"
@@ -386,7 +386,7 @@
                         </label>
 
                         <input
-                            class="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100"
+                            class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100"
                             id="transaction_customer_contact"
                             name="customer_contact"
                             type="text"
@@ -404,7 +404,7 @@
                         </label>
 
                         <textarea
-                            class="mt-2 min-h-24 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100"
+                            class="mt-2 min-h-24 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100"
                             id="transaction_delivery_address"
                             name="delivery_address"
                             maxlength="255"
@@ -428,7 +428,7 @@
                                 </span>
 
                                 <input
-                                    class="w-full rounded-xl border border-slate-300 py-2.5 pl-8 pr-3 text-sm outline-none transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100"
+                                    class="w-full rounded-xl border border-rose-200 bg-white py-3 pl-9 pr-4 text-sm text-slate-900 shadow-sm outline-none transition hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100"
                                     id="transaction_payment_amount"
                                     name="payment_amount"
                                     type="number"

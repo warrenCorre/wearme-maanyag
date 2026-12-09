@@ -268,6 +268,61 @@ class OwnerListFiltersTest extends TestCase
         $this->actingAs($owner)->get(route('cashiers.index'))->assertOk()->assertSee('Cashiers able to log in');
     }
 
+    public function test_every_owner_page_renders_and_new_sale_exposes_prices_for_the_live_total(): void
+    {
+        $owner = $this->makeUser('store_owner', 'Owner Smoke', 'smoke@example.test');
+        $product = $this->makeProduct($owner, 'Smoke Tee', 6);
+        $cashier = $this->makeUser('cashier', 'Cash Smoke', 'cs@example.test');
+
+        $routes = [
+            route('dashboard'),
+            route('products.index'),
+            route('products.create'),
+            route('products.edit', $product),
+            route('products.adjustments.create', $product),
+            route('products.archive.index'),
+            route('categories.index'),
+            route('sales'),
+            route('sales.create'),
+            route('unpaid.index'),
+            route('unpaid.create'),
+            route('reports.index'),
+            route('cashiers.index'),
+            route('cashiers.create'),
+            route('cashiers.edit', $cashier),
+            route('profile.show'),
+            route('profile.edit'),
+        ];
+
+        foreach ($routes as $url) {
+            $this->actingAs($owner)->get($url)->assertOk();
+        }
+
+        foreach ([route('sales'), route('sales.create'), route('receipts.index'), route('profile.show')] as $url) {
+            $this->actingAs($cashier)->get($url)->assertOk();
+        }
+
+        $this->actingAs($owner)->get(route('sales.create'))
+            ->assertSee('data-price="', false)
+            ->assertSee('data-stock="6"', false)
+            ->assertSee('data-summary-total', false);
+    }
+
+    public function test_receipt_generation_opens_without_a_transaction_id_and_previews_the_latest_paid_sale(): void
+    {
+        $owner = $this->makeUser('store_owner', 'Owner Rcpt', 'or@example.test');
+        $cashier = $this->makeUser('cashier', 'Cash Rcpt', 'cr@example.test');
+
+        $this->actingAs($cashier)->get(route('receipts.index'))->assertOk();
+
+        $product = $this->makeProduct($owner, 'Receipt Tee', 5);
+        $this->makeSale($cashier, $product, 'TXN-RCPT-1', '2026-12-08 02:00:00', 1);
+
+        $this->actingAs($cashier)->get(route('receipts.index'))
+            ->assertOk()
+            ->assertSee('TXN-RCPT-1');
+    }
+
     public function test_validation_errors_are_passed_to_the_page_for_inline_field_messages(): void
     {
         $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');

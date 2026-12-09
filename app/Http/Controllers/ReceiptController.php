@@ -9,7 +9,7 @@ use Illuminate\View\View;
 
 class ReceiptController extends Controller
 {
-    public function index(?SalesTransaction $transaction, ReceiptService $receiptService): View
+    public function index(ReceiptService $receiptService, ?SalesTransaction $transaction = null): View
     {
         $transactions = $receiptService->recentPaidTransactions();
         $selectedTransaction = $transaction
@@ -26,6 +26,6 @@ class ReceiptController extends Controller
 
         return response($html)
             ->header('Content-Type', 'text/html; charset=UTF-8')
-            ->header('Content-Disposition', 'attachment; filename="receipt-' . $transaction->transaction_no . '.html"');
+            ->header('Content-Disposition', 'attachment; filename="receipt-'.$transaction->transaction_no.'.html"');
     }
 }

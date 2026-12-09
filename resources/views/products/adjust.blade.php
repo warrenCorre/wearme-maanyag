@@ -22,7 +22,7 @@
             @csrf
             <div>
                 <label class="text-sm font-bold text-slate-700" for="direction">Direction</label>
-                <select class="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" id="direction" name="direction" required>
+                <select class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="direction" name="direction" required>
                     <option value="">Select direction</option>
                     <option value="increase" @selected(old('direction') === 'increase')>Increase stock</option>
                     <option value="decrease" @selected(old('direction') === 'decrease')>Decrease stock</option>
@@ -30,11 +30,11 @@
             </div>
             <div>
                 <label class="text-sm font-bold text-slate-700" for="adjustment_quantity">Quantity</label>
-                <input class="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" type="number" id="adjustment_quantity" name="quantity" value="{{ old('quantity') }}" min="1" max="2147483647" required>
+                <input class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="number" id="adjustment_quantity" name="quantity" value="{{ old('quantity') }}" min="1" max="2147483647" required>
             </div>
             <div class="md:col-span-2">
                 <label class="text-sm font-bold text-slate-700" for="reason_kind">Reason type</label>
-                <select class="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" id="reason_kind" name="reason_kind" required>
+                <select class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="reason_kind" name="reason_kind" required>
                     <option value="">Select reason type</option>
                     <option value="damaged" @selected(old('reason_kind') === 'damaged')>Damaged item (decrease only)</option>
                     <option value="other" @selected(old('reason_kind') === 'other')>Other non-sales reason</option>
@@ -42,7 +42,7 @@
             </div>
             <div class="md:col-span-2">
                 <label class="text-sm font-bold text-slate-700" for="reason">Explanation</label>
-                <textarea class="mt-2 min-h-28 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" id="reason" name="reason" maxlength="240" required>{{ old('reason') }}</textarea>
+                <textarea class="mt-2 min-h-28 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="reason" name="reason" maxlength="240" required>{{ old('reason') }}</textarea>
             </div>
             <div class="flex flex-wrap justify-end gap-3 md:col-span-2">
                 <a class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" href="{{ route('products.index') }}">Cancel</a>
