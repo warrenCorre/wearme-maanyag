@@ -35,11 +35,14 @@
         $maanyagMood = $outOfStock > 0 ? 'concerned' : ($notices === [] ? 'happy' : 'idle');
     @endphp
 
-    <section class="reveal mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5 py-2" aria-label="Maanyag daily note" data-maanyag-note>
-        <x-maanyag-avatar :mood="$maanyagMood" size="56" aria-hidden="true" />
+    <section class="reveal mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6 pb-1 pt-3" aria-label="Maanyag daily note" data-maanyag-note>
+        <span class="relative isolate block shrink-0" aria-hidden="true">
+            <span class="absolute inset-0 -z-10 scale-150 rounded-full bg-rose-200/60 blur-2xl"></span>
+            <x-maanyag-avatar :mood="$maanyagMood" size="72" aria-hidden="true" />
+        </span>
         <div class="min-w-0 flex-1">
-            <p class="font-display text-base font-bold text-slate-900">{{ $greeting }}, {{ auth()->user()->name }}!</p>
-            <p class="mt-0.5 text-sm font-medium text-slate-600">
+            <p class="font-display text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">{{ $greeting }}, {{ auth()->user()->name }}!</p>
+            <p class="mt-1 text-sm font-medium text-slate-500">
                 @if ($notices === [])
                     Maanyag here. Stock and balances look healthy right now.
                 @else
@@ -47,14 +50,14 @@
                 @endif
             </p>
             @if ($notices !== [])
-                <div class="mt-2.5 flex flex-wrap gap-2">
+                <div class="mt-3 flex flex-wrap gap-2">
                     @foreach ($notices as $notice)
-                        <a class="rounded-full px-3 py-1 text-xs font-bold transition hover:-translate-y-0.5 hover:shadow-card {{ $notice['tone'] }}" href="{{ $notice['href'] }}">{{ $notice['label'] }}</a>
+                        <a class="rounded-full px-3.5 py-1.5 text-xs font-bold transition hover:-translate-y-0.5 hover:shadow-card {{ $notice['tone'] }}" href="{{ $notice['href'] }}">{{ $notice['label'] }}</a>
                     @endforeach
                 </div>
             @endif
         </div>
-        <a class="shrink-0 self-start rounded-full border border-rose-200 bg-white px-4 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50 sm:self-center" href="{{ route('assistant.index') }}">Ask Maanyag</a>
+        <a class="group inline-flex shrink-0 items-center gap-1.5 self-start rounded-full bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white shadow-card transition hover:-translate-y-0.5 hover:bg-rose-700 sm:self-center" href="{{ route('assistant.index') }}">Ask Maanyag <span class="transition group-hover:translate-x-0.5" aria-hidden="true">→</span></a>
     </section>
 
     <section class="grid gap-5 xl:grid-cols-12">
