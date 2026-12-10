@@ -41,7 +41,7 @@
         $maanyagMood = $outOfStock > 0 ? 'concerned' : 'idle';
     @endphp
 
-    <section class="reveal spotlight glass-card border-sweep mb-5 flex flex-col gap-4 rounded-3xl p-4 sm:flex-row sm:items-center sm:gap-5 sm:p-5" aria-label="Maanyag daily note" data-maanyag-note>
+    <section class="reveal spotlight glass-card border-sweep relative z-20 mb-5 flex flex-col gap-4 rounded-3xl p-4 sm:flex-row sm:items-center sm:gap-5 sm:p-5" aria-label="Maanyag daily note" data-maanyag-note>
         <div class="min-w-0 flex-1">
             <p class="font-display text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">{{ $greeting }}, {{ auth()->user()->name }}!</p>
             <p class="mt-1 text-sm font-medium text-slate-500">
@@ -59,31 +59,80 @@
                 </div>
             @endif
         </div>
-        <a class="ask-buddy flex shrink-0 items-center gap-3 self-end rounded-3xl sm:self-center" href="{{ route('assistant.index') }}" aria-label="Ask Maanyag" data-ask-buddy>
-            <span class="ask-bubble relative whitespace-nowrap rounded-2xl bg-rose-600 px-4 py-2.5 font-display text-sm font-extrabold text-white shadow-pop" aria-hidden="true">
-                <span class="ask-text">@foreach (mb_str_split('Ask Maanyag!!') as $index => $character)<span class="ask-letter {{ $character === '!' ? 'ask-bang' : '' }}" style="--c: {{ $index }}">{!! $character === ' ' ? '&nbsp;' : e($character) !!}</span>@endforeach</span>
-                <span class="absolute -right-1.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 rotate-45 rounded-[3px] bg-rose-600"></span>
-            </span>
-            <span class="ask-mascot relative block h-[72px] w-[72px]" aria-hidden="true">
-                <span class="ask-ground"></span>
-                <span class="ask-dust" style="--dx: -1"></span>
-                <span class="ask-dust" style="--dx: 1"></span>
-                <span class="ask-dust" style="--dx: 0.4; --dy: -1"></span>
-                <span class="ask-jump-x ask-layer">
-                    <span class="ask-jump-y ask-layer">
-                        <span class="ask-spin ask-layer">
-                            <span class="ask-squash ask-layer">
-                                <span class="ask-lean ask-layer relative h-[72px] w-[72px]">
-                                    <x-maanyag-avatar class="ask-face-rest" :mood="$maanyagMood" size="72" />
-                                    <x-maanyag-avatar class="ask-face-air" mood="happy" size="72" />
-                                    <x-maanyag-avatar class="ask-face-wave" mood="waving" size="72" />
+        @php
+            $quickQuestions = [
+                ['label' => 'What happened in the store today?', 'question' => 'What happened in the store today?'],
+                ['label' => 'How are sales this month?', 'question' => 'Show me sales for this month'],
+                ['label' => 'What is running low?', 'question' => 'List low-stock products'],
+                ['label' => 'How many unpaid sales are open?', 'question' => 'How many unpaid transactions?'],
+            ];
+        @endphp
+        <div class="ask-buddy relative flex shrink-0 self-end sm:self-center" data-ask-buddy data-entrance="{{ $maanyagEntrance }}">
+            <button class="ask-trigger flex items-center gap-3 rounded-3xl" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="ask-menu" data-ask-trigger>
+                <span class="sr-only">Ask Maanyag a quick question</span>
+                <span class="ask-bubble relative" aria-hidden="true">
+                    <span class="ask-text">@foreach (mb_str_split('Ask Maanyag!!') as $index => $character)<span class="ask-letter {{ $character === '!' ? 'ask-bang' : '' }}" style="--c: {{ $index }}">{!! $character === ' ' ? '&nbsp;' : e($character) !!}</span>@endforeach</span>
+                    <span class="ask-tail"></span>
+                    <svg class="ask-spark ask-spark-1" viewBox="0 0 24 24"><path d="M12 0 L14.6 9.4 L24 12 L14.6 14.6 L12 24 L9.4 14.6 L0 12 L9.4 9.4 Z" /></svg>
+                    <svg class="ask-spark ask-spark-2" viewBox="0 0 24 24"><path d="M12 0 L14.6 9.4 L24 12 L14.6 14.6 L12 24 L9.4 14.6 L0 12 L9.4 9.4 Z" /></svg>
+                </span>
+                <span class="ask-mascot relative block h-[72px] w-[72px]" aria-hidden="true">
+                    <span class="ask-ground"></span>
+                    <span class="ask-dust" style="--dx: -1; --dy: -0.2"></span>
+                    <span class="ask-dust" style="--dx: -0.55; --dy: -0.9"></span>
+                    <span class="ask-dust" style="--dx: 1; --dy: -0.3"></span>
+                    <span class="ask-dust" style="--dx: 0.6; --dy: -1"></span>
+                    <span class="ask-jump-x ask-layer">
+                        <span class="ask-jump-y ask-layer">
+                            <span class="ask-spin ask-layer">
+                                <span class="ask-squash ask-layer">
+                                    <span class="ask-lean ask-layer relative h-[72px] w-[72px]">
+                                        <x-maanyag-avatar class="ask-face ask-face-rest" :mood="$maanyagMood" size="72" />
+                                        <x-maanyag-avatar class="ask-face ask-face-air" mood="happy" size="72" />
+                                        <x-maanyag-avatar class="ask-face ask-face-wave" mood="waving" size="72" />
+                                        <x-maanyag-avatar class="ask-face ask-face-talk" mood="talking" size="72" />
+                                    </span>
                                 </span>
                             </span>
                         </span>
                     </span>
                 </span>
-            </span>
-        </a>
+            </button>
+
+            <div class="ask-menu" id="ask-menu" role="dialog" aria-labelledby="ask-menu-title" hidden data-ask-menu>
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <p class="font-display text-sm font-extrabold text-slate-900" id="ask-menu-title">What should I check?</p>
+                        <p class="mt-0.5 text-xs font-medium text-slate-500">Pick one and I'll answer right away.</p>
+                    </div>
+                    <button class="-mr-1 -mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-700" type="button" aria-label="Close quick questions" data-ask-close>
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                    </button>
+                </div>
+
+                <ul class="mt-3 space-y-1.5">
+                    @foreach ($quickQuestions as $index => $quickQuestion)
+                        <li class="ask-menu-item" style="--c: {{ $index }}">
+                            <a class="flex items-center gap-2.5 rounded-xl border border-rose-100 bg-rose-50/60 px-3 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:border-rose-300 hover:bg-rose-50 hover:text-rose-800" href="{{ route('assistant.index', ['draft' => $quickQuestion['question'], 'ask' => 1]) }}">
+                                <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-rose-500" aria-hidden="true"></span>
+                                {{ $quickQuestion['label'] }}
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
+
+                <form class="ask-menu-item mt-3 flex items-center gap-2 rounded-full border border-rose-200 bg-white p-1 pl-4 transition-colors focus-within:border-rose-400" style="--c: {{ count($quickQuestions) }}" method="GET" action="{{ route('assistant.index') }}">
+                    <input type="hidden" name="ask" value="1">
+                    <label class="sr-only" for="ask-menu-input">Ask your own question</label>
+                    <input class="min-w-0 flex-1 bg-transparent py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none" id="ask-menu-input" name="draft" type="text" maxlength="500" placeholder="Or type your own..." required autocomplete="off">
+                    <button class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rose-600 text-white transition-colors hover:bg-rose-700" type="submit" aria-label="Ask">
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                    </button>
+                </form>
+
+                <a class="ask-menu-item mt-3 block text-center text-xs font-bold text-rose-700 hover:underline" style="--c: {{ count($quickQuestions) + 1 }}" href="{{ route('assistant.index') }}">Open the full chat</a>
+            </div>
+        </div>
         <script>
             (function () {
                 var buddy = document.querySelector('[data-ask-buddy]');
@@ -92,14 +141,7 @@
                     return;
                 }
 
-                var seen = false;
-
-                try {
-                    seen = window.sessionStorage.getItem('maanyag-entrance') === '1';
-                    window.sessionStorage.setItem('maanyag-entrance', '1');
-                } catch (error) {}
-
-                if (seen) {
+                if (buddy.dataset.entrance !== 'full') {
                     buddy.classList.add('is-greeting');
 
                     return;
@@ -324,35 +366,124 @@
             const buddy = document.querySelector('[data-ask-buddy]');
 
             if (buddy) {
+                const trigger = buddy.querySelector('[data-ask-trigger]');
+                const menu = buddy.querySelector('[data-ask-menu]');
+                const letters = buddy.querySelectorAll('.ask-letter');
+                const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
                 buddy.addEventListener('animationend', (event) => {
                     if (['ask-face-wave', 'ask-greet-wave'].includes(event.animationName)) {
                         buddy.classList.remove('is-entering', 'is-greeting');
                     }
+
+                    if (event.animationName === 'ask-ripple' && event.target === letters[letters.length - 1]) {
+                        buddy.classList.remove('is-rippling');
+                    }
+
+                    if (event.animationName === 'ask-hop' && event.target.classList.contains('ask-lean')) {
+                        buddy.classList.remove('is-hopping');
+                    }
+
+                    if (event.animationName === 'ask-menu-out' && event.target === menu) {
+                        menu.hidden = true;
+                        menu.classList.remove('is-closing');
+                    }
                 });
-            }
 
-            if (buddy && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
-                const note = buddy.closest('[data-maanyag-note]');
-                const mascot = buddy.querySelector('.ask-mascot');
-                const clamp = (value) => Math.max(-1, Math.min(1, value));
-                let lookFrame = 0;
+                const restart = (className) => {
+                    buddy.classList.remove(className);
+                    void buddy.offsetWidth;
+                    buddy.classList.add(className);
+                };
 
-                note.addEventListener('pointermove', (event) => {
-                    cancelAnimationFrame(lookFrame);
-                    lookFrame = requestAnimationFrame(() => {
-                        const box = mascot.getBoundingClientRect();
-                        const lookX = clamp((event.clientX - (box.left + box.width / 2)) / 160);
-                        const lookY = clamp((event.clientY - (box.top + box.height / 2)) / 70);
-                        buddy.style.setProperty('--look-x', (lookX * 5).toFixed(2));
-                        buddy.style.setProperty('--look-y', (lookY * 4).toFixed(2));
+                trigger.addEventListener('pointerenter', () => {
+                    if (!buddy.classList.contains('is-entering') && !buddy.classList.contains('is-rippling')) {
+                        buddy.classList.add('is-rippling');
+                    }
+                });
+
+                const isOpen = () => trigger.getAttribute('aria-expanded') === 'true';
+
+                const openMenu = () => {
+                    menu.classList.remove('is-closing');
+                    menu.hidden = false;
+                    trigger.setAttribute('aria-expanded', 'true');
+                    buddy.classList.add('is-open');
+                    buddy.classList.remove('is-entering', 'is-greeting');
+                    restart('is-hopping');
+                    menu.querySelector('a, input')?.focus({ preventScroll: true });
+                };
+
+                const closeMenu = (returnFocus = false) => {
+                    if (!isOpen()) {
+                        return;
+                    }
+
+                    trigger.setAttribute('aria-expanded', 'false');
+                    buddy.classList.remove('is-open');
+
+                    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                        menu.hidden = true;
+                    } else {
+                        menu.classList.add('is-closing');
+                    }
+
+                    if (returnFocus) {
+                        trigger.focus({ preventScroll: true });
+                    }
+                };
+
+                trigger.addEventListener('click', () => (isOpen() ? closeMenu() : openMenu()));
+                menu.querySelector('[data-ask-close]').addEventListener('click', () => closeMenu(true));
+
+                document.addEventListener('keydown', (event) => {
+                    if (event.key === 'Escape' && isOpen()) {
+                        closeMenu(true);
+                    }
+                });
+
+                document.addEventListener('pointerdown', (event) => {
+                    if (isOpen() && !buddy.contains(event.target)) {
+                        closeMenu();
+                    }
+                });
+
+                buddy.addEventListener('focusout', (event) => {
+                    if (isOpen() && event.relatedTarget && !buddy.contains(event.relatedTarget)) {
+                        closeMenu();
+                    }
+                });
+
+                if (finePointer) {
+                    const note = buddy.closest('[data-maanyag-note]');
+                    const mascot = buddy.querySelector('.ask-mascot');
+                    const clamp = (value) => Math.max(-1, Math.min(1, value));
+                    let lookFrame = 0;
+
+                    const lookAt = (clientX, clientY) => {
+                        cancelAnimationFrame(lookFrame);
+                        lookFrame = requestAnimationFrame(() => {
+                            const box = mascot.getBoundingClientRect();
+                            const lookX = clamp((clientX - (box.left + box.width / 2)) / 160);
+                            const lookY = clamp((clientY - (box.top + box.height / 2)) / 70);
+                            buddy.style.setProperty('--look-x', (lookX * 5).toFixed(2));
+                            buddy.style.setProperty('--look-y', (lookY * 4).toFixed(2));
+                        });
+                    };
+
+                    note.addEventListener('pointermove', (event) => lookAt(event.clientX, event.clientY));
+                    menu.addEventListener('pointermove', (event) => lookAt(event.clientX, event.clientY));
+
+                    note.addEventListener('pointerleave', (event) => {
+                        if (menu.contains(event.relatedTarget)) {
+                            return;
+                        }
+
+                        cancelAnimationFrame(lookFrame);
+                        buddy.style.setProperty('--look-x', '0');
+                        buddy.style.setProperty('--look-y', '0');
                     });
-                });
-
-                note.addEventListener('pointerleave', () => {
-                    cancelAnimationFrame(lookFrame);
-                    buddy.style.setProperty('--look-x', '0');
-                    buddy.style.setProperty('--look-y', '0');
-                });
+                }
             }
 
             if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {

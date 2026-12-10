@@ -466,5 +466,14 @@
                 window.location.reload();
             }
         });
+
+        // Quick questions from the Dashboard arrive as ?draft=...&ask=1: send once, then clean the URL so a refresh does not re-ask.
+        if (new URLSearchParams(window.location.search).get('ask') === '1') {
+            window.history.replaceState(null, '', window.location.pathname);
+
+            if (assistantQuestion.value.trim() !== '') {
+                assistantQuestion.form.requestSubmit();
+            }
+        }
     </script>
 @endpush
