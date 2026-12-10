@@ -11,6 +11,24 @@
     ];
     $icon = fn (string $name, string $class = 'h-5 w-5'): string => view('components.icon', ['name' => $name, 'class' => $class])->render();
 
+    /** Owner menu badges show where attention is needed, using the same counts as the Dashboard chips. */
+    $navBadges = [];
+    if ($isOwner) {
+        $attention = app(\App\Services\DashboardService::class)->sidebarAttentionCounts();
+        $navBadges = [
+            'products.index' => $attention['needs_restock'] > 0 ? [
+                'count' => $attention['needs_restock'],
+                'label' => $attention['needs_restock'].' '.Str::plural('product', $attention['needs_restock']).' low or out of stock',
+                'tone' => $attention['out_of_stock'] > 0 ? 'bg-rose-600 text-white' : 'bg-amber-300 text-amber-950',
+            ] : null,
+            'unpaid.index' => $attention['pending_unpaid'] > 0 ? [
+                'count' => $attention['pending_unpaid'],
+                'label' => $attention['pending_unpaid'].' unpaid '.Str::plural('balance', $attention['pending_unpaid']),
+                'tone' => 'bg-rose-200 text-rose-800',
+            ] : null,
+        ];
+    }
+
     /** The sidebar Maanyag card offers one question that fits the current page; the Dashboard has her own card, and the Assistant page is the chat itself. */
     $onAssistant = request()->routeIs('assistant.*');
     $assistantHints = [
@@ -83,6 +101,16 @@
                     </a>
                 </div>
 
+                @if ($isOwner)
+                    <div class="px-4 pt-3 [@media(min-height:770px)]:pt-4">
+                        <button class="group flex w-full items-center gap-3 rounded-xl border border-rose-100 bg-rose-50/60 px-4 py-2 text-sm font-medium text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400" type="button" data-command-palette-open aria-keyshortcuts="Control+K" title="Jump to a page, an action, or ask Maanyag">
+                            <span class="text-slate-400 group-hover:text-rose-600">{!! $icon('search', 'h-4 w-4') !!}</span>
+                            <span class="flex-1 text-left">Search</span>
+                            <kbd class="rounded-md border border-rose-200 bg-white px-1.5 py-0.5 font-sans text-[11px] font-bold text-rose-700">Ctrl K</kbd>
+                        </button>
+                    </div>
+                @endif
+
                 <nav class="space-y-1 px-4 py-4 [@media(max-height:709px)]:space-y-0.5 [@media(min-height:710px)_and_(max-height:769px)]:space-y-1.5 [@media(max-height:769px)]:pb-2 [@media(max-height:769px)]:pt-3 lg:[@media(min-height:820px)]:space-y-1.5 lg:[@media(min-height:820px)]:py-6" aria-label="Main navigation">
                     @foreach ($navigation as $item)
                         @if ($item['icon'] === 'assistant')
@@ -98,7 +126,12 @@
                             @endphp
 
                             <a class="group flex items-center gap-3.5 rounded-xl px-4 py-2.5 [@media(max-height:709px)]:py-1.5 [@media(min-height:710px)_and_(max-height:769px)]:py-[9px] text-sm font-semibold transition lg:[@media(min-height:820px)]:py-3 {{ $isActive ? 'bg-rose-100 text-rose-700' : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700' }}" href="{{ route($item['route']) }}" @if ($isActive) aria-current="page" @endif>
-                                <span class="{{ $isActive ? 'text-rose-600' : 'text-slate-400 group-hover:text-rose-600' }}">{!! $icon($item['icon']) !!}</span>
+                                <span class="relative {{ $isActive ? 'text-rose-600' : 'text-slate-400 group-hover:text-rose-600' }}">
+                                    {!! $icon($item['icon']) !!}
+                                    @if ($badge = $navBadges[$item['route']] ?? null)
+                                        <span class="absolute -right-2 -top-1.5 h-4 min-w-4 rounded-full px-1 text-center text-[10px] font-bold leading-4 shadow-sm ring-2 ring-white {{ $badge['tone'] }}" title="{{ $badge['label'] }}" data-nav-badge>{{ $badge['count'] }}<span class="sr-only"> {{ $badge['label'] }}</span></span>
+                                    @endif
+                                </span>
                                 <span>{{ $item['label'] }}</span>
                             </a>
                         @endif

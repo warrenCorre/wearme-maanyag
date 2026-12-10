@@ -6,6 +6,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\SalesTransaction;
 use App\Models\SalesTransactionItem;
+use App\Models\UnpaidPayment;
 use App\Models\User;
 use App\Services\DashboardService;
 use App\Services\ReportService;
@@ -509,5 +510,37 @@ class OwnerListFiltersTest extends TestCase
             ->assertOk()
             ->assertSee('Chatting now')
             ->assertDontSee('data-maanyag-hint', false);
+    }
+
+    public function test_owner_sidebar_shows_attention_badges_and_a_search_button(): void
+    {
+        $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
+        $cashier = $this->makeUser('cashier', 'Cashier One', 'c@example.test');
+
+        $this->actingAs($owner)->get(route('products.index'))
+            ->assertOk()
+            ->assertSee('data-command-palette-open', false)
+            ->assertDontSee('data-nav-badge', false);
+
+        $this->makeProduct($owner, 'Healthy Tee', 10);
+        $this->makeProduct($owner, 'Low Tee', 1);
+        $this->makeProduct($owner, 'Gone Tee', 0);
+        $sale = $this->makeSale($owner, $this->makeProduct($owner, 'Owed Tee', 5), 'TXN-OWED', '2026-12-08 02:00:00');
+        $sale->update(['payment_status' => 'unpaid']);
+        UnpaidPayment::query()->create([
+            'transaction_id' => $sale->id, 'amount_paid' => '0.00', 'balance' => '100.00',
+            'payment_date' => null, 'status' => 'pending', 'updated_by' => $owner->id,
+        ]);
+
+        $this->actingAs($owner)->get(route('products.index'))
+            ->assertOk()
+            ->assertSee('2 products low or out of stock')
+            ->assertSee('1 unpaid balance')
+            ->assertSee('bg-rose-600 text-white', false);
+
+        $this->actingAs($cashier)->get(route('sales'))
+            ->assertOk()
+            ->assertDontSee('data-nav-badge', false)
+            ->assertDontSee('data-command-palette-open', false);
     }
 }
