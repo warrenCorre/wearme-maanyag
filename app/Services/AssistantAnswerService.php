@@ -252,7 +252,7 @@ class AssistantAnswerService
             return [
                 'status' => 'answered',
                 'message' => $this->latestUnpaidSaleService->answer(),
-                'visit_context' => ['store_topic' => 'unpaid'],
+                'visit_context' => ['store_topic' => 'unpaid', 'private_detail' => true],
             ];
         }
 

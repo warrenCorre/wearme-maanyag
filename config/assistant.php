@@ -9,4 +9,5 @@ return [
     'rag_min_score' => (float) env('ASSISTANT_RAG_MIN_SCORE', 0.55),
     'snapshot_unpaid_observation_window_minutes' => (int) env('ASSISTANT_SNAPSHOT_UNPAID_WINDOW_MINUTES', 35),
     'snapshot_lock_wait_seconds' => (int) env('ASSISTANT_SNAPSHOT_LOCK_WAIT_SECONDS', 10),
+    'conversation_retention_days' => (int) env('ASSISTANT_CONVERSATION_RETENTION_DAYS', 30),
 ];

@@ -272,7 +272,7 @@ class AssistantToolRegistry
         $asOf = $today->toDateString();
 
         if ($name === 'latest_unpaid_sale') {
-            return ['answer' => ['status' => 'answered', 'message' => $this->latestUnpaidSaleService->answer(), 'visit_context' => ['store_topic' => 'unpaid']], 'facts' => [], 'local_only' => true];
+            return ['answer' => ['status' => 'answered', 'message' => $this->latestUnpaidSaleService->answer(), 'visit_context' => ['store_topic' => 'unpaid', 'private_detail' => true]], 'facts' => [], 'local_only' => true];
         }
 
         if ($name === 'recent_activity') {

@@ -83,8 +83,10 @@ function buildConfirmDialog() {
 
 function initConfirmations() {
     const forms = document.querySelectorAll('form[data-confirm]');
+    // Pages that add confirm forms after load (e.g. Maanyag's chat list) opt in with [data-confirm-dynamic].
+    const expectsDynamicForms = document.querySelector('[data-confirm-dynamic]') !== null;
 
-    if (forms.length === 0 || typeof HTMLDialogElement === 'undefined') {
+    if ((forms.length === 0 && !expectsDynamicForms) || typeof HTMLDialogElement === 'undefined') {
         return;
     }
 

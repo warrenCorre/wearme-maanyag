@@ -12,12 +12,16 @@ class AssistantRequest extends FormRequest
     }
 
     /**
+     * `conversation` picks the chat: absent continues the chat open in this
+     * session, empty starts a new chat, and an ID continues that saved chat.
+     *
      * @return array<string, array<int, string>>
      */
     public function rules(): array
     {
         return [
             'question' => ['required', 'string', 'max:500'],
+            'conversation' => ['nullable', 'integer', 'min:1'],
         ];
     }
 }

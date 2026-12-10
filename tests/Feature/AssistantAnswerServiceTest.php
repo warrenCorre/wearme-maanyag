@@ -908,7 +908,7 @@ class AssistantAnswerServiceTest extends TestCase
 
         $this->assertSame('answered', $result['status']);
         $this->assertSame('Latest unpaid sale: SYN-LOCAL for Synthetic Buyer.', $result['message']);
-        $this->assertSame(['store_topic' => 'unpaid'], $result['visit_context']);
+        $this->assertSame(['store_topic' => 'unpaid', 'private_detail' => true], $result['visit_context']);
         $this->assertArrayNotHasKey('sources', $result);
     }
 
@@ -933,7 +933,7 @@ class AssistantAnswerServiceTest extends TestCase
 
         $this->assertSame('answered', $answer['status']);
         $this->assertSame('Synthetic local sale details.', $answer['message']);
-        $this->assertSame(['store_topic' => 'unpaid'], $answer['visit_context']);
+        $this->assertSame(['store_topic' => 'unpaid', 'private_detail' => true], $answer['visit_context']);
         $this->assertSame([
             'status' => 'social', 'message' => "Okay, I won't look up a sale.",
         ], $service->answer('No', null, $clarification['visit_context']));

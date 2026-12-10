@@ -6,143 +6,98 @@
 
 @section('content')
     @php
-        $suggestedQuestions = [
-            ['label' => 'What happened in the store today?', 'question' => 'What happened in the store today?'],
-            ['label' => 'Show me sales for this month.', 'question' => 'Show me sales for this month'],
-            ['label' => 'How were sales last month?', 'question' => 'How were sales last month?'],
-            ['label' => 'Summarize inventory status.', 'question' => 'Summarize inventory status'],
-            ['label' => 'List low-stock products.', 'question' => 'List low-stock products'],
-            ['label' => 'List best-selling products.', 'question' => 'List best-selling products'],
-            ['label' => 'List recently collected products.', 'question' => 'List recently collected products'],
-            ['label' => 'How much is still unpaid?', 'question' => 'How much is still unpaid?'],
-            ['label' => 'How many damaged item adjustments?', 'question' => 'How many damaged item adjustments?'],
-            ['label' => 'Summarize stock adjustments.', 'question' => 'Summarize stock adjustments'],
-            ['label' => 'Summarize stock adjustments this month.', 'question' => 'Summarize stock adjustments this month'],
-            ['label' => 'Show the latest unpaid sale.', 'question' => 'Show the latest unpaid sale'],
-        ];
         $starterPrompts = [
             ['label' => 'Check Inventory', 'question' => 'Summarize inventory status'],
             ['label' => 'Sales Insights', 'question' => 'Show me sales for this month'],
             ['label' => 'Best Sellers', 'question' => 'List best-selling products'],
         ];
+        $conversation ??= null;
+        $savedMessages ??= collect();
+        $conversations ??= collect();
+        $activeConversationId = $conversation?->id;
+        $hasMessages = isset($result) || $savedMessages->isNotEmpty();
+        $todayInManila = now('Asia/Manila')->startOfDay();
+        $chatGroups = $conversations->groupBy(function ($chat) use ($todayInManila): string {
+            $day = $chat->last_message_at->copy()->setTimezone('Asia/Manila')->startOfDay();
+
+            return match (true) {
+                $day->gte($todayInManila) => 'Today',
+                $day->gte($todayInManila->copy()->subDay()) => 'Yesterday',
+                $day->gte($todayInManila->copy()->subDays(7)) => 'Previous 7 days',
+                default => 'Previous 30 days',
+            };
+        });
+        $retentionDays = \App\Models\AssistantConversation::retentionDays();
     @endphp
 
-    <div class="grid gap-5 xl:grid-cols-[16rem_minmax(0,1fr)]">
-        <aside class="order-2 space-y-4 xl:order-1" aria-label="Assistant shortcuts and limits">
-            <div class="rounded-2xl border border-rose-200 bg-white p-5 shadow-card">
-                <div>
-                    <p class="font-display text-sm font-bold text-slate-900">This chat</p>
-                    <p class="mt-0.5 text-xs font-medium text-slate-500">Chats stay in this visit only.</p>
-                </div>
-                <a class="mt-4 hidden items-center justify-center gap-2 rounded-xl border border-rose-600 bg-rose-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500 xl:flex" href="{{ route('assistant.index') }}">
-                    <span aria-hidden="true">＋</span> New Chat
+    <div class="grid gap-5 xl:grid-cols-[16rem_minmax(0,1fr)]" data-assistant-layout>
+        <aside class="order-2 flex min-h-0 flex-col overflow-hidden rounded-2xl border border-rose-200 bg-white shadow-card xl:sticky xl:top-4 xl:order-1 xl:h-[max(32rem,calc(100dvh-var(--assistant-panel-top,2rem)-1rem))] xl:self-start" aria-label="Maanyag chats" data-confirm-dynamic>
+            <div class="border-b border-rose-100 p-4">
+                <a class="flex items-center justify-center gap-2 rounded-xl border border-rose-600 bg-rose-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" href="{{ route('assistant.index') }}">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                    New Chat
                 </a>
-                <details class="group mt-3 rounded-xl border border-rose-100 bg-rose-50/40 px-3 py-2">
-                    <summary class="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-bold text-rose-700 [&::-webkit-details-marker]:hidden">
-                        How chat data is handled
-                        <svg class="h-4 w-4 transition group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-                    </summary>
-                    <p class="mt-3 text-xs font-medium leading-relaxed text-slate-500">Follow up during this visit. With conversation sharing enabled, up to 40 screened public-chat exchanges are temporarily kept and may be sent to Gemini. New Chat, returning here, or logout clears them; they also expire after 20 minutes of inactivity. No permanent chat archive.</p>
-                    <p class="mt-3 text-xs font-medium leading-relaxed text-amber-900">Before enabling conversation sharing: screened, non-identifying store questions may be sent to Gemini only to choose an approved skill. Brief casual replies can reach Gemini as typed after basic privacy checks. Free-text screening can miss a private detail, including a lowercase name. Do not enter names, contacts, sale numbers, or secrets. With separate store-data sharing and a completed store-sharing review, Gemini may phrase approved aggregate summaries (sales, current inventory, aggregate unpaid) and receive them for RAG embeddings; this is allowed on the free tier, where Google may use inputs to improve its products. Product names, private skills, customer details, individual sales and unscreened history stay local. Gemini cannot directly access the database.</p>
-                </details>
             </div>
 
-            <div class="rounded-2xl border border-rose-200 bg-white p-5">
-                <p class="text-xs font-bold text-rose-600">Supported questions</p>
-                <div class="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
-                    @foreach ($suggestedQuestions as $suggestion)
-                        <form method="POST" action="{{ route('assistant.ask') }}" data-assistant-question-form>
-                            @csrf
-                            <button class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-left text-sm font-semibold leading-snug text-slate-700 transition hover:border-rose-400 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-rose-500" type="submit" name="question" value="{{ $suggestion['question'] }}">
-                                {{ $suggestion['label'] }}
-                            </button>
-                        </form>
-                    @endforeach
+            <nav class="min-h-0 flex-1 overflow-y-auto px-2 py-3 [scrollbar-width:thin]" aria-label="Saved chats" data-chat-list>
+                @foreach ($chatGroups as $groupLabel => $groupChats)
+                    <section class="mb-3 last:mb-0" data-chat-group="{{ $groupLabel }}">
+                        <h3 class="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">{{ $groupLabel }}</h3>
+                        <ul class="space-y-0.5" data-chat-group-list>
+                            @foreach ($groupChats as $chat)
+                                <x-assistant.chat-item :id="$chat->id" :title="$chat->title" :url="route('assistant.chats.show', $chat, false)" :active="$chat->id === $activeConversationId" />
+                            @endforeach
+                        </ul>
+                    </section>
+                @endforeach
+                <p class="{{ $conversations->isEmpty() ? '' : 'hidden' }} px-3 py-8 text-center text-xs font-medium leading-relaxed text-slate-500" data-chat-empty>Your chats will show up here.</p>
+            </nav>
+
+            <details class="group border-t border-rose-100 px-4 py-3">
+                <summary class="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-bold text-rose-700 [&::-webkit-details-marker]:hidden">
+                    How chats are saved
+                    <svg class="h-4 w-4 transition group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </summary>
+                <div class="mt-3 max-h-56 space-y-3 overflow-y-auto pr-1 text-xs font-medium leading-relaxed text-slate-500">
+                    <p>Chats are saved to your Owner account and deleted automatically {{ $retentionDays }} days after the last message. You can rename or delete any chat.</p>
+                    <p>Saved chats keep the privacy-screened version of your questions. Latest unpaid sale details and report links are never saved; ask again to see current records.</p>
+                    <p>With conversation sharing enabled, up to 40 screened public-chat exchanges from the open chat may be sent to Gemini.</p>
+                    <p class="text-amber-900">Before enabling conversation sharing: screened, non-identifying store questions may be sent to Gemini only to choose an approved skill. Brief casual replies can reach Gemini as typed after basic privacy checks. Free-text screening can miss a private detail, including a lowercase name. Do not enter names, contacts, sale numbers, or secrets. With separate store-data sharing and a completed store-sharing review, Gemini may phrase approved aggregate summaries (sales, current inventory, aggregate unpaid) and receive them for RAG embeddings; this is allowed on the free tier, where Google may use inputs to improve its products. Product names, private skills, customer details, individual sales and unscreened history stay local. Gemini cannot directly access the database.</p>
+                    @if (! config('services.gemini.allow_store_data', false))
+                        <p>Store summaries are paused until store-data sharing is approved. Greetings and brief chat still work with a local fallback.</p>
+                    @endif
                 </div>
-            </div>
-
-            <div class="rounded-2xl border border-rose-200 bg-rose-50 p-5">
-                <p class="text-xs font-bold text-rose-600">Read-only</p>
-                <p class="mt-2 text-sm font-medium leading-relaxed text-slate-700">
-                    The assistant can explain verified totals, but it cannot create, edit, delete, archive, or settle records.
-                </p>
-            </div>
-
-            @if (! config('services.gemini.allow_store_data', false))
-                <div class="rounded-2xl border border-rose-200 bg-slate-50 p-5">
-                    <p class="text-xs font-bold text-rose-600">Store summaries paused</p>
-                    <p class="mt-2 text-sm font-medium leading-relaxed text-slate-700">
-                        Store-data sharing with Gemini is disabled until the Owner approves the account and data-handling arrangement. Greetings and brief chat still work with a local fallback; conversation sharing has a separate approval setting.
-                    </p>
-                </div>
-            @endif
+            </details>
         </aside>
 
         <section class="order-1 flex min-w-0 flex-col overflow-hidden rounded-2xl border border-rose-200 bg-white shadow-card xl:sticky xl:top-4 xl:order-2 xl:h-[max(32rem,calc(100dvh-var(--assistant-panel-top,2rem)-1rem))] xl:self-start" data-assistant-panel aria-label="Assistant conversation">
-            <header class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 bg-rose-50/70 px-5 py-5 sm:px-7">
-                <div class="flex min-w-0 items-start gap-3">
-                    <span class="relative h-14 w-14 shrink-0 {{ isset($result) ? 'block' : 'hidden' }}" data-assistant-avatar aria-hidden="true">
+            <header class="flex items-center justify-between gap-4 border-b border-slate-200 bg-rose-50/70 px-5 py-4 sm:px-7">
+                <div class="flex min-w-0 items-center gap-3">
+                    <span class="relative h-12 w-12 shrink-0 {{ $hasMessages ? 'block' : 'hidden' }}" data-assistant-avatar aria-hidden="true">
                         @foreach (['idle', 'waving', 'thinking', 'talking', 'happy', 'concerned', 'caring', 'sleeping'] as $headerMood)
-                            <x-maanyag-avatar :class="$headerMood === 'idle' ? 'h-full w-full' : 'hidden h-full w-full'" data-mood-variant="{{ $headerMood }}" :mood="$headerMood" size="56" framed />
+                            <x-maanyag-avatar :class="$headerMood === 'idle' ? 'h-full w-full' : 'hidden h-full w-full'" data-mood-variant="{{ $headerMood }}" :mood="$headerMood" size="48" framed />
                         @endforeach
                     </span>
-                    <div>
-                        <p class="flex items-center gap-1.5 text-xs font-bold text-rose-600"><span class="h-2 w-2 rounded-full bg-emerald-500" data-assistant-status-dot></span><span data-assistant-status>Online</span> · Owner assistant · Read-only</p>
-                        <h2 class="mt-1 text-lg font-bold leading-tight text-slate-900 sm:text-xl">Your smart assistant, Maanyag!</h2>
-                        <p class="mt-1 text-xs font-medium text-slate-600">Say hi or ask a supported store question grounded in verified records.</p>
-                    </div>
+                    <h2 class="min-w-0 truncate text-lg font-bold leading-tight text-slate-900 sm:text-xl" data-assistant-title>{{ $conversation?->title ?? 'Your smart assistant, Maanyag!' }}</h2>
                 </div>
-                <a class="rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 transition hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500 xl:hidden" href="{{ route('assistant.index') }}">New Chat</a>
+                <a class="shrink-0 rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 transition hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500 xl:hidden" href="{{ route('assistant.index') }}">New Chat</a>
             </header>
 
             <div id="assistant-messages" class="flex min-h-[28rem] flex-1 flex-col gap-6 bg-[#fcfcfb] px-5 py-7 sm:px-7 xl:min-h-0 xl:overflow-y-auto" aria-live="polite">
+                @foreach ($savedMessages as $savedMessage)
+                    @if ($savedMessage->role === 'owner')
+                        <x-assistant.question>{{ $savedMessage->body }}</x-assistant.question>
+                    @else
+                        <x-assistant.reply :status="$savedMessage->status ?? 'answered'" :message="$savedMessage->body" :mood="$savedMessage->mood" :sources="$savedMessage->sources ?? []" />
+                    @endif
+                @endforeach
+
                 @isset($result)
-                    @php
-                        $resultClasses = match ($result['status']) {
-                            'answered' => 'border-emerald-700 bg-emerald-50 text-emerald-950',
-                            'social' => 'border-emerald-700 bg-emerald-50 text-emerald-950',
-                            'general_chat' => 'border-emerald-700 bg-emerald-50 text-emerald-950',
-                            'clarification' => 'border-emerald-700 bg-emerald-50 text-emerald-950',
-                            'declined', 'refused' => 'border-amber-700 bg-amber-50 text-amber-950',
-                            default => 'border-slate-400 bg-slate-50 text-slate-800',
-                        };
-                        $resultLabel = match ($result['status']) {
-                            'answered' => 'Answer',
-                            'social' => 'Chat',
-                            'general_chat' => 'General chat · not store facts',
-                            'clarification' => 'Quick question',
-                            'declined' => 'Not supported',
-                            'refused' => 'Not enough information',
-                            'disabled' => 'Store summaries paused',
-                            'invalid' => 'Could not verify',
-                            default => 'Temporarily unavailable',
-                        };
-                        $resultMood = $result['mood'] ?? 'happy';
-                    @endphp
+                    <x-assistant.question>{{ $question }}</x-assistant.question>
+                    <x-assistant.reply :status="$result['status']" :message="$result['message']" :mood="$result['mood'] ?? 'happy'" :sources="$result['sources'] ?? []" :download="$result['download'] ?? null" />
+                @endisset
 
-                    <div class="flex justify-end gap-3">
-                        <div class="min-w-0 max-w-[85%] rounded-2xl rounded-tr-sm bg-rose-600 px-5 py-4 text-white shadow-sm sm:max-w-[75%]">
-                            <p class="text-xs font-bold text-rose-200">You</p>
-                            <p class="mt-2 wrap-break-word whitespace-pre-wrap text-sm font-medium leading-relaxed">{{ $question }}</p>
-                        </div>
-                    </div>
-
-                    <div class="flex items-start gap-3" role="status">
-                        <x-maanyag-avatar :mood="$resultMood" size="36" :animated="false" />
-                        <div class="min-w-0 max-w-[85%] rounded-2xl rounded-tl-sm border-2 px-5 py-4 sm:max-w-[75%] {{ $resultClasses }}">
-                            <p class="text-xs font-bold ">Maanyag · {{ $resultLabel }}</p>
-                            <p class="mt-3 wrap-break-word whitespace-pre-line text-sm font-medium leading-relaxed">{{ $result['message'] }}</p>
-                            @if ($result['status'] === 'answered' && ! empty($result['sources']))
-                                @foreach ($result['sources'] as $source)
-                                    <p class="mt-4 border-t border-current/20 pt-3 text-xs font-semibold">Source: {{ $source['label'] }} · As of {{ $source['as_of'] }}</p>
-                                @endforeach
-                            @endif
-                            @if ($result['status'] === 'answered' && isset($result['download']) && (str_starts_with($result['download'], '/assistant/sales-report.pdf?') || str_starts_with($result['download'], '/assistant/store-overview.pdf?') || str_starts_with($result['download'], '/assistant/report?')))
-                                <a class="mt-4 inline-flex rounded-xl border border-emerald-800 bg-white px-4 py-2 text-xs font-bold text-emerald-950 hover:bg-emerald-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" href="{{ $result['download'] }}" target="_blank" rel="noopener noreferrer">{{ str_starts_with($result['download'], '/assistant/report?') ? 'Open Maanyag report' : (str_starts_with($result['download'], '/assistant/store-overview.pdf?') ? 'Open store overview PDF' : 'Open sales PDF') }}</a>
-                            @endif
-                        </div>
-                    </div>
-                @else
+                @unless ($hasMessages)
                     <div id="assistant-welcome" class="flex flex-1 flex-col items-center justify-center text-center">
                         <x-maanyag-avatar mood="waving" size="80" framed aria-hidden="true" />
                         <h3 class="mt-4 text-2xl font-bold tracking-tight text-slate-900">Hi! How can I help you today?</h3>
@@ -151,12 +106,13 @@
                             @foreach ($starterPrompts as $starterPrompt)
                                 <form method="POST" action="{{ route('assistant.ask') }}" data-assistant-question-form>
                                     @csrf
+                                    <input type="hidden" name="conversation" value="{{ $activeConversationId }}" data-assistant-conversation-input>
                                     <button class="rounded-full border border-rose-500 bg-white px-4 py-2 text-xs font-bold text-rose-600 transition hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" type="submit" name="question" value="{{ $starterPrompt['question'] }}">{{ $starterPrompt['label'] }}</button>
                                 </form>
                             @endforeach
                         </div>
                     </div>
-                @endisset
+                @endunless
             </div>
 
             <template id="assistant-typing-template">
@@ -191,10 +147,15 @@
                 </div>
             </template>
 
-            <form method="POST" action="{{ route('assistant.ask') }}" class="border-t border-slate-200 bg-white px-5 py-5 sm:px-7" data-assistant-question-form>
+            <template id="assistant-chat-item-template">
+                <x-assistant.chat-item :active="true" />
+            </template>
+
+            <form method="POST" action="{{ route('assistant.ask') }}" class="border-t border-slate-200 bg-white px-5 py-4 sm:px-7" data-assistant-question-form>
                 @csrf
-                <label class="text-xs font-bold text-rose-600" for="question">Ask Maanyag</label>
-                <div class="mt-2 flex items-end gap-2 rounded-2xl border border-rose-200 bg-white p-2 transition-[border-color,box-shadow] focus-within:border-rose-500 focus-within:shadow-[0_0_0_4px_rgb(252_207_223/0.6)]">
+                <input type="hidden" name="conversation" value="{{ $activeConversationId }}" data-assistant-conversation-input>
+                <label class="sr-only" for="question">Ask Maanyag</label>
+                <div class="flex items-end gap-2 rounded-2xl border border-rose-200 bg-white p-2 transition-[border-color,box-shadow] focus-within:border-rose-500 focus-within:shadow-[0_0_0_4px_rgb(252_207_223/0.6)]">
                     <textarea
                         class="max-h-40 min-h-11 min-w-0 flex-1 resize-none border-0 px-2 py-2.5 text-sm font-medium leading-6 text-slate-900 placeholder:text-slate-400 focus:outline-none"
                         id="question"
@@ -202,14 +163,14 @@
                         rows="1"
                         maxlength="500"
                         required
-                        placeholder="Say hi or ask a supported store question..."
+                        placeholder="Ask Maanyag…"
                     >{{ old('question', \Illuminate\Support\Str::limit((string) request()->query('draft', ''), 500, '')) }}</textarea>
                     <button class="group/send flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-rose-600 text-white transition hover:bg-rose-700 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500 aria-busy:cursor-wait aria-busy:bg-rose-400" type="submit" aria-label="Send question" data-assistant-send>
                         <svg class="h-5 w-5 transition-transform group-hover/send:translate-x-0.5 group-aria-busy/send:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6" /></svg>
                         <svg class="hidden h-5 w-5 animate-spin group-aria-busy/send:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9" /></svg>
                     </button>
                 </div>
-                <p class="mt-2 text-xs font-medium text-slate-500">Enter to send · Shift+Enter for a new line. Maximum 500 characters. Brief chat is local unless separate conversation sharing is enabled; store facts use verified skills. The latest unpaid sale is shown locally to the Owner.</p>
+                <p class="mt-2 text-xs font-medium text-slate-500">Enter to send · Shift+Enter for a new line. Maanyag is read-only and cannot change records.</p>
             </form>
         </section>
     </div>
@@ -241,7 +202,6 @@
         let assistantSleepTimer = null;
         const assistantSleepAfter = 90000;
 
-        const assistantStatusLabels = { idle: 'Online', waving: 'Online', thinking: 'Thinking…', talking: 'Replying…', happy: 'Online', concerned: 'Having trouble', caring: 'Here for you', sleeping: 'Resting' };
         const assistantReplyMoods = ['happy', 'thinking', 'concerned', 'caring'];
         const assistantReplyMoodFor = (result) => {
             if (assistantReplyMoods.includes(result.mood)) {
@@ -254,13 +214,28 @@
         };
         const typingTemplate = document.getElementById('assistant-typing-template');
 
-        const assistantPanel = document.querySelector('[data-assistant-panel]');
+        const assistantLayout = document.querySelector('[data-assistant-layout]');
         const assistantSend = document.querySelector('[data-assistant-send]');
         const assistantHeaderAvatar = document.querySelector('[data-assistant-avatar]');
 
-        /** Fit the chat panel to the screen from where it starts, so the message box is visible without scrolling. */
+        /** Fit the chat list and chat panel to the screen from where they start, so the message box is visible without scrolling. */
         const fitAssistantPanel = () => {
-            assistantPanel?.style.setProperty('--assistant-panel-top', `${Math.round(assistantPanel.getBoundingClientRect().top + window.scrollY)}px`);
+            if (!assistantLayout) {
+                return;
+            }
+
+            // offsetTop ignores the page's entrance slide; the page wrapper's bottom padding beyond the 1rem gap is reserved too.
+            let top = 0;
+            for (let element = assistantLayout; element; element = element.offsetParent) {
+                top += element.offsetTop;
+            }
+
+            let pagePadding = 0;
+            for (let element = assistantLayout.parentElement; element && pagePadding === 0; element = element.parentElement) {
+                pagePadding = parseFloat(getComputedStyle(element).paddingBottom) || 0;
+            }
+
+            assistantLayout.style.setProperty('--assistant-panel-top', `${Math.round(top + Math.max(0, pagePadding - 16))}px`);
         };
         fitAssistantPanel();
         window.addEventListener('resize', fitAssistantPanel);
@@ -302,21 +277,10 @@
         };
 
         const showAssistantMood = (mood) => {
-            const variants = document.querySelectorAll('[data-assistant-avatar] [data-mood-variant]');
-            const status = document.querySelector('[data-assistant-status]');
-            const dot = document.querySelector('[data-assistant-status-dot]');
-
             assistantMood = mood;
-            variants.forEach((variant) => variant.classList.toggle('hidden', variant.dataset.moodVariant !== mood));
-
-            if (status) {
-                status.textContent = assistantStatusLabels[mood] ?? 'Online';
-            }
-
-            dot?.classList.toggle('bg-emerald-500', !['thinking', 'talking', 'concerned', 'sleeping'].includes(mood));
-            dot?.classList.toggle('bg-amber-400', mood === 'thinking' || mood === 'talking');
-            dot?.classList.toggle('bg-rose-500', mood === 'concerned');
-            dot?.classList.toggle('bg-slate-400', mood === 'sleeping');
+            document.querySelectorAll('[data-assistant-avatar] [data-mood-variant]').forEach((variant) => {
+                variant.classList.toggle('hidden', variant.dataset.moodVariant !== mood);
+            });
         };
 
         /**
@@ -353,6 +317,11 @@
 
         for (const activity of ['pointerdown', 'keydown', 'focusin', 'wheel']) {
             document.addEventListener(activity, wakeAssistant, { passive: true });
+        }
+
+        // A reopened chat starts at its latest message, like other chat apps.
+        if (!document.getElementById('assistant-welcome')) {
+            assistantMessages.scrollTop = assistantMessages.scrollHeight;
         }
 
         playAssistantMoods(document.getElementById('assistant-welcome') ? [['waving', 2400], ['idle']] : [['idle']]);
@@ -434,6 +403,167 @@
             reply.classList.add('chat-enter');
         };
 
+        let assistantConversationId = @js($activeConversationId);
+        const assistantTitle = document.querySelector('[data-assistant-title]');
+        const chatList = document.querySelector('[data-chat-list]');
+        const chatItemTemplate = document.getElementById('assistant-chat-item-template');
+        const chatActiveClasses = ['bg-rose-100', 'text-rose-800'];
+        const chatIdleClasses = ['text-slate-600', 'hover:bg-rose-50', 'hover:text-rose-700'];
+
+        /** Highlight one chat in the list, as the sidebar does for the current page. */
+        const markActiveChat = (activeItem) => {
+            chatList?.querySelectorAll('[data-chat-item]').forEach((item) => {
+                const isActive = item === activeItem;
+                const link = item.querySelector('[data-chat-link]');
+                link.classList.remove(...(isActive ? chatIdleClasses : chatActiveClasses));
+                link.classList.add(...(isActive ? chatActiveClasses : chatIdleClasses));
+                link.toggleAttribute('aria-current', isActive);
+                if (isActive) {
+                    link.setAttribute('aria-current', 'page');
+                }
+                item.querySelector('[data-chat-actions]').classList.toggle('opacity-0', !isActive);
+                item.querySelector('[data-chat-actions]').classList.toggle('opacity-100', isActive);
+            });
+        };
+
+        /** After a turn is saved, keep this chat open and move it to the top of Today. */
+        const rememberAssistantConversation = (conversation) => {
+            const isNewChat = assistantConversationId !== conversation.id;
+            assistantConversationId = conversation.id;
+            document.querySelectorAll('[data-assistant-conversation-input]').forEach((input) => {
+                input.value = conversation.id;
+            });
+
+            if (isNewChat) {
+                assistantTitle.textContent = conversation.title;
+                window.history.replaceState(null, '', conversation.url);
+            }
+
+            if (!chatList || !chatItemTemplate) {
+                return;
+            }
+
+            let item = chatList.querySelector(`[data-chat-item="${conversation.id}"]`);
+
+            if (!item) {
+                item = chatItemTemplate.content.firstElementChild.cloneNode(true);
+                item.dataset.chatItem = conversation.id;
+                item.dataset.chatUrl = conversation.url;
+                item.querySelector('[data-chat-link]').href = conversation.url;
+                item.querySelector('[data-chat-delete]').action = conversation.url;
+                item.querySelector('[data-chat-title]').textContent = conversation.title;
+                item.classList.add('chat-enter');
+            }
+
+            let today = chatList.querySelector('[data-chat-group="Today"] [data-chat-group-list]');
+
+            if (!today) {
+                const group = document.createElement('section');
+                group.className = 'mb-3 last:mb-0';
+                group.dataset.chatGroup = 'Today';
+                group.innerHTML = '<h3 class="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">Today</h3><ul class="space-y-0.5" data-chat-group-list></ul>';
+                chatList.prepend(group);
+                today = group.querySelector('[data-chat-group-list]');
+            }
+
+            const previousGroup = item.closest('[data-chat-group]');
+            today.prepend(item);
+
+            if (previousGroup && previousGroup.dataset.chatGroup !== 'Today' && !previousGroup.querySelector('[data-chat-item]')) {
+                previousGroup.remove();
+            }
+
+            chatList.querySelector('[data-chat-empty]')?.classList.add('hidden');
+            markActiveChat(item);
+        };
+
+        /** Rename a chat in place: Enter or leaving the box saves, Escape cancels. */
+        const renameChat = (item) => {
+            const link = item.querySelector('[data-chat-link]');
+            const actions = item.querySelector('[data-chat-actions]');
+            const titleText = item.querySelector('[data-chat-title]');
+            const originalTitle = titleText.textContent.trim();
+            const input = document.createElement('input');
+            let finished = false;
+
+            input.type = 'text';
+            input.maxLength = 80;
+            input.value = originalTitle;
+            input.setAttribute('aria-label', 'Chat title');
+            input.className = 'block w-full rounded-lg border border-rose-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-200';
+            link.classList.add('hidden');
+            actions.classList.add('hidden');
+            item.prepend(input);
+            input.focus();
+            input.select();
+
+            const showTitle = (title) => {
+                titleText.textContent = title;
+                if (Number(item.dataset.chatItem) === assistantConversationId) {
+                    assistantTitle.textContent = title;
+                }
+            };
+
+            const finish = async (save) => {
+                if (finished) {
+                    return;
+                }
+
+                finished = true;
+                const title = input.value.trim();
+                input.remove();
+                link.classList.remove('hidden');
+                actions.classList.remove('hidden');
+
+                if (!save || title === '' || title === originalTitle) {
+                    return;
+                }
+
+                showTitle(title);
+
+                try {
+                    const response = await fetch(item.dataset.chatUrl, {
+                        method: 'PATCH',
+                        credentials: 'same-origin',
+                        headers: {
+                            Accept: 'application/json',
+                            'Content-Type': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'X-CSRF-TOKEN': document.querySelector('input[name="_token"]')?.value ?? '',
+                        },
+                        body: JSON.stringify({ title }),
+                    });
+
+                    if (!response.ok) {
+                        throw new Error('Rename failed');
+                    }
+
+                    showTitle((await response.json()).conversation.title);
+                } catch {
+                    showTitle(originalTitle);
+                }
+            };
+
+            input.addEventListener('keydown', (event) => {
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                    finish(true);
+                } else if (event.key === 'Escape') {
+                    finish(false);
+                    link.focus();
+                }
+            });
+            input.addEventListener('blur', () => finish(true));
+        };
+
+        chatList?.addEventListener('click', (event) => {
+            const renameButton = event.target.closest('[data-chat-rename]');
+
+            if (renameButton) {
+                renameChat(renameButton.closest('[data-chat-item]'));
+            }
+        });
+
         for (const form of assistantForms) {
             form.addEventListener('submit', async (event) => {
                 if (!window.fetch) {
@@ -451,6 +581,8 @@
                 if (event.submitter?.name === 'question') {
                     data.set('question', event.submitter.value);
                 }
+
+                data.set('conversation', assistantConversationId ?? '');
 
                 const question = String(data.get('question') ?? '').trim();
 
@@ -489,8 +621,12 @@
                         throw new Error('Assistant request failed');
                     }
 
-                    const { result } = await response.json();
+                    const { result, conversation } = await response.json();
                     fillAssistantReply(exchange, result);
+
+                    if (conversation) {
+                        rememberAssistantConversation(conversation);
+                    }
                     const talkingFor = Math.min(3500, Math.max(1200, String(result.message ?? '').length * 25));
                     playAssistantMoods([['talking', talkingFor], [assistantReplyMoodFor(result), result.mood === 'caring' ? 6000 : 3000], ['idle']]);
                     if (result.status === 'unavailable') {
