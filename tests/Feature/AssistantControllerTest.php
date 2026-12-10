@@ -2518,7 +2518,7 @@ class AssistantControllerTest extends TestCase
         $response = $this->actingAs($owner)->get(route('assistant.index'));
 
         $response->assertOk()
-            ->assertSee('relative h-12 w-12 shrink-0 hidden', false)
+            ->assertSee('hidden items-center justify-between gap-4 border-b border-slate-100', false)
             ->assertSee('id="assistant-welcome"', false)
             ->assertSee('Saved chats')
             ->assertSee('data-assistant-send', false)
@@ -2535,7 +2535,8 @@ class AssistantControllerTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('Maanyag Assistant');
-        $response->assertSee('Your smart assistant, Maanyag!');
+        $response->assertSee('Your smart assistant, <span class="text-rose-600">Maanyag!</span>', false);
+        $response->assertSee('Your chats stay here for 30 days. Pick one to continue where you left off.');
         $response->assertSee('New Chat');
         $response->assertSee('href="'.route('assistant.index').'"', false);
         $response->assertSee('maxlength="500"', false);

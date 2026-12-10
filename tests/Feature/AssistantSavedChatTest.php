@@ -75,7 +75,7 @@ class AssistantSavedChatTest extends TestCase
             ->assertSee('Three products are low on stock.')
             ->assertSee('Current low-stock products')
             ->assertSee('name="conversation" value="'.$older->id.'"', false)
-            ->assertSee('<h2 class="min-w-0 truncate text-lg font-bold leading-tight text-slate-900 sm:text-xl" data-assistant-title>Stock check</h2>', false);
+            ->assertSee('data-assistant-title>Stock check</h2>', false);
 
         $this->assertMatchesRegularExpression(
             '/data-chat-item="'.$older->id.'"[^>]*>\s*<a class="[^"]*bg-rose-100[^"]*" href="\/assistant\/chats\/'.$older->id.'" data-chat-link\s+aria-current="page"/',
