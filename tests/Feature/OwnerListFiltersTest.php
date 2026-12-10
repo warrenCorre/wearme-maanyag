@@ -485,30 +485,35 @@ class OwnerListFiltersTest extends TestCase
     public function test_sidebar_maanyag_suggests_a_question_that_fits_the_current_page(): void
     {
         $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
+        $this->travelTo(CarbonImmutable::parse('2026-12-10 19:30:00', 'Asia/Manila'));
 
         $pages = [
-            route('products.index') => 'List low-stock products',
-            route('sales') => 'Show me sales for this month',
-            route('unpaid.index') => 'How much is still unpaid?',
-            route('reports.index') => 'List best-selling products',
-            route('cashiers.index') => 'What happened in the store today?',
+            route('products.index') => ['List low-stock products', 'Want me to check what needs restocking?'],
+            route('sales') => ['Show me sales for this month', 'Curious how this month is going?'],
+            route('unpaid.index') => ['How much is still unpaid?', 'Want the unpaid total in one line?'],
+            route('reports.index') => ['List best-selling products', 'Want to see what sells best?'],
+            route('cashiers.index') => ['What happened in the store today?', 'Want a quick look at today?'],
         ];
 
-        foreach ($pages as $page => $question) {
+        foreach ($pages as $page => [$question, $nudge]) {
             $this->actingAs($owner)->get($page)
                 ->assertOk()
                 ->assertSee('data-maanyag-sidebar', false)
-                ->assertSee(e(route('assistant.index', ['draft' => $question, 'ask' => 1])), false);
+                ->assertSee(e(route('assistant.index', ['draft' => $question, 'ask' => 1])), false)
+                ->assertSee('Good evening!')
+                ->assertSee($nudge);
         }
 
         $this->actingAs($owner)->get(route('dashboard'))
             ->assertOk()
             ->assertSee('data-maanyag-sidebar', false)
+            ->assertSee('Ask me about sales, stock, or unpaid balances.')
             ->assertDontSee('data-maanyag-hint', false);
 
         $this->actingAs($owner)->get(route('assistant.index'))
             ->assertOk()
             ->assertSee('Chatting now')
+            ->assertSee("I'm right here in the chat.")
             ->assertDontSee('data-maanyag-hint', false);
     }
 
