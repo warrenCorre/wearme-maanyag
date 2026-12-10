@@ -517,6 +517,26 @@ class OwnerListFiltersTest extends TestCase
             ->assertDontSee('data-maanyag-hint', false);
     }
 
+    public function test_sidebar_highlights_only_the_current_page_with_the_sliding_pill(): void
+    {
+        $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
+
+        $dashboard = $this->actingAs($owner)->get(route('dashboard'))->assertOk();
+        $html = $dashboard->getContent();
+
+        $this->assertSame(1, substr_count($html, 'data-nav-pill'));
+        $this->assertSame(1, preg_match('/class="[^"]* transition text-rose-700"\s+href="'.preg_quote(route('dashboard'), '/').'"\s+aria-current="page"/', $html));
+        $this->assertStringNotContainsString('transitiontext-', $html);
+        $this->assertStringNotContainsString('transitionbg-', $html);
+        $dashboard->assertSee('data-maanyag-line="Good', false)
+            ->assertSee('type="speculationrules"', false);
+
+        $this->actingAs($owner)->get(route('assistant.index'))
+            ->assertOk()
+            ->assertDontSee('data-nav-pill', false)
+            ->assertDontSee('maanyag-speaking', false);
+    }
+
     public function test_owner_sidebar_shows_attention_badges_without_a_search_button(): void
     {
         $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');

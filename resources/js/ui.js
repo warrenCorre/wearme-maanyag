@@ -299,9 +299,110 @@ function initCountUp() {
     });
 }
 
+/** Wrap each word of an element's text in a span so CSS can reveal them one after another. */
+function splitIntoWords(element) {
+    let index = 0;
+
+    const wrap = (node) => {
+        [...node.childNodes].forEach((child) => {
+            if (child.nodeType === Node.ELEMENT_NODE) {
+                wrap(child);
+
+                return;
+            }
+
+            if (child.nodeType !== Node.TEXT_NODE) {
+                return;
+            }
+
+            const fragment = document.createDocumentFragment();
+
+            child.textContent.split(/(\s+)/).forEach((part) => {
+                if (part.trim() === '') {
+                    fragment.append(part);
+
+                    return;
+                }
+
+                const word = document.createElement('span');
+                word.className = 'maanyag-word';
+                word.style.setProperty('--i', index++);
+                word.textContent = part;
+                fragment.append(word);
+            });
+
+            child.replaceWith(fragment);
+        });
+    };
+
+    wrap(element);
+}
+
+/**
+ * Maanyag's sidebar card: a new line pops in and is spoken word by word (only when it differs from the
+ * last page's line), and on fine pointers one pointer "light" drives a spotlight, a gentle tilt and depth.
+ */
+function initMaanyagCard() {
+    const card = document.querySelector('[data-maanyag-sidebar]');
+
+    if (!card) {
+        return;
+    }
+
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const bubble = card.querySelector('[data-maanyag-nudge]');
+
+    if (bubble) {
+        const line = bubble.dataset.maanyagLine ?? '';
+        let lastLine = null;
+
+        try {
+            lastLine = sessionStorage.getItem('maanyag.sidebar.line');
+            sessionStorage.setItem('maanyag.sidebar.line', line);
+        } catch {
+            lastLine = line;
+        }
+
+        if (!reduceMotion && line !== lastLine) {
+            splitIntoWords(bubble);
+            bubble.classList.add('is-new');
+        }
+    }
+
+    if (reduceMotion || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+        return;
+    }
+
+    let frame = null;
+
+    card.addEventListener('pointermove', (event) => {
+        const rect = card.getBoundingClientRect();
+        const x = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+        const y = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
+
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => {
+            card.classList.add('is-tracking');
+            card.style.setProperty('--mx', `${(x * 100).toFixed(1)}%`);
+            card.style.setProperty('--my', `${(y * 100).toFixed(1)}%`);
+            card.style.setProperty('--tilt-x', `${((x - 0.5) * 7).toFixed(2)}deg`);
+            card.style.setProperty('--tilt-y', `${((0.5 - y) * 7).toFixed(2)}deg`);
+            card.style.setProperty('--shift-x', `${((x - 0.5) * 6).toFixed(1)}px`);
+            card.style.setProperty('--shift-y', `${((y - 0.5) * 4).toFixed(1)}px`);
+        });
+    });
+
+    card.addEventListener('pointerleave', () => {
+        cancelAnimationFrame(frame);
+        card.classList.remove('is-tracking');
+        ['--tilt-x', '--tilt-y', '--shift-x', '--shift-y'].forEach((property) => card.style.removeProperty(property));
+    });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     initToasts();
     initConfirmations();
     initCommandPalette();
     initCountUp();
+    initMaanyagCard();
 });
