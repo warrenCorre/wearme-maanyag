@@ -60,12 +60,26 @@
             @endif
         </div>
         @php
-            $quickQuestions = [
-                ['label' => 'What happened in the store today?', 'question' => 'What happened in the store today?'],
-                ['label' => 'How are sales this month?', 'question' => 'Show me sales for this month'],
-                ['label' => 'What is running low?', 'question' => 'List low-stock products'],
-                ['label' => 'How many unpaid sales are open?', 'question' => 'How many unpaid transactions?'],
+            /*
+             * Quick questions for Maanyag, ordered by what needs attention right now. Every question is
+             * one the Assistant answers reliably. The most urgent one moves to the top with a reason.
+             */
+            $questionPool = [
+                'today' => ['label' => 'What happened in the store today?', 'question' => 'What happened in the store today?'],
+                'sales_month' => ['label' => 'How are sales this month?', 'question' => 'Show me sales for this month'],
+                'low_stock' => ['label' => 'What is running low?', 'question' => 'List low-stock products'],
+                'unpaid' => ['label' => 'How much is still unpaid?', 'question' => 'How much is still unpaid?'],
+                'inventory' => ['label' => 'How is the inventory overall?', 'question' => 'Summarize inventory status'],
             ];
+            $restockCount = $outOfStock + $lowOnly;
+            $urgentQuestions = array_filter([
+                'low_stock' => $restockCount > 0 ? $restockCount.' '.($restockCount === 1 ? 'item needs' : 'items need').' restocking' : null,
+                'unpaid' => $unpaidSummary['pending_count'] > 0 ? $unpaidSummary['pending_count'].' unpaid '.($unpaidSummary['pending_count'] === 1 ? 'balance' : 'balances') : null,
+                'sales_month' => $salesStats['today_count'] === 0 ? 'No sales yet today' : null,
+            ]);
+            $orderedKeys = array_slice(array_unique([...array_keys($urgentQuestions), 'today', 'sales_month', 'low_stock', 'unpaid', 'inventory']), 0, 4);
+            $quickQuestions = array_map(fn (string $key): array => $questionPool[$key] + ['key' => $key], $orderedKeys);
+            $suggestedReason = $urgentQuestions[$orderedKeys[0]] ?? null;
         @endphp
         <div class="ask-buddy relative flex shrink-0 self-end sm:self-center" data-ask-buddy data-entrance="{{ $maanyagEntrance }}">
             <button class="ask-trigger flex items-center gap-3 rounded-3xl" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="ask-menu" data-ask-trigger>
@@ -112,10 +126,16 @@
 
                 <ul class="mt-3 space-y-1.5">
                     @foreach ($quickQuestions as $index => $quickQuestion)
+                        @php($isSuggested = $index === 0 && $suggestedReason !== null)
                         <li class="ask-menu-item" style="--c: {{ $index }}">
-                            <a class="flex items-center gap-2.5 rounded-xl border border-rose-100 bg-rose-50/60 px-3 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:border-rose-300 hover:bg-rose-50 hover:text-rose-800" href="{{ route('assistant.index', ['draft' => $quickQuestion['question'], 'ask' => 1]) }}">
+                            <a class="flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-sm font-semibold transition-colors {{ $isSuggested ? 'border-rose-300 bg-rose-50 text-rose-800 hover:border-rose-400 hover:bg-rose-100' : 'border-rose-100 bg-rose-50/60 text-slate-700 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-800' }}" href="{{ route('assistant.index', ['draft' => $quickQuestion['question'], 'ask' => 1]) }}" @if ($isSuggested) data-ask-suggested @endif>
                                 <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-rose-500" aria-hidden="true"></span>
-                                {{ $quickQuestion['label'] }}
+                                <span class="min-w-0 flex-1">
+                                    {{ $quickQuestion['label'] }}
+                                    @if ($isSuggested)
+                                        <span class="mt-0.5 block text-xs font-medium text-rose-600">Suggested · {{ $suggestedReason }}</span>
+                                    @endif
+                                </span>
                             </a>
                         </li>
                     @endforeach

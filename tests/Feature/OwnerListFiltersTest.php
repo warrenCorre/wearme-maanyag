@@ -381,6 +381,24 @@ class OwnerListFiltersTest extends TestCase
             ->assertSee('Open the full chat');
     }
 
+    public function test_maanyag_quick_questions_put_the_most_urgent_store_issue_first(): void
+    {
+        $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
+
+        $this->actingAs($owner)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Suggested · No sales yet today')
+            ->assertSeeInOrder(['How are sales this month?', 'What happened in the store today?', 'What is running low?']);
+
+        $this->makeProduct($owner, 'Empty Rack Tee', 0);
+
+        $this->actingAs($owner)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Suggested · 1 item needs restocking')
+            ->assertSeeInOrder(['What is running low?', 'How are sales this month?', 'What happened in the store today?'])
+            ->assertDontSee('No sales yet today');
+    }
+
     public function test_maanyag_full_entrance_plays_once_per_login(): void
     {
         $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
