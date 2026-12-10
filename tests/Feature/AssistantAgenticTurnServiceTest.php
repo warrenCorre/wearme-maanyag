@@ -2278,6 +2278,38 @@ class AssistantAgenticTurnServiceTest extends TestCase
             && ! str_contains($request['input'][2]['result'][0]['text'] ?? '', 'customer'));
     }
 
+    public function test_phrased_store_answer_is_told_the_owners_language_and_a_tagalog_drift_falls_back_to_the_local_answer(): void
+    {
+        config(['assistant.send_store_results_to_gemini' => true, 'assistant.store_sharing_reviewed' => true]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-07 12:00:00', 'Asia/Manila'));
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'inventory_call', 'name' => 'inventory_summary', 'arguments' => ['metric_evidence' => 'inventory']]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => 'May 0 active products at 0 units pa po sa stock ngayon.']]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('How is our inventory right now?');
+
+        $this->assertSame('answered', $result['status']);
+        $this->assertStringNotContainsString(' po ', $result['message']);
+        $this->assertStringNotContainsString('ngayon', $result['message']);
+        $this->assertSame('inventory', $result['sources'][0]['type']);
+        Http::assertSent(fn (Request $request): bool => ($request['generation_config']['tool_choice'] ?? null) === 'none'
+            && str_contains($request['system_instruction'] ?? '', 'Reply in English only'));
+    }
+
+    public function test_phrased_store_answer_keeps_a_cebuano_reply_to_a_cebuano_question(): void
+    {
+        config(['assistant.send_store_results_to_gemini' => true, 'assistant.store_sharing_reviewed' => true]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-07 12:00:00', 'Asia/Manila'));
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'function_call', 'id' => 'inventory_call', 'name' => 'inventory_summary', 'arguments' => ['metric_evidence' => 'inventory']]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => 'Naa kay 0 active products ug 0 units sa stock karon.']]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('Unsa ang status sa atong inventory karon?');
+
+        $this->assertSame('answered', $result['status']);
+        $this->assertSame('Naa kay 0 active products ug 0 units sa stock karon.', $result['message']);
+    }
+
     public function test_reviewed_store_sharing_path_keeps_unsupported_context_records_local(): void
     {
         config(['assistant.send_store_results_to_gemini' => true, 'assistant.store_sharing_reviewed' => true]);
