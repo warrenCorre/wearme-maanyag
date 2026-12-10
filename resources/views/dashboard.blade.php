@@ -44,13 +44,7 @@
     <section class="reveal spotlight glass-card border-sweep mb-5 flex flex-col gap-4 rounded-3xl p-4 sm:flex-row sm:items-center sm:gap-5 sm:p-5" aria-label="Maanyag daily note" data-maanyag-note>
         <x-maanyag-avatar class="note-pop" :mood="$maanyagMood" size="64" framed aria-hidden="true" />
         <div class="min-w-0 flex-1">
-            <p class="flex flex-wrap items-center gap-x-3 gap-y-1 font-display text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">
-                <span>{{ $greeting }}, {{ auth()->user()->name }}!</span>
-                <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-sans text-[11px] font-bold tracking-normal text-emerald-700">
-                    <span class="live-dot relative flex h-2 w-2"><span class="absolute inset-0 rounded-full bg-emerald-400"></span><span class="relative h-2 w-2 rounded-full bg-emerald-500"></span></span>
-                    Live · as of {{ now('Asia/Manila')->format('g:i A') }}
-                </span>
-            </p>
+            <p class="font-display text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">{{ $greeting }}, {{ auth()->user()->name }}!</p>
             <p class="mt-1 text-sm font-medium text-slate-500">
                 @if ($notices === [])
                     Maanyag here. Stock and balances look healthy right now.
