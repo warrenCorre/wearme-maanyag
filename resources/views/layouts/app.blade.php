@@ -101,16 +101,6 @@
                     </a>
                 </div>
 
-                @if ($isOwner)
-                    <div class="px-4 pt-3 [@media(min-height:770px)]:pt-4">
-                        <button class="group flex w-full items-center gap-3 rounded-xl border border-rose-100 bg-rose-50/60 px-4 py-2 text-sm font-medium text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400" type="button" data-command-palette-open aria-keyshortcuts="Control+K" title="Jump to a page, an action, or ask Maanyag">
-                            <span class="text-slate-400 group-hover:text-rose-600">{!! $icon('search', 'h-4 w-4') !!}</span>
-                            <span class="flex-1 text-left">Search</span>
-                            <kbd class="rounded-md border border-rose-200 bg-white px-1.5 py-0.5 font-sans text-[11px] font-bold text-rose-700">Ctrl K</kbd>
-                        </button>
-                    </div>
-                @endif
-
                 <nav class="space-y-1 px-4 py-4 [@media(max-height:709px)]:space-y-0.5 [@media(min-height:710px)_and_(max-height:769px)]:space-y-1.5 [@media(max-height:769px)]:pb-2 [@media(max-height:769px)]:pt-3 lg:[@media(min-height:820px)]:space-y-1.5 lg:[@media(min-height:820px)]:py-6" aria-label="Main navigation">
                     @foreach ($navigation as $item)
                         @if ($item['icon'] === 'assistant')

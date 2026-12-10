@@ -512,14 +512,14 @@ class OwnerListFiltersTest extends TestCase
             ->assertDontSee('data-maanyag-hint', false);
     }
 
-    public function test_owner_sidebar_shows_attention_badges_and_a_search_button(): void
+    public function test_owner_sidebar_shows_attention_badges_without_a_search_button(): void
     {
         $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
         $cashier = $this->makeUser('cashier', 'Cashier One', 'c@example.test');
 
         $this->actingAs($owner)->get(route('products.index'))
             ->assertOk()
-            ->assertSee('data-command-palette-open', false)
+            ->assertDontSee('data-command-palette-open', false)
             ->assertDontSee('data-nav-badge', false);
 
         $this->makeProduct($owner, 'Healthy Tee', 10);
