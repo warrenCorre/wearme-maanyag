@@ -368,6 +368,57 @@ class OwnerListFiltersTest extends TestCase
             ->assertSee(route('products.index', ['status' => 'out_of_stock']), false);
     }
 
+    public function test_dashboard_maanyag_buddy_offers_quick_questions_that_ask_the_assistant(): void
+    {
+        $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
+
+        $this->actingAs($owner)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('data-ask-buddy', false)
+            ->assertSee('aria-controls="ask-menu"', false)
+            ->assertSee('Ask Maanyag a quick question')
+            ->assertSee(e(route('assistant.index', ['draft' => 'List low-stock products', 'ask' => 1])), false)
+            ->assertSee('Open the full chat')
+            ->assertSee('ask-face-sleep', false);
+    }
+
+    public function test_maanyag_quick_questions_put_the_most_urgent_store_issue_first(): void
+    {
+        $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
+
+        $this->actingAs($owner)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Suggested · No sales yet today')
+            ->assertSeeInOrder(['How are sales this month?', 'What happened in the store today?', 'What is running low?']);
+
+        $this->makeProduct($owner, 'Empty Rack Tee', 0);
+
+        $this->actingAs($owner)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Suggested · 1 item needs restocking')
+            ->assertSeeInOrder(['What is running low?', 'How are sales this month?', 'What happened in the store today?'])
+            ->assertDontSee('No sales yet today');
+    }
+
+    public function test_maanyag_full_entrance_plays_once_per_login(): void
+    {
+        $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
+
+        $this->actingAs($owner)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('data-entrance="full"', false);
+
+        $this->actingAs($owner)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('data-entrance="greet"', false);
+
+        $this->flushSession();
+
+        $this->actingAs($owner)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('data-entrance="full"', false);
+    }
+
     public function test_status_toast_shows_maanyag_and_a_countdown_bar(): void
     {
         $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');

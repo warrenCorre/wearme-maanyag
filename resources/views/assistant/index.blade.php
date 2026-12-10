@@ -14,7 +14,7 @@
             ['label' => 'List low-stock products.', 'question' => 'List low-stock products'],
             ['label' => 'List best-selling products.', 'question' => 'List best-selling products'],
             ['label' => 'List recently collected products.', 'question' => 'List recently collected products'],
-            ['label' => 'How many unpaid transactions?', 'question' => 'How many unpaid transactions?'],
+            ['label' => 'How much is still unpaid?', 'question' => 'How much is still unpaid?'],
             ['label' => 'How many damaged item adjustments?', 'question' => 'How many damaged item adjustments?'],
             ['label' => 'Summarize stock adjustments.', 'question' => 'Summarize stock adjustments'],
             ['label' => 'Summarize stock adjustments this month.', 'question' => 'Summarize stock adjustments this month'],
@@ -466,5 +466,14 @@
                 window.location.reload();
             }
         });
+
+        // Quick questions from the Dashboard arrive as ?draft=...&ask=1: send once, then clean the URL so a refresh does not re-ask.
+        if (new URLSearchParams(window.location.search).get('ask') === '1') {
+            window.history.replaceState(null, '', window.location.pathname);
+
+            if (assistantQuestion.value.trim() !== '') {
+                assistantQuestion.form.requestSubmit();
+            }
+        }
     </script>
 @endpush

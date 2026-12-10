@@ -270,6 +270,8 @@ class AssistantScopeAuditService
             }
         }
 
+        $decoded = $this->normalizeUnquotedCurrentScope($decoded, $turn, $tool, $arguments);
+
         if (! $this->validTimeEvidence($decoded, $turn, $tool, $arguments, $trustedPreviousPeriod, $currentTurnPeriod, $pendingStorePeriod, $trustedPreviousDate, $trustedHistoricalDate)) {
             if (in_array($tool, ['sales_summary', 'sales_report_pdf'], true) && ($arguments['period'] ?? null) === 'specific_date') {
                 return [
@@ -474,6 +476,33 @@ class AssistantScopeAuditService
 
         return mb_strlen($evidence) <= 160
             && ($decoded['time_scope'] === 'none' ? $evidence === '' : $evidence !== '' && mb_stripos($turn, $evidence) !== false);
+    }
+
+    /**
+     * A turn without any time words asks about the present. The auditor sometimes labels that
+     * "current" with no quote instead of "none"; for a tool whose answer is a current snapshot
+     * the two mean the same thing, so treat it as "none" and keep the quote check strict.
+     *
+     * @param  array<string, mixed>  $decoded
+     * @param  array<string, mixed>  $arguments
+     * @return array<string, mixed>
+     */
+    private function normalizeUnquotedCurrentScope(array $decoded, string $turn, string $tool, array $arguments): array
+    {
+        if ($decoded['time_scope'] === 'current'
+            && trim($decoded['time_evidence']) === ''
+            && ! $this->hasAnyTimeReference($turn)
+            && $this->toolRegistry->supportsRequestedTime($tool, $arguments, 'current')) {
+            $decoded['time_scope'] = 'none';
+        }
+
+        return $decoded;
+    }
+
+    private function hasAnyTimeReference(string $turn): bool
+    {
+        return $this->hasHistoricalDayReference($turn)
+            || preg_match('/(?:now|current(?:ly)?|recent(?:ly)?|lately|latley|ago|since|until|before|after|week|month|year|quarter|morning|afternoon|evening|tonight|karon|gahapon|ugma|semana|bulan|tuig)/iu', $turn) === 1;
     }
 
     private function hasHistoricalDayReference(string $turn): bool

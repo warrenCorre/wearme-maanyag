@@ -553,10 +553,6 @@ body:has(dialog[open]) {
     .border-sweep::before {
         animation: border-sweep 2400ms var(--ease-standard) 500ms both;
     }
-
-    .live-dot > :first-child {
-        animation: live-ping 1600ms cubic-bezier(0, 0, 0.2, 1) 3;
-    }
 }
 
 @keyframes border-sweep {
@@ -564,13 +560,6 @@ body:has(dialog[open]) {
     15% { opacity: 1; }
     85% { opacity: 1; }
     100% { opacity: 0; --sweep-angle: 360deg; }
-}
-
-@keyframes live-ping {
-    75%, 100% {
-        transform: scale(2.4);
-        opacity: 0;
-    }
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -602,4 +591,376 @@ body:has(dialog[open]) {
     .spotlight:hover::after {
         opacity: 1;
     }
+}
+
+/* Whole-card links on the Dashboard: just a pointer cursor, no extra hover motion. */
+.card-link {
+    cursor: pointer;
+}
+
+/*
+ * "Ask Maanyag" buddy on the Dashboard note.
+ *
+ * Entrance (first Dashboard visit per login), one 2.1s motion timeline plus face swaps:
+ *   0-330ms    drops onto the card's top-right corner with a small squash
+ *   330-700ms  looks around (eyes + body wobble)
+ *   700-880ms  anticipation crouch
+ *   880-1500ms flip-jump: linear X + gravity Y on separate layers, take-off stretch, -360deg spin
+ *   1500ms+    spring squash landing, dust, shadow; then waving + "Ask Maanyag!!" sticker bubble
+ * Clicking her opens a quick-questions panel. At rest her eyes follow the pointer in the card.
+ */
+.ask-buddy {
+    --ask-d: 450ms;
+    --ask-t: 2100ms;
+    --ask-spring: linear(0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 16.7%, 1.017 19.4%, 1.077 22.4%, 1.121 25.8%, 1.131 27.7%, 1.134 29.6%, 1.126 32.7%, 1.087 37.3%, 1.043 41.4%, 1.017 45.2%, 1.003 50%, 0.997 56%, 1);
+    --ask-rose: #cc2a64;
+}
+
+.ask-trigger {
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.ask-layer {
+    display: block;
+}
+
+.ask-mascot .mya-shadow {
+    display: none;
+}
+
+/* Planted while she jumps in or greets (no idle bob lifting her off the card); a gentle 2px bob at rest. */
+.ask-mascot .mya-float { animation-name: ask-bob; }
+.is-entering .ask-mascot .mya-float,
+.is-greeting .ask-mascot .mya-float { animation: none; }
+
+@keyframes ask-bob {
+    50% { transform: translateY(-2px); }
+}
+
+.ask-face:not(.ask-face-rest) {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+}
+
+.ask-buddy.is-open .ask-face-rest { opacity: 0; }
+.ask-buddy.is-open .ask-face-talk { opacity: 1; }
+
+/* Idle nap: the face fades to the sleeping one (instant on waking) and she slowly breathes. */
+.ask-buddy.is-sleeping .ask-face { transition: opacity 420ms var(--ease-standard); }
+.ask-buddy.is-sleeping .ask-face-rest { opacity: 0; }
+.ask-buddy.is-sleeping .ask-face-sleep { opacity: 1; }
+
+@media (prefers-reduced-motion: no-preference) {
+    .ask-buddy.is-sleeping .ask-squash {
+        transform-origin: 50% 100%;
+        animation: ask-breathe 3.8s var(--ease-standard) infinite;
+    }
+}
+
+@keyframes ask-breathe {
+    0%, 100% { scale: 1 1; }
+    50% { scale: 1.03 0.97; }
+}
+
+.ask-mascot .mya-eyes {
+    transform: translate(calc(var(--look-x, 0) * 1px), calc(var(--look-y, 0) * 1px));
+    transition: transform 180ms var(--ease-out-expo);
+}
+
+.ask-lean {
+    transform-origin: 50% 100%;
+    transform: rotate(calc(var(--look-x, 0) * 1.2deg));
+    transition: transform 320ms var(--ease-out-expo), translate 560ms var(--ask-spring), scale 140ms var(--ease-standard);
+}
+
+.ask-trigger:hover .ask-lean { translate: 0 -5px; }
+.ask-trigger:active .ask-lean { translate: 0 1px; scale: 1.1 0.88; transition-duration: 320ms, 90ms, 90ms; }
+
+.ask-ground {
+    position: absolute;
+    left: 50%;
+    bottom: 6px;
+    width: 48px;
+    height: 8px;
+    margin-left: -24px;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgb(107 26 58 / 0.22), transparent);
+    transition: scale 560ms var(--ask-spring), opacity 300ms var(--ease-standard);
+}
+
+.ask-trigger:hover .ask-ground { scale: 0.82 1; opacity: 0.75; }
+
+.ask-dust {
+    position: absolute;
+    left: 50%;
+    bottom: 7px;
+    width: 8px;
+    height: 8px;
+    margin-left: -4px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #fff, #f8a9c5);
+    opacity: 0;
+}
+
+/* Sticker-style speech bubble: white, rose outline, solid offset shadow, slight tilt. */
+.ask-bubble {
+    display: block;
+    padding: 0.55rem 0.95rem 0.6rem;
+    border: 2px solid var(--ask-rose);
+    border-radius: 1.1rem;
+    background: #fff;
+    color: var(--ask-rose);
+    font-family: var(--font-display);
+    font-size: 0.95rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    rotate: -3deg;
+    filter: drop-shadow(3px 3px 0 var(--ask-rose));
+    transform-origin: 100% 60%;
+    transition: rotate 520ms var(--ask-spring), scale 520ms var(--ask-spring), filter 200ms var(--ease-standard);
+}
+
+.ask-shape {
+    position: absolute;
+    top: -2px;
+    left: -2px;
+    overflow: visible;
+    fill: #fff;
+    stroke: var(--ask-rose);
+    stroke-width: 2px;
+    stroke-linejoin: round;
+    pointer-events: none;
+}
+
+.ask-bubble.has-shape {
+    border-color: transparent;
+    background: transparent;
+}
+
+.ask-text {
+    position: relative;
+    z-index: 1;
+}
+
+.ask-letter {
+    display: inline-block;
+    transform-origin: 50% 90%;
+}
+
+.ask-bang {
+    color: #e5497f;
+}
+
+.ask-spark {
+    position: absolute;
+    fill: #f07aa4;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.ask-spark-1 { top: -11px; left: -9px; width: 15px; height: 15px; }
+.ask-spark-2 { bottom: -8px; left: 22%; width: 10px; height: 10px; fill: #f8a9c5; }
+
+.ask-trigger:hover .ask-bubble { rotate: -6deg; scale: 1.05; }
+.ask-trigger:hover .ask-spark { animation: ask-twinkle 900ms var(--ease-out-expo) both; }
+.ask-trigger:hover .ask-spark-2 { animation-delay: 120ms; }
+.ask-buddy.is-open .ask-bubble { rotate: 0deg; scale: 0.94; filter: drop-shadow(1px 1px 0 var(--ask-rose)); }
+
+/* First visit: the full entrance. */
+.is-entering .ask-jump-x { animation: ask-x var(--ask-t) var(--ask-d) both; }
+.is-entering .ask-jump-y { animation: ask-y var(--ask-t) var(--ask-d) both; }
+.is-entering .ask-spin { animation: ask-spin var(--ask-t) var(--ask-d) both; }
+.is-entering .ask-squash { transform-origin: 50% 100%; animation: ask-squash var(--ask-t) var(--ask-d) both; }
+.is-entering .ask-ground { animation: ask-ground var(--ask-t) var(--ask-d) both; }
+.is-entering .ask-face-rest .mya-eyes { animation: ask-look var(--ask-t) var(--ease-standard) var(--ask-d) both; }
+.is-entering .ask-dust { animation: ask-dust 640ms var(--ease-out-expo) calc(var(--ask-d) + 1520ms); }
+.is-entering .ask-dust:nth-of-type(n + 3) { animation-duration: 760ms; }
+.is-entering .ask-face-rest { animation: ask-face-rest 3300ms step-end var(--ask-d) both; }
+.is-entering .ask-face-air { animation: ask-face-air 3300ms step-end var(--ask-d) both; }
+.is-entering .ask-face-wave { animation: ask-face-wave 3300ms step-end var(--ask-d) both; }
+.is-entering .ask-bubble { animation: ask-bubble 720ms var(--ask-spring) calc(var(--ask-d) + 1650ms) both; }
+.is-entering .ask-letter {
+    animation:
+        ask-letter 560ms var(--ask-spring) calc(var(--ask-d) + 1760ms + var(--c) * 30ms) both,
+        ask-ripple 520ms var(--ease-standard) calc(var(--ask-d) + 2500ms + var(--c) * 38ms);
+}
+.is-entering .ask-spark { animation: ask-twinkle 900ms var(--ease-out-expo) calc(var(--ask-d) + 2050ms) both; }
+.is-entering .ask-spark-2 { animation-delay: calc(var(--ask-d) + 2200ms); }
+
+/* Later visits: a quick wave, bubble pop and letter ripple. */
+.is-greeting .ask-face-rest { animation: ask-greet-rest 1700ms step-end var(--ask-d) both; }
+.is-greeting .ask-face-wave { animation: ask-greet-wave 1700ms step-end var(--ask-d) both; }
+.is-greeting .ask-bubble { animation: ask-bubble 620ms var(--ask-spring) var(--ask-d) both; }
+.is-greeting .ask-letter { animation: ask-ripple 520ms var(--ease-standard) calc(var(--ask-d) + 300ms + var(--c) * 38ms); }
+
+/* Hover: a letter ripple (JS-triggered so it always finishes). Click: a happy hop. */
+.is-rippling .ask-letter { animation: ask-ripple 520ms var(--ease-standard) calc(var(--c) * 34ms); }
+.is-hopping .ask-lean { animation: ask-hop 620ms var(--ask-spring); }
+
+@keyframes ask-x {
+    0%, 41.9% { transform: translateX(var(--sx, 0px)); animation-timing-function: linear; }
+    71.4%, 100% { transform: translateX(0); }
+}
+
+@keyframes ask-y {
+    0% { transform: translateY(calc(var(--sy, 0px) - 48px)); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+    8.6%, 41.9% { transform: translateY(var(--sy, 0px)); animation-timing-function: cubic-bezier(0.2, 0.65, 0.4, 1); }
+    55% { transform: translateY(calc(var(--sy, 0px) - 32px)); animation-timing-function: cubic-bezier(0.55, 0, 0.95, 0.5); }
+    71.4%, 100% { transform: translateY(0); }
+}
+
+@keyframes ask-spin {
+    0% { opacity: 0; transform: scale(0.5) rotate(0deg); }
+    5% { opacity: 1; }
+    8.6% { opacity: 1; transform: scale(1) rotate(0deg); animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
+    19% { transform: scale(1) rotate(-9deg); animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
+    28% { transform: scale(1) rotate(7deg); animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
+    33.3%, 41.9% { transform: scale(1) rotate(0deg); animation-timing-function: cubic-bezier(0.4, 0, 0.3, 1); }
+    71.4%, 100% { opacity: 1; transform: scale(1) rotate(-360deg); }
+}
+
+@keyframes ask-squash {
+    0%, 7.6% { transform: scale(1, 1); animation-timing-function: cubic-bezier(0.3, 0, 0.6, 1); }
+    9.5% { transform: scale(1.16, 0.84); animation-timing-function: var(--ask-spring); }
+    18%, 33.3% { transform: scale(1, 1); animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0); }
+    41.9% { transform: scale(1.2, 0.76); animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1); }
+    46.7% { transform: scale(0.86, 1.2); animation-timing-function: cubic-bezier(0.3, 0, 0.4, 1); }
+    55%, 70.5% { transform: scale(1, 1); animation-timing-function: cubic-bezier(0.5, 0, 1, 1); }
+    72.4% { transform: scale(1.28, 0.7); animation-timing-function: var(--ask-spring); }
+    100% { transform: scale(1, 1); }
+}
+
+@keyframes ask-ground {
+    0%, 46% { opacity: 0; transform: scaleX(0.3); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
+    71.4% { opacity: 1; transform: scaleX(1.2); animation-timing-function: var(--ask-spring); }
+    100% { opacity: 1; transform: scaleX(1); }
+}
+
+@keyframes ask-look {
+    0%, 15.7% { transform: translate(0, 0); }
+    21% { transform: translate(-5px, -1px); }
+    29% { transform: translate(5px, -1px); }
+    33.3%, 100% { transform: translate(0, 0); }
+}
+
+@keyframes ask-dust {
+    0% { opacity: 0.95; transform: translate(0, 0) scale(0.35); }
+    100% { opacity: 0; transform: translate(calc(var(--dx, 0) * 30px), calc(var(--dy, -0.3) * 18px)) scale(1.35); }
+}
+
+@keyframes ask-face-rest {
+    0%, 26.6% { opacity: 1; }
+    26.7%, 93.8% { opacity: 0; }
+    93.9%, 100% { opacity: 1; }
+}
+
+@keyframes ask-face-air {
+    0%, 26.6% { opacity: 0; }
+    26.7%, 46% { opacity: 1; }
+    46.1%, 100% { opacity: 0; }
+}
+
+@keyframes ask-face-wave {
+    0%, 46% { opacity: 0; }
+    46.1%, 93.8% { opacity: 1; }
+    93.9%, 100% { opacity: 0; }
+}
+
+@keyframes ask-greet-rest {
+    0%, 89.9% { opacity: 0; }
+    90%, 100% { opacity: 1; }
+}
+
+@keyframes ask-greet-wave {
+    0%, 89.9% { opacity: 1; }
+    90%, 100% { opacity: 0; }
+}
+
+@keyframes ask-bubble {
+    0% { opacity: 0; transform: translateX(22px) scale(0.2) rotate(14deg); }
+    18% { opacity: 1; }
+    100% { opacity: 1; transform: translateX(0) scale(1) rotate(0deg); }
+}
+
+@keyframes ask-letter {
+    0% { opacity: 0; transform: translateY(10px) scale(0.4); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes ask-ripple {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    35% { transform: translateY(-5px) rotate(-6deg); }
+    65% { transform: translateY(1px) rotate(3deg); }
+}
+
+@keyframes ask-twinkle {
+    0% { opacity: 0; transform: scale(0) rotate(0deg); }
+    40% { opacity: 1; transform: scale(1.15) rotate(70deg); }
+    100% { opacity: 0; transform: scale(0.4) rotate(140deg); }
+}
+
+@keyframes ask-hop {
+    0% { transform: rotate(calc(var(--look-x, 0) * 1.2deg)) translateY(0) scale(1.12, 0.86); }
+    35% { transform: rotate(calc(var(--look-x, 0) * 1.2deg)) translateY(-12px) scale(0.92, 1.1); }
+    100% { transform: rotate(calc(var(--look-x, 0) * 1.2deg)) translateY(0) scale(1, 1); }
+}
+
+/* Quick-questions panel. */
+.ask-menu {
+    position: absolute;
+    top: calc(100% + 12px);
+    right: -4px;
+    z-index: 40;
+    width: min(20rem, calc(100vw - 2rem));
+    padding: 1rem;
+    border: 1px solid rgb(255 228 238);
+    border-radius: 1.25rem;
+    background: #fff;
+    box-shadow: var(--shadow-lift), 0 24px 48px -20px rgb(107 26 58 / 0.28);
+    transform-origin: calc(100% - 40px) -12px;
+    animation: ask-menu-in 520ms var(--ask-spring) both;
+}
+
+.ask-menu::before {
+    content: '';
+    position: absolute;
+    top: -7px;
+    right: 34px;
+    width: 12px;
+    height: 12px;
+    border-top: 1px solid rgb(255 228 238);
+    border-left: 1px solid rgb(255 228 238);
+    background: #fff;
+    transform: rotate(45deg);
+}
+
+.ask-menu.is-closing {
+    animation: ask-menu-out 150ms var(--ease-standard) both;
+}
+
+.ask-menu-item {
+    animation: ask-menu-item 420ms var(--ease-out-expo) calc(80ms + var(--c, 0) * 40ms) both;
+}
+
+@keyframes ask-menu-in {
+    0% { opacity: 0; transform: translateY(-6px) scale(0.6); }
+    30% { opacity: 1; }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes ask-menu-out {
+    to { opacity: 0; transform: translateY(-4px) scale(0.92); }
+}
+
+@keyframes ask-menu-item {
+    from { opacity: 0; transform: translateY(6px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ask-lean { transform: none; }
+    .ask-menu,
+    .ask-menu-item { animation: none; }
 }
