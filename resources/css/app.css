@@ -443,3 +443,90 @@ body:has(dialog[open]) {
         animation-duration: 160ms;
     }
 }
+
+/* Dashboard motion: one entrance sequence, a logo watermark, and a pointer spotlight. */
+.dashboard-watermark img {
+    opacity: 0.1;
+    animation: watermark-in 1400ms var(--ease-out-expo) 200ms both;
+}
+
+@keyframes watermark-in {
+    from {
+        opacity: 0;
+        transform: scale(0.9) rotate(-14deg);
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: scroll()) {
+        .dashboard-watermark {
+            animation: watermark-scroll linear both;
+            animation-timeline: scroll(root);
+        }
+    }
+
+    .note-pop {
+        animation: note-pop 620ms cubic-bezier(0.34, 1.56, 0.64, 1) 180ms both;
+    }
+
+    .stagger-in > * {
+        animation: page-enter 380ms var(--ease-out-expo) both;
+        animation-delay: calc(320ms + var(--row, 0) * 55ms);
+    }
+
+    .stagger-in > :nth-child(2) { --row: 1; }
+    .stagger-in > :nth-child(3) { --row: 2; }
+    .stagger-in > :nth-child(4) { --row: 3; }
+    .stagger-in > :nth-child(5) { --row: 4; }
+    .stagger-in > :nth-child(n + 6) { --row: 5; }
+
+    .hero-sheen::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / 0.22) 50%, transparent 65%);
+        transform: translateX(-120%);
+        animation: hero-sheen 1300ms var(--ease-standard) 650ms both;
+    }
+}
+
+@keyframes watermark-scroll {
+    to {
+        transform: rotate(28deg) translateY(-3rem);
+    }
+}
+
+@keyframes note-pop {
+    from {
+        opacity: 0;
+        transform: scale(0.6) rotate(-8deg);
+    }
+}
+
+@keyframes hero-sheen {
+    to {
+        transform: translateX(120%);
+    }
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .spotlight {
+        position: relative;
+    }
+
+    .spotlight::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        pointer-events: none;
+        background: radial-gradient(380px circle at var(--px, 50%) var(--py, 50%), rgb(229 73 127 / 0.08), transparent 65%);
+        opacity: 0;
+        transition: opacity 220ms var(--ease-standard);
+    }
+
+    .spotlight:hover::after {
+        opacity: 1;
+    }
+}

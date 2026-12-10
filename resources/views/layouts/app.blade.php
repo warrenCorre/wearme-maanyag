@@ -30,6 +30,7 @@
 </head>
 
 <body class="min-h-screen text-slate-900">
+    @stack('backdrop')
     <a class="skip-link" href="#main-content">Skip to main content</a>
     <div class="min-h-screen lg:flex">
         <header class="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-rose-100 bg-white/90 px-4 py-3 backdrop-blur lg:hidden">

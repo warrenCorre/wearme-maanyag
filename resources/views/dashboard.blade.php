@@ -4,6 +4,12 @@
 @section('page_title', 'Dashboard')
 @section('page_description', 'A live overview of daily sales, inventory health, and outstanding balances.')
 
+@push('backdrop')
+    <div class="dashboard-watermark pointer-events-none fixed -bottom-40 -right-32 -z-10 hidden h-[44rem] w-[44rem] select-none lg:block" aria-hidden="true">
+        <img class="h-full w-full rounded-full" src="{{ asset('images/wear-me-maanyag-logo.webp') }}" alt="" width="576" height="576" decoding="async">
+    </div>
+@endpush
+
 @section('content')
     @php
         $outOfStock = $productStats['out_of_stock'];
@@ -35,8 +41,8 @@
         $maanyagMood = $outOfStock > 0 ? 'concerned' : ($notices === [] ? 'happy' : 'idle');
     @endphp
 
-    <section class="reveal mb-5 flex flex-col gap-4 rounded-3xl border border-rose-100 bg-white/90 p-4 shadow-card sm:flex-row sm:items-center sm:gap-5 sm:p-5" aria-label="Maanyag daily note" data-maanyag-note>
-        <x-maanyag-avatar :mood="$maanyagMood" size="64" framed aria-hidden="true" />
+    <section class="reveal spotlight mb-5 flex flex-col gap-4 rounded-3xl border border-rose-100 bg-white/80 p-4 shadow-card sm:flex-row sm:items-center sm:gap-5 sm:p-5" aria-label="Maanyag daily note" data-maanyag-note>
+        <x-maanyag-avatar class="note-pop" :mood="$maanyagMood" size="64" framed aria-hidden="true" />
         <div class="min-w-0 flex-1">
             <p class="font-display text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">{{ $greeting }}, {{ auth()->user()->name }}!</p>
             <p class="mt-1 text-sm font-medium text-slate-500">
@@ -47,7 +53,7 @@
                 @endif
             </p>
             @if ($notices !== [])
-                <div class="mt-3 flex flex-wrap gap-2">
+                <div class="stagger-in mt-3 flex flex-wrap gap-2">
                     @foreach ($notices as $notice)
                         <a class="rounded-full px-3.5 py-1.5 text-xs font-bold transition hover:-translate-y-0.5 hover:shadow-card {{ $notice['tone'] }}" href="{{ $notice['href'] }}">{{ $notice['label'] }}</a>
                     @endforeach
@@ -58,7 +64,7 @@
     </section>
 
     <section class="grid gap-5 xl:grid-cols-12">
-        <div class="reveal relative min-w-0 overflow-hidden rounded-3xl bg-gradient-to-br from-rose-700 via-rose-600 to-rose-400 p-6 text-white shadow-pop xl:col-span-4" style="--i: 0">
+        <div class="reveal hero-sheen relative min-w-0 overflow-hidden rounded-3xl bg-gradient-to-br from-rose-700 via-rose-600 to-rose-400 p-6 text-white shadow-pop xl:col-span-4" style="--i: 0">
             <div class="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10" aria-hidden="true"></div>
             <div class="pointer-events-none absolute -bottom-24 -left-10 h-56 w-56 rounded-full bg-white/10" aria-hidden="true"></div>
 
@@ -85,7 +91,7 @@
             </div>
         </div>
 
-        <div class="reveal min-w-0 rounded-3xl border border-rose-100 bg-white p-6 shadow-card xl:col-span-8" style="--i: 1">
+        <div class="reveal spotlight min-w-0 rounded-3xl border border-rose-100 bg-white/80 p-6 shadow-card xl:col-span-8" style="--i: 1">
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <h2 class="font-display text-lg font-bold">Sales - Last 7 Days · Philippine time</h2>
@@ -113,7 +119,7 @@
     </section>
 
     <section class="mt-5 grid gap-5 lg:grid-cols-3">
-        <div class="reveal min-w-0 rounded-3xl border border-rose-100 bg-white p-6 shadow-card" style="--i: 2">
+        <div class="reveal spotlight min-w-0 rounded-3xl border border-rose-100 bg-white/80 p-6 shadow-card" style="--i: 2">
             <div class="flex items-center gap-3">
                 <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-100 text-rose-700"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></span>
                 <h2 class="font-display text-base font-bold">Inventory Status</h2>
@@ -127,7 +133,7 @@
                         <span class="text-[11px] font-medium text-slate-500">Total Products</span>
                     </div>
                 </div>
-                <ul class="min-w-0 flex-1 space-y-2 text-sm">
+                <ul class="stagger-in min-w-0 flex-1 space-y-2 text-sm">
                     <li class="flex items-center justify-between gap-2"><span class="flex items-center gap-2 text-slate-600"><span class="h-2.5 w-2.5 rounded-full bg-rose-600"></span>Healthy</span><span class="font-bold tabular-nums">{{ $healthy }}</span></li>
                     <li class="flex items-center justify-between gap-2"><span class="flex items-center gap-2 text-slate-600"><span class="h-2.5 w-2.5 rounded-full bg-rose-300"></span>Low Stock</span><span class="font-bold tabular-nums {{ $lowOnly > 0 ? 'text-rose-600' : '' }}">{{ $lowOnly }}</span></li>
                     <li class="flex items-center justify-between gap-2"><span class="flex items-center gap-2 text-slate-600"><span class="h-2.5 w-2.5 rounded-full bg-slate-600"></span>Out of Stock</span><span class="font-bold tabular-nums">{{ $outOfStock }}</span></li>
@@ -146,7 +152,7 @@
             </dl>
         </div>
 
-        <div class="reveal min-w-0 rounded-3xl border border-rose-100 bg-white p-6 shadow-card" style="--i: 3">
+        <div class="reveal spotlight min-w-0 rounded-3xl border border-rose-100 bg-white/80 p-6 shadow-card" style="--i: 3">
             <div class="flex items-center gap-3">
                 <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-100 text-rose-700"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8L3 12Z"/><circle cx="7.5" cy="8.5" r="1"/></svg></span>
                 <h2 class="font-display text-base font-bold">Products</h2>
@@ -168,7 +174,7 @@
             </dl>
         </div>
 
-        <div class="reveal min-w-0 rounded-3xl border border-rose-100 bg-white p-6 shadow-card" style="--i: 4">
+        <div class="reveal spotlight min-w-0 rounded-3xl border border-rose-100 bg-white/80 p-6 shadow-card" style="--i: 4">
             <div class="flex items-center gap-3">
                 <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-100 text-rose-700"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
                 <h2 class="font-display text-base font-bold">Unpaid Transactions</h2>
@@ -199,7 +205,7 @@
     </section>
 
     <section class="mt-5 grid gap-5 lg:grid-cols-2">
-        <div class="reveal min-w-0 rounded-3xl border border-rose-100 bg-white p-6 shadow-card" style="--i: 5">
+        <div class="reveal spotlight min-w-0 rounded-3xl border border-rose-100 bg-white/80 p-6 shadow-card" style="--i: 5">
             <div class="flex items-start justify-between gap-3">
                 <div>
                     <h2 class="font-display text-base font-bold">Low Stock Products</h2>
@@ -211,7 +217,7 @@
             @if ($lowStockProducts->isEmpty())
                 <p class="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">All products are above their reorder level.</p>
             @else
-                <ul class="mt-4 divide-y divide-rose-200/80">
+                <ul class="stagger-in mt-4 divide-y divide-rose-200/80">
                     @foreach ($lowStockProducts as $product)
                         <li>
                             <a class="group -mx-2 flex items-center justify-between gap-3 rounded-xl px-2 py-3 transition hover:bg-rose-50" href="{{ route('products.adjustments.create', $product) }}" title="Restock {{ $product->product_name }}">
@@ -227,7 +233,7 @@
             @endif
         </div>
 
-        <div class="reveal min-w-0 rounded-3xl border border-rose-100 bg-white p-6 shadow-card" style="--i: 6">
+        <div class="reveal spotlight min-w-0 rounded-3xl border border-rose-100 bg-white/80 p-6 shadow-card" style="--i: 6">
             <div class="flex items-start justify-between gap-3">
                 <div>
                     <h2 class="font-display text-base font-bold">Recent Unpaid Records</h2>
@@ -239,7 +245,7 @@
             @if ($unpaidSummary['recent']->isEmpty())
                 <p class="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">No pending unpaid records.</p>
             @else
-                <ul class="mt-4 divide-y divide-rose-200/80">
+                <ul class="stagger-in mt-4 divide-y divide-rose-200/80">
                     @foreach ($unpaidSummary['recent'] as $unpaid)
                         <li class="flex items-center justify-between gap-3 py-3">
                             <div class="min-w-0">
@@ -258,6 +264,21 @@
 @push('scripts')
     <script>
         document.addEventListener('DOMContentLoaded', function () {
+            if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+                document.querySelectorAll('.spotlight').forEach((card) => {
+                    let frame = 0;
+
+                    card.addEventListener('pointermove', (event) => {
+                        cancelAnimationFrame(frame);
+                        frame = requestAnimationFrame(() => {
+                            const box = card.getBoundingClientRect();
+                            card.style.setProperty('--px', `${event.clientX - box.left}px`);
+                            card.style.setProperty('--py', `${event.clientY - box.top}px`);
+                        });
+                    });
+                });
+            }
+
             if (!window.Chart) {
                 return;
             }
@@ -314,6 +335,15 @@
                     options: {
                         responsive: true,
                         maintainAspectRatio: false,
+                        animations: reduceMotion ? false : {
+                            y: {
+                                type: 'number',
+                                easing: 'easeOutQuart',
+                                duration: 650,
+                                from: (context) => context.chart.scales.y?.getPixelForValue(0),
+                                delay: (context) => (context.type === 'data' && context.mode === 'default' ? 250 + context.dataIndex * 90 : 0),
+                            },
+                        },
                         interaction: { mode: 'index', intersect: false },
                         plugins: {
                             legend: { display: false },
@@ -358,6 +388,7 @@
                         responsive: true,
                         maintainAspectRatio: false,
                         cutout: '74%',
+                        animation: reduceMotion ? false : { animateRotate: true, animateScale: true, duration: 900, delay: 300 },
                         plugins: { legend: { display: false }, tooltip: { enabled: hasData, displayColors: false } },
                     },
                 });
