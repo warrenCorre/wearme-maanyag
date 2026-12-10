@@ -10,6 +10,47 @@
         ['label' => 'Cashier Management', 'icon' => 'cashiers', 'route' => 'cashiers.index', 'pattern' => 'cashiers.*', 'owner' => true],
     ];
     $icon = fn (string $name, string $class = 'h-5 w-5'): string => view('components.icon', ['name' => $name, 'class' => $class])->render();
+
+    /** Owner menu badges show where attention is needed, using the same counts as the Dashboard chips. */
+    $navBadges = [];
+    if ($isOwner) {
+        $attention = app(\App\Services\DashboardService::class)->sidebarAttentionCounts();
+        $navBadges = [
+            'products.index' => $attention['needs_restock'] > 0 ? [
+                'count' => $attention['needs_restock'],
+                'label' => $attention['needs_restock'].' '.Str::plural('product', $attention['needs_restock']).' low or out of stock',
+                'tone' => $attention['out_of_stock'] > 0 ? 'bg-rose-600 text-white' : 'bg-amber-300 text-amber-950',
+            ] : null,
+            'unpaid.index' => $attention['pending_unpaid'] > 0 ? [
+                'count' => $attention['pending_unpaid'],
+                'label' => $attention['pending_unpaid'].' unpaid '.Str::plural('balance', $attention['pending_unpaid']),
+                'tone' => 'bg-rose-200 text-rose-800',
+            ] : null,
+        ];
+    }
+
+    /** The sidebar Maanyag card offers one question that fits the current page; the Dashboard has her own card, and the Assistant page is the chat itself. */
+    $onAssistant = request()->routeIs('assistant.*');
+    $assistantHints = [
+        ['patterns' => ['products.adjustments.*'], 'label' => 'Summarize stock adjustments', 'question' => 'Summarize stock adjustments', 'icon' => 'sliders', 'nudge' => 'Want a quick tally of the adjustments?'],
+        ['patterns' => ['products.*', 'categories.*'], 'label' => 'What is running low?', 'question' => 'List low-stock products', 'icon' => 'alert', 'nudge' => 'Want me to check what needs restocking?'],
+        ['patterns' => ['sales', 'sales.*'], 'label' => 'How are sales this month?', 'question' => 'Show me sales for this month', 'icon' => 'trend', 'nudge' => 'Curious how this month is going?'],
+        ['patterns' => ['unpaid.*'], 'label' => 'How much is still unpaid?', 'question' => 'How much is still unpaid?', 'icon' => 'peso', 'nudge' => 'Want the unpaid total in one line?'],
+        ['patterns' => ['reports.*'], 'label' => 'What sells best?', 'question' => 'List best-selling products', 'icon' => 'tag', 'nudge' => 'Want to see what sells best?'],
+    ];
+    $assistantHint = null;
+    if ($isOwner && ! $onAssistant && ! request()->routeIs('dashboard')) {
+        $assistantHint = collect($assistantHints)->first(fn (array $hint): bool => request()->routeIs(...$hint['patterns']))
+            ?? ['label' => 'What happened in the store today?', 'question' => 'What happened in the store today?', 'icon' => 'activity', 'nudge' => 'Want a quick look at today?'];
+    }
+    $manilaHour = now('Asia/Manila')->hour;
+    $maanyagGreeting = $manilaHour < 12 ? 'Good morning' : ($manilaHour < 18 ? 'Good afternoon' : 'Good evening');
+    /** No speech bubble on the Assistant page: the chat itself is already Maanyag talking. */
+    $maanyagNudge = match (true) {
+        $onAssistant => null,
+        $assistantHint !== null => $assistantHint['nudge'],
+        default => 'Ask me about sales, stock, or unpaid balances.',
+    };
 @endphp
 
 <!DOCTYPE html>
@@ -26,6 +67,14 @@
     @vite('resources/js/app.js')
     @if ($errors->any())
         <script>window.maanyagFormErrors = {!! Js::from($errors->messages()) !!};</script>
+    @endif
+    {{-- Fetch a sidebar page in the background while the pointer rests on its link, so the switch feels instant. The Dashboard is left out because a visit marks its entrance as played. --}}
+    <script type="speculationrules">
+        {"prefetch": [{"where": {"and": [{"selector_matches": "#app-sidebar nav a[href]"}, {"not": {"href_matches": "/dashboard"}}]}, "eagerness": "moderate"}]}
+    </script>
+    @if ($maanyagNudge)
+        {{-- Before first paint: if Maanyag's sidebar line is new since the last page, hold it back so ui.js can "speak" it word by word. --}}
+        <script>try { if (!matchMedia('(prefers-reduced-motion: reduce)').matches && sessionStorage.getItem('maanyag.sidebar.line') !== {!! Js::from($maanyagGreeting.'! '.$maanyagNudge) !!}) { document.documentElement.classList.add('maanyag-speaking'); } } catch (error) {}</script>
     @endif
 </head>
 
@@ -46,12 +95,12 @@
             <div class="flex min-h-full flex-col">
                 <button class="absolute right-3 top-3 z-10 rounded-full border border-rose-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-rose-50 hover:text-rose-700 lg:hidden" type="button" data-sidebar-close aria-label="Close navigation menu">Close</button>
 
-                <div class="px-4 pb-2.5 pt-[3.375rem] lg:pt-3 [@media(min-height:770px)]:pb-3 lg:[@media(min-height:770px)]:pt-4 lg:[@media(min-height:820px)]:pb-4 lg:[@media(min-height:820px)]:pt-6">
-                    <div class="flex items-center gap-3.5 border-b border-rose-200 px-2 pb-3 [@media(min-height:770px)]:pb-3.5 lg:[@media(min-height:820px)]:pb-4">
-                        <img class="h-16 w-16 shrink-0 rounded-full drop-shadow-sm lg:[@media(min-height:820px)]:h-[4.5rem] lg:[@media(min-height:820px)]:w-[4.5rem]" src="{{ asset('images/wear-me-maanyag-logo.webp') }}" alt="Wear Me Maanyag logo" width="72" height="72">
+                <div class="px-4 pb-2.5 pt-[3.375rem] lg:pt-3.5 [@media(min-height:700px)]:pb-3 lg:[@media(min-height:700px)]:pt-5 lg:[@media(min-height:820px)]:pb-4 lg:[@media(min-height:820px)]:pt-7">
+                    <div class="flex items-center gap-4 border-b border-rose-200 px-1.5 pb-3.5 [@media(min-height:700px)]:pb-4 lg:[@media(min-height:820px)]:pb-5">
+                        <img class="h-16 w-16 shrink-0 rounded-full shadow-md shadow-rose-200 ring-2 ring-white [@media(min-height:700px)]:h-[4.5rem] [@media(min-height:700px)]:w-[4.5rem] lg:[@media(min-height:820px)]:h-20 lg:[@media(min-height:820px)]:w-20" src="{{ asset('images/wear-me-maanyag-logo.webp') }}" alt="Wear Me Maanyag logo" width="80" height="80">
                         <div class="min-w-0">
-                            <p class="font-display text-lg font-extrabold leading-tight text-rose-700">Wear Me<br>Maanyag</p>
-                            <p class="mt-0.5 text-sm font-medium text-slate-500">Thrift Store</p>
+                            <p class="font-display text-xl font-extrabold leading-[1.1] tracking-tight text-rose-700 lg:[@media(min-height:820px)]:text-[1.375rem]">Wear Me<br>Maanyag</p>
+                            <p class="mt-1 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500">Thrift Store</p>
                         </div>
                     </div>
                 </div>
@@ -68,7 +117,7 @@
                     </a>
                 </div>
 
-                <nav class="space-y-1 px-4 py-4 [@media(max-height:709px)]:space-y-0.5 [@media(min-height:710px)_and_(max-height:769px)]:space-y-1.5 [@media(max-height:769px)]:pb-2 [@media(max-height:769px)]:pt-3 lg:[@media(min-height:820px)]:space-y-1.5 lg:[@media(min-height:820px)]:py-6" aria-label="Main navigation">
+                <nav class="space-y-1.5 px-4 py-4 [@media(max-height:699px)]:space-y-1 [@media(max-height:769px)]:pb-2 [@media(max-height:769px)]:pt-3 lg:[@media(min-height:820px)]:space-y-2 lg:[@media(min-height:820px)]:py-5" aria-label="Main navigation">
                     @foreach ($navigation as $item)
                         @if ($item['icon'] === 'assistant')
                             @continue
@@ -82,42 +131,65 @@
                                 }
                             @endphp
 
-                            <a class="group flex items-center gap-3.5 rounded-xl px-4 py-2.5 [@media(max-height:709px)]:py-1.5 [@media(min-height:710px)_and_(max-height:769px)]:py-[9px] text-sm font-semibold transition lg:[@media(min-height:820px)]:py-3 {{ $isActive ? 'bg-rose-100 text-rose-700' : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700' }}" href="{{ route($item['route']) }}" @if ($isActive) aria-current="page" @endif>
-                                <span class="{{ $isActive ? 'text-rose-600' : 'text-slate-400 group-hover:text-rose-600' }}">{!! $icon($item['icon']) !!}</span>
+                            <a class="group relative isolate flex items-center gap-3.5 rounded-xl px-4 py-3 [@media(max-height:699px)]:py-2.5 text-sm font-semibold transition {{ $isActive ? 'text-rose-700' : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700' }}" href="{{ route($item['route']) }}" @if ($isActive) aria-current="page" @endif>
+                                @if ($isActive)
+                                    <span class="absolute inset-0 -z-10 rounded-xl bg-rose-100" data-nav-pill aria-hidden="true"></span>
+                                @endif
+                                <span class="relative {{ $isActive ? 'text-rose-600' : 'text-slate-400 group-hover:text-rose-600' }}">
+                                    {!! $icon($item['icon']) !!}
+                                    @if ($badge = $navBadges[$item['route']] ?? null)
+                                        <span class="absolute -right-2 -top-1.5 h-4 min-w-4 rounded-full px-1 text-center text-[10px] font-bold leading-4 shadow-sm ring-2 ring-white {{ $badge['tone'] }}" title="{{ $badge['label'] }}" data-nav-badge>{{ $badge['count'] }}<span class="sr-only"> {{ $badge['label'] }}</span></span>
+                                    @endif
+                                </span>
                                 <span>{{ $item['label'] }}</span>
                             </a>
                         @endif
                     @endforeach
 
                     @if (!$isOwner)
-                        <div class="flex cursor-not-allowed items-center gap-3.5 rounded-xl px-4 py-2.5 [@media(max-height:709px)]:py-1.5 [@media(min-height:710px)_and_(max-height:769px)]:py-[9px] text-sm font-semibold text-slate-400 lg:[@media(min-height:820px)]:py-3" title="This module is currently available for Store Owners first">
+                        <div class="flex cursor-not-allowed items-center gap-3.5 rounded-xl px-4 py-3 [@media(max-height:699px)]:py-2.5 text-sm font-semibold text-slate-400 lg:[@media(min-height:820px)]:py-3" title="This module is currently available for Store Owners first">
                             <span>{!! $icon('unpaid') !!}</span>
                             <span>Unpaid Transactions</span>
                         </div>
                         @php($receiptActive = request()->routeIs('receipts.*'))
-                        <a class="group flex items-center gap-3.5 rounded-xl px-4 py-2.5 [@media(max-height:709px)]:py-1.5 [@media(min-height:710px)_and_(max-height:769px)]:py-[9px] text-sm font-semibold transition lg:[@media(min-height:820px)]:py-3 {{ $receiptActive ? 'bg-rose-100 text-rose-700' : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700' }}" href="{{ route('receipts.index') }}" @if ($receiptActive) aria-current="page" @endif>
+                        <a class="group flex items-center gap-3.5 rounded-xl px-4 py-3 [@media(max-height:699px)]:py-2.5 text-sm font-semibold transition {{ $receiptActive ? 'bg-rose-100 text-rose-700' : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700' }}" href="{{ route('receipts.index') }}" @if ($receiptActive) aria-current="page" @endif>
                             <span class="{{ $receiptActive ? 'text-rose-600' : 'text-slate-400 group-hover:text-rose-600' }}">{!! $icon('receipt') !!}</span>
                             <span>Receipt Generation</span>
                         </a>
                     @endif
                 </nav>
 
-                <div class="px-4 pb-2 pt-1 lg:[@media(min-height:820px)]:pt-3">
+                <div class="my-auto px-4 pb-4 pt-3" data-maanyag-slot="center">
                     @if ($isOwner)
-                        @php($onAssistant = request()->routeIs('assistant.*'))
-                        <a class="group relative block overflow-hidden rounded-2xl bg-gradient-to-br from-rose-700 via-rose-600 to-rose-400 p-4 [@media(max-height:709px)]:p-3 text-center text-white shadow-pop transition hover:shadow-lift {{ $onAssistant ? 'ring-2 ring-rose-300 ring-offset-2' : '' }}" href="{{ route('assistant.index') }}" title="Ask supported questions about sales, inventory, aggregate unpaid balances, and read-only stock-adjustment totals." @if ($onAssistant) aria-current="page" @endif>
-                            <span class="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-white/10" aria-hidden="true"></span>
-                            <span class="pointer-events-none absolute -bottom-10 -left-6 h-24 w-24 rounded-full bg-white/10" aria-hidden="true"></span>
-                            <span class="relative mx-auto block h-12 w-12 [@media(max-height:769px)]:h-10 [@media(max-height:769px)]:w-10 lg:[@media(min-height:820px)]:h-16 lg:[@media(min-height:820px)]:w-16 transition group-hover:scale-105">
-                                <x-maanyag-avatar class="h-full w-full group-hover:hidden group-focus-visible:hidden" size="48" framed />
-                                <x-maanyag-avatar class="hidden h-full w-full group-hover:block group-focus-visible:block" mood="waving" size="48" framed />
-                                <span class="absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full bg-emerald-300 ring-2 ring-rose-500" title="Online" aria-hidden="true"></span>
-                            </span>
-                            <span class="relative mt-2.5 [@media(max-height:709px)]:mt-1.5 block font-display text-xl font-extrabold leading-none">Maanyag</span>
-                            <span class="relative mt-1.5 hidden text-xs font-medium text-rose-100 [@media(min-height:770px)]:block">Maanyag Assistant · online</span>
-                            <span class="relative mt-2.5 hidden text-xs leading-relaxed text-rose-50 lg:[@media(min-height:710px)]:block">Ask about sales, stock and unpaid balances. Read-only, always.</span>
-                            <span class="relative mt-3 block rounded-full bg-white px-3.5 py-2 [@media(max-height:709px)]:py-1.5 text-xs font-semibold text-rose-700 transition group-hover:bg-rose-50">Chat with Maanyag</span>
-                        </a>
+                        <div class="maanyag-card relative overflow-hidden rounded-2xl bg-gradient-to-br from-rose-700 via-rose-600 to-rose-400 p-2 text-white shadow-pop {{ $onAssistant ? 'ring-2 ring-rose-300 ring-offset-2' : '' }}" data-maanyag-sidebar>
+                            <span class="maanyag-card__blob pointer-events-none absolute -right-6 -top-10 h-24 w-24 rounded-full bg-white/10" aria-hidden="true"></span>
+                            <span class="maanyag-card__blob maanyag-card__blob--low pointer-events-none absolute -bottom-8 -left-6 h-20 w-20 rounded-full bg-white/[0.07]" aria-hidden="true"></span>
+                            <span class="maanyag-card__glow" aria-hidden="true"></span>
+                            <a class="group relative flex items-center gap-3 rounded-xl p-1.5 transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" href="{{ route('assistant.index') }}" title="Ask supported questions about sales, inventory, aggregate unpaid balances, and read-only stock-adjustment totals." @if ($onAssistant) aria-current="page" @endif>
+                                <span class="maanyag-card__avatar relative block h-10 w-10 shrink-0 [@media(min-height:700px)]:h-12 [@media(min-height:700px)]:w-12">
+                                    <x-maanyag-avatar class="h-full w-full group-hover:hidden group-focus-visible:hidden" size="48" framed />
+                                    <x-maanyag-avatar class="hidden h-full w-full group-hover:block group-focus-visible:block" mood="waving" size="48" framed />
+                                    <span class="maanyag-card__dot absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-emerald-300 ring-2 ring-rose-600" aria-hidden="true"></span>
+                                </span>
+                                <span class="min-w-0 flex-1">
+                                    <span class="block font-display text-base font-extrabold leading-tight">Maanyag</span>
+                                    <span class="block text-xs font-medium text-rose-100">{{ $onAssistant ? 'Chatting now' : 'Assistant · online' }}</span>
+                                </span>
+                                <svg class="h-4 w-4 shrink-0 text-rose-100 transition group-hover:translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+                            </a>
+                            @if ($maanyagNudge)
+                                <p class="maanyag-bubble relative mx-1.5 mt-1 rounded-2xl rounded-tl-sm bg-white/15 px-3 py-2 text-xs leading-snug text-white ring-1 ring-inset ring-white/25 {{ $assistantHint ? '[@media(max-height:799px)]:hidden' : '[@media(max-height:699px)]:hidden' }}" data-maanyag-nudge data-maanyag-line="{{ $maanyagGreeting }}! {{ $maanyagNudge }}">
+                                    <span class="font-bold">{{ $maanyagGreeting }}!</span> {{ $maanyagNudge }}
+                                </p>
+                            @endif
+                            @if ($assistantHint)
+                                <a class="maanyag-chip group relative mt-1.5 flex items-center gap-2 overflow-hidden rounded-xl bg-white px-3 py-2 text-xs font-semibold text-rose-700 shadow-sm transition hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" href="{{ route('assistant.index', ['draft' => $assistantHint['question'], 'ask' => 1]) }}" data-maanyag-hint>
+                                    <span class="maanyag-chip__icon shrink-0 text-rose-500">{!! $icon($assistantHint['icon'], 'h-4 w-4') !!}</span>
+                                    <span class="min-w-0 flex-1 truncate"><span class="sr-only">Ask Maanyag: </span>{{ $assistantHint['label'] }}</span>
+                                    <span class="shrink-0 text-rose-400 transition group-hover:translate-x-0.5" aria-hidden="true">&rarr;</span>
+                                </a>
+                            @endif
+                        </div>
                     @else
                         <div class="rounded-2xl border border-dashed border-rose-200 bg-rose-50/60 p-4 text-center">
                             <x-maanyag-avatar class="mx-auto" mood="sleeping" size="44" />
@@ -127,7 +199,7 @@
                     @endif
                 </div>
 
-                <div class="mt-auto px-4 pb-4 pt-2">
+                <div class="px-4 pb-4 pt-2">
                     <form method="POST" action="{{ route('logout') }}">
                         @csrf
                         <button class="group flex h-11 w-full items-center justify-center gap-2 rounded-full border border-rose-200 bg-rose-50 [--r:1.375rem] px-[calc(var(--r)*0.8)] text-sm font-bold text-rose-700 shadow-card transition hover:border-rose-300 hover:bg-rose-100 hover:text-rose-800 focus-visible:ring-2 focus-visible:ring-rose-400" type="submit">

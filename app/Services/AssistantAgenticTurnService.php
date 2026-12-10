@@ -503,7 +503,7 @@ class AssistantAgenticTurnService
 
             return $this->withRecentLanguage(
                 $this->withCanonicalSource(
-                    $this->phraseVerifiedResult($toolInput, $steps, $tools, $name, $id, $executed, $records, $deadline),
+                    $this->phraseVerifiedResult($toolInput, $steps, $tools, $name, $id, $executed, $records, $deadline, $turn, $visitContext),
                     $records,
                 ),
                 $recentLanguage,
@@ -972,9 +972,10 @@ class AssistantAgenticTurnService
      * @param  list<array<string, mixed>>  $tools
      * @param  array{answer: array<string, mixed>, facts: array<string, mixed>, local_only: bool}  $executed
      * @param  list<array{source_type: string, source_key: string, reference_date: string, content_text: string}>  $records
+     * @param  array<string, mixed>|null  $visitContext
      * @return array<string, mixed>
      */
-    private function phraseVerifiedResult(array $input, array $steps, array $tools, string $name, string $id, array $executed, array $records, int $deadline): array
+    private function phraseVerifiedResult(array $input, array $steps, array $tools, string $name, string $id, array $executed, array $records, int $deadline, string $turn, ?array $visitContext): array
     {
         if ($records === []) {
             return $executed['answer'];
@@ -990,7 +991,7 @@ class AssistantAgenticTurnService
         $startedAt = hrtime(true);
 
         try {
-            $replySteps = $this->geminiClient->interactWithTools($input, $tools, self::SYSTEM_INSTRUCTION."\nThe retrieved knowledge record is verified. Write one short plain-text answer using only that record. Do not add sources; Laravel supplies them.", false, timeoutSeconds: $timeout);
+            $replySteps = $this->geminiClient->interactWithTools($input, $tools, self::SYSTEM_INSTRUCTION."\nThe retrieved knowledge record is verified. Write one short plain-text answer using only that record. Do not add sources; Laravel supplies them.".$this->replyLanguageInstruction($turn, $visitContext), false, timeoutSeconds: $timeout);
             $reply = $this->textFrom($replySteps);
         } catch (ConnectionException|RequestException|RuntimeException|LogicException $exception) {
             $this->logProviderFailure('verified_result_phrasing', $exception, $startedAt);
@@ -998,11 +999,34 @@ class AssistantAgenticTurnService
             return $executed['answer'];
         }
 
-        if (! $this->responseValidator->isGroundedAgenticReply($reply, $executed['facts'])) {
+        if (! $this->responseValidator->isGroundedAgenticReply($reply, $executed['facts'])
+            || $this->verifiedReplyDriftsFromLanguage($reply, $turn, $visitContext)) {
             return $executed['answer'];
         }
 
         return [...$executed['answer'], 'message' => $reply];
+    }
+
+    /**
+     * A phrased store answer must stay in the Owner's language. Tagalog is never a reply language here unless the Owner
+     * wrote in it, and a clearly English turn must not get a Cebuano answer; either drift falls back to the local answer.
+     *
+     * @param  array<string, mixed>|null  $visitContext
+     */
+    private function verifiedReplyDriftsFromLanguage(string $reply, string $turn, ?array $visitContext): bool
+    {
+        $tagalogOnlyWords = ['akin', 'ito', 'kayo', 'lamang', 'mula', 'namin', 'natin', 'ng', 'ngayon', 'niyo', 'po'];
+        $wordsOf = fn (string $text): array => preg_split('/[^\pL]+/u', mb_strtolower($text), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        if (array_intersect($wordsOf($reply), $tagalogOnlyWords) !== [] && array_intersect($wordsOf($turn), $tagalogOnlyWords) === []) {
+            return true;
+        }
+
+        $expectedLanguage = $this->currentReplyLanguage($turn)
+            ?? $this->trustedRecentLanguage($visitContext)
+            ?? $this->trustedPreferredLanguage($visitContext);
+
+        return $expectedLanguage === 'en' && $this->currentReplyLanguage($reply) === 'ceb';
     }
 
     /** @param list<array<string, mixed>> $steps

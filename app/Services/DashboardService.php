@@ -118,6 +118,20 @@ class DashboardService
             ->count();
     }
 
+    /**
+     * Small counts for the Store Owner sidebar badges, matching the Dashboard's attention chips.
+     *
+     * @return array{needs_restock: int, out_of_stock: int, pending_unpaid: int}
+     */
+    public function sidebarAttentionCounts(): array
+    {
+        return [
+            'needs_restock' => $this->lowStockCount(),
+            'out_of_stock' => Product::query()->where('status', 'active')->where('quantity', '<=', 0)->count(),
+            'pending_unpaid' => UnpaidPayment::query()->where('status', 'pending')->count(),
+        ];
+    }
+
     public function unpaidSummary(): array
     {
         $stats = UnpaidPayment::query()

@@ -6,6 +6,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\SalesTransaction;
 use App\Models\SalesTransactionItem;
+use App\Models\UnpaidPayment;
 use App\Models\User;
 use App\Services\DashboardService;
 use App\Services\ReportService;
@@ -479,5 +480,94 @@ class OwnerListFiltersTest extends TestCase
             ->assertOk()
             ->assertSee('<dialog', false)
             ->assertSee('data-receipt-modal', false);
+    }
+
+    public function test_sidebar_maanyag_suggests_a_question_that_fits_the_current_page(): void
+    {
+        $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
+        $this->travelTo(CarbonImmutable::parse('2026-12-10 19:30:00', 'Asia/Manila'));
+
+        $pages = [
+            route('products.index') => ['List low-stock products', 'Want me to check what needs restocking?'],
+            route('sales') => ['Show me sales for this month', 'Curious how this month is going?'],
+            route('unpaid.index') => ['How much is still unpaid?', 'Want the unpaid total in one line?'],
+            route('reports.index') => ['List best-selling products', 'Want to see what sells best?'],
+            route('cashiers.index') => ['What happened in the store today?', 'Want a quick look at today?'],
+        ];
+
+        foreach ($pages as $page => [$question, $nudge]) {
+            $this->actingAs($owner)->get($page)
+                ->assertOk()
+                ->assertSee('data-maanyag-sidebar', false)
+                ->assertSee(e(route('assistant.index', ['draft' => $question, 'ask' => 1])), false)
+                ->assertSee('Good evening!')
+                ->assertSee($nudge);
+        }
+
+        $this->actingAs($owner)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('data-maanyag-sidebar', false)
+            ->assertSee('Ask me about sales, stock, or unpaid balances.')
+            ->assertSee('data-maanyag-slot="center"', false)
+            ->assertDontSee('data-maanyag-hint', false);
+
+        $this->actingAs($owner)->get(route('assistant.index'))
+            ->assertOk()
+            ->assertSee('Chatting now')
+            ->assertSee('data-maanyag-slot="center"', false)
+            ->assertDontSee('data-maanyag-nudge', false)
+            ->assertDontSee('data-maanyag-hint', false);
+    }
+
+    public function test_sidebar_highlights_only_the_current_page_with_the_sliding_pill(): void
+    {
+        $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
+
+        $dashboard = $this->actingAs($owner)->get(route('dashboard'))->assertOk();
+        $html = $dashboard->getContent();
+
+        $this->assertSame(1, substr_count($html, 'data-nav-pill'));
+        $this->assertSame(1, preg_match('/class="[^"]* transition text-rose-700"\s+href="'.preg_quote(route('dashboard'), '/').'"\s+aria-current="page"/', $html));
+        $this->assertStringNotContainsString('transitiontext-', $html);
+        $this->assertStringNotContainsString('transitionbg-', $html);
+        $dashboard->assertSee('data-maanyag-line="Good', false)
+            ->assertSee('type="speculationrules"', false);
+
+        $this->actingAs($owner)->get(route('assistant.index'))
+            ->assertOk()
+            ->assertDontSee('data-nav-pill', false)
+            ->assertDontSee('maanyag-speaking', false);
+    }
+
+    public function test_owner_sidebar_shows_attention_badges_without_a_search_button(): void
+    {
+        $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
+        $cashier = $this->makeUser('cashier', 'Cashier One', 'c@example.test');
+
+        $this->actingAs($owner)->get(route('products.index'))
+            ->assertOk()
+            ->assertDontSee('data-command-palette-open', false)
+            ->assertDontSee('data-nav-badge', false);
+
+        $this->makeProduct($owner, 'Healthy Tee', 10);
+        $this->makeProduct($owner, 'Low Tee', 1);
+        $this->makeProduct($owner, 'Gone Tee', 0);
+        $sale = $this->makeSale($owner, $this->makeProduct($owner, 'Owed Tee', 5), 'TXN-OWED', '2026-12-08 02:00:00');
+        $sale->update(['payment_status' => 'unpaid']);
+        UnpaidPayment::query()->create([
+            'transaction_id' => $sale->id, 'amount_paid' => '0.00', 'balance' => '100.00',
+            'payment_date' => null, 'status' => 'pending', 'updated_by' => $owner->id,
+        ]);
+
+        $this->actingAs($owner)->get(route('products.index'))
+            ->assertOk()
+            ->assertSee('2 products low or out of stock')
+            ->assertSee('1 unpaid balance')
+            ->assertSee('bg-rose-600 text-white', false);
+
+        $this->actingAs($cashier)->get(route('sales'))
+            ->assertOk()
+            ->assertDontSee('data-nav-badge', false)
+            ->assertDontSee('data-command-palette-open', false);
     }
 }

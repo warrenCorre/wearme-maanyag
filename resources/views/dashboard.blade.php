@@ -27,6 +27,11 @@
             'healthy' => $healthy,
             'low' => $lowOnly,
             'out' => $outOfStock,
+            'urls' => [
+                route('products.index'),
+                route('products.index', ['status' => 'low_stock']),
+                route('products.index', ['status' => 'out_of_stock']),
+            ],
         ]) !!};
     </script>
 
@@ -288,11 +293,11 @@
             </div>
 
             <div class="mt-5 flex items-center gap-5">
-                <div class="relative h-32 w-32 shrink-0">
+                <div class="relative z-20 h-32 w-32 shrink-0">
                     <canvas id="stockHealthChart" aria-label="Stock health: {{ $healthy }} healthy, {{ $lowOnly }} low, {{ $outOfStock }} out of stock" role="img"></canvas>
                     <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                        <span class="font-display text-2xl font-extrabold tabular-nums">{{ number_format($inventoryStats['product_count']) }}</span>
-                        <span class="text-[11px] font-medium text-slate-500">Total Products</span>
+                        <span class="font-display text-2xl font-extrabold tabular-nums transition-colors duration-200" data-donut-value>{{ number_format($inventoryStats['product_count']) }}</span>
+                        <span class="text-[11px] font-medium text-slate-500" data-donut-label>Total Products</span>
                     </div>
                 </div>
                 <ul class="stagger-in min-w-0 flex-1 space-y-2 text-sm">
@@ -697,8 +702,21 @@
             const stock = document.getElementById('stockHealthChart');
 
             if (stock && window.maanyagStockHealth) {
-                const { healthy, low, out } = window.maanyagStockHealth;
+                const { healthy, low, out, urls } = window.maanyagStockHealth;
                 const hasData = healthy + low + out > 0;
+                const centerValue = stock.parentElement.querySelector('[data-donut-value]');
+                const centerLabel = stock.parentElement.querySelector('[data-donut-label]');
+                const totalText = centerValue.textContent;
+                const totalLabel = centerLabel.textContent;
+                const sliceColors = ['#cc2a64', '#c4577f', '#66525f'];
+
+                const showSlice = (index) => {
+                    centerValue.textContent = index === null ? totalText : [healthy, low, out][index];
+                    centerValue.style.color = index === null ? '' : sliceColors[index];
+                    centerLabel.textContent = index === null ? totalLabel : ['Healthy', 'Low Stock', 'Out of Stock'][index];
+                };
+
+                stock.addEventListener('pointerleave', () => showSlice(null));
 
                 new window.Chart(stock, {
                     type: 'doughnut',
@@ -715,7 +733,18 @@
                         maintainAspectRatio: false,
                         cutout: '74%',
                         animation: reduceMotion ? false : { animateRotate: true, animateScale: false, duration: 900, delay: 300 },
-                        plugins: { legend: { display: false }, tooltip: { enabled: hasData, displayColors: false } },
+                        onHover: (event, elements) => {
+                            const hovered = hasData && elements.length ? elements[0].index : null;
+
+                            event.native.target.style.cursor = hovered === null ? 'default' : 'pointer';
+                            showSlice(hovered);
+                        },
+                        onClick: (event, elements) => {
+                            if (hasData && elements.length) {
+                                window.location.href = urls[elements[0].index];
+                            }
+                        },
+                        plugins: { legend: { display: false }, tooltip: { enabled: false } },
                     },
                 });
             }
