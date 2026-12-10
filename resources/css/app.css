@@ -597,3 +597,201 @@ body:has(dialog[open]) {
 .card-link {
     cursor: pointer;
 }
+
+/*
+ * "Ask Maanyag" buddy on the Dashboard note.
+ * Entrance (first Dashboard visit per tab session): perches on the card's top-right corner,
+ * flips down in an arc, squash-lands with dust, then calls out "Ask Maanyag!!".
+ * At rest her eyes follow the pointer inside the card. Timeline origin: --ask-d.
+ */
+.ask-buddy {
+    --ask-d: 450ms;
+    position: relative;
+    z-index: 20;
+}
+
+.ask-layer {
+    display: block;
+}
+
+.ask-mascot .mya-shadow {
+    display: none;
+}
+
+.ask-face-air,
+.ask-face-wave {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+}
+
+.ask-mascot .mya-eyes {
+    transform: translate(calc(var(--look-x, 0) * 1px), calc(var(--look-y, 0) * 1px));
+    transition: transform 160ms var(--ease-out-expo);
+}
+
+.ask-lean {
+    transform-origin: 50% 100%;
+    transform: rotate(calc(var(--look-x, 0) * 1.2deg));
+    transition: transform 240ms var(--ease-out-expo), translate 320ms cubic-bezier(0.34, 1.56, 0.64, 1), scale 120ms var(--ease-standard);
+}
+
+.ask-ground {
+    position: absolute;
+    left: 50%;
+    bottom: -3px;
+    width: 46px;
+    height: 7px;
+    margin-left: -23px;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgb(107 26 58 / 0.2), transparent);
+}
+
+.ask-dust {
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: 7px;
+    height: 7px;
+    margin-left: -3.5px;
+    border-radius: 50%;
+    background: rgb(248 169 197 / 0.9);
+    opacity: 0;
+}
+
+.ask-bubble {
+    transform-origin: 100% 50%;
+    transition: rotate 260ms cubic-bezier(0.34, 1.56, 0.64, 1), scale 260ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 160ms var(--ease-standard);
+}
+
+.ask-letter {
+    display: inline-block;
+}
+
+.ask-buddy:hover .ask-lean {
+    translate: 0 -5px;
+}
+
+.ask-buddy:active .ask-lean {
+    translate: 0 0;
+    scale: 1.08 0.9;
+}
+
+.ask-buddy:hover .ask-bubble {
+    rotate: -3deg;
+    scale: 1.04;
+}
+
+/* First visit: the full entrance. */
+.is-entering .ask-jump-x { animation: ask-x 1s var(--ask-d) both; }
+.is-entering .ask-jump-y { animation: ask-y 1s var(--ask-d) both; }
+.is-entering .ask-spin { animation: ask-spin 1s var(--ask-d) both; }
+.is-entering .ask-ground { animation: ask-ground 1s var(--ask-d) both; }
+.is-entering .ask-squash { transform-origin: 50% 100%; animation: ask-squash 520ms var(--ease-standard) calc(var(--ask-d) + 1s); }
+.is-entering .ask-dust { animation: ask-dust 560ms var(--ease-out-expo) calc(var(--ask-d) + 1s); }
+.is-entering .ask-face-rest { animation: ask-face-rest 2.8s linear var(--ask-d) both; }
+.is-entering .ask-face-air { animation: ask-face-air 2.8s linear var(--ask-d) both; }
+.is-entering .ask-face-wave { animation: ask-face-wave 2.8s linear var(--ask-d) both; }
+.is-entering .ask-bubble { animation: ask-bubble 560ms var(--ease-out-expo) calc(var(--ask-d) + 1.2s) both; }
+.is-entering .ask-letter { animation: ask-letter 420ms cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--ask-d) + 1.3s + var(--c) * 35ms) both; }
+.is-entering .ask-bang {
+    transform-origin: 50% 90%;
+    animation:
+        ask-letter 420ms cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--ask-d) + 1.3s + var(--c) * 35ms) both,
+        ask-bang 620ms var(--ease-standard) calc(var(--ask-d) + 1.95s);
+}
+
+/* Later visits in the same session: a quick wave and bubble pop only. */
+.is-greeting .ask-face-rest { animation: ask-greet-rest 1.6s linear var(--ask-d) both; }
+.is-greeting .ask-face-wave { animation: ask-greet-wave 1.6s linear var(--ask-d) both; }
+.is-greeting .ask-bubble { animation: ask-bubble 460ms var(--ease-out-expo) var(--ask-d) both; }
+
+@keyframes ask-x {
+    0%, 40% { transform: translateX(var(--sx, 0px)); animation-timing-function: linear; }
+    100% { transform: translateX(0); }
+}
+
+@keyframes ask-y {
+    0%, 40% { transform: translateY(var(--sy, 0px)); animation-timing-function: cubic-bezier(0.2, 0.6, 0.35, 1); }
+    58% { transform: translateY(calc(var(--sy, 0px) - 36px)); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+    100% { transform: translateY(0); }
+}
+
+@keyframes ask-spin {
+    0% { opacity: 0; transform: scale(0.2) rotate(0deg); }
+    10% { opacity: 1; transform: scale(1.08) rotate(0deg); }
+    16% { transform: scale(1) rotate(-10deg); }
+    24% { transform: scale(1) rotate(10deg); }
+    32% { transform: scale(1) rotate(-6deg); }
+    40% { transform: scale(1) rotate(0deg); animation-timing-function: cubic-bezier(0.45, 0, 0.4, 1); }
+    100% { opacity: 1; transform: scale(1) rotate(-360deg); }
+}
+
+@keyframes ask-ground {
+    0%, 55% { opacity: 0; transform: scaleX(0.3); }
+    100% { opacity: 1; transform: scaleX(1); }
+}
+
+@keyframes ask-squash {
+    0% { transform: scale(1.2, 0.72); }
+    35% { transform: scale(0.92, 1.1); }
+    65% { transform: scale(1.04, 0.97); }
+    100% { transform: scale(1, 1); }
+}
+
+@keyframes ask-dust {
+    0% { opacity: 0.95; transform: translate(0, 0) scale(0.4); }
+    100% { opacity: 0; transform: translate(calc(var(--dx, 0) * 26px), calc(var(--dy, -0.3) * 14px)) scale(1.3); }
+}
+
+@keyframes ask-face-rest {
+    0%, 14.2% { opacity: 1; }
+    14.3%, 92.8% { opacity: 0; }
+    92.9%, 100% { opacity: 1; }
+}
+
+@keyframes ask-face-air {
+    0%, 14.2% { opacity: 0; }
+    14.3%, 35.6% { opacity: 1; }
+    35.7%, 100% { opacity: 0; }
+}
+
+@keyframes ask-face-wave {
+    0%, 35.6% { opacity: 0; }
+    35.7%, 92.8% { opacity: 1; }
+    92.9%, 100% { opacity: 0; }
+}
+
+@keyframes ask-greet-rest {
+    0%, 89.9% { opacity: 0; }
+    90%, 100% { opacity: 1; }
+}
+
+@keyframes ask-greet-wave {
+    0%, 89.9% { opacity: 1; }
+    90%, 100% { opacity: 0; }
+}
+
+@keyframes ask-bubble {
+    0% { opacity: 0; transform: translateX(16px) scale(0.3); }
+    70% { opacity: 1; transform: translateX(0) scale(1.06); }
+    100% { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+@keyframes ask-letter {
+    0% { opacity: 0; transform: translateY(9px) scale(0.5); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes ask-bang {
+    0%, 100% { transform: rotate(0deg); }
+    25% { transform: rotate(-16deg); }
+    50% { transform: rotate(13deg); }
+    75% { transform: rotate(-6deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ask-lean {
+        transform: none;
+    }
+}

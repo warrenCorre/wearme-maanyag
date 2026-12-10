@@ -38,11 +38,10 @@
             $lowOnly > 0 ? ['label' => $lowOnly.' running low', 'href' => route('products.index', ['status' => 'low_stock']), 'tone' => 'bg-amber-100 text-amber-900 ring-1 ring-amber-200'] : null,
             $unpaidSummary['pending_count'] > 0 ? ['label' => $unpaidSummary['pending_count'].' unpaid '.($unpaidSummary['pending_count'] === 1 ? 'balance' : 'balances'), 'href' => route('unpaid.index'), 'tone' => 'bg-rose-50 text-rose-800 ring-1 ring-rose-200'] : null,
         ]));
-        $maanyagMood = $outOfStock > 0 ? 'concerned' : ($notices === [] ? 'happy' : 'idle');
+        $maanyagMood = $outOfStock > 0 ? 'concerned' : 'idle';
     @endphp
 
     <section class="reveal spotlight glass-card border-sweep mb-5 flex flex-col gap-4 rounded-3xl p-4 sm:flex-row sm:items-center sm:gap-5 sm:p-5" aria-label="Maanyag daily note" data-maanyag-note>
-        <x-maanyag-avatar class="note-pop" :mood="$maanyagMood" size="64" framed aria-hidden="true" />
         <div class="min-w-0 flex-1">
             <p class="font-display text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">{{ $greeting }}, {{ auth()->user()->name }}!</p>
             <p class="mt-1 text-sm font-medium text-slate-500">
@@ -60,7 +59,60 @@
                 </div>
             @endif
         </div>
-        <a class="group inline-flex shrink-0 items-center gap-1.5 self-start rounded-full bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white shadow-card transition hover:-translate-y-0.5 hover:bg-rose-700 sm:self-center" href="{{ route('assistant.index') }}">Ask Maanyag <span class="transition group-hover:translate-x-0.5" aria-hidden="true">→</span></a>
+        <a class="ask-buddy flex shrink-0 items-center gap-3 self-end rounded-3xl sm:self-center" href="{{ route('assistant.index') }}" aria-label="Ask Maanyag" data-ask-buddy>
+            <span class="ask-bubble relative whitespace-nowrap rounded-2xl bg-rose-600 px-4 py-2.5 font-display text-sm font-extrabold text-white shadow-pop" aria-hidden="true">
+                <span class="ask-text">@foreach (mb_str_split('Ask Maanyag!!') as $index => $character)<span class="ask-letter {{ $character === '!' ? 'ask-bang' : '' }}" style="--c: {{ $index }}">{!! $character === ' ' ? '&nbsp;' : e($character) !!}</span>@endforeach</span>
+                <span class="absolute -right-1.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 rotate-45 rounded-[3px] bg-rose-600"></span>
+            </span>
+            <span class="ask-mascot relative block h-[72px] w-[72px]" aria-hidden="true">
+                <span class="ask-ground"></span>
+                <span class="ask-dust" style="--dx: -1"></span>
+                <span class="ask-dust" style="--dx: 1"></span>
+                <span class="ask-dust" style="--dx: 0.4; --dy: -1"></span>
+                <span class="ask-jump-x ask-layer">
+                    <span class="ask-jump-y ask-layer">
+                        <span class="ask-spin ask-layer">
+                            <span class="ask-squash ask-layer">
+                                <span class="ask-lean ask-layer relative h-[72px] w-[72px]">
+                                    <x-maanyag-avatar class="ask-face-rest" :mood="$maanyagMood" size="72" />
+                                    <x-maanyag-avatar class="ask-face-air" mood="happy" size="72" />
+                                    <x-maanyag-avatar class="ask-face-wave" mood="waving" size="72" />
+                                </span>
+                            </span>
+                        </span>
+                    </span>
+                </span>
+            </span>
+        </a>
+        <script>
+            (function () {
+                var buddy = document.querySelector('[data-ask-buddy]');
+
+                if (!buddy || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                    return;
+                }
+
+                var seen = false;
+
+                try {
+                    seen = window.sessionStorage.getItem('maanyag-entrance') === '1';
+                    window.sessionStorage.setItem('maanyag-entrance', '1');
+                } catch (error) {}
+
+                if (seen) {
+                    buddy.classList.add('is-greeting');
+
+                    return;
+                }
+
+                var card = buddy.closest('[data-maanyag-note]').getBoundingClientRect();
+                var mascot = buddy.querySelector('.ask-mascot').getBoundingClientRect();
+
+                buddy.style.setProperty('--sx', Math.round(card.right - mascot.right + 12) + 'px');
+                buddy.style.setProperty('--sy', Math.round(card.top - mascot.bottom + 4) + 'px');
+                buddy.classList.add('is-entering');
+            })();
+        </script>
     </section>
 
     <section class="grid gap-5 xl:grid-cols-12">
@@ -269,6 +321,40 @@
 @push('scripts')
     <script>
         document.addEventListener('DOMContentLoaded', function () {
+            const buddy = document.querySelector('[data-ask-buddy]');
+
+            if (buddy) {
+                buddy.addEventListener('animationend', (event) => {
+                    if (['ask-face-wave', 'ask-greet-wave'].includes(event.animationName)) {
+                        buddy.classList.remove('is-entering', 'is-greeting');
+                    }
+                });
+            }
+
+            if (buddy && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+                const note = buddy.closest('[data-maanyag-note]');
+                const mascot = buddy.querySelector('.ask-mascot');
+                const clamp = (value) => Math.max(-1, Math.min(1, value));
+                let lookFrame = 0;
+
+                note.addEventListener('pointermove', (event) => {
+                    cancelAnimationFrame(lookFrame);
+                    lookFrame = requestAnimationFrame(() => {
+                        const box = mascot.getBoundingClientRect();
+                        const lookX = clamp((event.clientX - (box.left + box.width / 2)) / 160);
+                        const lookY = clamp((event.clientY - (box.top + box.height / 2)) / 70);
+                        buddy.style.setProperty('--look-x', (lookX * 5).toFixed(2));
+                        buddy.style.setProperty('--look-y', (lookY * 4).toFixed(2));
+                    });
+                });
+
+                note.addEventListener('pointerleave', () => {
+                    cancelAnimationFrame(lookFrame);
+                    buddy.style.setProperty('--look-x', '0');
+                    buddy.style.setProperty('--look-y', '0');
+                });
+            }
+
             if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
                 document.querySelectorAll('.spotlight').forEach((card) => {
                     let frame = 0;

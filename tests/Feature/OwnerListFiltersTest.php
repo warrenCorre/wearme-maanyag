@@ -368,6 +368,17 @@ class OwnerListFiltersTest extends TestCase
             ->assertSee(route('products.index', ['status' => 'out_of_stock']), false);
     }
 
+    public function test_dashboard_note_has_an_ask_maanyag_buddy_linking_to_the_assistant(): void
+    {
+        $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
+
+        $this->actingAs($owner)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('data-ask-buddy', false)
+            ->assertSee('aria-label="Ask Maanyag"', false)
+            ->assertSee('href="'.route('assistant.index').'" aria-label="Ask Maanyag"', false);
+    }
+
     public function test_status_toast_shows_maanyag_and_a_countdown_bar(): void
     {
         $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
