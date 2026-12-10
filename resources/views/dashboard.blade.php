@@ -38,7 +38,6 @@
             $lowOnly > 0 ? ['label' => $lowOnly.' running low', 'href' => route('products.index', ['status' => 'low_stock']), 'tone' => 'bg-amber-100 text-amber-900 ring-1 ring-amber-200'] : null,
             $unpaidSummary['pending_count'] > 0 ? ['label' => $unpaidSummary['pending_count'].' unpaid '.($unpaidSummary['pending_count'] === 1 ? 'balance' : 'balances'), 'href' => route('unpaid.index'), 'tone' => 'bg-rose-50 text-rose-800 ring-1 ring-rose-200'] : null,
         ]));
-        $maanyagMood = $outOfStock > 0 ? 'concerned' : 'idle';
     @endphp
 
     <section class="reveal spotlight glass-card border-sweep relative z-20 mb-5 flex flex-col gap-4 rounded-3xl p-4 sm:flex-row sm:items-center sm:gap-5 sm:p-5" aria-label="Maanyag daily note" data-maanyag-note>
@@ -101,7 +100,7 @@
                             <span class="ask-spin ask-layer">
                                 <span class="ask-squash ask-layer">
                                     <span class="ask-lean ask-layer relative h-[72px] w-[72px]">
-                                        <x-maanyag-avatar class="ask-face ask-face-rest" :mood="$maanyagMood" size="72" />
+                                        <x-maanyag-avatar class="ask-face ask-face-rest" mood="idle" size="72" />
                                         <x-maanyag-avatar class="ask-face ask-face-air" mood="happy" size="72" />
                                         <x-maanyag-avatar class="ask-face ask-face-wave" mood="waving" size="72" />
                                         <x-maanyag-avatar class="ask-face ask-face-talk" mood="talking" size="72" />
