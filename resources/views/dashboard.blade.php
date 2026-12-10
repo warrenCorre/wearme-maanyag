@@ -399,7 +399,7 @@
                         responsive: true,
                         maintainAspectRatio: false,
                         cutout: '74%',
-                        animation: reduceMotion ? false : { animateRotate: true, animateScale: true, duration: 900, delay: 300 },
+                        animation: reduceMotion ? false : { animateRotate: true, animateScale: false, duration: 900, delay: 300 },
                         plugins: { legend: { display: false }, tooltip: { enabled: hasData, displayColors: false } },
                     },
                 });
