@@ -565,6 +565,15 @@ class OwnerListFiltersTest extends TestCase
             ->assertSee('1 unpaid balance')
             ->assertSee('bg-rose-600 text-white', false);
 
+        foreach (range(1, 8) as $number) {
+            $this->makeProduct($owner, 'Empty Tee '.$number, 0);
+        }
+
+        $this->actingAs($owner)->get(route('products.index'))
+            ->assertOk()
+            ->assertSee('10 products low or out of stock')
+            ->assertSee('>9+<span', false);
+
         $this->actingAs($cashier)->get(route('sales'))
             ->assertOk()
             ->assertDontSee('data-nav-badge', false)

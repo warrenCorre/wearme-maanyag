@@ -138,7 +138,7 @@
                                 <span class="relative {{ $isActive ? 'text-rose-600' : 'text-slate-400 group-hover:text-rose-600' }}">
                                     {!! $icon($item['icon']) !!}
                                     @if ($badge = $navBadges[$item['route']] ?? null)
-                                        <span class="absolute -right-2 -top-1.5 h-4 min-w-4 rounded-full px-1 text-center text-[10px] font-bold leading-4 shadow-sm ring-2 ring-white {{ $badge['tone'] }}" title="{{ $badge['label'] }}" data-nav-badge>{{ $badge['count'] }}<span class="sr-only"> {{ $badge['label'] }}</span></span>
+                                        <span class="absolute -right-2 -top-1.5 h-4 min-w-4 rounded-full px-1 text-center text-[10px] font-bold leading-4 shadow-sm ring-2 ring-white {{ $badge['tone'] }}" title="{{ $badge['label'] }}" data-nav-badge>{{ $badge['count'] > 9 ? '9+' : $badge['count'] }}<span class="sr-only"> {{ $badge['label'] }}</span></span>
                                     @endif
                                 </span>
                                 <span>{{ $item['label'] }}</span>
