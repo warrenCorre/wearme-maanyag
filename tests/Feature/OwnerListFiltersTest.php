@@ -515,6 +515,8 @@ class OwnerListFiltersTest extends TestCase
             ->assertOk()
             ->assertSee('Chatting now')
             ->assertSee('data-maanyag-slot="center"', false)
+            ->assertSee('maanyag-card--active', false)
+            ->assertSee('maanyag-chatting', false)
             ->assertDontSee('data-maanyag-nudge', false)
             ->assertDontSee('data-maanyag-hint', false);
     }
