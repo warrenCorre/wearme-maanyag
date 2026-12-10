@@ -86,7 +86,7 @@
                 <span class="sr-only">Ask Maanyag a quick question</span>
                 <span class="ask-bubble relative" aria-hidden="true">
                     <span class="ask-text">@foreach (mb_str_split('Ask Maanyag!!') as $index => $character)<span class="ask-letter {{ $character === '!' ? 'ask-bang' : '' }}" style="--c: {{ $index }}">{!! $character === ' ' ? '&nbsp;' : e($character) !!}</span>@endforeach</span>
-                    <span class="ask-tail"></span>
+                    <svg class="ask-tail" viewBox="0 0 17 22"><path d="M4 2.5 C8.5 5 12 8.5 15.5 11 C12 13.5 8.5 17 4 19.5" /><path class="ask-tail-patch" d="M1.5 4.5 H6.2 V17.5 H1.5 Z" /></svg>
                     <svg class="ask-spark ask-spark-1" viewBox="0 0 24 24"><path d="M12 0 L14.6 9.4 L24 12 L14.6 14.6 L12 24 L9.4 14.6 L0 12 L9.4 9.4 Z" /></svg>
                     <svg class="ask-spark ask-spark-2" viewBox="0 0 24 24"><path d="M12 0 L14.6 9.4 L24 12 L14.6 14.6 L12 24 L9.4 14.6 L0 12 L9.4 9.4 Z" /></svg>
                 </span>
