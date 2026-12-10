@@ -150,9 +150,6 @@
 
                     <div class="flex flex-col gap-3 sm:items-end">
                         @yield('header_actions')
-                        @if ($isOwner)
-                            <button class="hidden items-center gap-2 self-end rounded-full border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-500 transition hover:border-rose-300 hover:text-rose-700 lg:inline-flex" type="button" title="Quick jump to any page" data-command-palette-open>Quick jump <kbd class="rounded-md border border-rose-200 bg-rose-50 px-1.5 font-sans text-[11px] font-bold text-rose-700">Ctrl K</kbd></button>
-                        @endif
                     </div>
                 </header>
 

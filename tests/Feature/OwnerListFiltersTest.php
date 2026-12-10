@@ -386,8 +386,7 @@ class OwnerListFiltersTest extends TestCase
 
         $this->actingAs($owner)->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('id="command-palette-data"', false)
-            ->assertSee('data-command-palette-open', false);
+            ->assertSee('id="command-palette-data"', false);
 
         $this->actingAs($cashier)->get(route('sales'))
             ->assertOk()
