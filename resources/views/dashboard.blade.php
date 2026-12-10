@@ -35,13 +35,10 @@
         $maanyagMood = $outOfStock > 0 ? 'concerned' : ($notices === [] ? 'happy' : 'idle');
     @endphp
 
-    <section class="reveal mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6 pb-1 pt-3" aria-label="Maanyag daily note" data-maanyag-note>
-        <span class="relative isolate block shrink-0" aria-hidden="true">
-            <span class="absolute inset-0 -z-10 scale-150 rounded-full bg-rose-200/60 blur-2xl"></span>
-            <x-maanyag-avatar :mood="$maanyagMood" size="72" aria-hidden="true" />
-        </span>
+    <section class="reveal mb-5 flex flex-col gap-4 rounded-3xl border border-rose-100 bg-white/90 p-4 shadow-card sm:flex-row sm:items-center sm:gap-5 sm:p-5" aria-label="Maanyag daily note" data-maanyag-note>
+        <x-maanyag-avatar :mood="$maanyagMood" size="64" framed aria-hidden="true" />
         <div class="min-w-0 flex-1">
-            <p class="font-display text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">{{ $greeting }}, {{ auth()->user()->name }}!</p>
+            <p class="font-display text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">{{ $greeting }}, {{ auth()->user()->name }}!</p>
             <p class="mt-1 text-sm font-medium text-slate-500">
                 @if ($notices === [])
                     Maanyag here. Stock and balances look healthy right now.
