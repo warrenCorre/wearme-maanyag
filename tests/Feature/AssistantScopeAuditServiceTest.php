@@ -649,6 +649,39 @@ class AssistantScopeAuditServiceTest extends TestCase
         Http::assertSentCount(1);
     }
 
+    public function test_an_unquoted_current_label_on_a_time_free_snapshot_question_is_treated_as_no_time(): void
+    {
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
+            'status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"low-stock products","time_scope":"current","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]],
+        ])]);
+
+        $result = app(AssistantScopeAuditService::class)->audit(
+            'List low-stock products', 'low_stock', [],
+            'Current top ten active products at or below their stock threshold.', null,
+        );
+
+        $this->assertTrue($result['covered']);
+        $this->assertFalse($result['unavailable']);
+    }
+
+    public function test_an_unquoted_current_label_still_fails_closed_when_the_turn_names_a_time(): void
+    {
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
+            'status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"measure":"selected","measure_evidence":"low-stock products","time_scope":"current","time_evidence":"","covered":true,"uncovered":"","clarification":"","offer_ungrouped":false,"language":"en"}',
+            ]]]],
+        ])]);
+
+        $result = app(AssistantScopeAuditService::class)->audit(
+            'List low-stock products from last week', 'low_stock', [],
+            'Current top ten active products at or below their stock threshold.', null,
+        );
+
+        $this->assertTrue($result['unavailable']);
+    }
+
     public function test_a_complete_periodic_tool_call_passes_the_scope_audit(): void
     {
         Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
