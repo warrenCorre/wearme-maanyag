@@ -385,10 +385,10 @@ function initMaanyagCard() {
             card.classList.add('is-tracking');
             card.style.setProperty('--mx', `${(x * 100).toFixed(1)}%`);
             card.style.setProperty('--my', `${(y * 100).toFixed(1)}%`);
-            card.style.setProperty('--tilt-x', `${((x - 0.5) * 7).toFixed(2)}deg`);
-            card.style.setProperty('--tilt-y', `${((0.5 - y) * 7).toFixed(2)}deg`);
-            card.style.setProperty('--shift-x', `${((x - 0.5) * 6).toFixed(1)}px`);
-            card.style.setProperty('--shift-y', `${((y - 0.5) * 4).toFixed(1)}px`);
+            card.style.setProperty('--tilt-x', `${((x - 0.5) * 3).toFixed(2)}deg`);
+            card.style.setProperty('--tilt-y', `${((0.5 - y) * 3).toFixed(2)}deg`);
+            card.style.setProperty('--shift-x', `${((x - 0.5) * 2.5).toFixed(1)}px`);
+            card.style.setProperty('--shift-y', `${((y - 0.5) * 1.5).toFixed(1)}px`);
         });
     });
 

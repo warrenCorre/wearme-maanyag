@@ -546,7 +546,7 @@ body:has(dialog[open]) {
 }
 
 .maanyag-card:has(a:active) {
-    --press: 0.98;
+    --press: 0.99;
 }
 
 .maanyag-card__glow {
@@ -589,7 +589,7 @@ body:has(dialog[open]) {
 }
 
 .maanyag-card__blob {
-    transform: translate(calc(var(--shift-x) * -1.6), calc(var(--shift-y) * -1.6));
+    transform: translate(calc(var(--shift-x) * -1.2), calc(var(--shift-y) * -1.2));
     transition: transform 900ms var(--ease-spring);
 }
 
