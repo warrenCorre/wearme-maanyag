@@ -508,6 +508,7 @@ class OwnerListFiltersTest extends TestCase
             ->assertOk()
             ->assertSee('data-maanyag-sidebar', false)
             ->assertSee('Ask me about sales, stock, or unpaid balances.')
+            ->assertSee('data-maanyag-slot="center"', false)
             ->assertDontSee('data-maanyag-hint', false);
 
         $this->actingAs($owner)->get(route('assistant.index'))
