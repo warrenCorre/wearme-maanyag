@@ -213,7 +213,10 @@
                 var mascot = buddy.querySelector('.ask-mascot').getBoundingClientRect();
 
                 buddy.style.setProperty('--sx', Math.round(card.right - mascot.right + 12) + 'px');
-                buddy.style.setProperty('--sy', Math.round(card.top - mascot.bottom + 4) + 'px');
+                /* The bag's feet sit 17/120 of the avatar's height above its bottom edge; land those on the card's top edge. */
+                var feetGap = mascot.height * (17 / 120);
+
+                buddy.style.setProperty('--sy', Math.round(card.top - mascot.bottom + feetGap + 1) + 'px');
                 buddy.classList.add('is-entering');
             })();
         </script>

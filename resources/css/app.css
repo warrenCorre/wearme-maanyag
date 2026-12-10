@@ -629,6 +629,15 @@ body:has(dialog[open]) {
     display: none;
 }
 
+/* Planted while she jumps in or greets (no idle bob lifting her off the card); a gentle 2px bob at rest. */
+.ask-mascot .mya-float { animation-name: ask-bob; }
+.is-entering .ask-mascot .mya-float,
+.is-greeting .ask-mascot .mya-float { animation: none; }
+
+@keyframes ask-bob {
+    50% { transform: translateY(-2px); }
+}
+
 .ask-face:not(.ask-face-rest) {
     position: absolute;
     inset: 0;
@@ -672,7 +681,7 @@ body:has(dialog[open]) {
 .ask-ground {
     position: absolute;
     left: 50%;
-    bottom: -3px;
+    bottom: 6px;
     width: 48px;
     height: 8px;
     margin-left: -24px;
@@ -686,7 +695,7 @@ body:has(dialog[open]) {
 .ask-dust {
     position: absolute;
     left: 50%;
-    bottom: 1px;
+    bottom: 7px;
     width: 8px;
     height: 8px;
     margin-left: -4px;
