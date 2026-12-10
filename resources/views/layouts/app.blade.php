@@ -45,8 +45,9 @@
     }
     $manilaHour = now('Asia/Manila')->hour;
     $maanyagGreeting = $manilaHour < 12 ? 'Good morning' : ($manilaHour < 18 ? 'Good afternoon' : 'Good evening');
+    /** No speech bubble on the Assistant page: the chat itself is already Maanyag talking. */
     $maanyagNudge = match (true) {
-        $onAssistant => "I'm right here in the chat.",
+        $onAssistant => null,
         $assistantHint !== null => $assistantHint['nudge'],
         default => 'Ask me about sales, stock, or unpaid balances.',
     };
@@ -164,9 +165,11 @@
                                 </span>
                                 <svg class="h-4 w-4 shrink-0 text-rose-100 transition group-hover:translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
                             </a>
-                            <p class="relative mx-1.5 mt-1 rounded-2xl rounded-tl-sm bg-white/15 px-3 py-2 text-xs leading-snug text-white ring-1 ring-inset ring-white/25 {{ $assistantHint ? '[@media(max-height:799px)]:hidden' : '[@media(max-height:699px)]:hidden' }}" data-maanyag-nudge>
-                                <span class="font-bold">{{ $maanyagGreeting }}!</span> {{ $maanyagNudge }}
-                            </p>
+                            @if ($maanyagNudge)
+                                <p class="relative mx-1.5 mt-1 rounded-2xl rounded-tl-sm bg-white/15 px-3 py-2 text-xs leading-snug text-white ring-1 ring-inset ring-white/25 {{ $assistantHint ? '[@media(max-height:799px)]:hidden' : '[@media(max-height:699px)]:hidden' }}" data-maanyag-nudge>
+                                    <span class="font-bold">{{ $maanyagGreeting }}!</span> {{ $maanyagNudge }}
+                                </p>
+                            @endif
                             @if ($assistantHint)
                                 <a class="group relative mt-1.5 flex items-center gap-2 rounded-xl bg-white px-3 py-2 text-xs font-semibold text-rose-700 shadow-sm transition hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" href="{{ route('assistant.index', ['draft' => $assistantHint['question'], 'ask' => 1]) }}" data-maanyag-hint>
                                     <span class="shrink-0 text-rose-500">{!! $icon($assistantHint['icon'], 'h-4 w-4') !!}</span>

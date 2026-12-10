@@ -513,7 +513,7 @@ class OwnerListFiltersTest extends TestCase
         $this->actingAs($owner)->get(route('assistant.index'))
             ->assertOk()
             ->assertSee('Chatting now')
-            ->assertSee("I'm right here in the chat.")
+            ->assertDontSee('data-maanyag-nudge', false)
             ->assertDontSee('data-maanyag-hint', false);
     }
 

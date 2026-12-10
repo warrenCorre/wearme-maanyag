@@ -30,12 +30,9 @@
     <div class="grid gap-5 xl:grid-cols-[16rem_minmax(0,1fr)]">
         <aside class="order-2 space-y-4 xl:order-1" aria-label="Assistant shortcuts and limits">
             <div class="rounded-2xl border border-rose-200 bg-white p-5 shadow-card">
-                <div class="flex items-center gap-3">
-                    <x-maanyag-avatar size="44" framed aria-hidden="true" />
-                    <div>
-                        <p class="font-display text-sm font-bold text-slate-900">Maanyag</p>
-                        <p class="text-xs font-medium text-slate-500">Chats stay in this visit only.</p>
-                    </div>
+                <div>
+                    <p class="font-display text-sm font-bold text-slate-900">This chat</p>
+                    <p class="mt-0.5 text-xs font-medium text-slate-500">Chats stay in this visit only.</p>
                 </div>
                 <a class="mt-4 hidden items-center justify-center gap-2 rounded-xl border border-rose-600 bg-rose-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500 xl:flex" href="{{ route('assistant.index') }}">
                     <span aria-hidden="true">＋</span> New Chat
@@ -81,10 +78,10 @@
             @endif
         </aside>
 
-        <section class="order-1 flex min-w-0 flex-col overflow-hidden rounded-2xl border border-rose-200 bg-white shadow-card xl:sticky xl:top-4 xl:order-2 xl:h-[calc(100vh-2rem)] xl:self-start" aria-label="Assistant conversation">
+        <section class="order-1 flex min-w-0 flex-col overflow-hidden rounded-2xl border border-rose-200 bg-white shadow-card xl:sticky xl:top-4 xl:order-2 xl:h-[max(32rem,calc(100dvh-var(--assistant-panel-top,2rem)-1rem))] xl:self-start" data-assistant-panel aria-label="Assistant conversation">
             <header class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 bg-rose-50/70 px-5 py-5 sm:px-7">
                 <div class="flex min-w-0 items-start gap-3">
-                    <span class="relative block h-14 w-14 shrink-0" data-assistant-avatar aria-hidden="true">
+                    <span class="relative h-14 w-14 shrink-0 {{ isset($result) ? 'block' : 'hidden' }}" data-assistant-avatar aria-hidden="true">
                         @foreach (['idle', 'waving', 'thinking', 'talking', 'happy', 'concerned', 'caring', 'sleeping'] as $headerMood)
                             <x-maanyag-avatar :class="$headerMood === 'idle' ? 'h-full w-full' : 'hidden h-full w-full'" data-mood-variant="{{ $headerMood }}" :mood="$headerMood" size="56" framed />
                         @endforeach
@@ -147,10 +144,10 @@
                     </div>
                 @else
                     <div id="assistant-welcome" class="flex flex-1 flex-col items-center justify-center text-center">
-                        <x-maanyag-avatar mood="waving" size="lg" framed aria-hidden="true" />
-                        <h3 class="mt-6 text-2xl font-bold tracking-tight text-slate-900">Hi! How can I help you today?</h3>
-                        <p class="mt-2 max-w-md text-sm font-medium leading-relaxed text-slate-600">Say hi, ask what happened in the store today, or ask about sales, inventory, best sellers, collection dates, unpaid balances, or aggregate stock-adjustment or damaged-item totals. I can clarify what you need.</p>
-                        <div class="mt-6 flex flex-wrap justify-center gap-2">
+                        <x-maanyag-avatar mood="waving" size="80" framed aria-hidden="true" />
+                        <h3 class="mt-4 text-2xl font-bold tracking-tight text-slate-900">Hi! How can I help you today?</h3>
+                        <p class="mt-2 max-w-md text-sm font-medium leading-relaxed text-slate-600">Ask about today, sales, inventory, best sellers, unpaid balances, or stock adjustments. Or just say hi!</p>
+                        <div class="mt-5 flex flex-wrap justify-center gap-2">
                             @foreach ($starterPrompts as $starterPrompt)
                                 <form method="POST" action="{{ route('assistant.ask') }}" data-assistant-question-form>
                                     @csrf
@@ -158,13 +155,12 @@
                                 </form>
                             @endforeach
                         </div>
-                        <p class="mt-5 text-xs font-semibold text-slate-500">Choose a shortcut or type your own supported question.</p>
                     </div>
                 @endisset
             </div>
 
             <template id="assistant-typing-template">
-                <div data-assistant-typing class="flex items-end gap-3" aria-hidden="true">
+                <div data-assistant-typing class="chat-enter flex items-end gap-3" aria-hidden="true">
                     <x-maanyag-avatar mood="thinking" size="40" />
                     <div class="flex items-center gap-1.5 rounded-2xl rounded-bl-sm border border-rose-200 bg-white px-4 py-3 shadow-sm">
                         <span class="typing-dot h-2 w-2 rounded-full bg-rose-400"></span>
@@ -176,13 +172,13 @@
 
             <template id="assistant-exchange-template">
                 <div data-assistant-exchange class="flex flex-col gap-6">
-                    <div class="flex justify-end gap-3">
+                    <div class="chat-enter chat-enter-mine flex justify-end gap-3">
                         <div class="min-w-0 max-w-[85%] rounded-2xl rounded-tr-sm bg-rose-600 px-5 py-4 text-white shadow-sm sm:max-w-[75%]">
                             <p class="text-xs font-bold text-rose-200">You</p>
                             <p data-assistant-question class="mt-2 wrap-break-word whitespace-pre-wrap text-sm font-medium leading-relaxed"></p>
                         </div>
                     </div>
-                    <div class="flex items-start gap-3" role="status">
+                    <div class="hidden items-start gap-3" role="status" data-assistant-reply>
                         @foreach (['happy', 'thinking', 'concerned', 'caring'] as $replyMood)
                             <x-maanyag-avatar data-reply-mood="{{ $replyMood }}" :mood="$replyMood" size="36" :animated="false" />
                         @endforeach
@@ -198,18 +194,19 @@
             <form method="POST" action="{{ route('assistant.ask') }}" class="border-t border-slate-200 bg-white px-5 py-5 sm:px-7" data-assistant-question-form>
                 @csrf
                 <label class="text-xs font-bold text-rose-600" for="question">Ask Maanyag</label>
-                <div class="mt-2 flex items-end gap-2 rounded-2xl border border-rose-200 bg-white p-2 focus-within:border-rose-500">
+                <div class="mt-2 flex items-end gap-2 rounded-2xl border border-rose-200 bg-white p-2 transition-[border-color,box-shadow] focus-within:border-rose-500 focus-within:shadow-[0_0_0_4px_rgb(252_207_223/0.6)]">
                     <textarea
-                        class="min-h-12 max-h-40 min-w-0 flex-1 resize-y border-0 px-2 py-2 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                        class="max-h-40 min-h-11 min-w-0 flex-1 resize-none border-0 px-2 py-2.5 text-sm font-medium leading-6 text-slate-900 placeholder:text-slate-400 focus:outline-none"
                         id="question"
                         name="question"
-                        rows="2"
+                        rows="1"
                         maxlength="500"
                         required
                         placeholder="Say hi or ask a supported store question..."
                     >{{ old('question', \Illuminate\Support\Str::limit((string) request()->query('draft', ''), 500, '')) }}</textarea>
-                    <button class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-rose-600 text-white transition hover:bg-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" type="submit" aria-label="Send question">
-                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6" /></svg>
+                    <button class="group/send flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-rose-600 text-white transition hover:bg-rose-700 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500 aria-busy:cursor-wait aria-busy:bg-rose-400" type="submit" aria-label="Send question" data-assistant-send>
+                        <svg class="h-5 w-5 transition-transform group-hover/send:translate-x-0.5 group-aria-busy/send:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6" /></svg>
+                        <svg class="hidden h-5 w-5 animate-spin group-aria-busy/send:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9" /></svg>
                     </button>
                 </div>
                 <p class="mt-2 text-xs font-medium text-slate-500">Enter to send · Shift+Enter for a new line. Maximum 500 characters. Brief chat is local unless separate conversation sharing is enabled; store facts use verified skills. The latest unpaid sale is shown locally to the Owner.</p>
@@ -257,12 +254,50 @@
         };
         const typingTemplate = document.getElementById('assistant-typing-template');
 
+        const assistantPanel = document.querySelector('[data-assistant-panel]');
+        const assistantSend = document.querySelector('[data-assistant-send]');
+        const assistantHeaderAvatar = document.querySelector('[data-assistant-avatar]');
+
+        /** Fit the chat panel to the screen from where it starts, so the message box is visible without scrolling. */
+        const fitAssistantPanel = () => {
+            assistantPanel?.style.setProperty('--assistant-panel-top', `${Math.round(assistantPanel.getBoundingClientRect().top + window.scrollY)}px`);
+        };
+        fitAssistantPanel();
+        window.addEventListener('resize', fitAssistantPanel);
+
+        /** Grow the message box with its text, up to its max height. */
+        const growAssistantQuestion = () => {
+            assistantQuestion.style.height = 'auto';
+            assistantQuestion.style.height = `${assistantQuestion.scrollHeight}px`;
+        };
+        assistantQuestion.addEventListener('input', growAssistantQuestion);
+        growAssistantQuestion();
+
+        const scrollAssistantToEnd = () => {
+            if (getComputedStyle(assistantMessages).overflowY === 'auto') {
+                assistantMessages.scrollTo({ top: assistantMessages.scrollHeight, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+            } else {
+                assistantMessages.lastElementChild?.scrollIntoView({ block: 'nearest' });
+            }
+        };
+
+        /** While Maanyag is answering, the send button spins and the shortcut buttons pause so nothing double-sends. */
+        const setAssistantBusy = (busy) => {
+            assistantBusy = busy;
+            assistantMessages.setAttribute('aria-busy', busy ? 'true' : 'false');
+            assistantSend?.setAttribute('aria-busy', busy ? 'true' : 'false');
+            document.querySelectorAll('[data-assistant-question-form] button[name="question"]').forEach((button) => {
+                button.disabled = busy;
+                button.classList.toggle('opacity-60', busy);
+            });
+        };
+
         const showTyping = (visible) => {
             document.querySelector('[data-assistant-typing]')?.remove();
 
             if (visible && typingTemplate) {
                 assistantMessages.appendChild(typingTemplate.content.firstElementChild.cloneNode(true));
-                assistantMessages.lastElementChild.scrollIntoView({ block: 'nearest' });
+                scrollAssistantToEnd();
             }
         };
 
@@ -323,9 +358,27 @@
         playAssistantMoods(document.getElementById('assistant-welcome') ? [['waving', 2400], ['idle']] : [['idle']]);
         restartAssistantSleepTimer();
 
-        const appendAssistantExchange = (question, result) => {
-            document.querySelector('[data-assistant-typing]')?.remove();
+        /** Show the Owner's message at once; Maanyag's reply is filled in when it arrives. */
+        const startAssistantExchange = (question) => {
+            const previous = assistantMessages.lastElementChild;
+
+            if (previous?.dataset.assistantStatus === 'unavailable'
+                && previous.querySelector('[data-assistant-question]')?.textContent === question) {
+                previous.remove();
+            }
+
             const exchange = assistantTemplate.content.firstElementChild.cloneNode(true);
+            exchange.querySelector('[data-assistant-question]').textContent = question;
+
+            document.getElementById('assistant-welcome')?.remove();
+            assistantHeaderAvatar?.classList.replace('hidden', 'block');
+            assistantMessages.appendChild(exchange);
+
+            return exchange;
+        };
+
+        const fillAssistantReply = (exchange, result) => {
+            document.querySelector('[data-assistant-typing]')?.remove();
             const statuses = {
                 answered: ['Answer', 'border-emerald-700', 'bg-emerald-50', 'text-emerald-950'],
                 social: ['Chat', 'border-emerald-700', 'bg-emerald-50', 'text-emerald-950'],
@@ -338,13 +391,6 @@
                 unavailable: ['Temporarily unavailable', 'border-slate-400', 'bg-slate-50', 'text-slate-800'],
             };
             const [label, ...classes] = statuses[result.status] ?? statuses.unavailable;
-            const previous = assistantMessages.lastElementChild;
-
-            if (previous?.dataset.assistantStatus === 'unavailable'
-                && previous.querySelector('[data-assistant-question]')?.textContent === question) {
-                previous.remove();
-            }
-
             const replyMood = assistantReplyMoodFor(result);
             exchange.querySelectorAll('[data-reply-mood]').forEach((avatar) => {
                 if (avatar.dataset.replyMood !== replyMood) {
@@ -353,7 +399,6 @@
             });
 
             exchange.dataset.assistantStatus = result.status;
-            exchange.querySelector('[data-assistant-question]').textContent = question;
             exchange.querySelector('[data-assistant-label]').textContent = `Maanyag · ${label}`;
             exchange.querySelector('[data-assistant-answer]').textContent = result.message;
             exchange.querySelector('[data-assistant-result]').classList.add(...classes);
@@ -384,8 +429,9 @@
                 exchange.querySelector('[data-assistant-sources]').appendChild(link);
             }
 
-            document.getElementById('assistant-welcome')?.remove();
-            assistantMessages.appendChild(exchange);
+            const reply = exchange.querySelector('[data-assistant-reply]');
+            reply.classList.replace('hidden', 'flex');
+            reply.classList.add('chat-enter');
         };
 
         for (const form of assistantForms) {
@@ -412,7 +458,22 @@
                     return;
                 }
 
-                assistantBusy = true;
+                const typedInBox = form === assistantQuestion.form;
+                const restoreTypedQuestion = () => {
+                    if (assistantQuestion.value.trim() === '') {
+                        assistantQuestion.value = question;
+                        growAssistantQuestion();
+                    }
+                };
+
+                setAssistantBusy(true);
+                const exchange = startAssistantExchange(question);
+
+                if (typedInBox) {
+                    assistantQuestion.value = '';
+                    growAssistantQuestion();
+                }
+
                 playAssistantMoods([['thinking']]);
                 showTyping(true);
 
@@ -429,34 +490,24 @@
                     }
 
                     const { result } = await response.json();
-                    appendAssistantExchange(question, result);
+                    fillAssistantReply(exchange, result);
                     const talkingFor = Math.min(3500, Math.max(1200, String(result.message ?? '').length * 25));
                     playAssistantMoods([['talking', talkingFor], [assistantReplyMoodFor(result), result.mood === 'caring' ? 6000 : 3000], ['idle']]);
                     if (result.status === 'unavailable') {
-                        if (assistantQuestion.value.trim() === '') {
-                            assistantQuestion.value = question;
-                        }
-                    } else if (assistantQuestion.value.trim() === question) {
-                        assistantQuestion.value = '';
+                        restoreTypedQuestion();
                     }
                 } catch {
                     playAssistantMoods([['concerned', 4000], ['idle']]);
-                    appendAssistantExchange(question, {
+                    fillAssistantReply(exchange, {
                         status: 'unavailable',
                         message: 'Sorry, I’m having trouble continuing our chat right now. Please try again in a moment.',
                     });
-                    if (assistantQuestion.value.trim() === '') {
-                        assistantQuestion.value = question;
-                    }
+                    restoreTypedQuestion();
                 } finally {
                     showTyping(false);
-                    assistantBusy = false;
+                    setAssistantBusy(false);
                     assistantQuestion.focus({ preventScroll: true });
-                    if (getComputedStyle(assistantMessages).overflowY === 'auto') {
-                        assistantMessages.scrollTop = assistantMessages.scrollHeight;
-                    } else {
-                        assistantMessages.lastElementChild?.scrollIntoView({ block: 'center' });
-                    }
+                    scrollAssistantToEnd();
                 }
             });
         }

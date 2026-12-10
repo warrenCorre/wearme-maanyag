@@ -412,6 +412,28 @@ body:has(dialog[open]) {
     .typing-dot { animation: none; }
 }
 
+/* Assistant chat: new bubbles rise in from where they belong; reduced motion only fades. */
+.chat-enter {
+    transform-origin: bottom left;
+    animation: chat-rise 340ms var(--ease-out-expo) both;
+}
+
+.chat-enter-mine {
+    transform-origin: bottom right;
+}
+
+@keyframes chat-rise {
+    from { opacity: 0; transform: translateY(10px) scale(0.97); }
+}
+
+@keyframes chat-fade {
+    from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .chat-enter { animation: chat-fade 160ms linear both; }
+}
+
 /* Toast countdown bar (driven from ui.js). */
 @keyframes toast-progress {
     from { transform: scaleX(1); }

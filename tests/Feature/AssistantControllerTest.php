@@ -2511,6 +2511,21 @@ class AssistantControllerTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_assistant_welcome_shows_one_main_maanyag_and_a_composer_that_sends_instantly(): void
+    {
+        $owner = $this->createUser('store_owner');
+
+        $response = $this->actingAs($owner)->get(route('assistant.index'));
+
+        $response->assertOk()
+            ->assertSee('relative h-14 w-14 shrink-0 hidden', false)
+            ->assertSee('id="assistant-welcome"', false)
+            ->assertSee('This chat')
+            ->assertSee('data-assistant-send', false)
+            ->assertSee('data-assistant-reply', false)
+            ->assertDontSee('data-maanyag-nudge', false);
+    }
+
     public function test_owner_sees_the_read_only_assistant_form(): void
     {
         config(['services.gemini.allow_store_data' => false]);
