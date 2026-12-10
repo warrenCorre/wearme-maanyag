@@ -71,6 +71,7 @@
 
     <section class="grid gap-5 xl:grid-cols-12">
         <div class="reveal hero-sheen relative min-w-0 overflow-hidden rounded-3xl bg-gradient-to-br from-rose-700 via-rose-600 to-rose-400 p-6 text-white shadow-pop xl:col-span-4" style="--i: 0">
+            <a class="card-link absolute inset-0 z-10 rounded-3xl focus-visible:outline-offset-[-2px]" href="{{ route('sales') }}" aria-label="Open Sales Transactions"></a>
             <div class="hero-grid pointer-events-none absolute inset-0" aria-hidden="true"></div>
             <div class="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10" aria-hidden="true"></div>
             <div class="pointer-events-none absolute -bottom-24 -left-10 h-56 w-56 rounded-full bg-white/10" aria-hidden="true"></div>
@@ -79,6 +80,7 @@
                 <div class="flex items-center gap-2 text-sm font-semibold text-rose-100">
                     <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-white/20"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l1 13H5L6 7Z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg></span>
                     <h2 class="font-display text-base font-bold text-white">Sales Summary</h2>
+                <span class="card-arrow ml-auto text-white/80" aria-hidden="true">→</span>
                 </div>
 
                 <p class="mt-6 text-sm font-medium text-rose-100">Today's Sales · Philippine time</p>
@@ -127,9 +129,11 @@
 
     <section class="mt-5 grid gap-5 lg:grid-cols-3">
         <div class="reveal spotlight min-w-0 glass-card rounded-3xl p-6" style="--i: 2">
+            <a class="card-link absolute inset-0 z-10 rounded-3xl focus-visible:outline-offset-[-2px]" href="{{ route('products.index') }}" aria-label="Open Products Management"></a>
             <div class="flex items-center gap-3">
                 <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-rose-600 to-rose-400 text-white shadow-pop"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></span>
                 <h2 class="font-display text-base font-bold">Inventory Status</h2>
+                <span class="card-arrow ml-auto text-rose-500" aria-hidden="true">→</span>
             </div>
 
             <div class="mt-5 flex items-center gap-5">
@@ -160,9 +164,11 @@
         </div>
 
         <div class="reveal spotlight min-w-0 glass-card rounded-3xl p-6" style="--i: 3">
+            <a class="card-link absolute inset-0 z-10 rounded-3xl focus-visible:outline-offset-[-2px]" href="{{ route('products.index') }}" aria-label="Open Products Management"></a>
             <div class="flex items-center gap-3">
                 <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-rose-600 to-rose-400 text-white shadow-pop"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8L3 12Z"/><circle cx="7.5" cy="8.5" r="1"/></svg></span>
                 <h2 class="font-display text-base font-bold">Products</h2>
+                <span class="card-arrow ml-auto text-rose-500" aria-hidden="true">→</span>
             </div>
 
             <dl class="mt-5 space-y-3">
@@ -182,9 +188,11 @@
         </div>
 
         <div class="reveal spotlight min-w-0 glass-card rounded-3xl p-6" style="--i: 4">
+            <a class="card-link absolute inset-0 z-10 rounded-3xl focus-visible:outline-offset-[-2px]" href="{{ route('unpaid.index') }}" aria-label="Open Unpaid Transactions"></a>
             <div class="flex items-center gap-3">
                 <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-rose-600 to-rose-400 text-white shadow-pop"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
                 <h2 class="font-display text-base font-bold">Unpaid Transactions</h2>
+                <span class="card-arrow ml-auto text-rose-500" aria-hidden="true">→</span>
             </div>
 
             <div class="mt-5 flex items-end justify-between gap-3">
@@ -218,7 +226,7 @@
                     <h2 class="font-display text-base font-bold">Low Stock Products</h2>
                     <p class="mt-1 text-sm text-slate-500">Review these products for restocking.</p>
                 </div>
-                <a class="shrink-0 rounded-lg px-3 py-1.5 text-sm font-semibold text-rose-700 transition hover:bg-rose-50" href="{{ route('products.index', ['status' => 'low_stock']) }}">View all</a>
+                <a class="group inline-flex shrink-0 items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-3.5 py-1.5 text-sm font-semibold text-rose-700 transition hover:border-rose-300 hover:bg-rose-100" href="{{ route('products.index', ['status' => 'low_stock']) }}">View all <span class="transition group-hover:translate-x-0.5" aria-hidden="true">→</span></a>
             </div>
 
             @if ($lowStockProducts->isEmpty())
@@ -246,7 +254,7 @@
                     <h2 class="font-display text-base font-bold">Recent Unpaid Records</h2>
                     <p class="mt-1 text-sm text-slate-500">Latest pending balances.</p>
                 </div>
-                <a class="shrink-0 rounded-lg px-3 py-1.5 text-sm font-semibold text-rose-700 transition hover:bg-rose-50" href="{{ route('unpaid.index') }}">Manage Unpaid</a>
+                <a class="group inline-flex shrink-0 items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-3.5 py-1.5 text-sm font-semibold text-rose-700 transition hover:border-rose-300 hover:bg-rose-100" href="{{ route('unpaid.index') }}">Manage Unpaid <span class="transition group-hover:translate-x-0.5" aria-hidden="true">→</span></a>
             </div>
 
             @if ($unpaidSummary['recent']->isEmpty())

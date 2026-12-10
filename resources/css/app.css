@@ -603,3 +603,30 @@ body:has(dialog[open]) {
         opacity: 1;
     }
 }
+
+/* Whole-card links on the Dashboard: the arrow slides and the card lifts on hover or keyboard focus. */
+.card-link {
+    cursor: pointer;
+}
+
+.card-arrow {
+    font-weight: 700;
+    opacity: 0.55;
+    transition: transform 200ms var(--ease-out-expo), opacity 200ms var(--ease-standard);
+}
+
+div:has(> .card-link) {
+    transition: translate 200ms var(--ease-out-expo), box-shadow 200ms var(--ease-standard);
+}
+
+div:has(> .card-link:hover),
+div:has(> .card-link:focus-visible) {
+    translate: 0 -3px;
+    box-shadow: var(--shadow-lift);
+}
+
+div:has(> .card-link:hover) .card-arrow,
+div:has(> .card-link:focus-visible) .card-arrow {
+    opacity: 1;
+    transform: translateX(4px);
+}
