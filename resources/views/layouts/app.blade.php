@@ -30,6 +30,7 @@
 </head>
 
 <body class="min-h-screen text-slate-900">
+    @stack('backdrop')
     <a class="skip-link" href="#main-content">Skip to main content</a>
     <div class="min-h-screen lg:flex">
         <header class="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-rose-100 bg-white/90 px-4 py-3 backdrop-blur lg:hidden">
@@ -50,12 +51,12 @@
                         <img class="h-16 w-16 shrink-0 rounded-full drop-shadow-sm lg:[@media(min-height:820px)]:h-[4.5rem] lg:[@media(min-height:820px)]:w-[4.5rem]" src="{{ asset('images/wear-me-maanyag-logo.webp') }}" alt="Wear Me Maanyag logo" width="72" height="72">
                         <div class="min-w-0">
                             <p class="font-display text-lg font-extrabold leading-tight text-rose-700">Wear Me<br>Maanyag</p>
-                            <p class="mt-1 inline-block rounded-full bg-rose-100 px-2.5 py-0.5 text-[0.6875rem] font-bold uppercase tracking-wider text-rose-700">Thrift Store</p>
+                            <p class="mt-0.5 text-sm font-medium text-slate-500">Thrift Store</p>
                         </div>
                     </div>
                 </div>
 
-                <div class="mx-4 border-b border-rose-200 px-2 pb-3">
+                <div class="mx-4 mt-3 border-b border-rose-200 px-2 pb-3 [@media(min-height:770px)]:mt-4 lg:[@media(min-height:820px)]:mt-5">
                     <a class="flex items-center gap-3 rounded-xl" href="{{ route('profile.show') }}" title="My Profile">
                         <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-rose-600 text-lg font-bold text-white ring-2 ring-rose-100">
                             {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
@@ -67,7 +68,7 @@
                     </a>
                 </div>
 
-                <nav class="space-y-1 px-4 py-4 [@media(max-height:769px)]:py-2 lg:[@media(min-height:820px)]:space-y-1.5 lg:[@media(min-height:820px)]:py-6" aria-label="Main navigation">
+                <nav class="space-y-1 px-4 py-4 [@media(max-height:709px)]:space-y-0.5 [@media(min-height:710px)_and_(max-height:769px)]:space-y-1.5 [@media(max-height:769px)]:pb-2 [@media(max-height:769px)]:pt-3 lg:[@media(min-height:820px)]:space-y-1.5 lg:[@media(min-height:820px)]:py-6" aria-label="Main navigation">
                     @foreach ($navigation as $item)
                         @if ($item['icon'] === 'assistant')
                             @continue
@@ -81,7 +82,7 @@
                                 }
                             @endphp
 
-                            <a class="group flex items-center gap-3.5 rounded-xl px-4 py-2.5 [@media(max-height:769px)]:py-[7px] text-sm font-semibold transition lg:[@media(min-height:820px)]:py-3 {{ $isActive ? 'bg-rose-100 text-rose-700' : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700' }}" href="{{ route($item['route']) }}" @if ($isActive) aria-current="page" @endif>
+                            <a class="group flex items-center gap-3.5 rounded-xl px-4 py-2.5 [@media(max-height:709px)]:py-1.5 [@media(min-height:710px)_and_(max-height:769px)]:py-[9px] text-sm font-semibold transition lg:[@media(min-height:820px)]:py-3 {{ $isActive ? 'bg-rose-100 text-rose-700' : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700' }}" href="{{ route($item['route']) }}" @if ($isActive) aria-current="page" @endif>
                                 <span class="{{ $isActive ? 'text-rose-600' : 'text-slate-400 group-hover:text-rose-600' }}">{!! $icon($item['icon']) !!}</span>
                                 <span>{{ $item['label'] }}</span>
                             </a>
@@ -89,12 +90,12 @@
                     @endforeach
 
                     @if (!$isOwner)
-                        <div class="flex cursor-not-allowed items-center gap-3.5 rounded-xl px-4 py-2.5 [@media(max-height:769px)]:py-[7px] text-sm font-semibold text-slate-400 lg:[@media(min-height:820px)]:py-3" title="This module is currently available for Store Owners first">
+                        <div class="flex cursor-not-allowed items-center gap-3.5 rounded-xl px-4 py-2.5 [@media(max-height:709px)]:py-1.5 [@media(min-height:710px)_and_(max-height:769px)]:py-[9px] text-sm font-semibold text-slate-400 lg:[@media(min-height:820px)]:py-3" title="This module is currently available for Store Owners first">
                             <span>{!! $icon('unpaid') !!}</span>
                             <span>Unpaid Transactions</span>
                         </div>
                         @php($receiptActive = request()->routeIs('receipts.*'))
-                        <a class="group flex items-center gap-3.5 rounded-xl px-4 py-2.5 [@media(max-height:769px)]:py-[7px] text-sm font-semibold transition lg:[@media(min-height:820px)]:py-3 {{ $receiptActive ? 'bg-rose-100 text-rose-700' : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700' }}" href="{{ route('receipts.index') }}" @if ($receiptActive) aria-current="page" @endif>
+                        <a class="group flex items-center gap-3.5 rounded-xl px-4 py-2.5 [@media(max-height:709px)]:py-1.5 [@media(min-height:710px)_and_(max-height:769px)]:py-[9px] text-sm font-semibold transition lg:[@media(min-height:820px)]:py-3 {{ $receiptActive ? 'bg-rose-100 text-rose-700' : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700' }}" href="{{ route('receipts.index') }}" @if ($receiptActive) aria-current="page" @endif>
                             <span class="{{ $receiptActive ? 'text-rose-600' : 'text-slate-400 group-hover:text-rose-600' }}">{!! $icon('receipt') !!}</span>
                             <span>Receipt Generation</span>
                         </a>
@@ -107,18 +108,19 @@
                         <a class="group relative block overflow-hidden rounded-2xl bg-gradient-to-br from-rose-700 via-rose-600 to-rose-400 p-4 [@media(max-height:709px)]:p-3 text-center text-white shadow-pop transition hover:shadow-lift {{ $onAssistant ? 'ring-2 ring-rose-300 ring-offset-2' : '' }}" href="{{ route('assistant.index') }}" title="Ask supported questions about sales, inventory, aggregate unpaid balances, and read-only stock-adjustment totals." @if ($onAssistant) aria-current="page" @endif>
                             <span class="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-white/10" aria-hidden="true"></span>
                             <span class="pointer-events-none absolute -bottom-10 -left-6 h-24 w-24 rounded-full bg-white/10" aria-hidden="true"></span>
-                            <span class="relative mx-auto flex h-12 w-12 [@media(max-height:709px)]:h-10 [@media(max-height:709px)]:w-10 items-center justify-center rounded-full bg-white/20 ring-2 ring-white/40 transition group-hover:scale-105">
-                                {!! $icon('assistant', 'h-6 w-6') !!}
+                            <span class="relative mx-auto block h-12 w-12 [@media(max-height:769px)]:h-10 [@media(max-height:769px)]:w-10 lg:[@media(min-height:820px)]:h-16 lg:[@media(min-height:820px)]:w-16 transition group-hover:scale-105">
+                                <x-maanyag-avatar class="h-full w-full group-hover:hidden group-focus-visible:hidden" size="48" framed />
+                                <x-maanyag-avatar class="hidden h-full w-full group-hover:block group-focus-visible:block" mood="waving" size="48" framed />
                                 <span class="absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full bg-emerald-300 ring-2 ring-rose-500" title="Online" aria-hidden="true"></span>
                             </span>
                             <span class="relative mt-2.5 [@media(max-height:709px)]:mt-1.5 block font-display text-xl font-extrabold leading-none">Maanyag</span>
-                            <span class="relative mt-1.5 hidden text-xs font-medium text-rose-100 [@media(min-height:710px)]:block">Maanyag Assistant · online</span>
+                            <span class="relative mt-1.5 hidden text-xs font-medium text-rose-100 [@media(min-height:770px)]:block">Maanyag Assistant · online</span>
                             <span class="relative mt-2.5 hidden text-xs leading-relaxed text-rose-50 lg:[@media(min-height:710px)]:block">Ask about sales, stock and unpaid balances. Read-only, always.</span>
                             <span class="relative mt-3 block rounded-full bg-white px-3.5 py-2 [@media(max-height:709px)]:py-1.5 text-xs font-semibold text-rose-700 transition group-hover:bg-rose-50">Chat with Maanyag</span>
                         </a>
                     @else
                         <div class="rounded-2xl border border-dashed border-rose-200 bg-rose-50/60 p-4 text-center">
-                            <span class="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-rose-100 text-rose-500">{!! $icon('assistant') !!}</span>
+                            <x-maanyag-avatar class="mx-auto" mood="sleeping" size="44" />
                             <p class="mt-2 font-display text-base font-extrabold leading-none text-slate-700">Maanyag</p>
                             <p class="mt-1 text-xs text-slate-500">Available to the Store Owner</p>
                         </div>
@@ -152,42 +154,33 @@
                     </div>
                 </header>
 
-                @if ($isOwner && ! request()->routeIs('assistant.*'))
-                    <form class="mt-5" method="GET" action="{{ route('assistant.index') }}" role="search" aria-label="Ask Maanyag">
-                        <label class="sr-only" for="ask-maanyag">Ask Maanyag</label>
-                        <div class="rounded-full bg-gradient-to-r from-rose-600 via-rose-400 to-rose-300 p-[1.5px] shadow-card transition focus-within:shadow-pop focus-within:ring-4 focus-within:ring-rose-100">
-                            <div class="flex items-center gap-3 rounded-full bg-white py-1.5 pl-1.5 pr-1.5">
-                                <span class="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-rose-600 to-rose-400 text-white" aria-hidden="true">
-                                    {!! $icon('assistant') !!}
-                                    <span class="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-emerald-400 ring-2 ring-white"></span>
-                                </span>
-                                <input class="min-w-0 flex-1 bg-transparent py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus-visible:outline-none" id="ask-maanyag" name="draft" type="text" maxlength="500" placeholder="Hi! I'm Maanyag. Ask Maanyag..." autocomplete="off">
-                                <kbd class="hidden h-7 min-w-7 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 px-2 font-sans text-xs font-bold text-rose-700 lg:inline-flex" title="Press / to jump here" aria-hidden="true">/</kbd>
-                                <button class="rounded-full bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-700" type="submit">Ask</button>
-                            </div>
-                        </div>
-                    </form>
-                @endif
-
                 @if (session('status'))
                     <div class="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex justify-center px-4 lg:bottom-6 lg:justify-end lg:px-8" data-toast-region>
-                        <div class="toast-in pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-2xl border border-emerald-100 bg-white p-4 shadow-pop" role="status" data-toast>
-                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">{!! $icon('check', 'h-5 w-5') !!}</span>
+                        <div class="toast-in pointer-events-auto relative flex w-full max-w-md items-start gap-3 overflow-hidden rounded-2xl border border-emerald-100 bg-white p-4 shadow-pop" role="status" data-toast>
+                            <span class="relative block h-10 w-10 shrink-0" aria-hidden="true">
+                                <x-maanyag-avatar class="h-full w-full" mood="happy" size="40" />
+                                <span class="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500 text-white ring-2 ring-white">{!! $icon('check', 'h-2.5 w-2.5') !!}</span>
+                            </span>
                             <p class="min-w-0 flex-1 pt-1.5 text-sm font-semibold text-slate-800">{{ session('status') }}</p>
                             <button class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700" type="button" data-toast-close aria-label="Dismiss message">
                                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
                             </button>
+                            <span class="absolute inset-x-0 bottom-0 h-1 bg-emerald-400/80" aria-hidden="true" data-toast-progress></span>
                         </div>
                     </div>
                 @endif
 
                 @if ($errors->any())
-                    <div class="mt-6 rounded-xl border border-rose-700 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800" role="alert" aria-live="assertive">
-                        <ul class="list-disc space-y-1 pl-5">
-                            @foreach ($errors->all() as $error)
-                                <li>{{ $error }}</li>
-                            @endforeach
-                        </ul>
+                    <div class="mt-6 flex items-start gap-3 rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3.5 text-sm font-semibold text-rose-800 shadow-card" role="alert" aria-live="assertive">
+                        <x-maanyag-avatar mood="concerned" size="40" aria-hidden="true" />
+                        <div class="min-w-0">
+                            <p class="font-display font-bold text-rose-900">{{ $errors->count() === 1 ? 'One thing needs fixing' : $errors->count().' things need fixing' }}</p>
+                            <ul class="mt-1 list-disc space-y-1 pl-5 font-medium">
+                                @foreach ($errors->all() as $error)
+                                    <li>{{ $error }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
                     </div>
                 @endif
 
@@ -218,6 +211,26 @@
         })();
     </script>
 
+    @if ($isOwner)
+        <script type="application/json" id="command-palette-data">{!! Js::encode([
+            'assistant' => route('assistant.index'),
+            'items' => array_merge(
+                array_map(fn (array $item): array => ['group' => 'Go to', 'label' => $item['label'], 'url' => route($item['route'])], $navigation),
+                [
+                    ['group' => 'Go to', 'label' => 'Category Configuration', 'url' => route('categories.index')],
+                    ['group' => 'Go to', 'label' => 'Product Archive', 'url' => route('products.archive.index')],
+                    ['group' => 'Go to', 'label' => 'My Profile', 'url' => route('profile.show')],
+                    ['group' => 'Quick actions', 'label' => 'Add a product', 'url' => route('products.create')],
+                    ['group' => 'Quick actions', 'label' => 'Record a paid sale', 'url' => route('sales.create')],
+                    ['group' => 'Quick actions', 'label' => 'Record an unpaid sale', 'url' => route('unpaid.create')],
+                    ['group' => 'Quick actions', 'label' => 'Add a cashier', 'url' => route('cashiers.create')],
+                    ['group' => 'Quick actions', 'label' => 'See low-stock products', 'url' => route('products.index', ['status' => 'low_stock'])],
+                    ['group' => 'Quick actions', 'label' => 'See this month\'s report', 'url' => route('reports.index', ['period' => 'monthly'])],
+                ],
+            ),
+        ]) !!}</script>
+    @endif
+    <template id="maanyag-confirm-avatar"><x-maanyag-avatar mood="concerned" size="72" framed aria-hidden="true" /></template>
     @stack('scripts')
     <x-password-toggle />
 </body>

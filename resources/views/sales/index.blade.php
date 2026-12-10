@@ -11,11 +11,11 @@
 @section('content')
     @php($isOwner = auth()->user()->role === 'store_owner')
 
-    <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <x-stat-card label="Today" :value="'₱'.number_format($todayTotal, 2)" icon="peso" :index="0" />
-        <x-stat-card label="This week" :value="'₱'.number_format($weekTotal, 2)" icon="calendar" :index="1" />
-        <x-stat-card label="Transactions (shown)" :value="number_format($filteredCount)" icon="receipt" tone="alert" :index="2" />
-        <x-stat-card label="Avg. sale (shown)" :value="'₱'.number_format($averageSale, 2)" icon="activity" :index="3" />
+    <section class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <x-stat-card label="Today" compact :value="'₱'.number_format($todayTotal, 2)" icon="peso" :index="0" />
+        <x-stat-card label="This week" compact :value="'₱'.number_format($weekTotal, 2)" icon="calendar" :index="1" />
+        <x-stat-card label="Transactions (shown)" compact :value="number_format($filteredCount)" icon="receipt" tone="alert" :index="2" />
+        <x-stat-card label="Avg. sale (shown)" compact :value="'₱'.number_format($averageSale, 2)" icon="activity" :index="3" />
     </section>
 
     <section class="mt-6 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
@@ -56,7 +56,17 @@
         </form>
 
         @if ($transactions->isEmpty())
-            <x-empty-state>{{ $activeRange === 'all' && empty($filters['q']) ? 'No sales have been recorded yet. Create the first sale to begin the transaction history.' : 'No sales match these filters.' }}</x-empty-state>
+            @if ($activeRange === 'all' && empty($filters['q']))
+                <x-empty-state mood="waving" title="No sales yet">
+                    No sales have been recorded yet. Create the first sale to begin the transaction history.
+                    <x-slot:actions><a class="rounded-full border border-rose-600 bg-rose-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-700" href="{{ route('sales.create') }}">Record a sale</a></x-slot:actions>
+                </x-empty-state>
+            @else
+                <x-empty-state mood="thinking" title="Nothing found">
+                    No sales match these filters.
+                    <x-slot:actions><a class="rounded-full border border-rose-200 bg-white px-4 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50" href="{{ route('sales') }}">Clear filters</a></x-slot:actions>
+                </x-empty-state>
+            @endif
         @else
             <div class="mt-6 overflow-x-auto">
                 <table class="stack-table w-full min-w-[900px] text-left text-sm">

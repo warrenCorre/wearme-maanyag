@@ -178,6 +178,11 @@ class UnpaidPaymentController extends Controller
             'customer_contact' => ['required', 'string', 'max:20'],
             'delivery_address' => ['nullable', 'string', 'max:255'],
             'amount_paid' => ['required', 'numeric', 'min:0'],
+        ], [], [
+            'products.*.product_id' => 'product',
+            'products.*.quantity' => 'quantity',
+            'customer_contact' => 'contact number',
+            'online_platform' => 'online platform',
         ]);
 
         $transaction = $unpaidPaymentService->recordPendingItems(
@@ -233,6 +238,11 @@ class UnpaidPaymentController extends Controller
             'amount_paid' => ['nullable', 'numeric', 'min:0', 'required_without:expected_amount_paid'],
             'expected_amount_paid' => ['nullable', 'numeric', 'min:0', 'required_without:amount_paid', 'required_with:payment_amount'],
             'payment_amount' => ['nullable', 'numeric', 'min:0.01'],
+        ], [], [
+            'products.*.product_id' => 'product',
+            'products.*.quantity' => 'quantity',
+            'customer_contact' => 'contact number',
+            'online_platform' => 'online platform',
         ]);
 
         if (isset($validated['payment_amount'])) {

@@ -218,7 +218,7 @@ class OwnerListFiltersTest extends TestCase
 
         $this->actingAs($owner)->get(route('dashboard'))
             ->assertOk()->assertSee('Sales Summary')->assertSee('Inventory Status')
-            ->assertSee('New Arrivals')->assertSee('Walk-in Orders')->assertSee('Ask Maanyag');
+            ->assertSee('New Arrivals')->assertSee('Walk-in Orders')->assertSee('Maanyag daily note');
     }
 
     public function test_profile_shows_address_and_logout_and_the_ask_bar_prefills_the_assistant(): void
@@ -306,6 +306,14 @@ class OwnerListFiltersTest extends TestCase
             ->assertSee('data-price="', false)
             ->assertSee('data-stock="6"', false)
             ->assertSee('data-summary-total', false);
+
+        $this->actingAs($owner)->get(route('unpaid.create'))
+            ->assertSee('data-summary-balance', false)
+            ->assertSee('data-price="', false);
+
+        $this->actingAs($owner)->get(route('products.adjustments.create', $product))
+            ->assertSee('data-stock-preview', false)
+            ->assertSee('data-current-stock="6"', false);
     }
 
     public function test_receipt_generation_opens_without_a_transaction_id_and_previews_the_latest_paid_sale(): void
@@ -341,6 +349,73 @@ class OwnerListFiltersTest extends TestCase
             ->post(route('products.store'), []);
 
         $response->assertOk()->assertSee('window.maanyagFormErrors', false);
+    }
+
+    public function test_dashboard_shows_maanyag_daily_note_with_attention_links(): void
+    {
+        $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
+
+        $this->actingAs($owner)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('data-maanyag-note', false)
+            ->assertSee('Stock and balances look healthy right now.');
+
+        $this->makeProduct($owner, 'Empty Rack Tee', 0);
+
+        $this->actingAs($owner)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('1 out of stock')
+            ->assertSee(route('products.index', ['status' => 'out_of_stock']), false);
+    }
+
+    public function test_status_toast_shows_maanyag_and_a_countdown_bar(): void
+    {
+        $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
+
+        $this->actingAs($owner)->withSession(['status' => 'Product saved.'])->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Product saved.')
+            ->assertSee('data-toast-progress', false)
+            ->assertSee('data-mood="happy"', false);
+    }
+
+    public function test_quick_jump_palette_is_offered_to_the_owner_only(): void
+    {
+        $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
+        $cashier = $this->makeUser('cashier', 'Cash One', 'c@example.test');
+
+        $this->actingAs($owner)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('id="command-palette-data"', false);
+
+        $this->actingAs($cashier)->get(route('sales'))
+            ->assertOk()
+            ->assertDontSee('id="command-palette-data"', false);
+    }
+
+    public function test_validation_messages_use_plain_field_names(): void
+    {
+        $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
+
+        $this->actingAs($owner)->from(route('products.create'))
+            ->post(route('products.store'), [])
+            ->assertSessionHasErrors([
+                'category_id' => 'The category field is required.',
+                'low_stock_threshold' => 'The low-stock alert field is required.',
+            ]);
+
+        $this->actingAs($owner)->from(route('unpaid.create'))
+            ->post(route('unpaid.store'), [
+                'sale_type' => 'walk_in',
+                'products' => [['product_id' => '', 'quantity' => 0]],
+                'customer_name' => 'Ana',
+                'amount_paid' => 0,
+            ])
+            ->assertSessionHasErrors([
+                'products.0.product_id' => 'The product field is required.',
+                'products.0.quantity' => 'The quantity field must be at least 1.',
+                'customer_contact' => 'The contact number field is required.',
+            ]);
     }
 
     public function test_sales_receipt_preview_uses_a_native_dialog(): void

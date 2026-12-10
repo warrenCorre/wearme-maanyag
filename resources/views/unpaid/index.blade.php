@@ -87,15 +87,19 @@
         </form>
 
         @if ($transactions->isEmpty())
-            <x-empty-state>
-                @if ($isHistory)
-                    No settled unpaid transactions match these filters.
-                @elseif ($pendingCount === 0)
+            @if ($isHistory)
+                <x-empty-state mood="thinking" title="Nothing found">No settled unpaid transactions match these filters.</x-empty-state>
+            @elseif ($pendingCount === 0)
+                <x-empty-state mood="happy" title="All settled">
                     No unpaid transactions have been recorded yet.
-                @else
+                    <x-slot:actions><a class="rounded-full border border-rose-600 bg-rose-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-700" href="{{ route('unpaid.create') }}">Record an unpaid sale</a></x-slot:actions>
+                </x-empty-state>
+            @else
+                <x-empty-state mood="thinking" title="Nothing found">
                     No unpaid transactions match these filters.
-                @endif
-            </x-empty-state>
+                    <x-slot:actions><a class="rounded-full border border-rose-200 bg-white px-4 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50" href="{{ route('unpaid.index') }}">Clear filters</a></x-slot:actions>
+                </x-empty-state>
+            @endif
         @else
             <div class="mt-6 overflow-x-auto">
                 <table class="stack-table w-full min-w-[940px] text-left text-sm">
@@ -118,6 +122,7 @@
                                 $customerName = $transaction->customer_name ?? 'Unknown Customer';
                                 $customerContact = $transaction->customer_contact ?? 'No contact';
                                 $totalBalance = (float) ($payment?->balance ?? 0);
+                                $paidPercent = (float) $transaction->total_amount > 0 ? (int) round(max(0, min(100, (1 - $totalBalance / (float) $transaction->total_amount) * 100))) : null;
 
                                 $date = $transaction->transaction_date;
 
@@ -198,6 +203,11 @@
                                         <p class="mt-1 text-xs font-bold text-rose-600">
                                             Balance: ₱{{ number_format($totalBalance, 2) }}
                                         </p>
+                                        @if ($paidPercent !== null)
+                                            <div class="mt-2 h-1.5 w-28 overflow-hidden rounded-full bg-rose-100" role="img" aria-label="{{ $paidPercent }}% paid" title="{{ $paidPercent }}% paid">
+                                                <div class="h-full rounded-full bg-emerald-500" style="width: {{ $paidPercent }}%"></div>
+                                            </div>
+                                        @endif
                                     @endunless
                                 </td>
 

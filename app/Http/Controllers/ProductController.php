@@ -277,6 +277,11 @@ class ProductController extends Controller
                 : ['required', 'integer', 'min:0'],
             'low_stock_threshold' => ['required', 'integer', 'min:0'],
             'image' => $imageRule,
+        ], [], [
+            'category_id' => 'category',
+            'product_code' => 'product code',
+            'low_stock_threshold' => 'low-stock alert',
+            'image' => 'product photo',
         ]);
 
         if ($product?->exists) {

@@ -28,14 +28,17 @@
             </div>
 
             <form class="flex flex-wrap items-end gap-3" method="GET" action="{{ route('reports.index') }}">
-                <div>
-                    <label class="block text-xs font-bold text-slate-500" for="period">Period</label>
-                    <select class="mt-1 rounded-xl border border-rose-200 bg-white px-3 py-2 text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-rose-200" id="period" name="period">
+                <fieldset>
+                    <legend class="block text-xs font-bold text-slate-500">Period</legend>
+                    <div class="mt-1 inline-flex rounded-xl border border-rose-200 bg-rose-50/60 p-1" data-period-switch>
                         @foreach (['daily' => 'Daily', 'weekly' => 'Weekly', 'monthly' => 'Monthly', 'yearly' => 'Yearly'] as $value => $label)
-                            <option value="{{ $value }}" @selected(old('period', $period) === $value)>{{ $label }}</option>
+                            <label class="cursor-pointer">
+                                <input class="peer sr-only" type="radio" name="period" value="{{ $value }}" @checked(old('period', $period) === $value)>
+                                <span class="block rounded-lg px-3 py-1.5 text-sm font-bold text-slate-600 transition hover:text-rose-700 peer-checked:bg-white peer-checked:text-rose-700 peer-checked:shadow-card peer-focus-visible:ring-2 peer-focus-visible:ring-rose-400">{{ $label }}</span>
+                            </label>
                         @endforeach
-                    </select>
-                </div>
+                    </div>
+                </fieldset>
 
                 <div>
                     <label class="block text-xs font-bold text-slate-500" for="date">Date</label>
@@ -81,8 +84,10 @@
                         <canvas id="reportSalesChart" aria-label="Sales chart for the selected period" role="img"></canvas>
                     </div>
                 @else
-                    <div class="mt-4 flex h-64 items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 px-6 text-center sm:h-72">
+                    <div class="mt-4 flex h-64 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-rose-200 bg-rose-50/40 px-6 text-center sm:h-72">
+                        <x-maanyag-avatar mood="sleeping" size="72" framed aria-hidden="true" />
                         <p class="text-sm font-semibold text-slate-600">No sales recorded in this range.</p>
+                        <p class="text-xs font-medium text-slate-500">Try a longer period, like Monthly or Yearly.</p>
                     </div>
                 @endif
             </section>
@@ -109,7 +114,7 @@
             </div>
 
             @if (empty($report['rows']))
-                <p class="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">No sales recorded for this period.</p>
+                <p class="mt-6 rounded-xl border border-dashed border-rose-200 bg-rose-50/40 px-4 py-3 text-sm font-semibold text-slate-600">No sales recorded for this period.</p>
             @else
                 <div class="mt-4 overflow-x-auto">
                     <table class="stack-table w-full text-left text-sm">
@@ -136,11 +141,11 @@
     </div>
 
     <div class="mt-5 hidden" id="inventory-report-panel" role="tabpanel" aria-labelledby="inventory-tab-button">
-        <section class="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-            <x-stat-card label="Active Products" :value="number_format($inventoryStats['product_count'])" icon="tag" :index="0" />
-            <x-stat-card label="Units in Stock" :value="number_format($inventoryStats['total_units'])" icon="package" :index="1" />
-            <x-stat-card label="Stock Value" :value="Number::currency($inventoryStats['stock_value'], 'PHP')" icon="peso" :index="2" />
-            <x-stat-card label="Low Stock" :value="$lowStockCount" :hint="'product'.($lowStockCount === 1 ? '' : 's').' at or below reorder level'" icon="alert" :tone="$lowStockCount > 0 ? 'alert' : 'default'" :index="3" />
+        <section class="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
+            <x-stat-card label="Active Products" compact :value="number_format($inventoryStats['product_count'])" icon="tag" :index="0" />
+            <x-stat-card label="Units in Stock" compact :value="number_format($inventoryStats['total_units'])" icon="package" :index="1" />
+            <x-stat-card label="Stock Value" compact :value="Number::currency($inventoryStats['stock_value'], 'PHP')" icon="peso" :index="2" />
+            <x-stat-card label="Low Stock" compact :value="$lowStockCount" :hint="'product'.($lowStockCount === 1 ? '' : 's').' at or below reorder level'" icon="alert" :tone="$lowStockCount > 0 ? 'alert' : 'default'" :index="3" />
         </section>
 
         <div class="mt-5 grid gap-5 lg:grid-cols-3">
@@ -364,6 +369,11 @@
                 tab.button.classList.toggle('text-slate-900', !isActive);
             });
             if (showInventory) { drawInventoryChart(); }
+        });
+    </script>
+    <script>
+        document.querySelectorAll('[data-period-switch] input[name="period"]').forEach((radio) => {
+            radio.addEventListener('change', () => radio.form.requestSubmit());
         });
     </script>
 @endpush

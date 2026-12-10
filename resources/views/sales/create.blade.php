@@ -2,7 +2,7 @@
 
 @section('title', 'New Sale - Wear Me Maanyag')
 @section('page_title', 'New Sale')
-@section('page_description', 'Create a paid sale while the system validates and deducts shared inventory atomically.')
+@section('page_description', 'Record a paid sale. Stock is checked and deducted automatically.')
 
 @section('header_actions')
     <a class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" href="{{ route('sales') }}">Back to Sales</a>
@@ -22,7 +22,7 @@
                 <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600"><x-icon name="receipt" /></div>
                 <div>
                     <h2 class="text-lg font-bold">Sale details</h2>
-                    <p class="text-xs font-medium text-slate-500">External online sales are entered manually; no platform integration is used.</p>
+                    <p class="text-xs font-medium text-slate-500">For online orders, pick the platform the customer used.</p>
                 </div>
             </div>
 
@@ -30,11 +30,11 @@
                 <fieldset>
                     <legend class="text-sm font-bold text-slate-700">Sale Type</legend>
                     <div class="mt-2 flex gap-3">
-                        <label class="flex min-h-11 flex-1 cursor-pointer items-center gap-2 rounded-xl border border-slate-300 px-3 text-sm font-bold has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50">
+                        <label class="flex min-h-12 flex-1 cursor-pointer items-center gap-2 rounded-xl border border-rose-200 bg-white px-4 text-sm font-bold text-slate-700 transition hover:border-rose-300 has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50 has-[:checked]:text-rose-700 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-rose-100">
                             <input class="accent-rose-600" type="radio" name="sale_type" value="walk_in" checked>
                             Walk-In
                         </label>
-                        <label class="flex min-h-11 flex-1 cursor-pointer items-center gap-2 rounded-xl border border-slate-300 px-3 text-sm font-bold has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50">
+                        <label class="flex min-h-12 flex-1 cursor-pointer items-center gap-2 rounded-xl border border-rose-200 bg-white px-4 text-sm font-bold text-slate-700 transition hover:border-rose-300 has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50 has-[:checked]:text-rose-700 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-rose-100">
                             <input class="accent-rose-600" type="radio" name="sale_type" value="online">
                             Online
                         </label>

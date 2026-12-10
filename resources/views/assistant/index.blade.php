@@ -30,12 +30,24 @@
     <div class="grid gap-5 xl:grid-cols-[16rem_minmax(0,1fr)]">
         <aside class="order-2 space-y-4 xl:order-1" aria-label="Assistant shortcuts and limits">
             <div class="rounded-2xl border border-rose-200 bg-white p-5 shadow-card">
-                <p class="text-xs font-bold text-rose-600">Maanyag</p>
+                <div class="flex items-center gap-3">
+                    <x-maanyag-avatar size="44" framed aria-hidden="true" />
+                    <div>
+                        <p class="font-display text-sm font-bold text-slate-900">Maanyag</p>
+                        <p class="text-xs font-medium text-slate-500">Chats stay in this visit only.</p>
+                    </div>
+                </div>
                 <a class="mt-4 hidden items-center justify-center gap-2 rounded-xl border border-rose-600 bg-rose-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500 xl:flex" href="{{ route('assistant.index') }}">
                     <span aria-hidden="true">＋</span> New Chat
                 </a>
-                <p class="mt-3 text-xs font-medium leading-relaxed text-slate-500">Follow up during this visit. With conversation sharing enabled, up to 40 screened public-chat exchanges are temporarily kept and may be sent to Gemini. New Chat, returning here, or logout clears them; they also expire after 20 minutes of inactivity. No permanent chat archive.</p>
-                <p class="mt-3 text-xs font-medium leading-relaxed text-amber-900">Before enabling conversation sharing: screened, non-identifying store questions may be sent to Gemini only to choose an approved skill. Brief casual replies can reach Gemini as typed after basic privacy checks. Free-text screening can miss a private detail, including a lowercase name. Do not enter names, contacts, sale numbers, or secrets. With separate store-data sharing and a completed store-sharing review, Gemini may phrase approved aggregate summaries (sales, current inventory, aggregate unpaid) and receive them for RAG embeddings; this is allowed on the free tier, where Google may use inputs to improve its products. Product names, private skills, customer details, individual sales and unscreened history stay local. Gemini cannot directly access the database.</p>
+                <details class="group mt-3 rounded-xl border border-rose-100 bg-rose-50/40 px-3 py-2">
+                    <summary class="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-bold text-rose-700 [&::-webkit-details-marker]:hidden">
+                        How chat data is handled
+                        <svg class="h-4 w-4 transition group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                    </summary>
+                    <p class="mt-3 text-xs font-medium leading-relaxed text-slate-500">Follow up during this visit. With conversation sharing enabled, up to 40 screened public-chat exchanges are temporarily kept and may be sent to Gemini. New Chat, returning here, or logout clears them; they also expire after 20 minutes of inactivity. No permanent chat archive.</p>
+                    <p class="mt-3 text-xs font-medium leading-relaxed text-amber-900">Before enabling conversation sharing: screened, non-identifying store questions may be sent to Gemini only to choose an approved skill. Brief casual replies can reach Gemini as typed after basic privacy checks. Free-text screening can miss a private detail, including a lowercase name. Do not enter names, contacts, sale numbers, or secrets. With separate store-data sharing and a completed store-sharing review, Gemini may phrase approved aggregate summaries (sales, current inventory, aggregate unpaid) and receive them for RAG embeddings; this is allowed on the free tier, where Google may use inputs to improve its products. Product names, private skills, customer details, individual sales and unscreened history stay local. Gemini cannot directly access the database.</p>
+                </details>
             </div>
 
             <div class="rounded-2xl border border-rose-200 bg-white p-5">
@@ -72,9 +84,13 @@
         <section class="order-1 flex min-w-0 flex-col overflow-hidden rounded-2xl border border-rose-200 bg-white shadow-card xl:sticky xl:top-4 xl:order-2 xl:h-[calc(100vh-2rem)] xl:self-start" aria-label="Assistant conversation">
             <header class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 bg-rose-50/70 px-5 py-5 sm:px-7">
                 <div class="flex min-w-0 items-start gap-3">
-                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-rose-200 bg-rose-100 text-xl text-rose-600" aria-hidden="true">◌</span>
+                    <span class="relative block h-14 w-14 shrink-0" data-assistant-avatar aria-hidden="true">
+                        @foreach (['idle', 'waving', 'thinking', 'talking', 'happy', 'concerned', 'caring', 'sleeping'] as $headerMood)
+                            <x-maanyag-avatar :class="$headerMood === 'idle' ? 'h-full w-full' : 'hidden h-full w-full'" data-mood-variant="{{ $headerMood }}" :mood="$headerMood" size="56" framed />
+                        @endforeach
+                    </span>
                     <div>
-                        <p class="text-xs font-bold text-rose-600">Owner assistant · Read-only</p>
+                        <p class="flex items-center gap-1.5 text-xs font-bold text-rose-600"><span class="h-2 w-2 rounded-full bg-emerald-500" data-assistant-status-dot></span><span data-assistant-status>Online</span> · Owner assistant · Read-only</p>
                         <h2 class="mt-1 text-lg font-bold leading-tight text-slate-900 sm:text-xl">Your smart assistant, Maanyag!</h2>
                         <p class="mt-1 text-xs font-medium text-slate-600">Say hi or ask a supported store question grounded in verified records.</p>
                     </div>
@@ -104,6 +120,7 @@
                             'invalid' => 'Could not verify',
                             default => 'Temporarily unavailable',
                         };
+                        $resultMood = $result['mood'] ?? 'happy';
                     @endphp
 
                     <div class="flex justify-end gap-3">
@@ -114,7 +131,7 @@
                     </div>
 
                     <div class="flex items-start gap-3" role="status">
-                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-rose-200 bg-rose-100 text-rose-600" aria-hidden="true">◌</span>
+                        <x-maanyag-avatar :mood="$resultMood" size="36" :animated="false" />
                         <div class="min-w-0 max-w-[85%] rounded-2xl rounded-tl-sm border-2 px-5 py-4 sm:max-w-[75%] {{ $resultClasses }}">
                             <p class="text-xs font-bold ">Maanyag · {{ $resultLabel }}</p>
                             <p class="mt-3 wrap-break-word whitespace-pre-line text-sm font-medium leading-relaxed">{{ $result['message'] }}</p>
@@ -130,7 +147,7 @@
                     </div>
                 @else
                     <div id="assistant-welcome" class="flex flex-1 flex-col items-center justify-center text-center">
-                        <span class="flex h-16 w-16 items-center justify-center rounded-3xl border border-rose-200 bg-rose-100 text-3xl text-rose-600 shadow-card" aria-hidden="true">◌</span>
+                        <x-maanyag-avatar mood="waving" size="lg" framed aria-hidden="true" />
                         <h3 class="mt-6 text-2xl font-bold tracking-tight text-slate-900">Hi! How can I help you today?</h3>
                         <p class="mt-2 max-w-md text-sm font-medium leading-relaxed text-slate-600">Say hi, ask what happened in the store today, or ask about sales, inventory, best sellers, collection dates, unpaid balances, or aggregate stock-adjustment or damaged-item totals. I can clarify what you need.</p>
                         <div class="mt-6 flex flex-wrap justify-center gap-2">
@@ -146,6 +163,17 @@
                 @endisset
             </div>
 
+            <template id="assistant-typing-template">
+                <div data-assistant-typing class="flex items-end gap-3" aria-hidden="true">
+                    <x-maanyag-avatar mood="thinking" size="40" />
+                    <div class="flex items-center gap-1.5 rounded-2xl rounded-bl-sm border border-rose-200 bg-white px-4 py-3 shadow-sm">
+                        <span class="typing-dot h-2 w-2 rounded-full bg-rose-400"></span>
+                        <span class="typing-dot h-2 w-2 rounded-full bg-rose-400 [animation-delay:150ms]"></span>
+                        <span class="typing-dot h-2 w-2 rounded-full bg-rose-400 [animation-delay:300ms]"></span>
+                    </div>
+                </div>
+            </template>
+
             <template id="assistant-exchange-template">
                 <div data-assistant-exchange class="flex flex-col gap-6">
                     <div class="flex justify-end gap-3">
@@ -155,7 +183,9 @@
                         </div>
                     </div>
                     <div class="flex items-start gap-3" role="status">
-                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-rose-200 bg-rose-100 text-rose-600" aria-hidden="true">◌</span>
+                        @foreach (['happy', 'thinking', 'concerned', 'caring'] as $replyMood)
+                            <x-maanyag-avatar data-reply-mood="{{ $replyMood }}" :mood="$replyMood" size="36" :animated="false" />
+                        @endforeach
                         <div data-assistant-result class="min-w-0 max-w-[85%] rounded-2xl rounded-tl-sm border-2 px-5 py-4 sm:max-w-[75%]">
                             <p data-assistant-label class="text-xs font-bold "></p>
                             <p data-assistant-answer class="mt-3 wrap-break-word whitespace-pre-line text-sm font-medium leading-relaxed"></p>
@@ -208,8 +238,93 @@
         const assistantTemplate = document.getElementById('assistant-exchange-template');
         const assistantForms = document.querySelectorAll('[data-assistant-question-form]');
         let assistantBusy = false;
+        let assistantMoodTimer = null;
+
+        let assistantMood = 'idle';
+        let assistantSleepTimer = null;
+        const assistantSleepAfter = 90000;
+
+        const assistantStatusLabels = { idle: 'Online', waving: 'Online', thinking: 'Thinking…', talking: 'Replying…', happy: 'Online', concerned: 'Having trouble', caring: 'Here for you', sleeping: 'Resting' };
+        const assistantReplyMoods = ['happy', 'thinking', 'concerned', 'caring'];
+        const assistantReplyMoodFor = (result) => {
+            if (assistantReplyMoods.includes(result.mood)) {
+                return result.mood;
+            }
+
+            return ['answered', 'social', 'general_chat'].includes(result.status)
+                ? 'happy'
+                : (result.status === 'clarification' ? 'thinking' : 'concerned');
+        };
+        const typingTemplate = document.getElementById('assistant-typing-template');
+
+        const showTyping = (visible) => {
+            document.querySelector('[data-assistant-typing]')?.remove();
+
+            if (visible && typingTemplate) {
+                assistantMessages.appendChild(typingTemplate.content.firstElementChild.cloneNode(true));
+                assistantMessages.lastElementChild.scrollIntoView({ block: 'nearest' });
+            }
+        };
+
+        const showAssistantMood = (mood) => {
+            const variants = document.querySelectorAll('[data-assistant-avatar] [data-mood-variant]');
+            const status = document.querySelector('[data-assistant-status]');
+            const dot = document.querySelector('[data-assistant-status-dot]');
+
+            assistantMood = mood;
+            variants.forEach((variant) => variant.classList.toggle('hidden', variant.dataset.moodVariant !== mood));
+
+            if (status) {
+                status.textContent = assistantStatusLabels[mood] ?? 'Online';
+            }
+
+            dot?.classList.toggle('bg-emerald-500', !['thinking', 'talking', 'concerned', 'sleeping'].includes(mood));
+            dot?.classList.toggle('bg-amber-400', mood === 'thinking' || mood === 'talking');
+            dot?.classList.toggle('bg-rose-500', mood === 'concerned');
+            dot?.classList.toggle('bg-slate-400', mood === 'sleeping');
+        };
+
+        /**
+         * Play moods in order, e.g. [['talking', 1500], ['happy', 3000], ['idle']].
+         * A step without a duration stays until the next call.
+         */
+        const playAssistantMoods = (steps) => {
+            clearTimeout(assistantMoodTimer);
+
+            const [[mood, duration], ...rest] = steps;
+            showAssistantMood(mood);
+
+            if (duration && rest.length > 0) {
+                assistantMoodTimer = setTimeout(() => playAssistantMoods(rest), duration);
+            }
+        };
+
+        const restartAssistantSleepTimer = () => {
+            clearTimeout(assistantSleepTimer);
+            assistantSleepTimer = setTimeout(() => {
+                if (!assistantBusy) {
+                    playAssistantMoods([['sleeping']]);
+                }
+            }, assistantSleepAfter);
+        };
+
+        const wakeAssistant = () => {
+            if (assistantMood === 'sleeping') {
+                playAssistantMoods([['waving', 1600], ['idle']]);
+            }
+
+            restartAssistantSleepTimer();
+        };
+
+        for (const activity of ['pointerdown', 'keydown', 'focusin', 'wheel']) {
+            document.addEventListener(activity, wakeAssistant, { passive: true });
+        }
+
+        playAssistantMoods(document.getElementById('assistant-welcome') ? [['waving', 2400], ['idle']] : [['idle']]);
+        restartAssistantSleepTimer();
 
         const appendAssistantExchange = (question, result) => {
+            document.querySelector('[data-assistant-typing]')?.remove();
             const exchange = assistantTemplate.content.firstElementChild.cloneNode(true);
             const statuses = {
                 answered: ['Answer', 'border-emerald-700', 'bg-emerald-50', 'text-emerald-950'],
@@ -229,6 +344,13 @@
                 && previous.querySelector('[data-assistant-question]')?.textContent === question) {
                 previous.remove();
             }
+
+            const replyMood = assistantReplyMoodFor(result);
+            exchange.querySelectorAll('[data-reply-mood]').forEach((avatar) => {
+                if (avatar.dataset.replyMood !== replyMood) {
+                    avatar.remove();
+                }
+            });
 
             exchange.dataset.assistantStatus = result.status;
             exchange.querySelector('[data-assistant-question]').textContent = question;
@@ -291,6 +413,8 @@
                 }
 
                 assistantBusy = true;
+                playAssistantMoods([['thinking']]);
+                showTyping(true);
 
                 try {
                     const response = await fetch(form.action, {
@@ -306,6 +430,8 @@
 
                     const { result } = await response.json();
                     appendAssistantExchange(question, result);
+                    const talkingFor = Math.min(3500, Math.max(1200, String(result.message ?? '').length * 25));
+                    playAssistantMoods([['talking', talkingFor], [assistantReplyMoodFor(result), result.mood === 'caring' ? 6000 : 3000], ['idle']]);
                     if (result.status === 'unavailable') {
                         if (assistantQuestion.value.trim() === '') {
                             assistantQuestion.value = question;
@@ -314,6 +440,7 @@
                         assistantQuestion.value = '';
                     }
                 } catch {
+                    playAssistantMoods([['concerned', 4000], ['idle']]);
                     appendAssistantExchange(question, {
                         status: 'unavailable',
                         message: 'Sorry, I’m having trouble continuing our chat right now. Please try again in a moment.',
@@ -322,6 +449,7 @@
                         assistantQuestion.value = question;
                     }
                 } finally {
+                    showTyping(false);
                     assistantBusy = false;
                     assistantQuestion.focus({ preventScroll: true });
                     if (getComputedStyle(assistantMessages).overflowY === 'auto') {

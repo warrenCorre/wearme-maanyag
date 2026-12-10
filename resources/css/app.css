@@ -354,3 +354,252 @@ body:has(dialog[open]) {
 .skip-link:focus {
     transform: translateY(0);
 }
+
+/* Maanyag avatar (x-maanyag-avatar): idle float, blink, tag swing and per-mood motion. */
+.maanyag-avatar :is(.mya-float, .mya-shadow, .mya-eye, .mya-tag, .mya-wave, .mya-mouth-talk, .mya-dots circle, .mya-sparkles path, .mya-zzz text, .mya-sweat, .mya-heart) {
+    transform-box: fill-box;
+    transform-origin: center;
+}
+
+.maanyag-avatar .mya-float { animation: mya-float 3.2s ease-in-out infinite; }
+.maanyag-avatar .mya-shadow { animation: mya-shadow 3.2s ease-in-out infinite; }
+.maanyag-avatar .mya-eye { animation: mya-blink 5s infinite; }
+.maanyag-avatar .mya-tag { transform-origin: 85% 0; animation: mya-tag 2.8s ease-in-out infinite; }
+.maanyag-avatar .mya-wave { transform-origin: 0% 100%; animation: mya-wave 1.1s ease-in-out infinite; }
+.maanyag-avatar .mya-mouth-talk { animation: mya-talk 0.36s ease-in-out infinite alternate; }
+.maanyag-avatar .mya-dots circle { animation: mya-dot 1.4s ease-in-out infinite; }
+.maanyag-avatar .mya-dots circle:nth-child(2) { animation-delay: 0.2s; }
+.maanyag-avatar .mya-dots circle:nth-child(3) { animation-delay: 0.4s; }
+.maanyag-avatar .mya-sparkles path { animation: mya-sparkle 1.6s ease-in-out infinite; }
+.maanyag-avatar .mya-sparkles path:nth-child(2) { animation-delay: 0.5s; }
+.maanyag-avatar .mya-zzz text { animation: mya-zzz 2.4s ease-in-out infinite; }
+.maanyag-avatar .mya-zzz text:nth-child(2) { animation-delay: 0.8s; }
+.maanyag-avatar .mya-sweat { animation: mya-sweat 2s ease-in infinite; }
+.maanyag-avatar .mya-heart { animation: mya-heart 2.4s ease-in-out infinite; }
+.maanyag-avatar[data-mood="caring"] .mya-float { animation-duration: 4.4s; }
+.maanyag-avatar[data-mood="sleeping"] .mya-float { animation-duration: 5s; }
+.maanyag-avatar[data-mood="happy"] .mya-float { animation: mya-hop 0.9s ease-in-out infinite; }
+.maanyag-avatar[data-mood="thinking"] .mya-body { transform-box: fill-box; transform-origin: 50% 100%; transform: rotate(-4deg); }
+
+.maanyag-avatar.mya-compact :is(.mya-tag, .mya-shadow) { display: none; }
+.maanyag-avatar.mya-still,
+.maanyag-avatar.mya-still * { animation: none !important; }
+
+@keyframes mya-float { 50% { transform: translateY(-4px); } }
+@keyframes mya-shadow { 50% { transform: scaleX(0.82); opacity: 0.09; } }
+@keyframes mya-hop { 0%, 100% { transform: translateY(0) scale(1, 1); } 15% { transform: translateY(0) scale(1.04, 0.95); } 50% { transform: translateY(-7px) scale(0.98, 1.03); } }
+@keyframes mya-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
+@keyframes mya-tag { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
+@keyframes mya-wave { 0%, 100% { transform: rotate(-10deg); } 50% { transform: rotate(18deg); } }
+@keyframes mya-talk { from { transform: scaleY(0.35); } to { transform: scaleY(1); } }
+@keyframes mya-dot { 0%, 100% { opacity: 0.25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-2px); } }
+@keyframes mya-sparkle { 0%, 100% { opacity: 0.2; transform: scale(0.6) rotate(0deg); } 50% { opacity: 1; transform: scale(1.1) rotate(25deg); } }
+@keyframes mya-zzz { 0% { opacity: 0; transform: translate(0, 4px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(4px, -8px); } }
+@keyframes mya-heart { 0% { opacity: 0; transform: translateY(4px) scale(0.7); } 30% { opacity: 1; transform: translateY(0) scale(1.08); } 55% { transform: translateY(-2px) scale(0.96); } 100% { opacity: 0; transform: translateY(-9px) scale(1); } }
+@keyframes mya-sweat { 0% { opacity: 0; transform: translateY(-3px); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(6px); } }
+
+/* Maanyag typing indicator in the Assistant chat. */
+.typing-dot {
+    animation: typing-dot 1s ease-in-out infinite;
+}
+
+@keyframes typing-dot {
+    0%, 60%, 100% { transform: translateY(0); opacity: 0.5; }
+    30% { transform: translateY(-4px); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .typing-dot { animation: none; }
+}
+
+/* Toast countdown bar (driven from ui.js). */
+@keyframes toast-progress {
+    from { transform: scaleX(1); }
+    to { transform: scaleX(0); }
+}
+
+[data-toast-progress] {
+    transform-origin: left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    [data-toast-progress] { display: none; }
+}
+
+/* Cross-page transitions (browsers with View Transitions): the sidebar stays put, the page cross-fades. */
+@media (prefers-reduced-motion: no-preference) {
+    @view-transition {
+        navigation: auto;
+    }
+
+    @media (min-width: 1024px) {
+        #app-sidebar {
+            view-transition-name: app-sidebar;
+        }
+    }
+
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+        animation-duration: 160ms;
+    }
+}
+
+/* Dashboard motion: one entrance sequence, a logo watermark, and a pointer spotlight. */
+.dashboard-watermark img {
+    opacity: 0.16;
+    animation: watermark-in 1400ms var(--ease-out-expo) 200ms both;
+}
+
+@keyframes watermark-in {
+    from {
+        opacity: 0;
+        transform: scale(0.9) rotate(-14deg);
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: scroll()) {
+        .dashboard-watermark {
+            animation: watermark-scroll linear both;
+            animation-timeline: scroll(root);
+        }
+    }
+
+    .note-pop {
+        animation: note-pop 620ms cubic-bezier(0.34, 1.56, 0.64, 1) 180ms both;
+    }
+
+    .stagger-in > * {
+        animation: page-enter 380ms var(--ease-out-expo) both;
+        animation-delay: calc(320ms + var(--row, 0) * 55ms);
+    }
+
+    .stagger-in > :nth-child(2) { --row: 1; }
+    .stagger-in > :nth-child(3) { --row: 2; }
+    .stagger-in > :nth-child(4) { --row: 3; }
+    .stagger-in > :nth-child(5) { --row: 4; }
+    .stagger-in > :nth-child(n + 6) { --row: 5; }
+
+    .hero-sheen::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / 0.22) 50%, transparent 65%);
+        transform: translateX(-120%);
+        animation: hero-sheen 1300ms var(--ease-standard) 650ms both;
+    }
+}
+
+@keyframes watermark-scroll {
+    to {
+        transform: rotate(28deg) translateY(-3rem);
+    }
+}
+
+@keyframes note-pop {
+    from {
+        opacity: 0;
+        transform: scale(0.6) rotate(-8deg);
+    }
+}
+
+@keyframes hero-sheen {
+    to {
+        transform: translateX(120%);
+    }
+}
+
+/* Frosted dashboard cards: translucent white over the watermark, with a top highlight. */
+.glass-card {
+    background: rgb(255 255 255 / 0.78);
+    border: 1px solid rgb(255 228 238 / 0.9);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), var(--shadow-card);
+}
+
+/* Faint dot grid on the Sales Summary hero, fading out towards the bottom-left. */
+.hero-grid {
+    background-image: radial-gradient(rgb(255 255 255 / 0.22) 1px, transparent 1.2px);
+    background-size: 16px 16px;
+    mask-image: radial-gradient(120% 90% at 100% 0%, #000 20%, transparent 70%);
+}
+
+/* Note card: a rose light travels once around the border on load. */
+@property --sweep-angle {
+    syntax: '<angle>';
+    inherits: false;
+    initial-value: 0deg;
+}
+
+.border-sweep {
+    position: relative;
+}
+
+.border-sweep::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    padding: 1.5px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: conic-gradient(from var(--sweep-angle), transparent 0deg, rgb(229 73 127 / 0.9) 50deg, transparent 110deg);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .border-sweep::before {
+        animation: border-sweep 2400ms var(--ease-standard) 500ms both;
+    }
+
+    .live-dot > :first-child {
+        animation: live-ping 1600ms cubic-bezier(0, 0, 0.2, 1) 3;
+    }
+}
+
+@keyframes border-sweep {
+    0% { opacity: 0; --sweep-angle: 0deg; }
+    15% { opacity: 1; }
+    85% { opacity: 1; }
+    100% { opacity: 0; --sweep-angle: 360deg; }
+}
+
+@keyframes live-ping {
+    75%, 100% {
+        transform: scale(2.4);
+        opacity: 0;
+    }
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .spotlight {
+        position: relative;
+    }
+
+    /* Rim: a brighter border segment that follows the pointer. */
+    .spotlight::after {
+        content: '';
+        position: absolute;
+        inset: -1px;
+        padding: 1px;
+        border-radius: inherit;
+        pointer-events: none;
+        background: radial-gradient(240px circle at var(--px, 50%) var(--py, 50%), rgb(229 73 127 / 0.65), transparent 70%);
+        -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+        -webkit-mask-composite: xor;
+        mask-composite: exclude;
+        opacity: 0;
+        transition: opacity 220ms var(--ease-standard);
+    }
+
+    /* Fill: a faint glow on the card surface, lit from the same point. */
+    .spotlight:hover {
+        background-image: radial-gradient(380px circle at var(--px, 50%) var(--py, 50%), rgb(229 73 127 / 0.06), transparent 65%);
+    }
+
+    .spotlight:hover::after {
+        opacity: 1;
+    }
+}

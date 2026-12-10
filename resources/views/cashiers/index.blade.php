@@ -40,7 +40,17 @@
         </form>
 
         @if ($cashiers->isEmpty())
-            <x-empty-state>{{ $totalCount === 0 ? 'No cashier accounts have been created yet.' : 'No cashier accounts match these filters.' }}</x-empty-state>
+            @if ($totalCount === 0)
+                <x-empty-state mood="waving" title="No cashiers yet">
+                    No cashier accounts have been created yet.
+                    <x-slot:actions><a class="rounded-full border border-rose-600 bg-rose-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-700" href="{{ route('cashiers.create') }}">Add a cashier</a></x-slot:actions>
+                </x-empty-state>
+            @else
+                <x-empty-state mood="thinking" title="Nothing found">
+                    No cashier accounts match these filters.
+                    <x-slot:actions><a class="rounded-full border border-rose-200 bg-white px-4 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50" href="{{ route('cashiers.index') }}">Clear filters</a></x-slot:actions>
+                </x-empty-state>
+            @endif
         @else
             <div class="mt-6 overflow-x-auto">
                 <table class="stack-table w-full min-w-[760px] text-left text-sm">
@@ -56,7 +66,12 @@
                     <tbody class="divide-y divide-rose-200/80">
                         @foreach ($cashiers as $cashier)
                             <tr class="transition hover:bg-rose-50/40">
-                                <td data-label="Name" class="px-3 py-4"><p class="font-bold text-slate-900">{{ $cashier->name }}</p></td>
+                                <td data-label="Name" class="px-3 py-4">
+                                    <div class="flex items-center gap-3">
+                                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-display text-xs font-extrabold {{ $cashier->status === 'active' ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-500' }}" aria-hidden="true">{{ \Illuminate\Support\Str::of($cashier->name)->explode(' ')->filter()->take(2)->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))->implode('') }}</span>
+                                        <p class="font-bold text-slate-900">{{ $cashier->name }}</p>
+                                    </div>
+                                </td>
                                 <td data-label="Email" class="px-3 py-4 font-semibold text-slate-600">{{ $cashier->email }}</td>
                                 <td data-label="Phone" class="px-3 py-4 font-semibold text-slate-600">{{ $cashier->phone ?: '—' }}</td>
                                 <td data-label="Status" class="px-3 py-4">

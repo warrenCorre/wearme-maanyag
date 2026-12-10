@@ -8,23 +8,42 @@ function initToasts() {
     document.querySelectorAll('[data-toast]').forEach((toast) => {
         let timer = null;
         const remaining = Math.min(12000, 5000 + (toast.textContent ?? '').length * 40);
+        const progress = toast.querySelector('[data-toast-progress]');
 
         const dismiss = () => {
             window.clearTimeout(timer);
             toast.classList.add('toast-out');
-            toast.addEventListener('animationend', () => toast.remove(), { once: true });
+            toast.addEventListener('animationend', (event) => {
+                if (event.target === toast) {
+                    toast.remove();
+                }
+            }, { once: true });
             window.setTimeout(() => toast.remove(), 400);
         };
 
         const start = () => {
             window.clearTimeout(timer);
             timer = window.setTimeout(dismiss, remaining);
+
+            if (progress) {
+                progress.style.animation = 'none';
+                void progress.offsetWidth;
+                progress.style.animation = `toast-progress ${remaining}ms linear forwards`;
+            }
+        };
+
+        const pause = () => {
+            window.clearTimeout(timer);
+
+            if (progress) {
+                progress.style.animationPlayState = 'paused';
+            }
         };
 
         toast.querySelector('[data-toast-close]')?.addEventListener('click', dismiss);
-        toast.addEventListener('mouseenter', () => window.clearTimeout(timer));
+        toast.addEventListener('mouseenter', pause);
         toast.addEventListener('mouseleave', start);
-        toast.addEventListener('focusin', () => window.clearTimeout(timer));
+        toast.addEventListener('focusin', pause);
         toast.addEventListener('focusout', start);
         start();
     });
@@ -49,6 +68,15 @@ function buildConfirmDialog() {
             </div>
         </div>`;
     document.body.appendChild(dialog);
+
+    const mascot = document.getElementById('maanyag-confirm-avatar');
+
+    if (mascot) {
+        const icon = dialog.querySelector('[data-confirm-icon]');
+
+        icon.className = 'mx-auto flex justify-center';
+        icon.replaceChildren(mascot.content.cloneNode(true));
+    }
 
     return dialog;
 }
@@ -112,30 +140,168 @@ function initConfirmations() {
     });
 }
 
-/** Press "/" anywhere (outside a field) to jump to the Ask Maanyag bar. */
-function initAskShortcut() {
-    document.addEventListener('keydown', (event) => {
-        if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) {
-            return;
+/**
+ * Ctrl+K / Cmd+K quick-jump palette for the Store Owner: filter pages and common
+ * actions by typing; with no match, send the text to Maanyag instead.
+ */
+function initCommandPalette() {
+    const source = document.getElementById('command-palette-data');
+
+    if (!source || typeof HTMLDialogElement === 'undefined') {
+        return;
+    }
+
+    const { items, assistant } = JSON.parse(source.textContent);
+    const dialog = document.createElement('dialog');
+
+    dialog.className = 'm-auto w-[min(36rem,calc(100vw-2rem))] max-w-none overflow-hidden rounded-3xl border border-rose-100 bg-white p-0 shadow-pop backdrop:bg-slate-950/40 backdrop:backdrop-blur-sm';
+    dialog.setAttribute('aria-label', 'Quick jump');
+    dialog.innerHTML = `
+        <div class="flex items-center gap-3 border-b border-rose-100 px-5 py-4">
+            <svg class="h-5 w-5 shrink-0 text-rose-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+            <input data-palette-input class="min-w-0 flex-1 bg-transparent text-base font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none" type="text" placeholder="Jump to a page, an action, or ask Maanyag..." aria-label="Search pages and actions" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="command-palette-list">
+            <kbd class="rounded-lg border border-rose-200 bg-rose-50 px-2 py-0.5 text-xs font-bold text-rose-700">Esc</kbd>
+        </div>
+        <ul id="command-palette-list" data-palette-list class="max-h-[min(24rem,60vh)] overflow-y-auto p-2" role="listbox"></ul>
+        <p class="border-t border-rose-100 bg-rose-50/50 px-5 py-2.5 text-xs font-medium text-slate-500">↑ ↓ to move · Enter to open · Ctrl K to toggle</p>`;
+    document.body.appendChild(dialog);
+
+    const input = dialog.querySelector('[data-palette-input]');
+    const list = dialog.querySelector('[data-palette-list]');
+    let results = [];
+    let active = 0;
+
+    const render = () => {
+        const query = input.value.trim().toLowerCase();
+
+        results = items.filter((item) => query === '' || item.label.toLowerCase().includes(query) || item.group.toLowerCase().includes(query));
+
+        if (query !== '') {
+            results.push({ group: 'Maanyag', label: `Ask Maanyag: “${input.value.trim()}”`, url: `${assistant}?draft=${encodeURIComponent(input.value.trim())}` });
         }
 
-        const target = event.target;
+        active = Math.min(active, results.length - 1);
+        list.replaceChildren();
 
-        if (target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) {
-            return;
-        }
+        let group = null;
 
-        const ask = document.getElementById('ask-maanyag');
+        results.forEach((item, index) => {
+            if (item.group !== group) {
+                group = item.group;
+                const heading = document.createElement('li');
 
-        if (ask) {
+                heading.className = 'px-3 pb-1 pt-3 text-[11px] font-bold uppercase tracking-wider text-slate-400';
+                heading.setAttribute('role', 'presentation');
+                heading.textContent = group;
+                list.appendChild(heading);
+            }
+
+            const option = document.createElement('li');
+            const link = document.createElement('a');
+
+            option.setAttribute('role', 'option');
+            option.setAttribute('aria-selected', index === active ? 'true' : 'false');
+            link.href = item.url;
+            link.tabIndex = -1;
+            link.className = `flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${index === active ? 'bg-rose-600 text-white' : 'text-slate-700 hover:bg-rose-50'}`;
+            link.textContent = item.label;
+            link.addEventListener('mousemove', () => {
+                if (active !== index) {
+                    active = index;
+                    render();
+                }
+            });
+            option.appendChild(link);
+            list.appendChild(option);
+        });
+
+        list.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+    };
+
+    const open = () => {
+        input.value = '';
+        active = 0;
+        render();
+        dialog.showModal();
+        input.focus();
+    };
+
+    input.addEventListener('input', () => {
+        active = 0;
+        render();
+    });
+
+    input.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
             event.preventDefault();
-            ask.focus();
+            active = (active + (event.key === 'ArrowDown' ? 1 : -1) + results.length) % Math.max(results.length, 1);
+            render();
+        } else if (event.key === 'Enter' && results[active]) {
+            event.preventDefault();
+            window.location.href = results[active].url;
         }
+    });
+
+    dialog.addEventListener('click', (event) => {
+        if (event.target === dialog) {
+            dialog.close();
+        }
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+            event.preventDefault();
+            dialog.open ? dialog.close() : open();
+        }
+    });
+
+    document.querySelectorAll('[data-command-palette-open]').forEach((button) => button.addEventListener('click', open));
+}
+
+/** Count figures up from zero on page load; the server-rendered text is the final value. */
+function initCountUp() {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        return;
+    }
+
+    document.querySelectorAll('[data-count-up]').forEach((element) => {
+        const text = element.textContent.trim();
+        const match = text.match(/^([^\d-]*)(-?[\d,]+(?:\.(\d+))?)(.*)$/);
+
+        if (!match) {
+            return;
+        }
+
+        const [, prefix, number, decimals = '', suffix] = match;
+        const target = parseFloat(number.replace(/,/g, ''));
+
+        if (!Number.isFinite(target) || target === 0) {
+            return;
+        }
+
+        const format = (value) => prefix + value.toLocaleString('en-US', { minimumFractionDigits: decimals.length, maximumFractionDigits: decimals.length }) + suffix;
+        const duration = 700;
+        const started = performance.now();
+
+        const step = (now) => {
+            const progress = Math.min(1, (now - started) / duration);
+            const eased = 1 - Math.pow(1 - progress, 3);
+
+            element.textContent = progress < 1 ? format(target * eased) : text;
+
+            if (progress < 1) {
+                requestAnimationFrame(step);
+            }
+        };
+
+        element.textContent = format(0);
+        requestAnimationFrame(step);
     });
 }
 
 document.addEventListener('DOMContentLoaded', () => {
     initToasts();
     initConfirmations();
-    initAskShortcut();
+    initCommandPalette();
+    initCountUp();
 });
