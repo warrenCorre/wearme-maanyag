@@ -146,7 +146,7 @@
                     <div id="assistant-welcome" class="flex flex-1 flex-col items-center justify-center text-center">
                         <x-maanyag-avatar mood="waving" size="80" framed aria-hidden="true" />
                         <h3 class="mt-4 text-2xl font-bold tracking-tight text-slate-900">Hi! How can I help you today?</h3>
-                        <p class="mt-2 max-w-md text-sm font-medium leading-relaxed text-slate-600">Ask about today, sales, inventory, best sellers, unpaid balances, or stock adjustments. Or just say hi!</p>
+                        <p class="mt-2 max-w-md text-sm font-medium leading-relaxed text-slate-600">Ask about today, sales, inventory, best sellers, unpaid balances, or aggregate stock-adjustment or damaged-item totals. Or just say hi!</p>
                         <div class="mt-5 flex flex-wrap justify-center gap-2">
                             @foreach ($starterPrompts as $starterPrompt)
                                 <form method="POST" action="{{ route('assistant.ask') }}" data-assistant-question-form>
