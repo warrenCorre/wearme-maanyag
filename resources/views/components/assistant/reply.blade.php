@@ -11,7 +11,7 @@
     [$label, $classes] = match ($status) {
         'answered' => ['Answer', 'border-emerald-700 bg-emerald-50 text-emerald-950'],
         'social' => ['Chat', 'border-emerald-700 bg-emerald-50 text-emerald-950'],
-        'general_chat' => ['General chat · not store facts', 'border-emerald-700 bg-emerald-50 text-emerald-950'],
+        'general_chat' => ['Just chatting · not from your records', 'border-emerald-700 bg-emerald-50 text-emerald-950'],
         'clarification' => ['Quick question', 'border-emerald-700 bg-emerald-50 text-emerald-950'],
         'declined' => ['Not supported', 'border-amber-700 bg-amber-50 text-amber-950'],
         'refused' => ['Not enough information', 'border-amber-700 bg-amber-50 text-amber-950'],

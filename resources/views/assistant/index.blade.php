@@ -56,21 +56,6 @@
                 <p class="{{ $conversations->isEmpty() ? '' : 'hidden' }} mx-2 rounded-xl border border-dashed border-rose-200 px-3 py-6 text-center text-xs font-medium leading-relaxed text-slate-500" data-chat-empty>Your chats will show up here.</p>
             </nav>
 
-            <details class="group border-t border-rose-100 px-4 py-3">
-                <summary class="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-bold text-rose-700 [&::-webkit-details-marker]:hidden">
-                    How chats are saved
-                    <svg class="h-4 w-4 transition group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-                </summary>
-                <div class="mt-3 max-h-56 space-y-3 overflow-y-auto pr-1 text-xs font-medium leading-relaxed text-slate-500">
-                    <p>Chats are saved to your Owner account and deleted automatically {{ $retentionDays }} days after the last message. You can rename or delete any chat.</p>
-                    <p>Saved chats keep the privacy-screened version of your questions. Latest unpaid sale details and report links are never saved; ask again to see current records.</p>
-                    <p>With conversation sharing enabled, up to 40 screened public-chat exchanges from the open chat may be sent to Gemini.</p>
-                    <p class="text-amber-900">Before enabling conversation sharing: screened, non-identifying store questions may be sent to Gemini only to choose an approved skill. Brief casual replies can reach Gemini as typed after basic privacy checks. Free-text screening can miss a private detail, including a lowercase name. Do not enter names, contacts, sale numbers, or secrets. With separate store-data sharing and a completed store-sharing review, Gemini may phrase approved aggregate summaries (sales, current inventory, aggregate unpaid) and receive them for RAG embeddings; this is allowed on the free tier, where Google may use inputs to improve its products. Product names, private skills, customer details, individual sales and unscreened history stay local. Gemini cannot directly access the database.</p>
-                    @if (! config('services.gemini.allow_store_data', false))
-                        <p>Store summaries are paused until store-data sharing is approved. Greetings and brief chat still work with a local fallback.</p>
-                    @endif
-                </div>
-            </details>
         </aside>
 
         <section class="order-1 flex min-h-[34rem] min-w-0 flex-col xl:order-2 xl:min-h-0" data-assistant-panel aria-label="Assistant conversation">
@@ -105,7 +90,10 @@
                         <div class="flex flex-1 flex-col items-center justify-center text-center">
                             <x-maanyag-avatar mood="waving" size="80" framed aria-hidden="true" />
                             <h3 class="mt-4 text-2xl font-bold tracking-tight text-slate-900">Hi! How can I help you today?</h3>
-                            <p class="mt-2 max-w-md text-sm font-medium leading-relaxed text-slate-600">Ask about today, sales, inventory, best sellers, unpaid balances, or aggregate stock-adjustment or damaged-item totals. Or just say hi!</p>
+                            <p class="mt-2 max-w-md text-sm font-medium leading-relaxed text-slate-600">Ask me about today's sales, inventory, best sellers, unpaid balances, stock changes or damaged items. Or just say hi!</p>
+                            @if (! config('services.gemini.allow_store_data', false))
+                                <p class="mt-3 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">Store numbers are paused right now, but you can still chat with me.</p>
+                            @endif
                         </div>
                         <div class="mt-6 flex flex-wrap gap-2">
                             @foreach ($starterPrompts as $starterPrompt)
@@ -184,7 +172,7 @@
                         <svg class="hidden h-5 w-5 animate-spin group-aria-busy/send:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9" /></svg>
                     </button>
                 </div>
-                <p class="mt-2 px-2 text-[11px] font-medium text-slate-400">Enter to send · Shift+Enter for a new line. Maanyag is read-only and cannot change records.</p>
+                <p class="mt-2 px-2 text-[11px] font-medium text-slate-400">Maanyag only reads your records. Please don't type customer names, phone numbers or passwords; it may not catch them all.</p>
             </form>
         </section>
     </div>
@@ -364,7 +352,7 @@
             const statuses = {
                 answered: ['Answer', 'border-emerald-700', 'bg-emerald-50', 'text-emerald-950'],
                 social: ['Chat', 'border-emerald-700', 'bg-emerald-50', 'text-emerald-950'],
-                general_chat: ['General chat · not store facts', 'border-emerald-700', 'bg-emerald-50', 'text-emerald-950'],
+                general_chat: ['Just chatting · not from your records', 'border-emerald-700', 'bg-emerald-50', 'text-emerald-950'],
                 clarification: ['Quick question', 'border-emerald-700', 'bg-emerald-50', 'text-emerald-950'],
                 declined: ['Not supported', 'border-amber-700', 'bg-amber-50', 'text-amber-950'],
                 refused: ['Not enough information', 'border-amber-700', 'bg-amber-50', 'text-amber-950'],

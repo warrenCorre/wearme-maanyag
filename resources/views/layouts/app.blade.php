@@ -165,7 +165,7 @@
                             <span class="maanyag-card__blob pointer-events-none absolute -right-6 -top-10 h-24 w-24 rounded-full bg-white/10" aria-hidden="true"></span>
                             <span class="maanyag-card__blob maanyag-card__blob--low pointer-events-none absolute -bottom-8 -left-6 h-20 w-20 rounded-full bg-white/[0.07]" aria-hidden="true"></span>
                             <span class="maanyag-card__glow" aria-hidden="true"></span>
-                            <a class="group relative flex items-center gap-3 rounded-xl p-1.5 transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" href="{{ route('assistant.index') }}" title="Ask supported questions about sales, inventory, aggregate unpaid balances, and read-only stock-adjustment totals." @if ($onAssistant) aria-current="page" @endif>
+                            <a class="group relative flex items-center gap-3 rounded-xl p-1.5 transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" href="{{ route('assistant.index') }}" title="Ask Maanyag about sales, inventory, unpaid balances and stock changes." @if ($onAssistant) aria-current="page" @endif>
                                 <span class="maanyag-card__avatar relative block h-10 w-10 shrink-0 [@media(min-height:700px)]:h-12 [@media(min-height:700px)]:w-12">
                                     <x-maanyag-avatar class="h-full w-full group-hover:hidden group-focus-visible:hidden" size="48" framed />
                                     <x-maanyag-avatar class="hidden h-full w-full group-hover:block group-focus-visible:block" mood="waving" size="48" framed />

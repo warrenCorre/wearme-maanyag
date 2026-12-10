@@ -1774,7 +1774,7 @@ class AssistantControllerTest extends TestCase
         $this->get(route('assistant.index'))->assertOk();
         $this->post(route('assistant.ask'), ['question' => 'What do you think about vintage fashion?'])
             ->assertOk()
-            ->assertSee('General chat · not store facts')
+            ->assertSee('Just chatting · not from your records')
             ->assertSee('Vintage style gives clothes a fresh chapter!');
     }
 
@@ -2438,7 +2438,7 @@ class AssistantControllerTest extends TestCase
             ->assertJsonPath('result.status', 'clarification');
         $this->post(route('assistant.ask'), ['question' => 'Tell me a joke about thrift shopping'])
             ->assertOk()
-            ->assertSee('General chat · not store facts')
+            ->assertSee('Just chatting · not from your records')
             ->assertSee('A little thrift joke');
         $this->postJson(route('assistant.ask'), ['question' => 'Totals'])
             ->assertJsonPath('result.status', 'declined');
@@ -2540,24 +2540,17 @@ class AssistantControllerTest extends TestCase
         $response->assertSee('New Chat');
         $response->assertSee('href="'.route('assistant.index').'"', false);
         $response->assertSee('maxlength="500"', false);
-        $response->assertSee('Maanyag is read-only and cannot change records.');
+        $response->assertSee('Maanyag only reads your records.');
         $response->assertDontSee('Online</span> · Owner assistant · Read-only', false);
-        $response->assertSee('How chats are saved');
-        $response->assertSee('Chats are saved to your Owner account and deleted automatically 30 days after the last message. You can rename or delete any chat.');
-        $response->assertSee('Saved chats keep the privacy-screened version of your questions. Latest unpaid sale details and report links are never saved; ask again to see current records.');
-        $response->assertSee('With conversation sharing enabled, up to 40 screened public-chat exchanges from the open chat may be sent to Gemini.');
-        $response->assertSee('Before enabling conversation sharing: screened, non-identifying store questions may be sent to Gemini only to choose an approved skill.');
-        $response->assertSee('Brief casual replies can reach Gemini as typed after basic privacy checks.');
-        $response->assertSee('Free-text screening can miss a private detail, including a lowercase name.');
-        $response->assertSee('With separate store-data sharing and a completed store-sharing review, Gemini may phrase approved aggregate summaries (sales, current inventory, aggregate unpaid) and receive them for RAG embeddings; this is allowed on the free tier, where Google may use inputs to improve its products.');
-        $response->assertSee('Product names, private skills, customer details, individual sales and unscreened history stay local.');
-        $response->assertSee('Gemini cannot directly access the database.');
+        $response->assertDontSee('How chats are saved');
+        $response->assertDontSee('RAG embeddings');
+        $response->assertSee("Please don't type customer names, phone numbers or passwords; it may not catch them all.", false);
         $response->assertDontSee('No permanent chat archive');
-        $response->assertSee('Greetings and brief chat still work with a local fallback');
+        $response->assertSee('Store numbers are paused right now, but you can still chat with me.');
         $response->assertSee('Your chats will show up here.');
         $response->assertSee('name="conversation" value=""', false);
-        $response->assertSee('aggregate stock-adjustment or damaged-item totals');
-        $response->assertSee('read-only stock-adjustment totals');
+        $response->assertSee('stock changes or damaged items');
+        $response->assertSee('Ask Maanyag about sales, inventory, unpaid balances and stock changes.');
         $response->assertSee('value="Summarize inventory status"', false);
         $response->assertSee('value="Show me sales for this month"', false);
         $response->assertSee('value="List best-selling products"', false);
@@ -2575,7 +2568,7 @@ class AssistantControllerTest extends TestCase
 
         $response = $this->actingAs($owner)->get(route('assistant.index'));
 
-        $response->assertSee('Enter to send · Shift+Enter for a new line.');
+        $response->assertDontSee('Enter to send');
     }
 
     public function test_owner_receives_a_mocked_answer_without_calling_gemini(): void
