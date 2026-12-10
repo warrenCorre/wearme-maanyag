@@ -104,6 +104,7 @@
                                         <x-maanyag-avatar class="ask-face ask-face-air" mood="happy" size="72" />
                                         <x-maanyag-avatar class="ask-face ask-face-wave" mood="waving" size="72" />
                                         <x-maanyag-avatar class="ask-face ask-face-talk" mood="talking" size="72" />
+                                        <x-maanyag-avatar class="ask-face ask-face-sleep" mood="sleeping" size="72" />
                                     </span>
                                 </span>
                             </span>
@@ -464,6 +465,45 @@
                 });
 
                 const isOpen = () => trigger.getAttribute('aria-expanded') === 'true';
+
+                /* She naps after 30 seconds without activity on the card, and wakes with a hop on the next. */
+                const noteCard = buddy.closest('[data-maanyag-note]');
+                const napAfter = 30000;
+                let lastActive = performance.now();
+
+                const wakeUp = () => {
+                    lastActive = performance.now();
+
+                    if (buddy.classList.contains('is-sleeping')) {
+                        buddy.classList.remove('is-sleeping');
+                        restart('is-hopping');
+                    }
+                };
+
+                ['pointermove', 'pointerdown', 'keydown', 'focusin'].forEach((type) => {
+                    noteCard.addEventListener(type, wakeUp, { passive: true });
+                });
+
+                document.addEventListener('visibilitychange', () => {
+                    if (!document.hidden) {
+                        lastActive = performance.now();
+                    }
+                });
+
+                window.setInterval(() => {
+                    const busy = document.hidden || isOpen()
+                        || buddy.classList.contains('is-entering') || buddy.classList.contains('is-greeting');
+
+                    if (busy) {
+                        lastActive = performance.now();
+
+                        return;
+                    }
+
+                    if (performance.now() - lastActive >= napAfter) {
+                        buddy.classList.add('is-sleeping');
+                    }
+                }, 1000);
 
                 const openMenu = () => {
                     menu.classList.remove('is-closing');

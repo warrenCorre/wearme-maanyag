@@ -378,7 +378,8 @@ class OwnerListFiltersTest extends TestCase
             ->assertSee('aria-controls="ask-menu"', false)
             ->assertSee('Ask Maanyag a quick question')
             ->assertSee(e(route('assistant.index', ['draft' => 'List low-stock products', 'ask' => 1])), false)
-            ->assertSee('Open the full chat');
+            ->assertSee('Open the full chat')
+            ->assertSee('ask-face-sleep', false);
     }
 
     public function test_maanyag_quick_questions_put_the_most_urgent_store_issue_first(): void

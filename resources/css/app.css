@@ -638,6 +638,23 @@ body:has(dialog[open]) {
 .ask-buddy.is-open .ask-face-rest { opacity: 0; }
 .ask-buddy.is-open .ask-face-talk { opacity: 1; }
 
+/* Idle nap: the face fades to the sleeping one (instant on waking) and she slowly breathes. */
+.ask-buddy.is-sleeping .ask-face { transition: opacity 420ms var(--ease-standard); }
+.ask-buddy.is-sleeping .ask-face-rest { opacity: 0; }
+.ask-buddy.is-sleeping .ask-face-sleep { opacity: 1; }
+
+@media (prefers-reduced-motion: no-preference) {
+    .ask-buddy.is-sleeping .ask-squash {
+        transform-origin: 50% 100%;
+        animation: ask-breathe 3.8s var(--ease-standard) infinite;
+    }
+}
+
+@keyframes ask-breathe {
+    0%, 100% { scale: 1 1; }
+    50% { scale: 1.03 0.97; }
+}
+
 .ask-mascot .mya-eyes {
     transform: translate(calc(var(--look-x, 0) * 1px), calc(var(--look-y, 0) * 1px));
     transition: transform 180ms var(--ease-out-expo);
