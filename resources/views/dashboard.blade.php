@@ -35,8 +35,8 @@
         $maanyagMood = $outOfStock > 0 ? 'concerned' : ($notices === [] ? 'happy' : 'idle');
     @endphp
 
-    <section class="reveal mb-5 flex flex-col gap-4 rounded-3xl border border-rose-100 bg-white/90 p-4 shadow-card sm:flex-row sm:items-center sm:p-5" aria-label="Maanyag daily note" data-maanyag-note>
-        <x-maanyag-avatar :mood="$maanyagMood" size="56" framed aria-hidden="true" />
+    <section class="reveal mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5 py-2" aria-label="Maanyag daily note" data-maanyag-note>
+        <x-maanyag-avatar :mood="$maanyagMood" size="56" aria-hidden="true" />
         <div class="min-w-0 flex-1">
             <p class="font-display text-base font-bold text-slate-900">{{ $greeting }}, {{ auth()->user()->name }}!</p>
             <p class="mt-0.5 text-sm font-medium text-slate-600">
