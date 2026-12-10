@@ -5,7 +5,7 @@
 @section('page_description', 'A live overview of daily sales, inventory health, and outstanding balances.')
 
 @push('backdrop')
-    <div class="dashboard-watermark pointer-events-none fixed -bottom-40 -right-32 -z-10 hidden h-[44rem] w-[44rem] select-none lg:block" aria-hidden="true">
+    <div class="dashboard-watermark pointer-events-none fixed -right-24 -top-28 -z-10 hidden h-[40rem] w-[40rem] select-none lg:block" aria-hidden="true">
         <img class="h-full w-full rounded-full" src="{{ asset('images/wear-me-maanyag-logo.webp') }}" alt="" width="576" height="576" decoding="async">
     </div>
 @endpush
@@ -41,10 +41,16 @@
         $maanyagMood = $outOfStock > 0 ? 'concerned' : ($notices === [] ? 'happy' : 'idle');
     @endphp
 
-    <section class="reveal spotlight mb-5 flex flex-col gap-4 rounded-3xl border border-rose-100 bg-white/80 p-4 shadow-card sm:flex-row sm:items-center sm:gap-5 sm:p-5" aria-label="Maanyag daily note" data-maanyag-note>
+    <section class="reveal spotlight glass-card border-sweep mb-5 flex flex-col gap-4 rounded-3xl p-4 sm:flex-row sm:items-center sm:gap-5 sm:p-5" aria-label="Maanyag daily note" data-maanyag-note>
         <x-maanyag-avatar class="note-pop" :mood="$maanyagMood" size="64" framed aria-hidden="true" />
         <div class="min-w-0 flex-1">
-            <p class="font-display text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">{{ $greeting }}, {{ auth()->user()->name }}!</p>
+            <p class="flex flex-wrap items-center gap-x-3 gap-y-1 font-display text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">
+                <span>{{ $greeting }}, {{ auth()->user()->name }}!</span>
+                <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-sans text-[11px] font-bold tracking-normal text-emerald-700">
+                    <span class="live-dot relative flex h-2 w-2"><span class="absolute inset-0 rounded-full bg-emerald-400"></span><span class="relative h-2 w-2 rounded-full bg-emerald-500"></span></span>
+                    Live · as of {{ now('Asia/Manila')->format('g:i A') }}
+                </span>
+            </p>
             <p class="mt-1 text-sm font-medium text-slate-500">
                 @if ($notices === [])
                     Maanyag here. Stock and balances look healthy right now.
@@ -65,6 +71,7 @@
 
     <section class="grid gap-5 xl:grid-cols-12">
         <div class="reveal hero-sheen relative min-w-0 overflow-hidden rounded-3xl bg-gradient-to-br from-rose-700 via-rose-600 to-rose-400 p-6 text-white shadow-pop xl:col-span-4" style="--i: 0">
+            <div class="hero-grid pointer-events-none absolute inset-0" aria-hidden="true"></div>
             <div class="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10" aria-hidden="true"></div>
             <div class="pointer-events-none absolute -bottom-24 -left-10 h-56 w-56 rounded-full bg-white/10" aria-hidden="true"></div>
 
@@ -91,7 +98,7 @@
             </div>
         </div>
 
-        <div class="reveal spotlight min-w-0 rounded-3xl border border-rose-100 bg-white/80 p-6 shadow-card xl:col-span-8" style="--i: 1">
+        <div class="reveal spotlight min-w-0 glass-card rounded-3xl p-6 xl:col-span-8" style="--i: 1">
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <h2 class="font-display text-lg font-bold">Sales - Last 7 Days · Philippine time</h2>
@@ -119,9 +126,9 @@
     </section>
 
     <section class="mt-5 grid gap-5 lg:grid-cols-3">
-        <div class="reveal spotlight min-w-0 rounded-3xl border border-rose-100 bg-white/80 p-6 shadow-card" style="--i: 2">
+        <div class="reveal spotlight min-w-0 glass-card rounded-3xl p-6" style="--i: 2">
             <div class="flex items-center gap-3">
-                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-100 text-rose-700"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></span>
+                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-rose-600 to-rose-400 text-white shadow-pop"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></span>
                 <h2 class="font-display text-base font-bold">Inventory Status</h2>
             </div>
 
@@ -152,9 +159,9 @@
             </dl>
         </div>
 
-        <div class="reveal spotlight min-w-0 rounded-3xl border border-rose-100 bg-white/80 p-6 shadow-card" style="--i: 3">
+        <div class="reveal spotlight min-w-0 glass-card rounded-3xl p-6" style="--i: 3">
             <div class="flex items-center gap-3">
-                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-100 text-rose-700"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8L3 12Z"/><circle cx="7.5" cy="8.5" r="1"/></svg></span>
+                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-rose-600 to-rose-400 text-white shadow-pop"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8L3 12Z"/><circle cx="7.5" cy="8.5" r="1"/></svg></span>
                 <h2 class="font-display text-base font-bold">Products</h2>
             </div>
 
@@ -174,9 +181,9 @@
             </dl>
         </div>
 
-        <div class="reveal spotlight min-w-0 rounded-3xl border border-rose-100 bg-white/80 p-6 shadow-card" style="--i: 4">
+        <div class="reveal spotlight min-w-0 glass-card rounded-3xl p-6" style="--i: 4">
             <div class="flex items-center gap-3">
-                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-100 text-rose-700"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-rose-600 to-rose-400 text-white shadow-pop"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
                 <h2 class="font-display text-base font-bold">Unpaid Transactions</h2>
             </div>
 
@@ -205,7 +212,7 @@
     </section>
 
     <section class="mt-5 grid gap-5 lg:grid-cols-2">
-        <div class="reveal spotlight min-w-0 rounded-3xl border border-rose-100 bg-white/80 p-6 shadow-card" style="--i: 5">
+        <div class="reveal spotlight min-w-0 glass-card rounded-3xl p-6" style="--i: 5">
             <div class="flex items-start justify-between gap-3">
                 <div>
                     <h2 class="font-display text-base font-bold">Low Stock Products</h2>
@@ -233,7 +240,7 @@
             @endif
         </div>
 
-        <div class="reveal spotlight min-w-0 rounded-3xl border border-rose-100 bg-white/80 p-6 shadow-card" style="--i: 6">
+        <div class="reveal spotlight min-w-0 glass-card rounded-3xl p-6" style="--i: 6">
             <div class="flex items-start justify-between gap-3">
                 <div>
                     <h2 class="font-display text-base font-bold">Recent Unpaid Records</h2>

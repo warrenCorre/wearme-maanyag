@@ -446,7 +446,7 @@ body:has(dialog[open]) {
 
 /* Dashboard motion: one entrance sequence, a logo watermark, and a pointer spotlight. */
 .dashboard-watermark img {
-    opacity: 0.1;
+    opacity: 0.16;
     animation: watermark-in 1400ms var(--ease-out-expo) 200ms both;
 }
 
@@ -510,20 +510,93 @@ body:has(dialog[open]) {
     }
 }
 
+/* Frosted dashboard cards: translucent white over the watermark, with a top highlight. */
+.glass-card {
+    background: rgb(255 255 255 / 0.78);
+    border: 1px solid rgb(255 228 238 / 0.9);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), var(--shadow-card);
+}
+
+/* Faint dot grid on the Sales Summary hero, fading out towards the bottom-left. */
+.hero-grid {
+    background-image: radial-gradient(rgb(255 255 255 / 0.22) 1px, transparent 1.2px);
+    background-size: 16px 16px;
+    mask-image: radial-gradient(120% 90% at 100% 0%, #000 20%, transparent 70%);
+}
+
+/* Note card: a rose light travels once around the border on load. */
+@property --sweep-angle {
+    syntax: '<angle>';
+    inherits: false;
+    initial-value: 0deg;
+}
+
+.border-sweep {
+    position: relative;
+}
+
+.border-sweep::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    padding: 1.5px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: conic-gradient(from var(--sweep-angle), transparent 0deg, rgb(229 73 127 / 0.9) 50deg, transparent 110deg);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .border-sweep::before {
+        animation: border-sweep 2400ms var(--ease-standard) 500ms both;
+    }
+
+    .live-dot > :first-child {
+        animation: live-ping 1600ms cubic-bezier(0, 0, 0.2, 1) 3;
+    }
+}
+
+@keyframes border-sweep {
+    0% { opacity: 0; --sweep-angle: 0deg; }
+    15% { opacity: 1; }
+    85% { opacity: 1; }
+    100% { opacity: 0; --sweep-angle: 360deg; }
+}
+
+@keyframes live-ping {
+    75%, 100% {
+        transform: scale(2.4);
+        opacity: 0;
+    }
+}
+
 @media (hover: hover) and (pointer: fine) {
     .spotlight {
         position: relative;
     }
 
+    /* Rim: a brighter border segment that follows the pointer. */
     .spotlight::after {
         content: '';
         position: absolute;
-        inset: 0;
+        inset: -1px;
+        padding: 1px;
         border-radius: inherit;
         pointer-events: none;
-        background: radial-gradient(380px circle at var(--px, 50%) var(--py, 50%), rgb(229 73 127 / 0.08), transparent 65%);
+        background: radial-gradient(240px circle at var(--px, 50%) var(--py, 50%), rgb(229 73 127 / 0.65), transparent 70%);
+        -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+        -webkit-mask-composite: xor;
+        mask-composite: exclude;
         opacity: 0;
         transition: opacity 220ms var(--ease-standard);
+    }
+
+    /* Fill: a faint glow on the card surface, lit from the same point. */
+    .spotlight:hover {
+        background-image: radial-gradient(380px circle at var(--px, 50%) var(--py, 50%), rgb(229 73 127 / 0.06), transparent 65%);
     }
 
     .spotlight:hover::after {
