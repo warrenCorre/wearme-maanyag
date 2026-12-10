@@ -480,4 +480,34 @@ class OwnerListFiltersTest extends TestCase
             ->assertSee('<dialog', false)
             ->assertSee('data-receipt-modal', false);
     }
+
+    public function test_sidebar_maanyag_suggests_a_question_that_fits_the_current_page(): void
+    {
+        $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
+
+        $pages = [
+            route('products.index') => 'List low-stock products',
+            route('sales') => 'Show me sales for this month',
+            route('unpaid.index') => 'How much is still unpaid?',
+            route('reports.index') => 'List best-selling products',
+            route('cashiers.index') => 'What happened in the store today?',
+        ];
+
+        foreach ($pages as $page => $question) {
+            $this->actingAs($owner)->get($page)
+                ->assertOk()
+                ->assertSee('data-maanyag-sidebar', false)
+                ->assertSee(e(route('assistant.index', ['draft' => $question, 'ask' => 1])), false);
+        }
+
+        $this->actingAs($owner)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('data-maanyag-sidebar', false)
+            ->assertDontSee('data-maanyag-hint', false);
+
+        $this->actingAs($owner)->get(route('assistant.index'))
+            ->assertOk()
+            ->assertSee('Chatting now')
+            ->assertDontSee('data-maanyag-hint', false);
+    }
 }

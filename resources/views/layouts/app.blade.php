@@ -10,6 +10,21 @@
         ['label' => 'Cashier Management', 'icon' => 'cashiers', 'route' => 'cashiers.index', 'pattern' => 'cashiers.*', 'owner' => true],
     ];
     $icon = fn (string $name, string $class = 'h-5 w-5'): string => view('components.icon', ['name' => $name, 'class' => $class])->render();
+
+    /** The sidebar Maanyag card offers one question that fits the current page; the Dashboard has her own card, and the Assistant page is the chat itself. */
+    $onAssistant = request()->routeIs('assistant.*');
+    $assistantHints = [
+        ['patterns' => ['products.adjustments.*'], 'label' => 'Summarize stock adjustments', 'question' => 'Summarize stock adjustments', 'icon' => 'sliders'],
+        ['patterns' => ['products.*', 'categories.*'], 'label' => 'What is running low?', 'question' => 'List low-stock products', 'icon' => 'alert'],
+        ['patterns' => ['sales', 'sales.*'], 'label' => 'How are sales this month?', 'question' => 'Show me sales for this month', 'icon' => 'trend'],
+        ['patterns' => ['unpaid.*'], 'label' => 'How much is still unpaid?', 'question' => 'How much is still unpaid?', 'icon' => 'peso'],
+        ['patterns' => ['reports.*'], 'label' => 'What sells best?', 'question' => 'List best-selling products', 'icon' => 'tag'],
+    ];
+    $assistantHint = null;
+    if ($isOwner && ! $onAssistant && ! request()->routeIs('dashboard')) {
+        $assistantHint = collect($assistantHints)->first(fn (array $hint): bool => request()->routeIs(...$hint['patterns']))
+            ?? ['label' => 'What happened in the store today?', 'question' => 'What happened in the store today?', 'icon' => 'activity'];
+    }
 @endphp
 
 <!DOCTYPE html>
@@ -104,20 +119,28 @@
 
                 <div class="px-4 pb-2 pt-1 lg:[@media(min-height:820px)]:pt-3">
                     @if ($isOwner)
-                        @php($onAssistant = request()->routeIs('assistant.*'))
-                        <a class="group relative block overflow-hidden rounded-2xl bg-gradient-to-br from-rose-700 via-rose-600 to-rose-400 p-4 [@media(max-height:709px)]:p-3 text-center text-white shadow-pop transition hover:shadow-lift {{ $onAssistant ? 'ring-2 ring-rose-300 ring-offset-2' : '' }}" href="{{ route('assistant.index') }}" title="Ask supported questions about sales, inventory, aggregate unpaid balances, and read-only stock-adjustment totals." @if ($onAssistant) aria-current="page" @endif>
-                            <span class="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-white/10" aria-hidden="true"></span>
-                            <span class="pointer-events-none absolute -bottom-10 -left-6 h-24 w-24 rounded-full bg-white/10" aria-hidden="true"></span>
-                            <span class="relative mx-auto block h-12 w-12 [@media(max-height:769px)]:h-10 [@media(max-height:769px)]:w-10 lg:[@media(min-height:820px)]:h-16 lg:[@media(min-height:820px)]:w-16 transition group-hover:scale-105">
-                                <x-maanyag-avatar class="h-full w-full group-hover:hidden group-focus-visible:hidden" size="48" framed />
-                                <x-maanyag-avatar class="hidden h-full w-full group-hover:block group-focus-visible:block" mood="waving" size="48" framed />
-                                <span class="absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full bg-emerald-300 ring-2 ring-rose-500" title="Online" aria-hidden="true"></span>
-                            </span>
-                            <span class="relative mt-2.5 [@media(max-height:709px)]:mt-1.5 block font-display text-xl font-extrabold leading-none">Maanyag</span>
-                            <span class="relative mt-1.5 hidden text-xs font-medium text-rose-100 [@media(min-height:770px)]:block">Maanyag Assistant · online</span>
-                            <span class="relative mt-2.5 hidden text-xs leading-relaxed text-rose-50 lg:[@media(min-height:710px)]:block">Ask about sales, stock and unpaid balances. Read-only, always.</span>
-                            <span class="relative mt-3 block rounded-full bg-white px-3.5 py-2 [@media(max-height:709px)]:py-1.5 text-xs font-semibold text-rose-700 transition group-hover:bg-rose-50">Chat with Maanyag</span>
-                        </a>
+                        <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-rose-700 via-rose-600 to-rose-400 p-2 text-white shadow-pop {{ $onAssistant ? 'ring-2 ring-rose-300 ring-offset-2' : '' }}" data-maanyag-sidebar>
+                            <span class="pointer-events-none absolute -right-6 -top-10 h-24 w-24 rounded-full bg-white/10" aria-hidden="true"></span>
+                            <a class="group relative flex items-center gap-3 rounded-xl p-1.5 transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" href="{{ route('assistant.index') }}" title="Ask supported questions about sales, inventory, aggregate unpaid balances, and read-only stock-adjustment totals." @if ($onAssistant) aria-current="page" @endif>
+                                <span class="relative block h-10 w-10 shrink-0 transition group-hover:scale-105">
+                                    <x-maanyag-avatar class="h-full w-full group-hover:hidden group-focus-visible:hidden" size="40" framed />
+                                    <x-maanyag-avatar class="hidden h-full w-full group-hover:block group-focus-visible:block" mood="waving" size="40" framed />
+                                    <span class="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-emerald-300 ring-2 ring-rose-600" aria-hidden="true"></span>
+                                </span>
+                                <span class="min-w-0 flex-1">
+                                    <span class="block font-display text-base font-extrabold leading-tight">Maanyag</span>
+                                    <span class="block text-xs font-medium text-rose-100">{{ $onAssistant ? 'Chatting now' : 'Assistant · online' }}</span>
+                                </span>
+                                <svg class="h-4 w-4 shrink-0 text-rose-100 transition group-hover:translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+                            </a>
+                            @if ($assistantHint)
+                                <a class="group relative mt-1.5 flex items-center gap-2 rounded-xl bg-white px-3 py-2 text-xs font-semibold text-rose-700 shadow-sm transition hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" href="{{ route('assistant.index', ['draft' => $assistantHint['question'], 'ask' => 1]) }}" data-maanyag-hint>
+                                    <span class="shrink-0 text-rose-500">{!! $icon($assistantHint['icon'], 'h-4 w-4') !!}</span>
+                                    <span class="min-w-0 flex-1 truncate"><span class="sr-only">Ask Maanyag: </span>{{ $assistantHint['label'] }}</span>
+                                    <span class="shrink-0 text-rose-400 transition group-hover:translate-x-0.5" aria-hidden="true">&rarr;</span>
+                                </a>
+                            @endif
+                        </div>
                     @else
                         <div class="rounded-2xl border border-dashed border-rose-200 bg-rose-50/60 p-4 text-center">
                             <x-maanyag-avatar class="mx-auto" mood="sleeping" size="44" />
