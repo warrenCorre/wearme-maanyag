@@ -218,7 +218,7 @@ class OwnerListFiltersTest extends TestCase
 
         $this->actingAs($owner)->get(route('dashboard'))
             ->assertOk()->assertSee('Sales Summary')->assertSee('Inventory Status')
-            ->assertSee('New Arrivals')->assertSee('Walk-in Orders')->assertSee('Ask Maanyag');
+            ->assertSee('New Arrivals')->assertSee('Walk-in Orders')->assertSee('Maanyag daily note');
     }
 
     public function test_profile_shows_address_and_logout_and_the_ask_bar_prefills_the_assistant(): void

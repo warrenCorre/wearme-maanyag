@@ -150,27 +150,11 @@
 
                     <div class="flex flex-col gap-3 sm:items-end">
                         @yield('header_actions')
+                        @if ($isOwner)
+                            <button class="hidden items-center gap-2 self-end rounded-full border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-500 transition hover:border-rose-300 hover:text-rose-700 lg:inline-flex" type="button" title="Quick jump to any page" data-command-palette-open>Quick jump <kbd class="rounded-md border border-rose-200 bg-rose-50 px-1.5 font-sans text-[11px] font-bold text-rose-700">Ctrl K</kbd></button>
+                        @endif
                     </div>
                 </header>
-
-                @if ($isOwner && ! request()->routeIs('assistant.*'))
-                    <form class="mt-5" method="GET" action="{{ route('assistant.index') }}" role="search" aria-label="Ask Maanyag">
-                        <label class="sr-only" for="ask-maanyag">Ask Maanyag</label>
-                        <div class="group/ask rounded-full bg-gradient-to-r from-rose-600 via-rose-400 to-rose-300 p-[1.5px] shadow-card transition focus-within:shadow-pop focus-within:ring-4 focus-within:ring-rose-100">
-                            <div class="flex items-center gap-3 rounded-full bg-white py-1.5 pl-1.5 pr-1.5">
-                                <span class="relative block h-10 w-10 shrink-0" aria-hidden="true">
-                                    <x-maanyag-avatar class="h-full w-full group-focus-within/ask:hidden" size="40" />
-                                    <x-maanyag-avatar class="hidden h-full w-full group-focus-within/ask:block" mood="talking" size="40" />
-                                    <span class="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-emerald-400 ring-2 ring-white"></span>
-                                </span>
-                                <input class="min-w-0 flex-1 bg-transparent py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus-visible:outline-none" id="ask-maanyag" name="draft" type="text" maxlength="500" placeholder="Hi! I'm Maanyag. Ask Maanyag..." autocomplete="off">
-                                <button class="hidden h-7 items-center gap-1 rounded-lg border border-rose-200 bg-white px-2 font-sans text-xs font-bold text-slate-500 transition hover:border-rose-300 hover:text-rose-700 lg:inline-flex" type="button" title="Quick jump to any page (Ctrl+K)" data-command-palette-open>Ctrl K</button>
-                                <kbd class="hidden h-7 min-w-7 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 px-2 font-sans text-xs font-bold text-rose-700 lg:inline-flex" title="Press / to jump here" aria-hidden="true">/</kbd>
-                                <button class="rounded-full bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-700" type="submit">Ask</button>
-                            </div>
-                        </div>
-                    </form>
-                @endif
 
                 @if (session('status'))
                     <div class="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex justify-center px-4 lg:bottom-6 lg:justify-end lg:px-8" data-toast-region>

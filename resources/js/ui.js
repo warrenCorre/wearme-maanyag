@@ -140,28 +140,6 @@ function initConfirmations() {
     });
 }
 
-/** Press "/" anywhere (outside a field) to jump to the Ask Maanyag bar. */
-function initAskShortcut() {
-    document.addEventListener('keydown', (event) => {
-        if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) {
-            return;
-        }
-
-        const target = event.target;
-
-        if (target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) {
-            return;
-        }
-
-        const ask = document.getElementById('ask-maanyag');
-
-        if (ask) {
-            event.preventDefault();
-            ask.focus();
-        }
-    });
-}
-
 /**
  * Ctrl+K / Cmd+K quick-jump palette for the Store Owner: filter pages and common
  * actions by typing; with no match, send the text to Maanyag instead.
@@ -324,7 +302,6 @@ function initCountUp() {
 document.addEventListener('DOMContentLoaded', () => {
     initToasts();
     initConfirmations();
-    initAskShortcut();
     initCommandPalette();
     initCountUp();
 });
