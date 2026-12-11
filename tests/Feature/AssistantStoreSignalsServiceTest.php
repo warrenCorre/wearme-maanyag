@@ -30,14 +30,14 @@ class AssistantStoreSignalsServiceTest extends TestCase
         $message = $service->answer(now('Asia/Manila'));
 
         $this->assertCount(4, $lines);
-        $this->assertSame(implode(' ', $lines), $message);
+        $this->assertSame(implode(' ', $lines), str_replace('**', '', $message));
 
-        $this->assertStringContainsString('November 1–14, 2026: 5 transactions totaling PHP 2,400.00', $message);
-        $this->assertStringContainsString('October 1–14, 2026: 0 transactions totaling PHP 0.00', $message);
-        $this->assertStringContainsString('Both windows cover the same number', $message);
-        $this->assertStringContainsString('PHP 2,400.00 higher than the previous window', $message);
-        $this->assertStringContainsString('4 active products, with 2 at or below', $message);
-        $this->assertStringContainsString('not a proven cause', $message);
+        $this->assertStringContainsString('For November 1–14, 2026, you recorded **5 sales** worth **₱2,400.00**', $message);
+        $this->assertStringContainsString('For October 1–14, 2026, it was **0 sales** worth **₱0.00**', $message);
+        $this->assertStringContainsString('Both periods cover the same number', $message);
+        $this->assertStringContainsString('**₱2,400.00 higher** than the previous one', $message);
+        $this->assertStringContainsString('**4 active products**, and **2** of them are running low', $message);
+        $this->assertStringContainsString('isn\'t a proven cause', $message);
         $this->assertStringNotContainsString('DEMO Partial One', $message);
     }
 }

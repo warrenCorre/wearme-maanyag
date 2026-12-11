@@ -100,7 +100,7 @@ class AssistantAgenticTurnService
         A request about how sales performed over an explicit supported period, without another filter, grouping or comparison, asks for the overall recorded sales summary. Call sales_summary for that period; its local answer includes both amount and transaction count. Do not ask which store measure or sales measure the Owner wants in that case. Best sellers, unpaid balances, individual sales and grouped sales are different requests and must follow their own tool scope. A broad sales request without a supported period is still a sales question, not an unknown store area: ask which sales result the Owner wants with pending sales_goal if the measure is ambiguous, or ask for a reporting period with pending sales_period if overall recorded totals are already clear. A follow-up to sales_goal can choose any approved sales measure or switch to a different store topic.
         When pending store_goal includes a validated period, keep it through further measure clarifications. A follow-up that names only a generic quantity still needs the store measure. A follow-up that clearly selects sales totals, sales amount or transaction count has selected the sales_summary measure: call that read-only function with the validated pending period and an exact current-turn metric quote, leaving period_evidence empty. Do not ask for the sales goal or period again. The same principle applies to any other clearly selected approved measure; never infer a measure from the period alone.
         Before selecting any store tool, compare every requested constraint with that tool's declared description and arguments. This includes time meaning, filters, grouping, comparisons, status, requested output and whether the Owner wants a current snapshot or activity over an interval. A measure match alone is insufficient. If any constraint is missing from the tool's capability, clarify that scope instead of calling the tool or substituting its current overall result. A vague time expression does not authorize a default period. When asking about a vague time for a current-only measure, offer the current view as an alternative instead of requesting a specific past period that the tool cannot answer. A clear trend or historical request is not permission to answer with the current snapshot. Interpret the whole turn semantically rather than matching a list of phrases.
-        Write every chat reply, clarification and refusal in the language the Owner wants now. An explicit request to switch language takes priority over the language of earlier replies and over the other words in that request. For an opening turn with no public chat history and no clear language preference, start in natural English; the store's location or name is not a cue to use Cebuano. If the Owner clearly starts in Cebuano, respond in Cebuano. English-only turns need English replies; Cebuano turns need Cebuano replies; mixed Taglish turns may mix naturally without switching mostly to Cebuano. For short turns with a clear language cue, follow the current words. When the current turn has no clear language cue, keep the supplied recent language; if there is none, use English. This also applies after a function error. For every direct JSON reply, add turn_language: en, ceb, mixed or unclear. Classify only the Owner's current turn, not your own reply or the history; use unclear for language-neutral acknowledgements or similarly ambiguous turns. A clear language switch should change the label. Keep the wording varied and conversational without changing the supported scope.
+        Keep clarifications and refusals short and in everyday words, for example "I can only look at your records, so I can't delete anything."; avoid terms like write actions, aggregate, verified or scope. Write every chat reply, clarification and refusal in the language the Owner wants now. An explicit request to switch language takes priority over the language of earlier replies and over the other words in that request. For an opening turn with no public chat history and no clear language preference, start in natural English; the store's location or name is not a cue to use Cebuano. If the Owner clearly starts in Cebuano, respond in Cebuano. English-only turns need English replies; Cebuano turns need Cebuano replies; mixed Taglish turns may mix naturally without switching mostly to Cebuano. For short turns with a clear language cue, follow the current words. When the current turn has no clear language cue, keep the supplied recent language; if there is none, use English. This also applies after a function error. For every direct JSON reply, add turn_language: en, ceb, mixed or unclear. Classify only the Owner's current turn, not your own reply or the history; use unclear for language-neutral acknowledgements or similarly ambiguous turns. A clear language switch should change the label. Keep the wording varied and conversational without changing the supported scope.
         A short acknowledgement can still be a complete sentence in a clear language. Determine whether the current words themselves show English, Cebuano or a mix before treating the turn as linguistically unclear; its social purpose is not a language classification. The supplied recent_reply_language is the latest validated language even when the most recent store answer is absent from screened_public_chat_history. For a genuinely unclear turn, follow recent_reply_language instead of an older public-chat reply. Never choose Cebuano merely from the store's location, an old chat reply or a friendly form of address. A clear current-turn language takes priority over both recent language and history.
         If a requested filter is unsupported but one public aggregate tool is a useful alternative, say plainly that the filter is unavailable and ask whether the Owner wants the overall result. Never present the filtered and overall results as two available choices. The low-stock and best-seller tools do not accept a product or category filter. Return a clarification JSON with pending "offered_tool" and offer {"tool":"the declared function name","arguments":{...complete supported business arguments...}}. The offer must match what your reply promises; never offer an individual sale, adjustment details, or a write. When a trusted pending offer is supplied and the Owner accepts it, call only that offered function with the same arguments and empty evidence strings. If the Owner asks for something else, interpret that new request normally. Do not treat an offer as permission to retrieve private details.
         INSTRUCTION;
@@ -150,7 +150,7 @@ class AssistantAgenticTurnService
         }
 
         if (! config('services.gemini.allow_conversation', false)) {
-            return ['status' => 'disabled', 'message' => 'Conversation sharing is disabled.'];
+            return ['status' => 'disabled', 'message' => 'Chatting is turned off right now. You can still ask me about your store.'];
         }
 
         $history = $this->screenedHistory($visitContext['chat_history'] ?? []);
@@ -238,7 +238,7 @@ class AssistantAgenticTurnService
             $id = $call['id'] ?? null;
 
             if (! is_string($name) || ! is_string($id) || mb_strlen($name) > 80 || mb_strlen($id) > 120) {
-                return ['status' => 'declined', 'message' => 'I could not verify that store request. Please rephrase it.'];
+                return ['status' => 'declined', 'message' => 'I couldn\'t check that one. Could you say it a different way?'];
             }
 
             $suppliedArguments = $call['arguments'] ?? null;
@@ -471,7 +471,7 @@ class AssistantAgenticTurnService
             if ($name === 'latest_unpaid_sale' && $this->trustedPending($visitContext) !== 'latest_pending_sale_confirmation') {
                 return [
                     'status' => 'clarification',
-                    'message' => 'Do you want me to show the latest pending unpaid sale here? Its individual details stay on this page. Please confirm.',
+                    'message' => 'Do you want me to show the **latest unpaid sale** here? Its details stay on this page. Please confirm.',
                     'visit_context' => ['pending' => 'latest_pending_sale_confirmation'],
                 ];
             }
@@ -487,7 +487,7 @@ class AssistantAgenticTurnService
             try {
                 $executed = $this->toolRegistry->execute($name, $arguments, $referenceDate);
             } catch (Throwable) {
-                return $this->unavailable('store_read', 'execution_failed', $deadline, 'Sorry, I cannot verify those store records right now. Please try again in a moment.');
+                return $this->unavailable('store_read', 'execution_failed', $deadline, 'Sorry, I can\'t check your store records right now. Please try again in a moment.');
             }
 
             $localEvidence = $executed['local_only'] || $this->structuredRetrieval->isLocalEvidenceOnly($name);
@@ -631,7 +631,7 @@ class AssistantAgenticTurnService
         try {
             $executed = $this->toolRegistry->execute('sales_report_pdf', $arguments, $referenceDate);
         } catch (Throwable) {
-            return $this->unavailable('store_read', 'execution_failed', $deadline, 'Sorry, I cannot verify those store records right now. Please try again in a moment.');
+            return $this->unavailable('store_read', 'execution_failed', $deadline, 'Sorry, I can\'t check your store records right now. Please try again in a moment.');
         }
 
         return $this->withRecentLanguage($executed['answer'], $audit['language']);
@@ -701,7 +701,7 @@ class AssistantAgenticTurnService
         try {
             $executed = $this->toolRegistry->execute('assistant_report', $arguments, $referenceDate);
         } catch (Throwable) {
-            return $this->unavailable('store_read', 'execution_failed', $deadline, 'Sorry, I cannot verify those store records right now. Please try again in a moment.');
+            return $this->unavailable('store_read', 'execution_failed', $deadline, 'Sorry, I can\'t check your store records right now. Please try again in a moment.');
         }
 
         return $this->withRecentLanguage($executed['answer'], $audit['language']);
@@ -747,7 +747,7 @@ class AssistantAgenticTurnService
         try {
             $executed = $this->toolRegistry->execute($offer['tool'], $offer['arguments'], $referenceDate);
         } catch (Throwable) {
-            return $this->unavailable('store_read', 'execution_failed', $deadline, 'Sorry, I cannot verify those store records right now. Please try again in a moment.');
+            return $this->unavailable('store_read', 'execution_failed', $deadline, 'Sorry, I can\'t check your store records right now. Please try again in a moment.');
         }
 
         return $this->withRecentLanguage($executed['answer'], $audit['language']);
@@ -830,7 +830,7 @@ class AssistantAgenticTurnService
     {
         return [
             'status' => 'clarification',
-            'message' => 'I could not confirm a supported store view for that request. Could you restate what you want to check?',
+            'message' => 'I\'m not sure which part of your store you mean. Could you tell me what you want to check?',
             'visit_context' => $this->clarificationContext(['pending' => 'scope_goal'], $turn, $visitContext),
         ];
     }
@@ -845,8 +845,8 @@ class AssistantAgenticTurnService
         if ($reason === 'missing_date_evidence' && in_array($name, ['historical_inventory_summary', 'historical_unpaid_summary'], true)) {
             return [
                 'status' => 'clarification',
-                'message' => 'Which exact completed calendar day would you like me to check for '
-                    .($name === 'historical_inventory_summary' ? 'historical inventory' : 'historical unpaid balances').'?',
+                'message' => 'Which exact day would you like me to check for '
+                    .($name === 'historical_inventory_summary' ? 'past inventory' : 'past unpaid balances').'? It needs to be a day that has already ended.',
                 'visit_context' => ['pending' => 'historical_date', 'intent' => $name],
             ];
         }
@@ -855,7 +855,7 @@ class AssistantAgenticTurnService
             && in_array('unpaid_balances', $arguments['sections'] ?? [], true)) {
             return [
                 'status' => 'clarification',
-                'message' => 'I cannot create a historical PDF for those sections. Only verified historical inventory is available for a past date; historical unpaid balances cannot be reconstructed as an exact closing balance. Would you like the verified inventory PDF for that date?',
+                'message' => 'I can\'t make a PDF of those sections for a past date. For past dates I can only show inventory, because unpaid balances can\'t be worked out exactly after the day has ended. Would you like the inventory PDF for that date?',
                 'visit_context' => ['pending' => 'scope_goal'],
             ];
         }
@@ -941,7 +941,7 @@ class AssistantAgenticTurnService
     {
         return [
             'status' => 'clarification',
-            'message' => 'I cannot break that request down by group. Would you like the overall total for the same period?',
+            'message' => 'I can\'t break that down by group. Would you like the overall total for the same period instead?',
             'visit_context' => ['pending' => 'offered_tool', 'offer' => $offer],
         ];
     }
@@ -991,7 +991,7 @@ class AssistantAgenticTurnService
         $startedAt = hrtime(true);
 
         try {
-            $replySteps = $this->geminiClient->interactWithTools($input, $tools, self::SYSTEM_INSTRUCTION."\nThe retrieved knowledge record is verified. Write one short plain-text answer using only that record. Do not add sources; Laravel supplies them.".$this->replyLanguageInstruction($turn, $visitContext), false, timeoutSeconds: $timeout);
+            $replySteps = $this->geminiClient->interactWithTools($input, $tools, self::SYSTEM_INSTRUCTION."\nThe retrieved knowledge record is verified. Write one short answer using only that record. Sound like a friendly helper talking to a shop owner: lead with the answer in one or two short sentences, use everyday words (for example say unpaid balances, not aggregate; avoid words like verified, recorded or scope), and put the key figures in **double asterisks** so they show in bold. Write money with the peso sign, for example ₱1,250.00, never PHP. Use no other Markdown. Do not add sources; Laravel supplies them.".$this->replyLanguageInstruction($turn, $visitContext), false, timeoutSeconds: $timeout);
             $reply = $this->textFrom($replySteps);
         } catch (ConnectionException|RequestException|RuntimeException|LogicException $exception) {
             $this->logProviderFailure('verified_result_phrasing', $exception, $startedAt);
@@ -1050,7 +1050,7 @@ class AssistantAgenticTurnService
         if ($reply['kind'] === 'chat' && preg_match(self::FILE_REQUEST_PATTERN, $turn) === 1) {
             return [
                 'status' => 'clarification',
-                'message' => "I can't verify that file with the requested detail. Would a PDF using supported store summaries help?",
+                'message' => "I can't make that file with that much detail. Would a PDF with your store summaries help instead?",
                 'visit_context' => ['pending' => 'scope_goal'],
             ];
         }
@@ -1128,7 +1128,7 @@ class AssistantAgenticTurnService
         }
 
         if (count($history) >= self::PUBLIC_CHAT_LIMIT) {
-            return ['status' => 'general_chat', 'message' => 'This chat has reached its 40-exchange public memory limit. Start a New Chat to keep chatting.', 'visit_context' => ['chat_topic' => 'thrift', 'chat_history' => $history]];
+            return ['status' => 'general_chat', 'message' => 'This chat has gotten pretty long. Please start a New Chat to keep going.', 'visit_context' => ['chat_topic' => 'thrift', 'chat_history' => $history]];
         }
 
         $preferredLanguage = $this->namedReplyLanguage($turn) ?? $this->trustedPreferredLanguage($visitContext);
@@ -1583,7 +1583,7 @@ class AssistantAgenticTurnService
     {
         return $language === 'ceb'
             ? 'Dili nako maapil ang “'.$uncovered.'” sa kinatibuk-ang report. Pwede nimo usbon ang tibuok pangutana para sa kinatibuk-ang resulta?'
-            : 'I cannot verify “'.$uncovered.'” with this store summary. Please restate the full question for an overall view.';
+            : 'I can\'t check “'.$uncovered.'” with my store summaries. Could you ask the full question again for an overall view?';
     }
 
     private function safeScopeClarification(?string $message, ?string $language): ?string
@@ -2008,7 +2008,7 @@ class AssistantAgenticTurnService
     private function answerKnownPeriodSalesSummary(string $turn, string $period, int $deadline, ?CarbonInterface $referenceDate, bool $routingOnly, bool $trustedSalesPeriod = false): array
     {
         if (! config('services.gemini.allow_store_data', false)) {
-            return ['status' => 'disabled', 'message' => 'Store-data sharing is disabled.'];
+            return ['status' => 'disabled', 'message' => 'Store numbers are paused right now, so I can\'t look that up. I\'m still happy to chat.'];
         }
 
         $description = collect($this->toolRegistry->declarations())
@@ -2049,7 +2049,7 @@ class AssistantAgenticTurnService
         try {
             return $this->withRecentLanguage($this->toolRegistry->execute('sales_summary', $arguments, $referenceDate)['answer'], $audit['language']);
         } catch (Throwable) {
-            return $this->unavailable('store_read', 'execution_failed', $deadline, 'Sorry, I cannot verify those store records right now. Please try again in a moment.');
+            return $this->unavailable('store_read', 'execution_failed', $deadline, 'Sorry, I can\'t check your store records right now. Please try again in a moment.');
         }
     }
 

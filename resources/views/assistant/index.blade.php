@@ -370,7 +370,18 @@
 
             exchange.dataset.assistantStatus = result.status;
             exchange.querySelector('[data-assistant-label]').textContent = `Maanyag · ${label}`;
-            exchange.querySelector('[data-assistant-answer]').textContent = result.message;
+            const answerElement = exchange.querySelector('[data-assistant-answer]');
+            answerElement.textContent = '';
+            String(result.message ?? '').split(/\*\*(.+?)\*\*/s).forEach((part, index) => {
+                if (index % 2 === 1) {
+                    const bold = document.createElement('strong');
+                    bold.className = 'font-extrabold';
+                    bold.textContent = part;
+                    answerElement.append(bold);
+                } else {
+                    answerElement.append(part);
+                }
+            });
             exchange.querySelector('[data-assistant-result]').classList.add(...classes);
 
             if (result.status === 'answered' && Array.isArray(result.sources)) {

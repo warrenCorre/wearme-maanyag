@@ -68,7 +68,13 @@ class AssistantVerifiedFallback
             return null;
         }
 
-        return 'Recorded sales for '.$periodLabel.': '.$count.' '.($count === 1 ? 'transaction' : 'transactions').' totaling '.$this->money($total).'.';
+        $lead = match ($period) {
+            'daily' => 'On '.$periodLabel,
+            'weekly' => 'For '.$periodLabel,
+            default => 'In '.$periodLabel,
+        };
+
+        return $lead.', you recorded **'.$count.' '.($count === 1 ? 'sale' : 'sales').'** worth **'.$this->money($total).'**.';
     }
 
     private function periodLabel(mixed $period, mixed $date): ?string
@@ -101,8 +107,8 @@ class AssistantVerifiedFallback
         }
 
         return sprintf(
-            'Recorded inventory: %d active %s, %d %s, stock value %s.',
-            $products, $products === 1 ? 'product' : 'products', $units, $units === 1 ? 'unit' : 'units', $this->money($value),
+            'You have **%d active %s** with **%d %s** in stock, worth **%s**.',
+            $products, $products === 1 ? 'product' : 'products', $units, $units === 1 ? 'item' : 'items', $this->money($value),
         );
     }
 
@@ -115,7 +121,11 @@ class AssistantVerifiedFallback
             return null;
         }
 
-        return 'Recorded aggregate unpaid balances: '.$count.' pending '.($count === 1 ? 'sale' : 'sales').' with '.$this->money($balance).' outstanding.';
+        if ($count === 0) {
+            return 'Good news: you have **no unpaid balances** right now.';
+        }
+
+        return 'You have **'.$count.' '.($count === 1 ? 'sale' : 'sales').' with an unpaid balance**, adding up to **'.$this->money($balance).'** still to be collected.';
     }
 
     private function listMessage(string $intent, mixed $rows, ?string $bestSellerPeriodLabel = null): ?string
@@ -126,11 +136,11 @@ class AssistantVerifiedFallback
 
         if ($rows === []) {
             return match ($intent) {
-                'low_stock' => 'No active products are at or below their low-stock threshold.',
+                'low_stock' => 'Good news: no products are running low right now.',
                 'best_sellers' => $bestSellerPeriodLabel === null
-                    ? 'No best-selling products can be ranked from recorded paid sales yet.'
-                    : 'No recorded paid sales to rank for '.$bestSellerPeriodLabel.'.',
-                'collection_dates' => 'No active products have a recorded collection date.',
+                    ? 'There are no paid sales yet, so I can\'t rank your best sellers.'
+                    : 'There are no paid sales for '.$bestSellerPeriodLabel.', so I can\'t rank your best sellers.',
+                'collection_dates' => 'No products have a collection date recorded yet.',
             };
         }
 
@@ -155,18 +165,18 @@ class AssistantVerifiedFallback
                 return null;
             }
 
-            $entries[] = trim($name).' ('.$detail.')';
+            $entries[] = '- **'.str_replace('*', '', trim($name)).'**: '.$detail;
         }
 
         $heading = match ($intent) {
-            'low_stock' => 'Products at or below their stock threshold',
+            'low_stock' => 'These products are running low:',
             'best_sellers' => $bestSellerPeriodLabel === null
-                ? 'Best sellers by units from all recorded paid sales'
-                : 'Best sellers by units from recorded paid sales for '.$bestSellerPeriodLabel,
-            'collection_dates' => 'Most recently collected active products with recorded dates',
+                ? 'Here are your best sellers (paid sales only):'
+                : 'Here are your best sellers for '.$bestSellerPeriodLabel.' (paid sales only):',
+            'collection_dates' => 'Here are the products with the most recent collection dates:',
         };
 
-        return $heading.': '.implode(', ', $entries).'.';
+        return $heading."\n".implode("\n", $entries);
     }
 
     /** @param array<string, mixed> $row */
@@ -176,7 +186,7 @@ class AssistantVerifiedFallback
         $threshold = $row['low_stock_threshold'] ?? null;
 
         return $this->isCount($quantity) && $this->isCount($threshold) && $quantity <= $threshold
-            ? $quantity.($quantity === 1 ? ' unit' : ' units').' left' : null;
+            ? $quantity.' left' : null;
     }
 
     /** @param array<string, mixed> $row */
@@ -184,7 +194,7 @@ class AssistantVerifiedFallback
     {
         $units = $row['units_sold'] ?? null;
 
-        return is_int($units) && $units > 0 ? $units.($units === 1 ? ' paid unit' : ' paid units') : null;
+        return is_int($units) && $units > 0 ? $units.' sold' : null;
     }
 
     private function collectionDateDetail(mixed $date): ?string
@@ -210,6 +220,6 @@ class AssistantVerifiedFallback
 
     private function money(float $value): string
     {
-        return 'PHP '.number_format($value, 2, '.', ',');
+        return '₱'.number_format($value, 2, '.', ',');
     }
 }

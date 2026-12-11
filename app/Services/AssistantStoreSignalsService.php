@@ -32,7 +32,7 @@ class AssistantStoreSignalsService
     /** @return list<string> */
     public function reportLines(CarbonInterface $referenceDate): array
     {
-        return $this->lines($this->facts($referenceDate));
+        return array_map(fn (string $line): string => str_replace('**', '', $line), $this->lines($this->facts($referenceDate)));
     }
 
     /**
@@ -67,7 +67,7 @@ class AssistantStoreSignalsService
     {
         return [
             sprintf(
-                'Recorded sales dated %s: %d transactions totaling PHP %s. For %s: %d transactions totaling PHP %s.',
+                'For %s, you recorded **%d sales** worth **₱%s**. For %s, it was **%d sales** worth **₱%s**.',
                 $facts['current_label'],
                 $facts['current_transactions'],
                 number_format($facts['current_amount'], 2),
@@ -76,23 +76,23 @@ class AssistantStoreSignalsService
                 number_format($facts['previous_amount'], 2),
             ),
             $this->comparisonText($facts['amount_difference']),
-            sprintf('Current stock has %d active products, with %d at or below their reorder level.', $facts['active_products'], $facts['low_stock_products']),
-            'Sales totals include unpaid and partially paid sales. These figures do not establish whether sales meet your target or why they changed; stock counts are not a proven cause.',
+            sprintf('You currently have **%d active products**, and **%d** of them are running low.', $facts['active_products'], $facts['low_stock_products']),
+            'Sales totals include unpaid and partly paid sales. These numbers can\'t tell whether you\'re meeting your target or why sales changed, and low stock isn\'t a proven cause.',
         ];
     }
 
     private function comparisonText(?float $difference): string
     {
         if ($difference === null) {
-            return 'The windows have different numbers of days, so their totals are not directly comparable.';
+            return 'The two periods cover different numbers of days, so their totals can\'t be compared directly.';
         }
 
         if ($difference === 0.0) {
-            return 'Both windows cover the same number of Philippine calendar days and show the same recorded amount.';
+            return 'Both periods cover the same number of days, and the recorded amount is the same.';
         }
 
         return sprintf(
-            'Both windows cover the same number of Philippine calendar days. The current recorded amount is PHP %s %s than the previous window.',
+            'Both periods cover the same number of days. This period is **₱%s %s** than the previous one.',
             number_format(abs($difference), 2),
             $difference > 0 ? 'higher' : 'lower',
         );

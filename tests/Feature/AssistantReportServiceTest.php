@@ -87,14 +87,14 @@ class AssistantReportServiceTest extends TestCase
         $this->assertCount(4, $report['sections'][0]['lines']);
         $this->assertStringContainsString('December 1–5, 2026', $report['sections'][0]['lines'][0]);
         $this->assertStringContainsString('November 1–5, 2026', $report['sections'][0]['lines'][0]);
-        $this->assertStringContainsString('not a proven cause', $report['sections'][0]['lines'][3]);
+        $this->assertStringContainsString('isn\'t a proven cause', $report['sections'][0]['lines'][3]);
         $this->assertStringNotContainsString('customer', json_encode($report['sections'][0]['lines'], JSON_THROW_ON_ERROR));
 
         $html = view('reports.exports.assistant-report', [
             'sections' => $report['sections'], 'generatedAt' => now('Asia/Manila'),
         ])->render();
         $this->assertStringContainsString('class="note signals-note"', $html);
-        $this->assertStringContainsString('<p>Current stock has', $html);
+        $this->assertStringContainsString('<p>You currently have', $html);
 
         $this->expectException(InvalidArgumentException::class);
         AssistantReportSpec::fromArguments(['format' => 'pdf', 'sections' => ['store_signals'], 'as_of' => '2026-12-01']);
@@ -157,9 +157,10 @@ class AssistantReportServiceTest extends TestCase
         $report = app(AssistantReportService::class)->build($spec, CarbonImmutable::parse('2026-12-02', 'Asia/Manila'));
 
         $this->assertSame(['Current inventory totals', 'Non-sales stock adjustments', 'Damaged-item adjustments'], array_column($report['sections'], 'title'));
-        $this->assertStringContainsString('1 increase (2 units added), 1 decrease (1 unit removed)', $report['sections'][1]['lines'][0]);
-        $this->assertStringContainsString('1 decrease, 1 unit removed', $report['sections'][2]['lines'][0]);
+        $this->assertStringContainsString('up 1 time (2 items added) and down 1 time (1 item removed)', $report['sections'][1]['lines'][0]);
+        $this->assertStringContainsString('1 damaged-item adjustment, removing 1 item', $report['sections'][2]['lines'][0]);
         $this->assertStringContainsString('All recorded time', $report['sections'][1]['scope']);
+        $this->assertStringNotContainsString('**', json_encode($report, JSON_THROW_ON_ERROR));
         $this->assertStringNotContainsString('Synthetic private adjustment reason', json_encode($report, JSON_THROW_ON_ERROR));
         $this->assertStringNotContainsString('Synthetic Jacket', json_encode($report, JSON_THROW_ON_ERROR));
     }

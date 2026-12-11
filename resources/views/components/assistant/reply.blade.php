@@ -8,6 +8,7 @@
 
 @php
     /** Maanyag's reply bubble, styled by the reply status. */
+    $messageHtml = preg_replace('/\*\*(.+?)\*\*/su', '<strong class="font-extrabold">$1</strong>', e($message));
     [$label, $classes] = match ($status) {
         'answered' => ['Answer', 'border-emerald-700 bg-emerald-50 text-emerald-950'],
         'social' => ['Chat', 'border-emerald-700 bg-emerald-50 text-emerald-950'],
@@ -28,7 +29,7 @@
     <x-maanyag-avatar :mood="$mood" size="36" :animated="false" />
     <div class="min-w-0 max-w-[85%] rounded-2xl rounded-tl-sm border-2 px-5 py-4 sm:max-w-[75%] {{ $classes }}">
         <p class="text-xs font-bold">Maanyag · {{ $label }}</p>
-        <p class="mt-3 wrap-break-word whitespace-pre-line text-sm font-medium leading-relaxed">{{ $message }}</p>
+        <p class="mt-3 wrap-break-word whitespace-pre-line text-sm font-medium leading-relaxed">{!! $messageHtml !!}</p>
         @if ($status === 'answered' && is_array($sources))
             @foreach ($sources as $source)
                 <p class="mt-4 border-t border-current/20 pt-3 text-xs font-semibold">Source: {{ $source['label'] ?? '' }} · As of {{ $source['as_of'] ?? '' }}</p>

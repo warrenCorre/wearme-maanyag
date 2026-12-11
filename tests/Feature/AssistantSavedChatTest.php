@@ -36,7 +36,7 @@ class AssistantSavedChatTest extends TestCase
         $conversation = AssistantConversation::query()->sole();
         $this->assertSame($owner->id, $conversation->user_id);
         $this->assertSame(
-            [['owner', 'Hi!'], ['maanyag', 'Hi! I am Maanyag. Happy to chat briefly or help with a supported store question.'], ['owner', 'Good evening']],
+            [['owner', 'Hi!'], ['maanyag', 'Hi! I\'m Maanyag. Happy to chat or help with a question about your store.'], ['owner', 'Good evening']],
             $conversation->messages()->get()->take(3)->map(fn (AssistantMessage $message): array => [$message->role, $message->body])->all(),
         );
         $this->assertSame('social', $conversation->messages()->get()->last()->status);

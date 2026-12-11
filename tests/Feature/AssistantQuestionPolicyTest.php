@@ -229,7 +229,7 @@ class AssistantQuestionPolicyTest extends TestCase
         $decision = app(AssistantQuestionPolicy::class)->evaluate('What is the weather?', CarbonImmutable::parse('2026-11-14'));
 
         $this->assertFalse($decision['allowed']);
-        $this->assertStringContainsString('aggregate stock-adjustment or damaged-item totals', $decision['reason']);
+        $this->assertStringContainsString('stock changes or damaged items', $decision['reason']);
         $this->assertStringNotContainsString('reasons', $decision['reason']);
     }
 
