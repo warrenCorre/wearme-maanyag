@@ -115,23 +115,42 @@ class UnpaidPaymentControllerTest extends TestCase
         $this->assertSame(2, $products[1]->fresh()->quantity);
     }
 
-    public function test_guest_and_cashier_cannot_create_or_change_unpaid_sales(): void
+    public function test_guests_must_sign_in_and_cashiers_can_record_unpaid_sales(): void
     {
-        [$owner, $products] = $this->createOwnerAndProducts();
+        [, $products] = $this->createOwnerAndProducts();
         $cashier = $this->createUser('cashier');
         $payload = $this->salePayload($products);
 
         $this->post(route('unpaid.store'), $payload)->assertRedirect(route('login'));
-        $this->actingAs($cashier)->post(route('unpaid.store'), $payload)->assertForbidden();
         $this->assertDatabaseCount('tbl_sales_transactions', 0);
 
-        $this->actingAs($owner)->post(route('unpaid.store'), $payload)->assertRedirect(route('unpaid.index'));
-        $sale = SalesTransaction::query()->firstOrFail();
-        $payment = UnpaidPayment::query()->firstOrFail();
+        $this->actingAs($cashier)->post(route('unpaid.store'), $payload)->assertRedirect(route('unpaid.index'));
+        $this->assertDatabaseHas('tbl_sales_transactions', ['recorded_by' => $cashier->id, 'payment_status' => 'partially_paid']);
+        $this->assertDatabaseHas('tbl_unpaid_payment_entries', ['recorded_by' => $cashier->id, 'entry_type' => 'initial']);
+    }
 
-        $this->actingAs($cashier)->patch(route('unpaid.payment.update', $payment), ['amount_paid' => '20.00'])->assertForbidden();
-        $this->actingAs($cashier)->patch(route('unpaid.transaction.update', $sale), ['amount_paid' => '20.00'])->assertForbidden();
-        $this->assertDatabaseHas('tbl_unpaid_payments', ['id' => $payment->id, 'balance' => '15.00']);
+    public function test_cashier_sees_short_names_without_contacts_totals_or_history(): void
+    {
+        [$owner, $products] = $this->createOwnerAndProducts();
+        $sale = $this->recordSale($owner, $products[0], ['customer_name' => 'Maria Clara Santos', 'customer_contact' => '09170000001']);
+        $cashier = $this->createUser('cashier');
+
+        $this->actingAs($cashier)->get(route('unpaid.index'))
+            ->assertOk()
+            ->assertSee('Maria S.')
+            ->assertDontSee('Maria Clara Santos')
+            ->assertDontSee('09170000001')
+            ->assertDontSee('Outstanding balance')
+            ->assertDontSee('Transaction history')
+            ->assertDontSee('Payment history')
+            ->assertSee(route('unpaid.transaction.update', $sale), false);
+
+        $this->actingAs($cashier)->get(route('unpaid.index', ['q' => '0917']))->assertOk()->assertDontSee('Maria S.');
+        $this->actingAs($cashier)->get(route('unpaid.index', ['tab' => 'history']))->assertForbidden();
+        $this->actingAs($cashier)->get(route('unpaid.receipt', $sale))->assertForbidden();
+
+        $this->actingAs($owner)->get(route('unpaid.index'))
+            ->assertOk()->assertSee('Maria Clara Santos')->assertSee('09170000001')->assertSee('Transaction history');
     }
 
     public function test_history_tab_lists_only_settled_sales_and_receipt_fragment_shows_details(): void
@@ -351,15 +370,25 @@ class UnpaidPaymentControllerTest extends TestCase
         $this->assertSame($payment->id, $factoryEntry->unpaidPayment->id);
     }
 
-    public function test_cashier_cannot_record_new_payments(): void
+    public function test_cashier_records_a_payment_but_cannot_rename_the_customer_or_add_items(): void
     {
         [$owner, $products] = $this->createOwnerAndProducts();
-        $sale = $this->recordSale($owner, $products[0]);
+        $sale = $this->recordSale($owner, $products[0], ['customer_name' => 'Original Buyer', 'customer_contact' => '0000000001']);
+        $cashier = $this->createUser('cashier');
 
-        $this->actingAs($this->createUser('cashier'))->patch(route('unpaid.transaction.update', $sale), $this->detailsPayload() + [
+        $this->actingAs($cashier)->patch(route('unpaid.transaction.update', $sale), $this->detailsPayload() + [
             'payment_amount' => '1.00', 'expected_amount_paid' => '5.00',
-        ])->assertForbidden();
-        $this->assertDatabaseCount('tbl_unpaid_payment_entries', 1);
+        ])->assertRedirect(route('unpaid.index'));
+
+        $this->assertDatabaseHas('tbl_sales_transactions', ['id' => $sale->id, 'customer_name' => 'Original Buyer', 'customer_contact' => '0000000001']);
+        $this->assertSame('Unpaid transaction for Original B. updated successfully.', session('status'));
+        $this->assertDatabaseHas('tbl_unpaid_payment_entries', ['entry_type' => 'payment', 'amount' => '1.00', 'recorded_by' => $cashier->id]);
+
+        $this->actingAs($cashier)->patch(route('unpaid.transaction.update', $sale), [
+            'expected_amount_paid' => '6.00',
+            'products' => [['product_id' => $products[1]->id, 'quantity' => 1]],
+        ])->assertSessionHasErrors('products');
+        $this->assertSame(1, $sale->items()->count());
     }
 
     /** @return array<string, string> */

@@ -11,6 +11,15 @@
 
 @section('content')
     @php
+        /** Cashiers record unpaid sales and payments; history, totals and customer contacts stay with the Owner. */
+        $shortName = function (?string $name): string {
+            $parts = preg_split('/\s+/u', trim((string) $name)) ?: [];
+            if ($parts === [] || $parts[0] === '') {
+                return 'Unknown customer';
+            }
+
+            return count($parts) > 1 ? $parts[0].' '.mb_substr(end($parts), 0, 1).'.' : $parts[0];
+        };
         $activeType = $filters['type'] ?? 'all';
         $isCustomRange = ($filters['range'] ?? null) === 'custom' || ! empty($filters['from']) || ! empty($filters['to']);
         $baseQuery = ['tab' => $isHistory ? 'history' : 'transactions'];
@@ -19,18 +28,21 @@
         $pillOff = 'bg-white text-slate-800 hover:bg-slate-100';
     @endphp
 
-    <section class="grid gap-4 sm:grid-cols-2">
-        <x-stat-card label="Unpaid sales" :value="$pendingCount" icon="clock" :index="0" />
-        <x-stat-card label="Outstanding balance" :value="'₱'.number_format($pendingBalance, 2)" icon="unpaid" tone="alert" :index="1" />
-    </section>
+    @if ($isOwner)
+        <section class="mb-6 grid gap-4 sm:grid-cols-2">
+            <x-stat-card label="Unpaid sales" :value="$pendingCount" icon="clock" :index="0" />
+            <x-stat-card label="Outstanding balance" :value="'₱'.number_format($pendingBalance, 2)" icon="unpaid" tone="alert" :index="1" />
+        </section>
+    @endif
 
-    <section class="mt-6 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
+    <section class="rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
         <div class="border-b border-rose-100 pb-4">
             <h2 text-xl font-bold">
                 {{ $isHistory ? 'Settled transactions' : 'Customer balances' }}
             </h2>
         </div>
 
+        @if ($isOwner)
         <div class="mt-4 flex flex-wrap gap-2" aria-label="Unpaid transaction views">
             <a
                 class="{{ $pillBase }} {{ ! $isHistory ? $pillOn : $pillOff }}"
@@ -43,6 +55,7 @@
                 @if ($isHistory) aria-current="page" @endif
             >Transaction history</a>
         </div>
+        @endif
 
         <form method="GET" action="{{ route('unpaid.index') }}" class="mt-3 space-y-3">
             <input type="hidden" name="tab" value="{{ $baseQuery['tab'] }}">
@@ -111,8 +124,8 @@
                         @foreach ($transactions as $transaction)
                             @php
                                 $payment = $transaction->unpaidPayment;
-                                $customerName = $transaction->customer_name ?? 'Unknown Customer';
-                                $customerContact = $transaction->customer_contact ?? 'No contact';
+                                $customerName = $isOwner ? ($transaction->customer_name ?? 'Unknown Customer') : $shortName($transaction->customer_name);
+                                $customerContact = $isOwner ? ($transaction->customer_contact ?? 'No contact') : null;
                                 $totalBalance = (float) ($payment?->balance ?? 0);
                                 $paidPercent = (float) $transaction->total_amount > 0 ? (int) round(max(0, min(100, (1 - $totalBalance / (float) $transaction->total_amount) * 100))) : null;
 
@@ -151,9 +164,11 @@
                                         {{ $customerName }}
                                     </p>
 
-                                    <p class="mt-1 text-xs font-medium text-slate-500">
-                                        {{ $customerContact }}
-                                    </p></div></td>
+                                    @if ($customerContact !== null)
+                                        <p class="mt-1 text-xs font-medium text-slate-500">
+                                            {{ $customerContact }}
+                                        </p>
+                                    @endif</div></td>
 
                                 <td data-label="Items" class="px-3 py-4">
                                     @if ($transaction->items->isNotEmpty())
@@ -246,14 +261,14 @@
                                         icon="pencil"
                                         data-transaction-open
                                         :data-transaction-url="route('unpaid.transaction.update', $transaction)"
-                                        :data-customer-name="$customerName"
-                                        :data-customer-contact="$customerContact"
-                                        :data-delivery-address="$transaction->delivery_address"
+                                        :data-customer-name="$isOwner ? $customerName : ''"
+                                        :data-customer-contact="$isOwner ? $customerContact : ''"
+                                        :data-delivery-address="$isOwner ? $transaction->delivery_address : ''"
                                         :data-amount-paid="number_format((float) ($payment?->amount_paid ?? 0), 2, '.', '')"
                                         :data-total-amount="number_format((float) $transaction->total_amount, 2, '.', '')"
                                         :data-balance="number_format($totalBalance, 2, '.', '')"
                                         :data-items="$itemRows->toJson()"
-                                        :data-history="$historyRows->toJson()"
+                                        :data-history="$isOwner ? $historyRows->toJson() : '[]'"
                                     >Update</x-button>
                                     @endif
                                 </td>
@@ -349,6 +364,7 @@
                     @csrf
                     @method('PATCH')
 
+                    @if ($isOwner)
                     <div>
                         <label
                             class="text-sm font-bold text-slate-700"
@@ -400,6 +416,7 @@
                             maxlength="255"
                         ></textarea>
                     </div>
+                    @endif
 
                     <div>
                         <input type="hidden" name="expected_amount_paid" data-expected-paid>
@@ -446,10 +463,11 @@
                         <p class="mt-1 text-xs font-bold text-rose-700" data-payment-error role="alert" hidden></p>
 
                         <p class="mt-1 text-xs font-medium text-slate-500">
-                            Enter only the new payment. Leave blank to save customer details without a payment.
+                            {{ $isOwner ? 'Enter only the new payment. Leave blank to save customer details without a payment.' : 'Enter only the new payment the customer just made.' }}
                         </p>
                     </div>
 
+                    @if ($isOwner)
                     <div>
                         <p class="text-xs font-bold text-slate-400">
                             Payment history
@@ -457,6 +475,7 @@
 
                         <ul class="mt-2 divide-y divide-rose-200/80 rounded-xl border border-rose-200 text-sm" data-payment-history></ul>
                     </div>
+                    @endif
 
                     <div class="flex justify-end gap-3 pt-2">
                         <button
@@ -530,6 +549,10 @@
             }
 
             function renderHistory(entries) {
+                if (!historyList) {
+                    return;
+                }
+
                 if (entries.length === 0) {
                     historyList.replaceChildren(textElement('li', 'p-3 text-slate-500', 'No payments recorded yet.'));
 
@@ -599,9 +622,11 @@
 
                     transactionForm.action = button.dataset.transactionUrl;
 
-                    customerNameInput.value = button.dataset.customerName ?? '';
-                    customerContactInput.value = button.dataset.customerContact ?? '';
-                    deliveryAddressInput.value = button.dataset.deliveryAddress ?? '';
+                    if (customerNameInput) {
+                        customerNameInput.value = button.dataset.customerName ?? '';
+                        customerContactInput.value = button.dataset.customerContact ?? '';
+                        deliveryAddressInput.value = button.dataset.deliveryAddress ?? '';
+                    }
                     expectedPaidInput.value = button.dataset.amountPaid ?? '0';
                     paymentInput.value = '';
                     currentBalanceCents = Math.round(parseFloat(button.dataset.balance ?? '0') * 100);
@@ -616,7 +641,7 @@
                     transactionModal.showModal();
                     document.body.classList.add('overflow-hidden');
 
-                    customerNameInput.focus();
+                    (customerNameInput ?? paymentInput).focus();
                 });
             });
 

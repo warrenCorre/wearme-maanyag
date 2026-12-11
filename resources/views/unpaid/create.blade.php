@@ -149,6 +149,7 @@
         <section class="rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
             <div class="border-b border-rose-100 pb-4">
                 <h2 class="mt-1 text-xl font-bold">Follow-up details</h2>
+                <p class="mt-1 text-xs font-medium text-slate-500" data-privacy-notice>Tell the customer: we keep their name and contact number only to follow up this balance. Only the store owner sees their contact details, and we clear them after the balance is settled and no longer needed.</p>
             </div>
 
             <div class="mt-6 grid gap-5 md:grid-cols-2">

@@ -35,6 +35,9 @@ class UnpaidPaymentController extends Controller
         $filterErrors = $validator->errors();
         $filters = $validator->fails() ? [] : $validator->validated();
         $isHistory = ($filters['tab'] ?? 'transactions') === 'history';
+        $isOwner = $request->user()->role === 'store_owner';
+
+        abort_if($isHistory && ! $isOwner, 403);
 
         $query = SalesTransaction::query()
             ->with(['user', 'items.product', 'unpaidPayment.updatedBy', 'unpaidPayment.entries.recordedBy'])
@@ -47,7 +50,7 @@ class UnpaidPaymentController extends Controller
             $query->whereIn('payment_status', ['unpaid', 'partially_paid']);
         }
 
-        $this->applyFilters($query, $filters, $isHistory);
+        $this->applyFilters($query, $filters, $isHistory, $isOwner);
 
         $transactions = $query->paginate(15)->withQueryString();
 
@@ -68,6 +71,7 @@ class UnpaidPaymentController extends Controller
             'filterErrors' => $filterErrors,
             'pendingCount' => $pendingCount,
             'pendingBalance' => $pendingBalance,
+            'isOwner' => $isOwner,
         ]);
     }
 
@@ -102,7 +106,7 @@ class UnpaidPaymentController extends Controller
      * @param  Builder<SalesTransaction>  $query
      * @param  array<string, mixed>  $filters
      */
-    private function applyFilters(Builder $query, array $filters, bool $isHistory): void
+    private function applyFilters(Builder $query, array $filters, bool $isHistory, bool $isOwner = true): void
     {
         $type = $filters['type'] ?? 'all';
 
@@ -131,9 +135,9 @@ class UnpaidPaymentController extends Controller
         if ($term !== '') {
             $like = '%'.addcslashes($term, '\\%_').'%';
 
-            $query->where(function (Builder $query) use ($like) {
+            $query->where(function (Builder $query) use ($like, $isOwner) {
                 $query->where('customer_name', 'like', $like)
-                    ->orWhere('customer_contact', 'like', $like)
+                    ->when($isOwner, fn (Builder $query) => $query->orWhere('customer_contact', 'like', $like))
                     ->orWhereHas('items.product', function (Builder $query) use ($like) {
                         $query->where('product_name', 'like', $like);
                     });
@@ -193,7 +197,7 @@ class UnpaidPaymentController extends Controller
         return redirect()->route('unpaid.index')
             ->with(
                 'status',
-                "Unpaid transaction for {$transaction->customer_name} recorded successfully."
+                "Unpaid transaction for {$this->customerLabel($request, $transaction->customer_name)} recorded successfully."
             );
     }
 
@@ -209,10 +213,12 @@ class UnpaidPaymentController extends Controller
             Auth::user(),
         );
 
+        $customer = $this->customerLabel($request, $payment->salesTransaction->customer_name);
+
         return redirect()->route('unpaid.index')
             ->with('status', $payment->status === 'settled'
-                ? "Payment for {$payment->salesTransaction->customer_name} is settled."
-                : "Payment for {$payment->salesTransaction->customer_name} was updated.");
+                ? "Payment for {$customer} is settled."
+                : "Payment for {$customer} was updated.");
     }
 
     public function updateTransaction(
@@ -220,12 +226,15 @@ class UnpaidPaymentController extends Controller
         SalesTransaction $transaction,
         UnpaidPaymentService $unpaidPaymentService
     ): RedirectResponse {
+        $isOwner = $request->user()->role === 'store_owner';
+        $customerRule = $isOwner ? 'required' : 'nullable';
+
         $validated = $request->validate([
-            'customer_name' => ['required', 'string', 'max:150'],
-            'customer_contact' => ['required', 'string', 'max:20'],
+            'customer_name' => [$customerRule, 'string', 'max:150'],
+            'customer_contact' => [$customerRule, 'string', 'max:20'],
             'delivery_address' => ['nullable', 'string', 'max:255'],
 
-            'products' => ['nullable', 'array'],
+            'products' => [$isOwner ? 'nullable' : 'prohibited', 'array'],
             'products.*.product_id' => [
                 'required',
                 'integer',
@@ -245,6 +254,12 @@ class UnpaidPaymentController extends Controller
             'online_platform' => 'online platform',
         ]);
 
+        if (! $isOwner) {
+            $validated['customer_name'] = $transaction->customer_name;
+            $validated['customer_contact'] = $transaction->customer_contact;
+            $validated['delivery_address'] = $transaction->delivery_address;
+        }
+
         if (isset($validated['payment_amount'])) {
             unset($validated['amount_paid']);
         } else {
@@ -262,7 +277,25 @@ class UnpaidPaymentController extends Controller
             ->route('unpaid.index')
             ->with(
                 'status',
-                "Unpaid transaction for {$updatedTransaction->customer_name} updated successfully."
+                "Unpaid transaction for {$this->customerLabel($request, $updatedTransaction->customer_name)} updated successfully."
             );
+    }
+
+    /**
+     * The Owner sees the full customer name; a Cashier sees the first name and last initial, as on the list.
+     */
+    private function customerLabel(Request $request, ?string $name): string
+    {
+        if ($request->user()->role === 'store_owner') {
+            return (string) $name;
+        }
+
+        $parts = preg_split('/\s+/u', trim((string) $name)) ?: [];
+
+        if ($parts === [] || $parts[0] === '') {
+            return 'the customer';
+        }
+
+        return count($parts) > 1 ? $parts[0].' '.mb_substr(end($parts), 0, 1).'.' : $parts[0];
     }
 }

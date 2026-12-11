@@ -183,7 +183,7 @@ Route::get('/sales/{transaction}/receipt/download', [ReceiptController::class, '
     ->name('receipts.download');
 
 Route::get('/unpaid-transactions', [UnpaidPaymentController::class, 'index'])
-    ->middleware(['auth', 'role:store_owner'])
+    ->middleware(['auth', 'role:store_owner,cashier'])
     ->name('unpaid.index');
 
 Route::get('/unpaid-transactions/{transaction}/receipt', [UnpaidPaymentController::class, 'receipt'])
@@ -197,19 +197,19 @@ Route::get('/unpaid-transactions/{transaction}/receipt.pdf', [UnpaidPaymentContr
     ->name('unpaid.receipt.pdf');
 
 Route::get('/unpaid-transactions/create', [UnpaidPaymentController::class, 'create'])
-    ->middleware(['auth', 'role:store_owner'])
+    ->middleware(['auth', 'role:store_owner,cashier'])
     ->name('unpaid.create');
 
 Route::post('/unpaid-transactions', [UnpaidPaymentController::class, 'store'])
-    ->middleware(['auth', 'role:store_owner'])
+    ->middleware(['auth', 'role:store_owner,cashier'])
     ->name('unpaid.store');
 
 Route::patch('/unpaid-transactions/{unpaidPayment}/payment', [UnpaidPaymentController::class, 'updatePayment'])
-    ->middleware(['auth', 'role:store_owner'])
+    ->middleware(['auth', 'role:store_owner,cashier'])
     ->name('unpaid.payment.update');
 
 Route::patch('/unpaid-transactions/{transaction}/update', [UnpaidPaymentController::class, 'updateTransaction'])
-    ->middleware(['auth', 'role:store_owner'])
+    ->middleware(['auth', 'role:store_owner,cashier'])
     ->name('unpaid.transaction.update');
 
 Route::get('/cashiers', [CashierController::class, 'index'])
