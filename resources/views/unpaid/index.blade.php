@@ -14,7 +14,7 @@
         $activeType = $filters['type'] ?? 'all';
         $isCustomRange = ($filters['range'] ?? null) === 'custom' || ! empty($filters['from']) || ! empty($filters['to']);
         $baseQuery = ['tab' => $isHistory ? 'history' : 'transactions'];
-        $pillBase = 'rounded-full border border-rose-200 px-4 py-1.5 text-xs font-bold transition focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2';
+        $pillBase = 'rounded-full border border-rose-200 px-4 py-1.5 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2';
         $pillOn = 'bg-rose-600 text-white';
         $pillOff = 'bg-white text-slate-800 hover:bg-slate-100';
     @endphp
@@ -299,7 +299,7 @@
 
                     <button
                         type="button"
-                        class="rounded-full border border-rose-200 px-3 py-1.5 text-sm font-bold transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                        class="rounded-full border border-rose-200 px-3 py-1.5 text-sm font-bold transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
                         data-transaction-close
                     >
                         Close
@@ -438,7 +438,7 @@
 
                             <button
                                 type="button"
-                                class="rounded-full border border-rose-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                                class="rounded-full border border-rose-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
                                 data-pay-full
                             >
                                 Pay Full Balance
@@ -468,7 +468,7 @@
                     <div class="flex justify-end gap-3 pt-2">
                         <button
                             type="button"
-                            class="rounded-xl border border-rose-200 px-4 py-2.5 text-sm font-bold text-slate-800 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                            class="rounded-xl border border-rose-200 px-4 py-2.5 text-sm font-bold text-slate-800 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
                             data-transaction-cancel
                         >
                             Cancel
@@ -476,7 +476,7 @@
 
                         <button
                             type="submit"
-                            class="rounded-full border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-rose-700 hover:shadow-lift focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                            class="rounded-full border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-rose-700 hover:shadow-lift focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
                         >
                             Save Changes
                         </button>
@@ -681,7 +681,7 @@
                     </div>
                     <button
                         type="button"
-                        class="rounded-full border border-rose-200 px-3 py-1.5 text-sm font-bold transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                        class="rounded-full border border-rose-200 px-3 py-1.5 text-sm font-bold transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
                         data-receipt-close
                     >
                         Close
@@ -702,13 +702,13 @@
                 <div class="mt-5 flex flex-wrap gap-3">
                     <button
                         type="button"
-                        class="rounded-full border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-rose-700 hover:shadow-lift focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                        class="rounded-full border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-rose-700 hover:shadow-lift focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
                         data-receipt-print
                     >
                         Print Receipt
                     </button>
                     <a
-                        class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                        class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
                         href="#"
                         data-receipt-pdf
                     >
