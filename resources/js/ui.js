@@ -609,6 +609,23 @@ function initSoftNavigation(feedback) {
         }
     };
 
+    /**
+     * Filter pills and tabs light up the moment they are clicked, exactly like the Reports tabs,
+     * and the page content follows once it arrives. The swap below renders the same final state.
+     */
+    const activatePill = (link) => {
+        const group = link.parentElement;
+        const current = group?.querySelector(':scope > a.bg-rose-600');
+
+        if (!current || current === link || !link.classList.contains('transition') || !current.classList.contains('transition')) {
+            return;
+        }
+
+        const [onClass, offClass] = [current.className, link.className];
+        link.className = onClass;
+        current.className = offClass;
+    };
+
     document.addEventListener('click', (event) => {
         const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
 
@@ -625,6 +642,7 @@ function initSoftNavigation(feedback) {
         }
 
         event.preventDefault();
+        activatePill(link);
         load(url, { push: true });
     });
 
