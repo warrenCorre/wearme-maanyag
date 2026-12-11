@@ -130,19 +130,18 @@
 
             <template id="assistant-exchange-template">
                 <div data-assistant-exchange class="flex flex-col gap-6">
-                    <div class="chat-enter chat-enter-mine flex justify-end gap-3">
-                        <div class="min-w-0 max-w-[85%] rounded-2xl rounded-tr-sm bg-rose-600 px-5 py-4 text-white shadow-sm sm:max-w-[75%]">
-                            <p class="text-xs font-bold text-rose-200">You</p>
-                            <p data-assistant-question class="mt-2 wrap-break-word whitespace-pre-wrap text-sm font-medium leading-relaxed"></p>
+                    <div class="chat-enter chat-enter-mine flex justify-end">
+                        <div class="min-w-0 max-w-[85%] rounded-3xl bg-rose-600 px-5 py-3 text-white shadow-sm sm:max-w-[70%]">
+                            <p data-assistant-question class="wrap-break-word whitespace-pre-wrap text-[15px] font-medium leading-relaxed"></p>
                         </div>
                     </div>
                     <div class="hidden items-start gap-3" role="status" data-assistant-reply>
                         @foreach (['happy', 'thinking', 'concerned', 'caring'] as $replyMood)
                             <x-maanyag-avatar data-reply-mood="{{ $replyMood }}" :mood="$replyMood" size="36" :animated="false" />
                         @endforeach
-                        <div data-assistant-result class="min-w-0 max-w-[85%] rounded-2xl rounded-tl-sm border-2 px-5 py-4 sm:max-w-[75%]">
-                            <p data-assistant-label class="text-xs font-bold "></p>
-                            <p data-assistant-answer class="mt-3 wrap-break-word whitespace-pre-line text-sm font-medium leading-relaxed"></p>
+                        <div data-assistant-result class="min-w-0 max-w-3xl flex-1 pt-0.5">
+                            <p class="text-sm font-bold text-slate-900">Maanyag<span data-assistant-label class="ml-1 text-xs font-semibold"></span></p>
+                            <p data-assistant-answer class="mt-1.5 wrap-break-word whitespace-pre-line text-[15px] font-medium leading-7 text-slate-800"></p>
                             <div data-assistant-sources></div>
                         </div>
                     </div>
@@ -350,17 +349,17 @@
         const fillAssistantReply = (exchange, result) => {
             document.querySelector('[data-assistant-typing]')?.remove();
             const statuses = {
-                answered: ['Answer', 'border-emerald-700', 'bg-emerald-50', 'text-emerald-950'],
-                social: ['Chat', 'border-emerald-700', 'bg-emerald-50', 'text-emerald-950'],
-                general_chat: ['Just chatting · not from your records', 'border-emerald-700', 'bg-emerald-50', 'text-emerald-950'],
-                clarification: ['Quick question', 'border-emerald-700', 'bg-emerald-50', 'text-emerald-950'],
-                declined: ['Not supported', 'border-amber-700', 'bg-amber-50', 'text-amber-950'],
-                refused: ['Not enough information', 'border-amber-700', 'bg-amber-50', 'text-amber-950'],
-                disabled: ['Store summaries paused', 'border-slate-400', 'bg-slate-50', 'text-slate-800'],
-                invalid: ['Could not verify', 'border-slate-400', 'bg-slate-50', 'text-slate-800'],
-                unavailable: ['Temporarily unavailable', 'border-slate-400', 'bg-slate-50', 'text-slate-800'],
+                answered: [null, ''],
+                social: [null, ''],
+                clarification: [null, ''],
+                general_chat: ['Just chatting · not from your records', 'text-slate-500'],
+                declined: ['Not supported', 'text-amber-700'],
+                refused: ['Not enough information', 'text-amber-700'],
+                disabled: ['Store summaries paused', 'text-slate-500'],
+                invalid: ['Could not verify', 'text-slate-500'],
+                unavailable: ['Temporarily unavailable', 'text-slate-500'],
             };
-            const [label, ...classes] = statuses[result.status] ?? statuses.unavailable;
+            const [note, noteClass] = statuses[result.status] ?? statuses.unavailable;
             const replyMood = assistantReplyMoodFor(result);
             exchange.querySelectorAll('[data-reply-mood]').forEach((avatar) => {
                 if (avatar.dataset.replyMood !== replyMood) {
@@ -369,27 +368,30 @@
             });
 
             exchange.dataset.assistantStatus = result.status;
-            exchange.querySelector('[data-assistant-label]').textContent = `Maanyag · ${label}`;
+            const noteElement = exchange.querySelector('[data-assistant-label]');
+            noteElement.textContent = note === null ? '' : `· ${note}`;
+            if (noteClass !== '') {
+                noteElement.classList.add(noteClass);
+            }
             const answerElement = exchange.querySelector('[data-assistant-answer]');
             answerElement.textContent = '';
             String(result.message ?? '').split(/\*\*(.+?)\*\*/s).forEach((part, index) => {
                 if (index % 2 === 1) {
                     const bold = document.createElement('strong');
-                    bold.className = 'font-extrabold';
+                    bold.className = 'font-bold text-slate-900';
                     bold.textContent = part;
                     answerElement.append(bold);
                 } else {
                     answerElement.append(part);
                 }
             });
-            exchange.querySelector('[data-assistant-result]').classList.add(...classes);
 
             if (result.status === 'answered' && Array.isArray(result.sources)) {
                 const sources = exchange.querySelector('[data-assistant-sources]');
 
                 for (const source of result.sources) {
                     const line = document.createElement('p');
-                    line.className = 'mt-4 border-t border-current/20 pt-3 text-xs font-semibold';
+                    line.className = 'mt-3 text-xs font-medium text-slate-500';
                     line.textContent = `Source: ${source.label} · As of ${source.as_of}`;
                     sources.appendChild(line);
                 }
@@ -400,7 +402,7 @@
                     || result.download.startsWith('/assistant/store-overview.pdf?')
                     || result.download.startsWith('/assistant/report?'))) {
                 const link = document.createElement('a');
-                link.className = 'mt-4 inline-flex rounded-xl border border-emerald-800 bg-white px-4 py-2 text-xs font-bold text-emerald-950 hover:bg-emerald-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500';
+                link.className = 'mt-3 inline-flex rounded-full border border-rose-300 bg-white px-4 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500';
                 link.href = result.download;
                 link.target = '_blank';
                 link.rel = 'noopener noreferrer';

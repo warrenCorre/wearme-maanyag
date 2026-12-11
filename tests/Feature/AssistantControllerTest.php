@@ -2769,7 +2769,7 @@ class AssistantControllerTest extends TestCase
         });
 
         $this->actingAs($owner)->post(route('assistant.ask'), ['question' => 'Hi!'])
-            ->assertSee('Maanyag · Chat')
+            ->assertSee('Maanyag')
             ->assertSee('Hi! I\'m Maanyag.');
         $this->postJson(route('assistant.ask'), ['question' => 'Good evening'])
             ->assertJsonPath('result', [

@@ -18,8 +18,8 @@ class AssistantPlainReplyTest extends TestCase
             ['message' => 'You have **3 sales** today <script>alert(1)</script> and **<b>x</b>**.'],
         );
 
-        $view->assertSee('<strong class="font-extrabold">3 sales</strong>', false);
-        $view->assertSee('<strong class="font-extrabold">&lt;b&gt;x&lt;/b&gt;</strong>', false);
+        $view->assertSee('<strong class="font-bold text-slate-900">3 sales</strong>', false);
+        $view->assertSee('<strong class="font-bold text-slate-900">&lt;b&gt;x&lt;/b&gt;</strong>', false);
         $view->assertDontSee('<script>', false);
         $view->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false);
     }
@@ -72,5 +72,32 @@ class AssistantPlainReplyTest extends TestCase
         );
 
         $this->assertSame("These products are running low:\n- **DEMO Tee**: 1 left\n- **DEMO Scarf**: 0 left", $answer['message']);
+    }
+
+    public function test_owner_message_is_a_rounded_pill_without_a_you_label(): void
+    {
+        $view = $this->blade('<x-assistant.question>How are my sales?</x-assistant.question>');
+
+        $view->assertSee('How are my sales?');
+        $view->assertSee('rounded-3xl bg-rose-600', false);
+        $view->assertDontSee('>You<', false);
+    }
+
+    public function test_maanyag_reply_is_borderless_text_with_a_name_and_only_notes_when_needed(): void
+    {
+        $answer = $this->blade('<x-assistant.reply status="answered" message="You have **3 sales**." :sources="$sources" />', [
+            'sources' => [['type' => 'sales', 'label' => 'Sales summary', 'as_of' => '2026-12-11']],
+        ]);
+        $answer->assertSee('Maanyag');
+        $answer->assertSee('Source: Sales summary · As of 2026-12-11');
+        $answer->assertDontSee('border-emerald', false);
+        $answer->assertDontSee('Maanyag · Answer');
+
+        $chat = $this->blade('<x-assistant.reply status="general_chat" message="Hello!" />');
+        $chat->assertSee('· Just chatting · not from your records');
+
+        $declined = $this->blade('<x-assistant.reply status="declined" message="I can only look at your records." />');
+        $declined->assertSee('· Not supported');
+        $declined->assertSee('text-amber-700', false);
     }
 }
