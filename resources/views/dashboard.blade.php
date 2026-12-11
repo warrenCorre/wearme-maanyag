@@ -58,7 +58,7 @@
             @if ($notices !== [])
                 <div class="stagger-in mt-3 flex flex-wrap gap-2">
                     @foreach ($notices as $notice)
-                        <a class="rounded-full px-3.5 py-1.5 text-xs font-bold transition hover:-translate-y-0.5 hover:shadow-card {{ $notice['tone'] }}" href="{{ $notice['href'] }}">{{ $notice['label'] }}</a>
+                        <a class="rounded-full px-3.5 py-1.5 text-xs font-bold transition {{ $notice['tone'] }}" href="{{ $notice['href'] }}">{{ $notice['label'] }}</a>
                     @endforeach
                 </div>
             @endif
@@ -288,7 +288,7 @@
         <div class="reveal spotlight min-w-0 glass-card rounded-3xl p-6" style="--i: 2">
             <a class="card-link absolute inset-0 z-10 rounded-3xl focus-visible:outline-offset-[-2px]" href="{{ route('products.index') }}" aria-label="Open Products Management"></a>
             <div class="flex items-center gap-3">
-                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-rose-600 to-rose-400 text-white shadow-pop"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></span>
+                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-rose-600 to-rose-400 text-white"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></span>
                 <h2 class="font-display text-base font-bold">Inventory Status</h2>
             </div>
 
@@ -322,7 +322,7 @@
         <div class="reveal spotlight min-w-0 glass-card rounded-3xl p-6" style="--i: 3">
             <a class="card-link absolute inset-0 z-10 rounded-3xl focus-visible:outline-offset-[-2px]" href="{{ route('products.index') }}" aria-label="Open Products Management"></a>
             <div class="flex items-center gap-3">
-                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-rose-600 to-rose-400 text-white shadow-pop"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8L3 12Z"/><circle cx="7.5" cy="8.5" r="1"/></svg></span>
+                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-rose-600 to-rose-400 text-white"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8L3 12Z"/><circle cx="7.5" cy="8.5" r="1"/></svg></span>
                 <h2 class="font-display text-base font-bold">Products</h2>
             </div>
 
@@ -345,7 +345,7 @@
         <div class="reveal spotlight min-w-0 glass-card rounded-3xl p-6" style="--i: 4">
             <a class="card-link absolute inset-0 z-10 rounded-3xl focus-visible:outline-offset-[-2px]" href="{{ route('unpaid.index') }}" aria-label="Open Unpaid Transactions"></a>
             <div class="flex items-center gap-3">
-                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-rose-600 to-rose-400 text-white shadow-pop"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-rose-600 to-rose-400 text-white"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
                 <h2 class="font-display text-base font-bold">Unpaid Transactions</h2>
             </div>
 

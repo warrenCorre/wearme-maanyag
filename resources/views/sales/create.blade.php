@@ -89,7 +89,7 @@
             <p class="mt-4 text-xs font-medium text-slate-500">Totals shown here are a preview. The server recalculates each product price and total from the database at submission time.</p>
         </section>
 
-        <div class="sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-rose-100 bg-white/95 p-4 shadow-pop backdrop-blur">
+        <div class="sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-rose-100 bg-white/95 p-4 shadow-lift backdrop-blur">
             <div>
                 <p class="text-xs font-medium text-slate-500" data-summary-count>0 items</p>
                 <p class="font-display text-2xl font-extrabold tabular-nums text-rose-700" data-summary-total>₱0.00</p>

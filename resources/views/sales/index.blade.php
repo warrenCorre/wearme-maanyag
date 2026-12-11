@@ -138,7 +138,7 @@
                 </div>
                 <div class="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:p-5" data-receipt-modal-content></div>
                 <div class="mt-5 flex flex-wrap justify-end gap-3">
-                    <button class="rounded-full border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-rose-700 hover:shadow-lift" data-receipt-print type="button">Print Receipt</button>
+                    <button class="rounded-full border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-rose-700" data-receipt-print type="button">Print Receipt</button>
                     <a class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" data-receipt-download href="#">Download Receipt</a>
                 </div>
             </div>

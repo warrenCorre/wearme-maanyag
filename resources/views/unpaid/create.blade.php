@@ -177,7 +177,7 @@
             </div>
         </section>
 
-        <div class="sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-rose-100 bg-white/95 p-4 shadow-pop backdrop-blur">
+        <div class="sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-rose-100 bg-white/95 p-4 shadow-lift backdrop-blur">
             <dl class="flex flex-wrap items-center gap-x-8 gap-y-2">
                 <div>
                     <dt class="text-xs font-medium text-slate-500">Sale total</dt>

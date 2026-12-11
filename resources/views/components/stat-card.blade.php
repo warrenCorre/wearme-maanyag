@@ -11,7 +11,7 @@
     $isFigure = is_numeric($value) || str_starts_with((string) $value, '₱');
 @endphp
 
-<div {{ $attributes->class(['reveal card-lift flex min-w-0 items-start gap-4 rounded-3xl border p-5 shadow-card', 'max-sm:flex-col max-sm:gap-3 max-sm:p-4' => $compact, $style['card']]) }} style="--i: {{ $index }}">
+<div {{ $attributes->class(['reveal flex min-w-0 items-start gap-4 rounded-3xl border p-5 shadow-card', 'max-sm:flex-col max-sm:gap-3 max-sm:p-4' => $compact, $style['card']]) }} style="--i: {{ $index }}">
     <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl {{ $style['tile'] }}"><x-icon :name="$icon" /></span>
     <div class="min-w-0">
         <p class="text-sm font-medium text-slate-500">{{ $label }}</p>

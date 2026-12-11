@@ -6,7 +6,7 @@
 
 @section('header_actions')
     <div class="flex flex-wrap gap-3">
-        <a class="rounded-full border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-rose-700 hover:shadow-lift" href="{{ route('profile.edit') }}">Edit Profile</a>
+        <a class="rounded-full border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-rose-700" href="{{ route('profile.edit') }}">Edit Profile</a>
         <form method="POST" action="{{ route('logout') }}">
             @csrf
             <button class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" type="submit">Logout</button>
@@ -79,7 +79,7 @@
             </section>
 
             @if ($user->role === 'store_owner')
-                <a class="reveal group flex items-center gap-4 rounded-3xl border border-rose-100 bg-white p-5 shadow-card transition hover:shadow-lift" href="{{ route('assistant.index') }}">
+                <a class="reveal group flex items-center gap-4 rounded-3xl border border-rose-100 bg-white p-5 shadow-card transition hover:border-rose-300" href="{{ route('assistant.index') }}">
                     <x-maanyag-avatar class="group-hover:hidden" size="56" framed aria-hidden="true" />
                     <x-maanyag-avatar class="hidden group-hover:block" mood="waving" size="56" framed aria-hidden="true" />
                     <div class="min-w-0">

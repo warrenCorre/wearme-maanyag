@@ -41,7 +41,7 @@
 
     --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
     --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-    --ease-spring: linear(0, 0.18 4%, 0.52 10%, 0.82 17%, 0.97 24%, 1.04 31%, 1.05 36%, 1.03 44%, 1.005 56%, 0.998 68%, 1);
+    --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @layer base {
@@ -118,15 +118,6 @@
     .nav-progress.is-loading {
         opacity: 1;
         animation: nav-progress 8s cubic-bezier(0.1, 0.6, 0.2, 1) forwards;
-    }
-
-    .card-lift {
-        transition: transform 160ms var(--ease-standard), box-shadow 160ms var(--ease-standard);
-    }
-
-    .card-lift:hover {
-        transform: translateY(-2px);
-        box-shadow: var(--shadow-lift);
     }
 }
 
@@ -584,7 +575,7 @@ body:has(dialog[open]) {
     --shift-y: 0px;
     --press: 1;
     transform: perspective(700px) rotateX(var(--tilt-y)) rotateY(var(--tilt-x)) scale(var(--press));
-    transition: transform 700ms var(--ease-spring), box-shadow 300ms var(--ease-standard);
+    transition: transform 380ms var(--ease-settle), box-shadow 300ms var(--ease-standard);
 }
 
 .maanyag-card.is-tracking {
@@ -632,7 +623,7 @@ body:has(dialog[open]) {
 
 .maanyag-card__avatar {
     transform: translate(var(--shift-x), var(--shift-y));
-    transition: transform 700ms var(--ease-spring);
+    transition: transform 380ms var(--ease-settle);
 }
 
 .maanyag-card.is-tracking .maanyag-card__avatar {
@@ -641,7 +632,7 @@ body:has(dialog[open]) {
 
 .maanyag-card__blob {
     transform: translate(calc(var(--shift-x) * -1.2), calc(var(--shift-y) * -1.2));
-    transition: transform 900ms var(--ease-spring);
+    transition: transform 460ms var(--ease-settle);
 }
 
 .maanyag-chip::after {
@@ -685,7 +676,7 @@ body:has(dialog[open]) {
     }
 
     .maanyag-bubble.is-new {
-        animation: maanyag-bubble-pop 560ms var(--ease-spring) both;
+        animation: maanyag-bubble-pop 260ms var(--ease-settle) both;
     }
 
     .maanyag-word {
@@ -732,7 +723,7 @@ body:has(dialog[open]) {
     }
 
     .maanyag-card--active .maanyag-card__avatar {
-        animation: maanyag-avatar-pop 760ms var(--ease-spring) 120ms both;
+        animation: maanyag-avatar-pop 320ms var(--ease-settle) 120ms both;
     }
 
     .maanyag-card--active .maanyag-card__title > * {
@@ -768,7 +759,7 @@ body:has(dialog[open]) {
 }
 
 @keyframes maanyag-avatar-pop {
-    from { opacity: 0; transform: translate(var(--shift-x), var(--shift-y)) scale(0.55) rotate(-12deg); }
+    from { opacity: 0; transform: translate(var(--shift-x), var(--shift-y)) scale(0.9); }
 }
 
 @keyframes maanyag-rise {
@@ -790,7 +781,7 @@ body:has(dialog[open]) {
 }
 
 @keyframes maanyag-bubble-pop {
-    from { opacity: 0; transform: translateY(-6px) scale(0.55); }
+    from { opacity: 0; transform: translateY(-4px) scale(0.96); }
 }
 
 @keyframes maanyag-word {
@@ -823,7 +814,7 @@ body:has(dialog[open]) {
     }
 
     .note-pop {
-        animation: note-pop 620ms cubic-bezier(0.34, 1.56, 0.64, 1) 180ms both;
+        animation: note-pop 260ms var(--ease-out-expo) 120ms both;
     }
 
     .stagger-in > * {
@@ -857,7 +848,7 @@ body:has(dialog[open]) {
 @keyframes note-pop {
     from {
         opacity: 0;
-        transform: scale(0.6) rotate(-8deg);
+        transform: scale(0.94);
     }
 }
 

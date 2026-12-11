@@ -39,7 +39,7 @@
             >
         </div>
 
-        <button class="mt-6 w-full rounded-xl border border-rose-600 bg-rose-600 px-4 py-3 text-sm font-bold text-white shadow-pop transition hover:-translate-y-0.5 hover:shadow-lift active:translate-y-0 active:shadow-pop" type="submit">
+        <button class="mt-6 w-full rounded-xl border border-rose-600 bg-rose-600 px-4 py-3 text-sm font-bold text-white shadow-pop transition" type="submit">
             Send Password Reset Link
         </button>
 

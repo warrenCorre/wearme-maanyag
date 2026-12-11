@@ -9,7 +9,7 @@
 @php
     /** Text button tiers: primary (one per page), outline (secondary), and meaning-coloured outlines for state changes. */
     $variants = [
-        'primary' => 'border-rose-600 bg-rose-600 text-white shadow-card hover:bg-rose-700 hover:shadow-lift',
+        'primary' => 'border-rose-600 bg-rose-600 text-white shadow-card hover:bg-rose-700',
         'outline' => 'border-rose-200 bg-white text-slate-800 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700',
         'caution' => 'border-slate-300 bg-white text-slate-700 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700',
         'good' => 'border-emerald-200 bg-white text-emerald-700 hover:border-emerald-300 hover:bg-emerald-50',
