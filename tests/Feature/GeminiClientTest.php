@@ -298,7 +298,8 @@ class GeminiClientTest extends TestCase
         Http::assertSent(fn (Request $request): bool => $request->url() === 'https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent'
             && $request->hasHeader('x-goog-api-key', 'test-api-key')
             && $request['content']['parts'][0]['text'] === 'Synthetic product description.'
-            && $request['embedContentConfig']['taskType'] === 'RETRIEVAL_DOCUMENT'
+            && $request['taskType'] === 'RETRIEVAL_DOCUMENT'
+            && ! isset($request['embedContentConfig'])
         );
     }
 

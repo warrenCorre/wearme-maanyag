@@ -341,7 +341,7 @@ class AssistantStructuredRetrievalServiceTest extends TestCase
             'content_text' => $content,
             'embedding_vector' => [1.0, 0.0],
             'content_hash' => hash('sha256', $content),
-            'embedding_model' => (string) config('services.gemini.embedding_model'),
+            'embedding_model' => GeminiClient::embeddingIdentity(),
             'embedding_dimensions' => 2,
         ]);
 

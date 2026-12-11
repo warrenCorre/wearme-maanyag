@@ -34,7 +34,7 @@ class AssistantEmbeddingRetrievalService
                 return [];
             }
 
-            $embeddingModel = (string) config('services.gemini.embedding_model');
+            $embeddingModel = GeminiClient::embeddingIdentity();
             $freshByKey = [];
 
             foreach ($freshRecords as $record) {
