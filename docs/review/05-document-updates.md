@@ -1,0 +1,44 @@
+# 05 — Wording updates for the SRS, SDD and SPMP (after slices 0–5)
+
+These are drafts for the team to paste into `WearMe_Maanyag_Final_SRS.docx`, `…_SDD.docx` and `…_SPMP.docx`. The Word files are not edited by the agent. Each item says where it goes, the suggested text, and why.
+
+## SRS
+
+| # | Where | Suggested text | Why |
+|---|---|---|---|
+| S1 | §3.1.2 Software Interfaces ("AI integration") and §3.4.1 Software Language | "A protected, server-side Google Gemini API integration answers store questions through **constrained tool calling**: Gemini selects one approved read-only skill, Laravel validates its arguments and computes the answer from verified MySQL records, and **retrieval-augmented generation** ranks approved aggregate store summaries (Gemini embeddings stored in MySQL) to ground the reply. Product-level and customer-level records are not embedded." | The code does constrained tool calling plus retrieval over aggregate summaries only. The current "RAG with approved store-data skills" invites "where is the vector search over products?" (review F-08, R3, R5). |
+| S2 | §2.2 Product Functions, Cashier Functions → Sales Transactions | "Records walk-in and manually entered online sales from a single recording page. Online sales require the source platform (Facebook, TikTok or Messenger) and the customer's name, contact number and delivery address. After recording, the Cashier prints or downloads the receipt. The Cashier does not see the store's sales list or totals." | Matches Fig. 22/23 and the implemented page (slice 2). |
+| S3 | §2.2 Cashier Functions → Unpaid Items | Keep the current sentence and add: "The Cashier sees pending balances with the customer's first name and last initial only, cannot open transaction history, settled receipts or cancelled sales, and cannot edit customer details." | Matches Fig. 24 and slice 1. |
+| S4 | §2.2 Store Owner Functions → Unpaid Items Management (new sentence) | "The Store Owner may cancel an unpaid sale that has no payment received (for example a returned parcel, a customer cancellation or a recording mistake). Cancelling returns each item to stock through a recorded restock adjustment, removes the sale from all sales and unpaid totals, and keeps the record under a Cancelled view with the reason, the Owner and the time. Paid sales cannot be voided or returned." | New feature (slice 3); states the explicit limit on returns. |
+| S5 | §2.4.2 Online Payment Processing / Product Functions → Online Store | Replace "Facebook and TikTok" with "Facebook, TikTok and Messenger". Add: "An online order paid in full through a third party is recorded as a sale; an order paid partly or paid on delivery is recorded as an unpaid sale." | Code allows Messenger; this is the Owner's stated workflow. |
+| S6 | §2.2 AI-Powered Assistant | Add the store-signals skill: "When the Owner asks why sales may be low or how the store is doing, Maanyag compares recorded sales for the elapsed days of the current Philippine month with the same days of the previous month and current stock counts, without claiming a cause." | `store_signals` exists in code but not in the SRS (review 03, "present in code"). |
+| S7 | §2.2 Natural-language intent target | "varied English, Cebuano or Taglish wording" | The evaluation set tests Taglish (18 cases). |
+| S8 | §3.5.3 Security (new bullets) | "A deactivated or deleted account is signed out on its next request, and the Owner's deactivation or password change ends that Cashier's stored sessions." · "New passwords need at least 10 characters with letters and numbers (and are checked against known breaches in production)." · "The assistant accepts at most 10 questions per minute and 200 per day per Owner." | Slice 0 behaviour; closes review F-02, F-07, F-12. |
+| S9 | §3.5.1 Reliability, backups | Keep the requirement and add: "The backup and restore procedure is documented in `docs/deployment.md` (nightly database dump and product-photo archive, at least seven off-server copies, and a recorded isolated restore test)." | Evidence for the acceptance item. |
+| S10 | New subsection under §3.2 or an appendix | A numbered requirements table: copy `docs/review/03-srs-coverage.md` (UC-00…UC-09, FR-01…FR-35, NFR-01…NFR-11), renumbering FR-35 as implemented. | The SRS has no numbered requirements, so tests cannot be traced to them. |
+| S11 | Receipts (Product Functions → Sales/Unpaid, and §3.4.2 GUI) | "Receipts are titled 'Sales Record' and state 'This is not an invoice and is not valid for claiming input tax.' The system is not a BIR-registered invoicing system; registering it (Permit to Use or CAS acknowledgement) is outside the project scope." | Review R9; confirm wording with the RDO. |
+| S12 | Data privacy (§3.5.3 or new §3.5.6) | "Customer name, contact number and delivery address are collected only for online delivery and unpaid-balance follow-up. The recording forms show a short notice to read to the customer. Only the Owner sees contact numbers. Customer details are cleared [N] months after the balance is settled or the order is delivered." (Fill in N.) | Review R8; not legal advice. |
+
+## SDD
+
+| # | Where | Suggested change |
+|---|---|---|
+| D1 | §3.1.5 Sales Transactions, `payment_status` | enum (`paid`, `unpaid`, `partially_paid`, **`cancelled`**). Add: "Cancelled sales are excluded from every total through a model-level scope." |
+| D2 | §3.1.7 Unpaid Payments | `status` enum (`pending`, `settled`, **`cancelled`**); new nullable fields `cancelled_at` (datetime), `cancelled_by` (int, FK `tbl_users.id`), `cancel_reason` (varchar 30: `returned_to_sender`, `customer_cancelled`, `recorded_by_mistake`). |
+| D3 | Inventory adjustments table | `reason_kind` values: `damaged`, `other`, **`sale_cancelled`** (system-written restock when an unpaid sale is cancelled; excluded from "non-sales adjustment" totals). |
+| D4 | Product inventory revisions table | New nullable `changed_by` (int): the signed-in user who caused the revision; null for system changes. |
+| D5 | Indexes (data design) | `tbl_sales_transactions(transaction_date)`, `(payment_status, transaction_date)`; `tbl_products(status, deleted_at)`, `(collection_date)`; `tbl_unpaid_payments(status)`. |
+| D6 | §3.1.8 AI-Assistant Logs (Table 9.0) | Either mark it "Reserved; not written by the current version. Saved chats are stored in `tbl_assistant_conversations` and `tbl_assistant_messages` (30-day retention)", or remove it and document those two tables. |
+| D7 | §3.1.9 AI Embeddings | "`embedding_model` stores the model name plus the request version (for example `gemini-embedding-001#task-v2`); vectors made by an older request shape are treated as stale and re-embedded. The task type (`RETRIEVAL_DOCUMENT` / `RETRIEVAL_QUERY`) is sent at the top level of the REST request." |
+| D8 | Class diagram, Unpaid Transactions | Add `UnpaidPaymentService::cancel()` and `UnpaidPaymentController::cancel()`; add the Owner-only route `PATCH /unpaid-transactions/{transaction}/cancel`. |
+| D9 | Class diagram, Sales Transactions / User Management | `RoleMiddleware` also rejects inactive accounts; `CashierController` ends a Cashier's sessions on deactivation, password change and deletion. |
+| D10 | Sequence diagram, Cashier sale | After "Record Transaction", show the return to the recording page with Print/Download Receipt (no sales list). |
+
+## SPMP (testing section)
+
+| # | Suggested text |
+|---|---|
+| P1 | "Automated tests: PHPUnit feature tests run on every change (921 at the end of the review follow-up). They include a route-by-role matrix that fails if any new route is not given an access level, paid-sale integrity tests (stock deduction, oversell, archived products, duplicate lines, rollback), unpaid payment and cancellation tests, and account-security tests." |
+| P2 | "Assistant evaluation: `php artisan assistant:eval` replays a reviewed set of fictional questions (259 cases in English, Cebuano and Taglish, including 20 prompt-injection cases and 21 privacy canaries). Results are reported per category with Wilson 95% confidence intervals (see `docs/review/06-assistant-eval-results.md`)." |
+| P3 | "Concurrency: SQLite test runs cannot prove row locking. A run against MySQL 8.4 (or MariaDB 10.11+) is required before acceptance." |
+| P4 | "Deployment acceptance: follow `docs/deployment.md`, including one recorded restore test." |
