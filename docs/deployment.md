@@ -1,0 +1,99 @@
+# Deployment, scheduler and backup runbook
+
+This covers SRS §3.5.1 (backups and a verified restore), §3.5.2 (restoring service) and §3.5.3 (HTTPS, debugging off, protected secrets). Commands assume a Linux host with PHP 8.3+, Composer, Node, MySQL 8.x (or MariaDB 10.11+) and a web server pointing at `public/`.
+
+## 1. First deployment
+
+1. Clone the repository and install dependencies:
+   ```bash
+   composer install --no-dev --optimize-autoloader
+   npm ci && npm run build
+   ```
+2. Copy `.env.production.example` to `.env`, fill in every blank, then:
+   ```bash
+   php artisan key:generate
+   php artisan migrate --force
+   php artisan storage:link
+   ```
+3. Create the first Store Owner account with a strong, unique password. **Do not run `UserSeeder` or the demo seeders in production**: they create demo accounts and fictional records.
+4. Cache configuration and routes:
+   ```bash
+   php artisan optimize
+   ```
+5. Check the result: `php artisan about` must show **Environment: production** and **Debug Mode: OFF**.
+
+### Production checklist
+
+| Check | Expected |
+|---|---|
+| HTTPS | Certificate installed; HTTP redirects to HTTPS |
+| `APP_DEBUG` | `false` (errors show the branded error pages, no stack traces) |
+| `SESSION_SECURE_COOKIE`, `SESSION_ENCRYPT` | `true` |
+| `LOG_STACK` / `LOG_LEVEL` | `daily` / `warning` |
+| Mail | Real SMTP; send yourself one password reset to confirm |
+| Writable folders | Only `storage/` and `bootstrap/cache/` writable by the web server |
+| Secrets | `.env` readable only by the app user; never committed |
+| Behind a proxy or load balancer | Configure trusted proxies so the login limiter sees real client IPs |
+| Security headers (web server) | `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`; add HSTS once HTTPS is stable |
+| Gemini switches | Off unless the Owner has approved each one |
+| Dependencies | `composer audit` and `npm audit` report no advisories |
+
+## 2. Scheduler (required)
+
+Maanyag's daily store snapshot runs at 00:05 Philippine time, and saved chats older than 30 days are pruned at 00:20. Without the scheduler, historical answers stop updating and old chats are never deleted. Add one cron entry for the app user:
+
+```cron
+* * * * * cd /path/to/wearme-maanyag && php artisan schedule:run >> /dev/null 2>&1
+```
+
+Check it with `php artisan schedule:list`. The next morning, ask Maanyag about yesterday's inventory: the answer should be marked as from a final snapshot. No queue worker is needed; the app dispatches no queued jobs.
+
+## 3. Backups
+
+Back up **both** the database and the uploaded product photos (`storage/app/public`).
+
+Nightly script, for example `/usr/local/bin/wearme-backup.sh`:
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+STAMP=$(date +%F)
+DEST=/var/backups/wearme
+mkdir -p "$DEST"
+mysqldump --single-transaction --routines --no-tablespaces -u"$DB_USER" -p"$DB_PASS" "$DB_NAME" | gzip > "$DEST/db-$STAMP.sql.gz"
+tar -czf "$DEST/photos-$STAMP.tar.gz" -C /path/to/wearme-maanyag/storage/app public
+find "$DEST" -type f -mtime +14 -delete
+```
+
+Cron: `30 1 * * * /usr/local/bin/wearme-backup.sh`. Keep at least the last 7 daily copies **off the server** (for example, synced to cloud storage the Owner controls). Read database credentials from a protected file, not the command line, on shared hosts.
+
+Local development (XAMPP on Windows) equivalent:
+
+```powershell
+& "C:\xampp\mysql\bin\mysqldump.exe" -uroot --single-transaction --routines wearme_maanyag_db > "storage\app\private\backups\wearme_maanyag_db-$(Get-Date -Format yyyy-MM-dd).sql"
+```
+
+`storage/app/private` is ignored by Git, so local dumps never get committed.
+
+## 4. Restore (verify before acceptance)
+
+SRS §3.5.1 requires one restore to be tested in an isolated environment before Owner acceptance. Record the date, the backup file used and the result.
+
+```bash
+mysql -u root -p -e "CREATE DATABASE wearme_restore_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+gunzip -c /var/backups/wearme/db-YYYY-MM-DD.sql.gz | mysql -u root -p wearme_restore_test
+mkdir -p /tmp/restore-photos && tar -xzf /var/backups/wearme/photos-YYYY-MM-DD.tar.gz -C /tmp/restore-photos
+```
+
+Then point a copy of the app at `wearme_restore_test` (set `DB_DATABASE` in a separate `.env`). Confirm that you can sign in, that the latest sale is present, and that product photos load. Delete the test database afterwards.
+
+| Restore test | Date | Backup file | Result | Checked by |
+|---|---|---|---|---|
+| 1 | | | | |
+
+## 5. Restoring service after an interruption
+
+1. Put the app in maintenance mode: `php artisan down`.
+2. Restore the latest good database dump and photo archive (section 4, into the live database).
+3. Run `php artisan migrate --force` (safe; it applies only missing migrations), then `php artisan optimize`.
+4. Bring the app back: `php artisan up`. Sign in and check today's sales and the unpaid list.

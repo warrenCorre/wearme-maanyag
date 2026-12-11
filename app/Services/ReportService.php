@@ -99,6 +99,7 @@ class ReportService
 
         return DB::table('tbl_sales_transaction_items')
             ->join('tbl_sales_transactions', 'tbl_sales_transactions.id', '=', 'tbl_sales_transaction_items.transaction_id')
+            ->where('tbl_sales_transactions.payment_status', '!=', SalesTransaction::CANCELLED)
             ->where('tbl_sales_transactions.transaction_date', '>=', $utcStart)
             ->where('tbl_sales_transactions.transaction_date', '<', $utcEnd)
             ->groupBy('tbl_sales_transaction_items.product_id')

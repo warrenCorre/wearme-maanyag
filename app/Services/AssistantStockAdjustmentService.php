@@ -49,7 +49,7 @@ class AssistantStockAdjustmentService
      */
     private function measure(?string $period, ?CarbonInterface $referenceDate): array
     {
-        $query = InventoryAdjustment::query();
+        $query = InventoryAdjustment::query()->where('reason_kind', '!=', InventoryAdjustment::REASON_SALE_CANCELLED);
         $scope = 'all time';
         $periodLabel = 'all_time';
         $periodStart = null;

@@ -121,19 +121,19 @@ class AuthController extends Controller
             ])->onlyInput('email');
         }
 
-        if ($user->status !== 'active') {
-            RateLimiter::hit($throttleKey, self::LOGIN_LOCKOUT_SECONDS);
-
-            return back()->withErrors([
-                'email' => 'Your account is inactive.',
-            ])->onlyInput('email');
-        }
-
         if (! Hash::check($credentials['password'], $user->password)) {
             RateLimiter::hit($throttleKey, self::LOGIN_LOCKOUT_SECONDS);
 
             return back()->withErrors([
                 'email' => 'Invalid email or password.',
+            ])->onlyInput('email');
+        }
+
+        if ($user->status !== 'active') {
+            RateLimiter::hit($throttleKey, self::LOGIN_LOCKOUT_SECONDS);
+
+            return back()->withErrors([
+                'email' => 'Your account is inactive.',
             ])->onlyInput('email');
         }
 
@@ -147,7 +147,7 @@ class AuthController extends Controller
         }
 
         if ($user->role === 'cashier') {
-            return redirect('/sales');
+            return redirect()->route('sales.create');
         }
 
         Auth::logout();

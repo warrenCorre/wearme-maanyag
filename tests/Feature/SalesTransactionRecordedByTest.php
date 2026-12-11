@@ -55,8 +55,6 @@ class SalesTransactionRecordedByTest extends TestCase
             'items' => [['product_id' => $product->id, 'quantity' => 1]],
         ], $cashier);
 
-        $this->actingAs($cashier)->get(route('sales'))
-            ->assertOk()->assertSee('Dec 03, 2026 12:30 AM');
         $this->actingAs($cashier)->get(route('receipts.index', ['transaction' => $sale]))
             ->assertOk()->assertSee('Dec 03, 2026 12:30 AM');
         $this->actingAs($cashier)->get(route('receipts.download', $sale))

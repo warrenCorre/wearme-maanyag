@@ -111,7 +111,7 @@ class SalesTransactionController extends Controller
         }
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
         $products = Product::with('category')
             ->where('status', 'active')
@@ -119,7 +119,14 @@ class SalesTransactionController extends Controller
             ->orderBy('product_name')
             ->get();
 
-        return view('sales.create', compact('products'));
+        $categories = $products->pluck('category')->filter()->unique('id')->sortBy('category_name')->values();
+
+        $recordedSale = null;
+        if (is_int($recordedId = $request->session()->get('recorded_sale'))) {
+            $recordedSale = SalesTransaction::query()->where('payment_status', 'paid')->find($recordedId);
+        }
+
+        return view('sales.create', compact('products', 'categories', 'recordedSale'));
     }
 
     public function store(Request $request, SalesTransactionService $salesTransactionService): RedirectResponse
@@ -136,15 +143,26 @@ class SalesTransactionController extends Controller
                     $query->where('status', 'active');
                 }),
             ],
-            'items.*.quantity' => ['nullable', 'required_with:items.*.product_id', 'integer', 'min:1'],
+            'items.*.quantity' => ['nullable', 'required_with:items.*.product_id', 'integer', 'min:1', 'max:100000'],
+            'customer_name' => ['nullable', 'required_if:sale_type,online', 'exclude_unless:sale_type,online', 'string', 'max:150'],
+            'customer_contact' => ['nullable', 'required_if:sale_type,online', 'exclude_unless:sale_type,online', 'string', 'max:20'],
+            'delivery_address' => ['nullable', 'required_if:sale_type,online', 'exclude_unless:sale_type,online', 'string', 'max:255'],
         ], [], [
             'items' => 'items',
             'items.*.product_id' => 'product',
             'items.*.quantity' => 'quantity',
             'online_platform' => 'online platform',
+            'customer_contact' => 'contact number',
+            'delivery_address' => 'delivery address',
         ]);
 
         $transaction = $salesTransactionService->createPaidSale($validated, Auth::user());
+
+        if (Auth::user()->role !== 'store_owner') {
+            return redirect()->route('sales.create')
+                ->with('recorded_sale', $transaction->id)
+                ->with('status', "Sale {$transaction->transaction_no} recorded successfully.");
+        }
 
         return redirect()->route('sales')
             ->with('status', "Sale {$transaction->transaction_no} recorded successfully.");

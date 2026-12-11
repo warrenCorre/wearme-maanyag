@@ -4,20 +4,36 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 class RoleMiddleware
 {
     /**
-     * Handle an incoming request.
+     * Allow only active accounts with one of the given roles.
+     *
+     * An account deactivated while signed in is logged out on its next request,
+     * so an open session cannot keep working after the Owner deactivates it.
      */
-    public function handle(Request $request, Closure $next, ...$roles): Response
+    public function handle(Request $request, Closure $next, string ...$roles): Response
     {
-        if (!auth()->check()) {
+        $user = $request->user();
+
+        if ($user === null) {
             return redirect()->route('login');
         }
 
-        if (!in_array(auth()->user()->role, $roles, true)) {
+        if ($user->status !== 'active') {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return redirect()->route('login')->withErrors([
+                'email' => 'Your session has ended. Please sign in again.',
+            ]);
+        }
+
+        if (! in_array($user->role, $roles, true)) {
             abort(403, 'Unauthorized access.');
         }
 

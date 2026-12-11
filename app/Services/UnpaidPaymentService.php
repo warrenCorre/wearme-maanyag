@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\InventoryAdjustment;
 use App\Models\Product;
 use App\Models\SalesTransaction;
 use App\Models\UnpaidPayment;
@@ -12,6 +13,11 @@ use Illuminate\Validation\ValidationException;
 
 class UnpaidPaymentService
 {
+    /**
+     * Retry the whole operation if the database picks it as a deadlock victim.
+     */
+    private const DEADLOCK_ATTEMPTS = 3;
+
     public function __construct(private StoreActivityRecorder $activities) {}
 
     public function recordPendingItems(array $data, User $updatedBy): SalesTransaction
@@ -21,7 +27,7 @@ class UnpaidPaymentService
             $items = [];
             $totalCents = 0;
 
-            foreach ($data['products'] as $row) {
+            foreach ($this->inLockOrder($data['products']) as $row) {
                 $product = Product::query()
                     ->whereKey($row['product_id'])
                     ->where('status', 'active')
@@ -115,7 +121,7 @@ class UnpaidPaymentService
                 'user',
                 'unpaidPayment.updatedBy',
             ]);
-        });
+        }, self::DEADLOCK_ATTEMPTS);
     }
 
     public function updateTransaction(
@@ -145,7 +151,7 @@ class UnpaidPaymentService
             $newProductRows = $data['products'] ?? [];
             $this->rejectDuplicateProducts($newProductRows);
 
-            foreach ($newProductRows as $row) {
+            foreach ($this->inLockOrder($newProductRows) as $row) {
                 $product = Product::query()
                     ->whereKey($row['product_id'])
                     ->where('status', 'active')
@@ -245,7 +251,7 @@ class UnpaidPaymentService
                 'user',
                 'unpaidPayment.updatedBy',
             ]);
-        });
+        }, self::DEADLOCK_ATTEMPTS);
     }
 
     public function updateCumulativePayment(UnpaidPayment $unpaidPayment, int $amountPaidCents, User $updatedBy): UnpaidPayment
@@ -308,7 +314,68 @@ class UnpaidPaymentService
             }
 
             return $payment->load(['salesTransaction', 'updatedBy']);
-        });
+        }, self::DEADLOCK_ATTEMPTS);
+    }
+
+    /**
+     * Cancel an unpaid sale that has no payment yet (for example a returned parcel).
+     *
+     * Every sold item goes back into stock through a restock adjustment, the sale and
+     * its balance are marked cancelled, and nothing is deleted. A sale with any money
+     * received must be settled or refunded outside this flow.
+     */
+    public function cancel(SalesTransaction $transaction, string $reason, User $owner): SalesTransaction
+    {
+        if (! array_key_exists($reason, SalesTransaction::CANCEL_REASONS)) {
+            throw ValidationException::withMessages(['reason' => 'Choose why this sale is cancelled.']);
+        }
+
+        return DB::transaction(function () use ($transaction, $reason, $owner) {
+            $transaction = SalesTransaction::query()->lockForUpdate()->findOrFail($transaction->id);
+            $payment = $transaction->unpaidPayment()->lockForUpdate()->first();
+
+            if ($transaction->payment_status !== 'unpaid' || $payment === null || $payment->status !== 'pending'
+                || $this->toCents($payment->amount_paid) !== 0 || $payment->entries()->where('amount', '>', 0)->exists()) {
+                throw ValidationException::withMessages([
+                    'reason' => 'Only an unpaid sale with no payment received can be cancelled.',
+                ]);
+            }
+
+            $label = SalesTransaction::CANCEL_REASONS[$reason];
+            $items = $transaction->items()->get()->sortBy('product_id')->values();
+
+            foreach ($items as $item) {
+                $product = Product::withTrashed()->whereKey($item->product_id)->lockForUpdate()->firstOrFail();
+                $before = (int) $product->quantity;
+                $after = $before + (int) $item->quantity;
+
+                $product->update(['quantity' => $after, 'updated_by' => $owner->id]);
+
+                InventoryAdjustment::query()->create([
+                    'product_id' => $product->id,
+                    'adjusted_by' => $owner->id,
+                    'direction' => 'increase',
+                    'quantity' => (int) $item->quantity,
+                    'quantity_before' => $before,
+                    'quantity_after' => $after,
+                    'reason' => "Cancelled sale {$transaction->transaction_no}: {$label}",
+                    'reason_kind' => InventoryAdjustment::REASON_SALE_CANCELLED,
+                ]);
+            }
+
+            $payment->update([
+                'status' => SalesTransaction::CANCELLED,
+                'cancelled_at' => now(),
+                'cancelled_by' => $owner->id,
+                'cancel_reason' => $reason,
+                'updated_by' => $owner->id,
+            ]);
+
+            $transaction->update(['payment_status' => SalesTransaction::CANCELLED]);
+            $this->activities->record('sale_cancelled', 'sale', $transaction->id, $owner->id);
+
+            return $transaction;
+        }, self::DEADLOCK_ATTEMPTS);
     }
 
     private function recordEntry(UnpaidPayment $payment, int $amountCents, int $balanceAfterCents, string $type, User $recordedBy): void
@@ -320,6 +387,20 @@ class UnpaidPaymentService
             'recorded_by' => $recordedBy->id,
             'created_at' => now(),
         ]);
+    }
+
+    /**
+     * Lock product rows in ascending ID order everywhere, so two sales that share
+     * products always queue for the same row first instead of deadlocking.
+     *
+     * @param  array<int, array{product_id: int|string, quantity: int|string}>  $rows
+     * @return list<array{product_id: int|string, quantity: int|string}>
+     */
+    private function inLockOrder(array $rows): array
+    {
+        usort($rows, fn (array $first, array $second): int => (int) $first['product_id'] <=> (int) $second['product_id']);
+
+        return $rows;
     }
 
     private function rejectDuplicateProducts(array $rows): void
@@ -337,7 +418,7 @@ class UnpaidPaymentService
     {
         do {
             $transactionNumber = 'WM'.now()->format('ymdHis').Str::upper(Str::random(3));
-        } while (SalesTransaction::where('transaction_no', $transactionNumber)->exists());
+        } while (SalesTransaction::withoutGlobalScope(SalesTransaction::NOT_CANCELLED_SCOPE)->where('transaction_no', $transactionNumber)->exists());
 
         return $transactionNumber;
     }

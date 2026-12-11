@@ -24,7 +24,7 @@ class UnpaidPaymentController extends Controller
     public function index(Request $request): View
     {
         $validator = Validator::make($request->query(), [
-            'tab' => ['nullable', Rule::in(['transactions', 'history'])],
+            'tab' => ['nullable', Rule::in(['transactions', 'history', 'cancelled'])],
             'type' => ['nullable', Rule::in(['all', 'online', 'walk_in'])],
             'range' => ['nullable', Rule::in(['custom'])],
             'from' => ['nullable', 'date_format:Y-m-d'],
@@ -34,20 +34,28 @@ class UnpaidPaymentController extends Controller
 
         $filterErrors = $validator->errors();
         $filters = $validator->fails() ? [] : $validator->validated();
-        $isHistory = ($filters['tab'] ?? 'transactions') === 'history';
+        $tab = $filters['tab'] ?? 'transactions';
+        $isHistory = $tab === 'history';
+        $isCancelled = $tab === 'cancelled';
+        $isOwner = $request->user()->role === 'store_owner';
+
+        abort_if(($isHistory || $isCancelled) && ! $isOwner, 403);
 
         $query = SalesTransaction::query()
-            ->with(['user', 'items.product', 'unpaidPayment.updatedBy', 'unpaidPayment.entries.recordedBy'])
+            ->with(['user', 'items.product', 'unpaidPayment.updatedBy', 'unpaidPayment.entries.recordedBy', 'unpaidPayment.cancelledBy'])
             ->orderByDesc('transaction_date');
 
-        if ($isHistory) {
+        if ($isCancelled) {
+            $query->withoutGlobalScope(SalesTransaction::NOT_CANCELLED_SCOPE)
+                ->where('payment_status', SalesTransaction::CANCELLED);
+        } elseif ($isHistory) {
             $query->where('payment_status', 'paid')->whereHas('unpaidPayment')
                 ->reorder()->orderByRaw(self::SETTLED_AT_SQL.' desc');
         } else {
             $query->whereIn('payment_status', ['unpaid', 'partially_paid']);
         }
 
-        $this->applyFilters($query, $filters, $isHistory);
+        $this->applyFilters($query, $filters, $isHistory, $isOwner);
 
         $transactions = $query->paginate(15)->withQueryString();
 
@@ -64,10 +72,12 @@ class UnpaidPaymentController extends Controller
         return view('unpaid.index', [
             'transactions' => $transactions,
             'isHistory' => $isHistory,
+            'isCancelled' => $isCancelled,
             'filters' => $filters,
             'filterErrors' => $filterErrors,
             'pendingCount' => $pendingCount,
             'pendingBalance' => $pendingBalance,
+            'isOwner' => $isOwner,
         ]);
     }
 
@@ -102,7 +112,7 @@ class UnpaidPaymentController extends Controller
      * @param  Builder<SalesTransaction>  $query
      * @param  array<string, mixed>  $filters
      */
-    private function applyFilters(Builder $query, array $filters, bool $isHistory): void
+    private function applyFilters(Builder $query, array $filters, bool $isHistory, bool $isOwner = true): void
     {
         $type = $filters['type'] ?? 'all';
 
@@ -131,9 +141,9 @@ class UnpaidPaymentController extends Controller
         if ($term !== '') {
             $like = '%'.addcslashes($term, '\\%_').'%';
 
-            $query->where(function (Builder $query) use ($like) {
+            $query->where(function (Builder $query) use ($like, $isOwner) {
                 $query->where('customer_name', 'like', $like)
-                    ->orWhere('customer_contact', 'like', $like)
+                    ->when($isOwner, fn (Builder $query) => $query->orWhere('customer_contact', 'like', $like))
                     ->orWhereHas('items.product', function (Builder $query) use ($like) {
                         $query->where('product_name', 'like', $like);
                     });
@@ -172,12 +182,12 @@ class UnpaidPaymentController extends Controller
                     $query->where('status', 'active');
                 }),
             ],
-            'products.*.quantity' => ['required', 'integer', 'min:1'],
+            'products.*.quantity' => ['required', 'integer', 'min:1', 'max:100000'],
 
             'customer_name' => ['required', 'string', 'max:150'],
             'customer_contact' => ['required', 'string', 'max:20'],
             'delivery_address' => ['nullable', 'string', 'max:255'],
-            'amount_paid' => ['required', 'numeric', 'min:0'],
+            'amount_paid' => ['required', 'decimal:0,2', 'min:0', 'max:99999999.99'],
         ], [], [
             'products.*.product_id' => 'product',
             'products.*.quantity' => 'quantity',
@@ -193,14 +203,14 @@ class UnpaidPaymentController extends Controller
         return redirect()->route('unpaid.index')
             ->with(
                 'status',
-                "Unpaid transaction for {$transaction->customer_name} recorded successfully."
+                "Unpaid transaction for {$this->customerLabel($request, $transaction->customer_name)} recorded successfully."
             );
     }
 
     public function updatePayment(Request $request, UnpaidPayment $unpaidPayment, UnpaidPaymentService $unpaidPaymentService): RedirectResponse
     {
         $validated = $request->validate([
-            'amount_paid' => ['required', 'numeric', 'min:0'],
+            'amount_paid' => ['required', 'decimal:0,2', 'min:0', 'max:99999999.99'],
         ]);
 
         $payment = $unpaidPaymentService->updateCumulativePayment(
@@ -209,10 +219,12 @@ class UnpaidPaymentController extends Controller
             Auth::user(),
         );
 
+        $customer = $this->customerLabel($request, $payment->salesTransaction->customer_name);
+
         return redirect()->route('unpaid.index')
             ->with('status', $payment->status === 'settled'
-                ? "Payment for {$payment->salesTransaction->customer_name} is settled."
-                : "Payment for {$payment->salesTransaction->customer_name} was updated.");
+                ? "Payment for {$customer} is settled."
+                : "Payment for {$customer} was updated.");
     }
 
     public function updateTransaction(
@@ -220,12 +232,15 @@ class UnpaidPaymentController extends Controller
         SalesTransaction $transaction,
         UnpaidPaymentService $unpaidPaymentService
     ): RedirectResponse {
+        $isOwner = $request->user()->role === 'store_owner';
+        $customerRule = $isOwner ? 'required' : 'nullable';
+
         $validated = $request->validate([
-            'customer_name' => ['required', 'string', 'max:150'],
-            'customer_contact' => ['required', 'string', 'max:20'],
+            'customer_name' => [$customerRule, 'string', 'max:150'],
+            'customer_contact' => [$customerRule, 'string', 'max:20'],
             'delivery_address' => ['nullable', 'string', 'max:255'],
 
-            'products' => ['nullable', 'array'],
+            'products' => [$isOwner ? 'nullable' : 'prohibited', 'array'],
             'products.*.product_id' => [
                 'required',
                 'integer',
@@ -233,17 +248,23 @@ class UnpaidPaymentController extends Controller
                     $query->where('status', 'active');
                 }),
             ],
-            'products.*.quantity' => ['required', 'integer', 'min:1'],
+            'products.*.quantity' => ['required', 'integer', 'min:1', 'max:100000'],
 
-            'amount_paid' => ['nullable', 'numeric', 'min:0', 'required_without:expected_amount_paid'],
-            'expected_amount_paid' => ['nullable', 'numeric', 'min:0', 'required_without:amount_paid', 'required_with:payment_amount'],
-            'payment_amount' => ['nullable', 'numeric', 'min:0.01'],
+            'amount_paid' => ['nullable', 'decimal:0,2', 'min:0', 'max:99999999.99', 'required_without:expected_amount_paid'],
+            'expected_amount_paid' => ['nullable', 'decimal:0,2', 'min:0', 'max:99999999.99', 'required_without:amount_paid', 'required_with:payment_amount'],
+            'payment_amount' => ['nullable', 'decimal:0,2', 'min:0.01', 'max:99999999.99'],
         ], [], [
             'products.*.product_id' => 'product',
             'products.*.quantity' => 'quantity',
             'customer_contact' => 'contact number',
             'online_platform' => 'online platform',
         ]);
+
+        if (! $isOwner) {
+            $validated['customer_name'] = $transaction->customer_name;
+            $validated['customer_contact'] = $transaction->customer_contact;
+            $validated['delivery_address'] = $transaction->delivery_address;
+        }
 
         if (isset($validated['payment_amount'])) {
             unset($validated['amount_paid']);
@@ -262,7 +283,37 @@ class UnpaidPaymentController extends Controller
             ->route('unpaid.index')
             ->with(
                 'status',
-                "Unpaid transaction for {$updatedTransaction->customer_name} updated successfully."
+                "Unpaid transaction for {$this->customerLabel($request, $updatedTransaction->customer_name)} updated successfully."
             );
+    }
+
+    public function cancel(Request $request, SalesTransaction $transaction, UnpaidPaymentService $unpaidPaymentService): RedirectResponse
+    {
+        $validated = $request->validate([
+            'reason' => ['required', Rule::in(array_keys(SalesTransaction::CANCEL_REASONS))],
+        ], [], ['reason' => 'cancellation reason']);
+
+        $cancelled = $unpaidPaymentService->cancel($transaction, $validated['reason'], $request->user());
+
+        return redirect()->route('unpaid.index')
+            ->with('status', "Sale {$cancelled->transaction_no} was cancelled and its items are back in stock.");
+    }
+
+    /**
+     * The Owner sees the full customer name; a Cashier sees the first name and last initial, as on the list.
+     */
+    private function customerLabel(Request $request, ?string $name): string
+    {
+        if ($request->user()->role === 'store_owner') {
+            return (string) $name;
+        }
+
+        $parts = preg_split('/\s+/u', trim((string) $name)) ?: [];
+
+        if ($parts === [] || $parts[0] === '') {
+            return 'the customer';
+        }
+
+        return count($parts) > 1 ? $parts[0].' '.mb_substr(end($parts), 0, 1).'.' : $parts[0];
     }
 }

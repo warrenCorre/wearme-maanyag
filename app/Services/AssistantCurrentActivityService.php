@@ -100,6 +100,7 @@ class AssistantCurrentActivityService
             ->selectRaw('COALESCE(SUM(total_amount), 0) as transaction_value')
             ->first();
         $adjustments = InventoryAdjustment::query()
+            ->where('reason_kind', '!=', InventoryAdjustment::REASON_SALE_CANCELLED)
             ->where('created_at', '>=', $start)
             ->where('created_at', '<', $end)
             ->count();
@@ -157,6 +158,7 @@ class AssistantCurrentActivityService
             'inventory_adjusted' => 'Stock adjusted',
             'sale_created_paid', 'sale_created_unpaid' => 'Sale recorded',
             'sale_updated' => 'Unpaid sale edited',
+            'sale_cancelled' => 'Unpaid sale cancelled',
             'payment_partial' => 'Partial payment recorded',
             'payment_settled' => 'Unpaid sale settled',
             'cashier_created' => 'Cashier account added',

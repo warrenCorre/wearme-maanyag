@@ -1,14 +1,33 @@
 @extends('layouts.app')
 
-@section('title', 'New Sale - Wear Me Maanyag')
-@section('page_title', 'New Sale')
+@php($isOwner = auth()->user()->role === 'store_owner')
+@php($isOnline = old('sale_type') === 'online')
+
+@section('title', ($isOwner ? 'New Sale' : 'Sales Transaction').' - Wear Me Maanyag')
+@section('page_title', $isOwner ? 'New Sale' : 'Sales Transaction')
 @section('page_description', 'Record a paid sale. Stock is checked and deducted automatically.')
 
 @section('header_actions')
-    <x-button variant="outline" icon="arrow-left" :href="route('sales')">Back to sales</x-button>
+    @if ($isOwner)
+        <x-button variant="outline" icon="arrow-left" :href="route('sales')">Back to sales</x-button>
+    @endif
 @endsection
 
 @section('content')
+    @if ($recordedSale)
+        <section class="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-emerald-200 bg-emerald-50 p-5 shadow-card sm:p-6" data-recorded-sale>
+            <div>
+                <p class="text-sm font-bold text-emerald-800">Sale {{ $recordedSale->transaction_no }} recorded</p>
+                <p class="mt-1 font-display text-2xl font-extrabold tabular-nums text-emerald-900">₱{{ number_format((float) $recordedSale->total_amount, 2) }}</p>
+                <p class="mt-1 text-xs font-medium text-emerald-800">After recording: print or download the customer's receipt.</p>
+            </div>
+            <div class="flex flex-wrap gap-3">
+                <x-button icon="receipt" :href="route('receipts.index', $recordedSale)">Print receipt</x-button>
+                <x-button variant="outline" :href="route('receipts.download', $recordedSale)">Download receipt</x-button>
+            </div>
+        </section>
+    @endif
+
     @if ($products->isEmpty())
         <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900" role="alert">There are no active products with available stock. Add or restore a product before recording a sale.</div>
     @endif
@@ -31,24 +50,43 @@
                     <legend class="text-sm font-bold text-slate-700">Sale Type</legend>
                     <div class="mt-2 flex gap-3">
                         <label class="flex min-h-12 flex-1 cursor-pointer items-center gap-2 rounded-xl border border-rose-200 bg-white px-4 text-sm font-bold text-slate-700 transition hover:border-rose-300 has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50 has-[:checked]:text-rose-700 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-rose-100">
-                            <input class="accent-rose-600" type="radio" name="sale_type" value="walk_in" checked>
+                            <input class="accent-rose-600" type="radio" name="sale_type" value="walk_in" @checked(! $isOnline)>
                             Walk-in
                         </label>
                         <label class="flex min-h-12 flex-1 cursor-pointer items-center gap-2 rounded-xl border border-rose-200 bg-white px-4 text-sm font-bold text-slate-700 transition hover:border-rose-300 has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50 has-[:checked]:text-rose-700 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-rose-100">
-                            <input class="accent-rose-600" type="radio" name="sale_type" value="online">
+                            <input class="accent-rose-600" type="radio" name="sale_type" value="online" @checked($isOnline)>
                             Online
                         </label>
                     </div>
                 </fieldset>
 
-                <div id="online-platform-field" class="hidden">
+                <div id="online-platform-field" class="{{ $isOnline ? '' : 'hidden' }}">
                     <label class="text-sm font-bold text-slate-700" for="online_platform">Online Platform</label>
-                    <select class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="online_platform" name="online_platform">
+                    <select class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="online_platform" name="online_platform" @required($isOnline)>
                         <option value="">Select a platform</option>
-                        <option value="TikTok">TikTok</option>
-                        <option value="Facebook">Facebook</option>
-                        <option value="Messenger">Messenger</option>
+                        @foreach (['TikTok', 'Facebook', 'Messenger'] as $platform)
+                            <option value="{{ $platform }}" @selected(old('online_platform') === $platform)>{{ $platform }}</option>
+                        @endforeach
                     </select>
+                </div>
+            </div>
+
+            <div id="online-customer-fields" class="mt-6 border-t border-rose-100 pt-5 {{ $isOnline ? '' : 'hidden' }}">
+                <h3 class="text-sm font-bold text-slate-700">Customer details</h3>
+                <p class="mt-1 text-xs font-medium text-slate-500">Needed to ship the order. Tell the customer: we keep these only to deliver this order, and only the store owner sees them.</p>
+                <div class="mt-4 grid gap-5 md:grid-cols-2">
+                    <div>
+                        <label class="text-sm font-bold text-slate-700" for="customer_name">Customer Name</label>
+                        <input class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="customer_name" name="customer_name" type="text" maxlength="150" value="{{ old('customer_name') }}" data-online-input @required($isOnline) @disabled(! $isOnline)>
+                    </div>
+                    <div>
+                        <label class="text-sm font-bold text-slate-700" for="customer_contact">Contact Number</label>
+                        <input class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="customer_contact" name="customer_contact" type="text" maxlength="20" value="{{ old('customer_contact') }}" data-online-input @required($isOnline) @disabled(! $isOnline)>
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="text-sm font-bold text-slate-700" for="delivery_address">Delivery Address</label>
+                        <textarea class="min-h-20 mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="delivery_address" name="delivery_address" maxlength="255" data-online-input @required($isOnline) @disabled(! $isOnline)>{{ old('delivery_address') }}</textarea>
+                    </div>
                 </div>
             </div>
         </section>
@@ -61,6 +99,22 @@
                 <x-button id="add-item" size="sm" variant="outline" icon="plus" :disabled="$products->isEmpty()">Add item</x-button>
             </div>
 
+            <div class="mt-4 flex flex-wrap gap-3">
+                <div class="min-w-56 flex-1">
+                    <label class="sr-only" for="product-search">Search products</label>
+                    <input class="w-full rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="product-search" type="search" placeholder="Search products..." autocomplete="off">
+                </div>
+                <div class="w-56">
+                    <label class="sr-only" for="product-category">Category</label>
+                    <select class="w-full rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="product-category">
+                        <option value="">All categories</option>
+                        @foreach ($categories as $category)
+                            <option value="{{ $category->id }}">{{ $category->category_name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            </div>
+
             <div class="mt-5 space-y-3" id="sale-items">
                 <div class="grid gap-3 rounded-2xl border border-rose-100 bg-rose-50/40 p-4 md:grid-cols-[minmax(0,1fr)_150px_130px_auto]" data-sale-item>
                     <div>
@@ -68,7 +122,7 @@
                         <select class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="product_0" name="items[0][product_id]" required {{ $products->isEmpty() ? 'disabled' : '' }}>
                             <option value="">Select a product</option>
                             @foreach ($products as $product)
-                                <option value="{{ $product->id }}" data-price="{{ $product->price }}" data-stock="{{ $product->quantity }}">{{ $product->product_name }} — {{ $product->category->category_name }} ({{ $product->quantity }} available)</option>
+                                <option value="{{ $product->id }}" data-price="{{ $product->price }}" data-stock="{{ $product->quantity }}" data-category="{{ $product->category_id }}" data-name="{{ mb_strtolower($product->product_name.' '.$product->product_code) }}">{{ $product->product_name }} — {{ $product->category->category_name }} ({{ $product->quantity }} available)</option>
                             @endforeach
                         </select>
                     </div>
@@ -177,14 +231,45 @@
 
         const platformField = document.getElementById('online-platform-field');
         const platformSelect = document.getElementById('online_platform');
+        const customerFields = document.getElementById('online-customer-fields');
 
         document.querySelectorAll('input[name="sale_type"]').forEach((radio) => {
             radio.addEventListener('change', () => {
                 const isOnline = radio.value === 'online' && radio.checked;
                 platformField.classList.toggle('hidden', !isOnline);
+                customerFields.classList.toggle('hidden', !isOnline);
                 platformSelect.required = isOnline;
                 if (!isOnline) platformSelect.value = '';
+                customerFields.querySelectorAll('[data-online-input]').forEach((input) => {
+                    input.required = isOnline;
+                    input.disabled = !isOnline;
+                });
             });
         });
+
+        const productSearch = document.getElementById('product-search');
+        const productCategory = document.getElementById('product-category');
+
+        // Narrow every product dropdown to matching items; a product already chosen in a row stays visible there.
+        function filterProducts() {
+            const term = (productSearch?.value ?? '').trim().toLowerCase();
+            const category = productCategory?.value ?? '';
+
+            saleItems.querySelectorAll('select').forEach((select) => {
+                Array.from(select.options).forEach((option) => {
+                    if (option.value === '' || option.selected) {
+                        option.hidden = false;
+                        return;
+                    }
+                    const matchesTerm = term === '' || (option.dataset.name ?? '').includes(term);
+                    const matchesCategory = category === '' || option.dataset.category === category;
+                    option.hidden = !(matchesTerm && matchesCategory);
+                });
+            });
+        }
+
+        productSearch?.addEventListener('input', filterProducts);
+        productCategory?.addEventListener('change', filterProducts);
+        addItemButton?.addEventListener('click', filterProducts);
     </script>
 @endsection

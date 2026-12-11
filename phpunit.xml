@@ -28,6 +28,7 @@
         <env name="DB_DATABASE" value=":memory:"/>
         <env name="DB_URL" value=""/>
         <env name="MAIL_MAILER" value="array"/>
+        <env name="LOG_CHANNEL" value="null"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>
@@ -36,5 +37,7 @@
         <env name="ASSISTANT_SEND_STORE_RESULTS_TO_GEMINI" value="false"/>
         <env name="ASSISTANT_STORE_SHARING_REVIEWED" value="false"/>
         <env name="ASSISTANT_RAG_EMBEDDINGS" value="false"/>
+        <env name="ASSISTANT_QUESTIONS_PER_MINUTE" value="1000"/>
+        <env name="ASSISTANT_QUESTIONS_PER_DAY" value="10000"/>
     </php>
 </phpunit>

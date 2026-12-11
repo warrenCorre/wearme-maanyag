@@ -1,0 +1,2 @@
+{{-- Shared by every receipt: this store record is not a BIR-registered invoice (see docs/review R9; confirm wording with the RDO). --}}
+<p class="mt-3 text-center text-[10px] font-bold uppercase text-slate-500" style="color: #64748b; font-size: 7pt; font-weight: 700; letter-spacing: 0.05em; margin-top: 0.5rem; text-align: center; text-transform: uppercase;" data-receipt-legal-note>This is not an invoice and is not valid for claiming input tax.</p>

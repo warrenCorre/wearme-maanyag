@@ -2,7 +2,7 @@
     <div class="text-center" style="text-align: center;">
         <p class="text-xl font-black" style="font-size: 1.25rem; font-weight: 900; margin: 0;">Wear Me Maanyag</p>
         <p class="text-xs font-bold uppercase tracking-[0.2em] text-slate-500" style="color: #64748b; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.2em; margin: 0.25rem 0 0; text-transform: uppercase;">Thrift Store</p>
-        <p class="mt-3 text-xs font-bold text-slate-500" style="color: #64748b; font-size: 0.75rem; font-weight: 700; margin: 0.75rem 0 0;">Official Sales Receipt</p>
+        <p class="mt-3 text-xs font-bold text-slate-500" style="color: #64748b; font-size: 0.75rem; font-weight: 700; margin: 0.75rem 0 0;">Sales Record</p>
     </div>
 
     <div class="mt-5 space-y-1 border-y-2 border-slate-900 py-3 text-xs" style="border-bottom: 2px solid #0f172a; border-top: 2px solid #0f172a; font-size: 0.75rem; padding: 0.75rem 0;">
@@ -48,4 +48,5 @@
     @endif
 
     <div class="mt-6 text-center text-xs font-bold text-slate-500" style="color: #64748b; font-size: 0.75rem; font-weight: 700; margin-top: 1.5rem; text-align: center;">Thank you for shopping with us!</div>
+    @include('receipts.partials.legal-note')
 </article>
