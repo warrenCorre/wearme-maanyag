@@ -91,12 +91,6 @@
         animation-delay: calc(min(var(--i, 0), 5) * 35ms);
     }
 
-    /* Instant "I heard you" response: controls dip slightly while pressed. */
-    :where(button:not(:disabled), [role='button']):active,
-    #app-sidebar nav a:active {
-        scale: 0.97;
-    }
-
     /* In-page filter and tab changes swap the content area without a page load (see ui.js). */
     [data-soft-region][aria-busy='true'] {
         opacity: 0.6;
@@ -531,8 +525,8 @@ body:has(dialog[open]) {
 
     /* The active-page pill glides to the new link; multiply keeps the link labels readable underneath. */
     ::view-transition-group(nav-pill) {
-        animation-duration: 260ms;
-        animation-timing-function: var(--ease-spring);
+        animation-duration: 220ms;
+        animation-timing-function: var(--ease-out-expo);
         mix-blend-mode: multiply;
     }
 
@@ -551,8 +545,8 @@ body:has(dialog[open]) {
      * two snapshots keep their own proportions (pinned to the top, never stretched) and cross-fade additively.
      */
     ::view-transition-group(maanyag-card) {
-        animation-duration: 420ms;
-        animation-timing-function: var(--ease-spring);
+        animation-duration: 320ms;
+        animation-timing-function: var(--ease-out-expo);
     }
 
     ::view-transition-image-pair(maanyag-card) {

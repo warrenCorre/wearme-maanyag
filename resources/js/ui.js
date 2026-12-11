@@ -544,7 +544,9 @@ function initSoftNavigation(feedback) {
 
     const swap = (incoming, title, url, push) => {
         const region = document.querySelector(regionSelector);
-        const focusKey = region.contains(document.activeElement) ? focusKeyOf(document.activeElement) : null;
+        // Only keyboard users get their focus put back; after a mouse click a ring around the pill is just noise.
+        const focusKey = region.contains(document.activeElement) && document.activeElement.matches(':focus-visible')
+            ? focusKeyOf(document.activeElement) : null;
 
         region.replaceChildren(...Array.from(incoming.childNodes, (node) => document.importNode(node, true)));
         runInlineScripts(region);
