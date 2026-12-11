@@ -148,7 +148,7 @@ class OwnerListFiltersTest extends TestCase
         $this->assertSame([$jacket->id => 3], $monthly);
 
         $this->actingAs($owner)->get(route('reports.index', ['period' => 'daily', 'date' => '2026-12-10']))
-            ->assertOk()->assertSee('Sold Qty. (Daily)')->assertSee('Out of Stock');
+            ->assertOk()->assertSee('Sold qty. (Daily)')->assertSee('Out of stock');
         $this->assertArrayNotHasKey($belt->id, $daily);
     }
 
@@ -260,10 +260,10 @@ class OwnerListFiltersTest extends TestCase
         $this->actingAs($owner)->get(route('products.index'))
             ->assertOk()
             ->assertSee('Products above their low-stock alert')
-            ->assertSee('title="Edit product"', false)
-            ->assertSee('title="Adjust stock"', false)
-            ->assertSee('title="Move to Archive"', false)
-            ->assertSeeInOrder(['lg:sr-only">Edit', 'lg:sr-only">Adjust Stock', 'lg:sr-only">Archive'], false);
+            ->assertSee('aria-label="Edit Icon Tee"', false)
+            ->assertSee('aria-label="Adjust stock Icon Tee"', false)
+            ->assertSee('aria-label="Move to Archive Icon Tee"', false)
+            ->assertSeeInOrder(['aria-label="Edit Icon Tee"', 'aria-label="Adjust stock Icon Tee"', 'aria-label="Move to Archive Icon Tee"'], false);
 
         $this->actingAs($owner)->get(route('products.archive.index'))->assertOk();
         $this->actingAs($owner)->get(route('cashiers.index'))->assertOk()->assertSee('Cashiers able to log in');
@@ -515,6 +515,8 @@ class OwnerListFiltersTest extends TestCase
             ->assertOk()
             ->assertSee('Chatting now')
             ->assertSee('data-maanyag-slot="center"', false)
+            ->assertSee('maanyag-card--active', false)
+            ->assertSee('maanyag-chatting', false)
             ->assertDontSee('data-maanyag-nudge', false)
             ->assertDontSee('data-maanyag-hint', false);
     }
@@ -564,6 +566,15 @@ class OwnerListFiltersTest extends TestCase
             ->assertSee('2 products low or out of stock')
             ->assertSee('1 unpaid balance')
             ->assertSee('bg-rose-600 text-white', false);
+
+        foreach (range(1, 8) as $number) {
+            $this->makeProduct($owner, 'Empty Tee '.$number, 0);
+        }
+
+        $this->actingAs($owner)->get(route('products.index'))
+            ->assertOk()
+            ->assertSee('10 products low or out of stock')
+            ->assertSee('>9+<span', false);
 
         $this->actingAs($cashier)->get(route('sales'))
             ->assertOk()

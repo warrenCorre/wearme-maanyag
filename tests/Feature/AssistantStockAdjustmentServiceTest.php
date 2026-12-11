@@ -49,7 +49,7 @@ class AssistantStockAdjustmentServiceTest extends TestCase
         $product->delete();
 
         $this->assertSame(
-            'Recorded non-sales stock adjustments (all time): 2 increases (5 units added), 2 decreases (5 units removed). Reasons and product details are not shown.',
+            'Not counting sales, you adjusted stock up **2 times** (**5 items** added) and down **2 times** (**5 items** removed) across all recorded time. Reasons and product details are not shown.',
             app(AssistantStockAdjustmentService::class)->answer(),
         );
     }
@@ -57,7 +57,7 @@ class AssistantStockAdjustmentServiceTest extends TestCase
     public function test_it_reports_zero_adjustments_without_inventing_movements(): void
     {
         $this->assertSame(
-            'Recorded non-sales stock adjustments (all time): 0 increases (0 units added), 0 decreases (0 units removed). Reasons and product details are not shown.',
+            'Not counting sales, you adjusted stock up **0 times** (**0 items** added) and down **0 times** (**0 items** removed) across all recorded time. Reasons and product details are not shown.',
             app(AssistantStockAdjustmentService::class)->answer(),
         );
     }
@@ -99,35 +99,35 @@ class AssistantStockAdjustmentServiceTest extends TestCase
         $service = app(AssistantStockAdjustmentService::class);
 
         $this->assertSame(
-            'Recorded non-sales stock adjustments (during January 2026): 1 increase (4 units added), 1 decrease (1 unit removed). Reasons and product details are not shown.',
+            'Not counting sales, you adjusted stock up **1 time** (**4 items** added) and down **1 time** (**1 item** removed) during January 2026. Reasons and product details are not shown.',
             $service->answer('monthly', CarbonImmutable::parse('2026-01-01')),
         );
         $this->assertSame(
-            'Recorded non-sales stock adjustments (during December 2025): 1 increase (2 units added), 1 decrease (3 units removed). Reasons and product details are not shown.',
+            'Not counting sales, you adjusted stock up **1 time** (**2 items** added) and down **1 time** (**3 items** removed) during December 2025. Reasons and product details are not shown.',
             $service->answer('monthly', CarbonImmutable::parse('2025-12-01')),
         );
         $this->assertSame(
-            'Recorded non-sales stock adjustments (during October 2025): 0 increases (0 units added), 0 decreases (0 units removed). Reasons and product details are not shown.',
+            'Not counting sales, you adjusted stock up **0 times** (**0 items** added) and down **0 times** (**0 items** removed) during October 2025. Reasons and product details are not shown.',
             $service->answer('monthly', CarbonImmutable::parse('2025-10-15')),
         );
         $this->assertSame(
-            'Recorded non-sales stock adjustments (during week of December 29, 2025): 1 increase (4 units added), 1 decrease (3 units removed). Reasons and product details are not shown.',
+            'Not counting sales, you adjusted stock up **1 time** (**4 items** added) and down **1 time** (**3 items** removed) during week of December 29, 2025. Reasons and product details are not shown.',
             $service->answer('weekly', CarbonImmutable::parse('2026-01-01')),
         );
         $this->assertSame(
-            'Recorded non-sales stock adjustments (during 2026): 1 increase (4 units added), 2 decreases (7 units removed). Reasons and product details are not shown.',
+            'Not counting sales, you adjusted stock up **1 time** (**4 items** added) and down **2 times** (**7 items** removed) during 2026. Reasons and product details are not shown.',
             $service->answer('yearly', CarbonImmutable::parse('2026-01-01')),
         );
         $this->assertSame(
-            'Recorded non-sales stock adjustments (during 2025): 2 increases (9 units added), 1 decrease (3 units removed). Reasons and product details are not shown.',
+            'Not counting sales, you adjusted stock up **2 times** (**9 items** added) and down **1 time** (**3 items** removed) during 2025. Reasons and product details are not shown.',
             $service->answer('yearly', CarbonImmutable::parse('2025-12-31')),
         );
         $this->assertSame(
-            'Recorded non-sales stock adjustments (during January 1, 2026): 1 increase (4 units added), 0 decreases (0 units removed). Reasons and product details are not shown.',
+            'Not counting sales, you adjusted stock up **1 time** (**4 items** added) and down **0 times** (**0 items** removed) during January 1, 2026. Reasons and product details are not shown.',
             $service->answer('daily', CarbonImmutable::parse('2026-01-01')),
         );
         $this->assertSame(
-            'Recorded non-sales stock adjustments (during December 31, 2025): 0 increases (0 units added), 1 decrease (3 units removed). Reasons and product details are not shown.',
+            'Not counting sales, you adjusted stock up **0 times** (**0 items** added) and down **1 time** (**3 items** removed) during December 31, 2025. Reasons and product details are not shown.',
             $service->answer('daily', CarbonImmutable::parse('2025-12-31')),
         );
     }

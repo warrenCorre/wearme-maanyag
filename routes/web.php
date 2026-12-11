@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AssistantController;
+use App\Http\Controllers\AssistantConversationController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CashierController;
 use App\Http\Controllers\CategoryController;
@@ -134,6 +135,21 @@ Route::post('/assistant', [AssistantController::class, 'ask'])
     ->middleware(['auth', 'role:store_owner'])
     ->name('assistant.ask');
 
+Route::get('/assistant/chats/{conversation}', [AssistantController::class, 'show'])
+    ->middleware(['auth', 'role:store_owner'])
+    ->whereNumber('conversation')
+    ->name('assistant.chats.show');
+
+Route::patch('/assistant/chats/{conversation}', [AssistantConversationController::class, 'update'])
+    ->middleware(['auth', 'role:store_owner'])
+    ->whereNumber('conversation')
+    ->name('assistant.chats.update');
+
+Route::delete('/assistant/chats/{conversation}', [AssistantConversationController::class, 'destroy'])
+    ->middleware(['auth', 'role:store_owner'])
+    ->whereNumber('conversation')
+    ->name('assistant.chats.destroy');
+
 Route::get('/assistant/sales-report.pdf', [ReportController::class, 'assistantSalesPdf'])
     ->middleware(['auth', 'role:store_owner', 'signed:relative'])
     ->name('assistant.sales.pdf');
@@ -211,6 +227,10 @@ Route::post('/cashiers', [CashierController::class, 'store'])
 Route::get('/cashiers/{cashier}/edit', [CashierController::class, 'edit'])
     ->middleware(['auth', 'role:store_owner'])
     ->name('cashiers.edit');
+
+Route::get('/cashiers/{cashier}', [CashierController::class, 'show'])
+    ->middleware(['auth', 'role:store_owner'])
+    ->name('cashiers.show');
 
 Route::put('/cashiers/{cashier}', [CashierController::class, 'update'])
     ->middleware(['auth', 'role:store_owner'])

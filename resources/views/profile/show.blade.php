@@ -6,11 +6,7 @@
 
 @section('header_actions')
     <div class="flex flex-wrap gap-3">
-        <a class="rounded-full border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-rose-700 hover:shadow-lift" href="{{ route('profile.edit') }}">Edit Profile</a>
-        <form method="POST" action="{{ route('logout') }}">
-            @csrf
-            <button class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" type="submit">Logout</button>
-        </form>
+        <x-button icon="pencil" :href="route('profile.edit')">Edit profile</x-button>
     </div>
 @endsection
 
@@ -18,7 +14,7 @@
     @php
         $roleLabel = str_replace('_', ' ', $user->role);
         $details = [
-            ['label' => 'Full Name', 'value' => $user->name, 'icon' => 'user-check'],
+            ['label' => 'Full name', 'value' => $user->name, 'icon' => 'user-check'],
             ['label' => 'Email', 'value' => $user->email, 'icon' => 'mail'],
             ['label' => 'Phone', 'value' => $user->phone ?: '—', 'icon' => 'phone'],
             ['label' => 'Address', 'value' => $user->address ?: '—', 'icon' => 'map-pin'],
@@ -54,7 +50,7 @@
                         <div class="flex min-w-0 items-start gap-3 rounded-2xl border border-rose-100 bg-rose-50/40 p-4">
                             <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-rose-600 ring-1 ring-rose-100"><x-icon :name="$detail['icon']" /></span>
                             <div class="min-w-0">
-                                <dt class="text-xs font-bold uppercase tracking-wider text-slate-500">{{ $detail['label'] }}</dt>
+                                <dt class="text-xs font-semibold text-slate-500">{{ $detail['label'] }}</dt>
                                 <dd class="mt-1 break-words text-sm font-semibold text-slate-900">{{ $detail['value'] }}</dd>
                             </div>
                         </div>
@@ -64,7 +60,7 @@
         </section>
 
         <aside class="space-y-5">
-            <section class="reveal rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
+            <section class="reveal rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
                 <div class="flex items-center gap-3">
                     <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-100 text-rose-600"><x-icon name="shield" /></span>
                     <div>
@@ -72,14 +68,11 @@
                         <p class="text-xs font-medium text-slate-500">Role: <span class="capitalize">{{ $roleLabel }}</span></p>
                     </div>
                 </div>
-                <p class="mt-4 text-sm font-medium leading-relaxed text-slate-600">Keep your email current and change your password from time to time. Only you can edit your own profile.</p>
-                <a class="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-rose-700 transition hover:bg-rose-50" href="{{ route('profile.edit') }}">
-                    <x-icon name="pencil" class="h-4 w-4" /> Edit details or password
-                </a>
+                <p class="mt-4 text-sm font-medium leading-relaxed text-slate-600">Keep your email current and change your password from time to time. Use Edit profile at the top to update your details or password.</p>
             </section>
 
             @if ($user->role === 'store_owner')
-                <a class="reveal group flex items-center gap-4 rounded-3xl border border-rose-100 bg-white p-5 shadow-card transition hover:shadow-lift" href="{{ route('assistant.index') }}">
+                <a class="reveal group flex items-center gap-4 rounded-3xl border border-rose-100 bg-white p-5 shadow-card transition hover:border-rose-300" href="{{ route('assistant.index') }}">
                     <x-maanyag-avatar class="group-hover:hidden" size="56" framed aria-hidden="true" />
                     <x-maanyag-avatar class="hidden group-hover:block" mood="waving" size="56" framed aria-hidden="true" />
                     <div class="min-w-0">

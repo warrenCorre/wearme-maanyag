@@ -137,13 +137,13 @@ class AssistantAnswerService
 
                 return [
                     'status' => 'unavailable',
-                    'message' => "I couldn't interpret that message right now. You can try a greeting or ask directly, for example: Show me sales for this month, Summarize inventory status, or List low-stock products.",
+                    'message' => "I couldn't understand that just now. You can say hi or ask something like: Show me sales for this month, Summarize inventory status, or List low-stock products.",
                 ];
             }
 
             return [
                 'status' => 'declined',
-                'message' => $decision['reason'] ?? 'That question is not supported.',
+                'message' => $decision['reason'] ?? 'Sorry, I can\'t help with that one yet.',
             ];
         }
 
@@ -152,7 +152,7 @@ class AssistantAnswerService
 
             if (! in_array($intent, ['local_social', 'general_chat', 'clarification', 'latest_unpaid_sale'], true)
                 && ! config('services.gemini.allow_store_data', false)) {
-                return ['status' => 'disabled', 'message' => 'Store-data sharing is disabled.'];
+                return ['status' => 'disabled', 'message' => 'Store numbers are paused right now, so I can\'t look that up. I\'m still happy to chat.'];
             }
 
             return [
@@ -188,18 +188,18 @@ class AssistantAnswerService
             return [
                 'status' => 'social',
                 'message' => $this->conversationService->reply('social', $decision['social_reply']) ?? match ($decision['social_reply']) {
-                    'hi' => 'Hi! I am Maanyag. Happy to chat briefly or help with a supported store question.',
-                    'hello' => 'Hello! Nice to hear from you. Want to chat briefly or ask a supported store question?',
-                    'hey' => 'Hey! I am here for a quick chat or a supported store question.',
-                    'morning' => 'Good morning! I am here for a quick chat or a supported store question.',
-                    'afternoon' => 'Good afternoon! I am here for a quick chat or a supported store question.',
-                    'evening' => 'Good evening! I am here for a quick chat or a supported store question.',
-                    'thanks' => 'You are welcome! I am here if you would like to ask a supported store question.',
-                    'check_in' => 'Thanks for checking in! I am here and ready to help with supported store questions.',
-                    'help' => 'I am Maanyag. I can chat briefly and help with supported store questions using verified records. I cannot change records or answer unrelated factual questions.',
-                    'goodbye' => 'Take care! Come back whenever you have a supported store question.',
+                    'hi' => 'Hi! I\'m Maanyag. Happy to chat or help with a question about your store.',
+                    'hello' => 'Hello! Nice to hear from you. Want to chat, or ask me about your store?',
+                    'hey' => 'Hey! I\'m here for a quick chat or a question about your store.',
+                    'morning' => 'Good morning! I\'m here for a quick chat or a question about your store.',
+                    'afternoon' => 'Good afternoon! I\'m here for a quick chat or a question about your store.',
+                    'evening' => 'Good evening! I\'m here for a quick chat or a question about your store.',
+                    'thanks' => 'You\'re welcome! I\'m here if you want to ask about your store.',
+                    'check_in' => 'Thanks for checking in! I\'m here and ready to help with your store questions.',
+                    'help' => 'I\'m Maanyag. I can chat and answer questions about your store using your records. I can\'t change records or answer unrelated questions.',
+                    'goodbye' => 'Take care! Come back whenever you have a question about your store.',
                     'joke' => 'A little store-themed joke: Why did the hanger stay calm? It knew how to hang in there.',
-                    default => 'Hi! I am Maanyag. How can I help with the store today?',
+                    default => 'Hi! I\'m Maanyag. How can I help with your store today?',
                 },
             ];
         }
@@ -212,7 +212,7 @@ class AssistantAnswerService
             if (count($history) >= AssistantSafeChatService::MAX_CHAT_EXCHANGES) {
                 return [
                     'status' => 'general_chat',
-                    'message' => 'This chat has reached its 40-exchange public memory limit. Start a New Chat to keep chatting.',
+                    'message' => 'This chat has gotten pretty long. Please start a New Chat to keep going.',
                     'visit_context' => ['chat_topic' => 'thrift', 'chat_history' => $history],
                 ];
             }
@@ -252,14 +252,14 @@ class AssistantAnswerService
             return [
                 'status' => 'answered',
                 'message' => $this->latestUnpaidSaleService->answer(),
-                'visit_context' => ['store_topic' => 'unpaid'],
+                'visit_context' => ['store_topic' => 'unpaid', 'private_detail' => true],
             ];
         }
 
         if (! config('services.gemini.allow_store_data', false)) {
             return [
                 'status' => 'disabled',
-                'message' => 'Assistant answers are disabled until sharing store data with Gemini is explicitly approved and enabled.',
+                'message' => 'Store numbers are paused right now, so I can\'t look that up. I\'m still happy to chat.',
             ];
         }
 
@@ -272,7 +272,7 @@ class AssistantAnswerService
                 'message' => $this->currentActivityService->answer($referenceDate),
                 'sources' => [[
                     'type' => 'recorded_activity',
-                    'label' => 'Recorded sales, stock adjustments, products, collection dates and settlements',
+                    'label' => 'Today\'s store activity',
                     'as_of' => $activityDate,
                 ]],
                 'answer_type' => 'fact',
@@ -289,7 +289,7 @@ class AssistantAnswerService
                 'message' => $this->damagedAdjustmentService->answer($decision['period'], CarbonImmutable::parse($decision['date'])),
                 'sources' => [[
                     'type' => 'inventory_adjustments',
-                    'label' => 'Recorded damaged-item adjustments',
+                    'label' => 'Damaged-item records',
                     'as_of' => $adjustmentSourceDate,
                 ]],
                 'answer_type' => 'fact',
@@ -304,7 +304,7 @@ class AssistantAnswerService
                 'message' => $this->stockAdjustmentService->answer($decision['period'], CarbonImmutable::parse($decision['date'])),
                 'sources' => [[
                     'type' => 'inventory_adjustments',
-                    'label' => 'Recorded non-sales stock adjustments',
+                    'label' => 'Stock adjustment records',
                     'as_of' => $adjustmentSourceDate,
                 ]],
                 'answer_type' => 'fact',
@@ -322,7 +322,7 @@ class AssistantAnswerService
         if ($intent === 'best_sellers' && ($context['best_sellers'] ?? null) === [] && count($allowedSources) === 1) {
             return [
                 'status' => 'answered',
-                'message' => 'No best-selling products can be ranked from recorded paid sales yet.',
+                'message' => 'There are no paid sales yet, so I can\'t rank your best sellers.',
                 'sources' => $allowedSources,
                 'answer_type' => 'fact',
                 'confidence' => 'high',
@@ -348,7 +348,7 @@ class AssistantAnswerService
             || ! config('assistant.store_sharing_reviewed', false)) {
             return $this->verifiedFallback->answer($decision, $relevantContext, $allowedSources) ?? [
                 'status' => 'unavailable',
-                'message' => 'Sorry, I cannot verify those store records right now. Please try again in a moment.',
+                'message' => 'Sorry, I can\'t check your store records right now. Please try again in a moment.',
             ];
         }
 
@@ -365,7 +365,7 @@ class AssistantAnswerService
             return $this->verifiedFallback->answer($decision, $relevantContext, $allowedSources)
                 ?? [
                     'status' => 'unavailable',
-                    'message' => 'The assistant is temporarily unavailable. Please try again.',
+                    'message' => 'I\'m having trouble right now. Please try again in a moment.',
                 ];
         }
 
@@ -374,7 +374,7 @@ class AssistantAnswerService
         if (! $validation['valid'] || $validation['response'] === null) {
             return $this->verifiedFallback->answer($decision, $relevantContext, $allowedSources) ?? [
                 'status' => 'invalid',
-                'message' => 'The assistant could not produce a verified answer. Please try again.',
+                'message' => 'I couldn\'t get a reliable answer just now. Please try again.',
             ];
         }
 
@@ -398,11 +398,11 @@ class AssistantAnswerService
             'message' => $message ?? match ($topic) {
                 'sales_goal' => 'For sales, would you like totals, transaction counts, best sellers, or unpaid balances?',
                 'sales_period' => 'Which period for sales totals: today, yesterday, this week, last week, this month, last month, this year, or last year?',
-                'unpaid_goal' => 'Do you mean the aggregate unpaid balance or the latest pending sale? I can show either one.',
-                'latest_pending_sale_confirmation' => 'Do you mean the latest pending unpaid sale? Reply yes to look it up, or no to cancel.',
+                'unpaid_goal' => 'Do you want the **total of all unpaid balances**, or just the **latest unpaid sale**? I can show either one.',
+                'latest_pending_sale_confirmation' => 'Do you want me to look up the **latest unpaid sale**? Reply yes to look it up, or no to cancel.',
                 'store_goal' => $period !== null
                     ? 'For '.$period.', would you like sales totals or transaction counts?'
-                    : 'Which store information would you like: sales, inventory, low stock, best sellers, collections, or aggregate unpaid balances?',
+                    : 'What would you like to check: sales, inventory, low stock, best sellers, collections, or unpaid balances?',
             },
             'visit_context' => ['pending' => $topic, ...($topic === 'store_goal' ? ['period' => $period] : [])],
         ];

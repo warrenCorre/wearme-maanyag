@@ -1,11 +1,11 @@
 @extends('layouts.app')
 
-@section('title', 'Product Archive - Wear Me Maanyag')
-@section('page_title', 'Product Archive')
+@section('title', 'Archived products - Wear Me Maanyag')
+@section('page_title', 'Archived products')
 @section('page_description', 'Restore archived products or permanently remove only records that are safe to delete.')
 
 @section('header_actions')
-    <a class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" href="{{ route('products.index') }}">Back to Products</a>
+    <x-button variant="outline" icon="arrow-left" :href="route('products.index')">Back to products</x-button>
 @endsection
 
 @section('content')
@@ -17,8 +17,7 @@
     <section class="mt-6 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
         <div class="flex items-center justify-between gap-4">
             <div>
-                <p class="text-sm font-bold text-rose-600">Archived records</p>
-                <h2 class="mt-1 text-xl font-bold">Archived Products</h2>
+                <h2 class="mt-1 text-xl font-bold">Archived products</h2>
             </div>
             <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">{{ $products->count() }} archived</span>
         </div>
@@ -28,11 +27,11 @@
         @else
             <div class="mt-6 overflow-x-auto">
                 <table class="stack-table w-full min-w-[900px] text-left text-sm">
-                    <thead class="border-b border-rose-200 bg-rose-50/60 text-xs font-bold uppercase tracking-wider text-rose-800/70">
+                    <thead class="border-b border-rose-200 bg-rose-50/60 text-xs font-semibold text-rose-800/80">
                         <tr>
                             <th class="px-3 py-3">Product</th>
                             <th class="px-3 py-3">Category</th>
-                            <th class="px-3 py-3">Archived On</th>
+                            <th class="px-3 py-3">Archived on</th>
                             <th class="px-3 py-3">Actions</th>
                         </tr>
                     </thead>
@@ -51,18 +50,18 @@
                                     </div>
                                 </td>
                                 <td data-label="Category" class="px-3 py-4 font-semibold text-slate-600">{{ $product->category->category_name }}</td>
-                                <td data-label="Archived On" class="px-3 py-4 text-slate-600">{{ $product->deleted_at?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') }}</td>
+                                <td data-label="Archived on" class="px-3 py-4 text-slate-600">{{ $product->deleted_at?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') }}</td>
                                 <td data-label="Actions" class="px-3 py-4">
-                                    <div class="flex flex-wrap gap-2">
+                                    <div class="flex flex-wrap items-center gap-2">
                                         <form method="POST" action="{{ route('products.restore', $product->id) }}">
                                             @csrf
                                             @method('PATCH')
-                                            <button class="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100" type="submit">Restore</button>
+                                            <x-button type="submit" size="sm" variant="good" icon="restore">Restore</x-button>
                                         </form>
                                         <form method="POST" action="{{ route('products.permanent', $product->id) }}" onsubmit="return confirm('Permanently remove this product? This cannot be undone.');" data-confirm="This product will be permanently removed. This cannot be undone." data-confirm-title="Remove permanently?" data-confirm-label="Remove permanently">
                                             @csrf
                                             @method('DELETE')
-                                            <button class="rounded-lg bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-100" type="submit">Remove Permanently</button>
+                                            <x-icon-button type="submit" icon="trash" label="Remove permanently" :context="$product->product_name" tone="danger" />
                                         </form>
                                     </div>
                                 </td>

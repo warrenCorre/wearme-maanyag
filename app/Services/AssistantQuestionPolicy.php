@@ -18,7 +18,7 @@ class AssistantQuestionPolicy
         $normalizedQuestion = $this->normalize($question);
 
         if ($normalizedQuestion === '') {
-            return $this->denied($date, 'Please ask a supported store question.');
+            return $this->denied($date, 'I didn\'t quite get that. Try asking about your sales, inventory, best sellers or unpaid balances.');
         }
 
         $socialReply = $this->socialReplyFor($normalizedQuestion);
@@ -28,11 +28,11 @@ class AssistantQuestionPolicy
         }
 
         if (preg_match('/\b(add|create|record|update|edit|change|delete|remove|archive|settle|pay)\b/', $normalizedQuestion) === 1) {
-            return $this->denied($date, 'The assistant cannot perform or arrange write actions.');
+            return $this->denied($date, 'I can only look at your records, so I can\'t add, change or delete anything.');
         }
 
         if (preg_match('/\b(customer|client|buyer|person|individual|whose|who|name|contact|phone|email|mobile)\b/', $normalizedQuestion) === 1) {
-            return $this->denied($date, 'Customer-specific or identifying questions are not supported.');
+            return $this->denied($date, 'I can\'t look up customers or personal details. I can still help with store totals like sales, inventory and unpaid balances.');
         }
 
         $normalizedQuestion = $this->withoutSocialOpening($normalizedQuestion);
@@ -304,7 +304,7 @@ class AssistantQuestionPolicy
             return $this->generalChat($date, $chatTurn);
         }
 
-        return $this->denied($date, 'The question is unsupported or ambiguous; ask a clear sales, inventory, collection-date, best-seller, aggregate unpaid, or aggregate stock-adjustment or damaged-item totals question. I can also respond to a greeting or brief light chat, but not unrelated factual questions.', true);
+        return $this->denied($date, 'I\'m not sure what you\'d like to check. Try asking about sales, inventory, low stock, best sellers, collection dates, unpaid balances, stock changes or damaged items. I can also chat a little, but I can\'t answer unrelated questions.', true);
     }
 
     private function withoutSocialOpening(string $question): string

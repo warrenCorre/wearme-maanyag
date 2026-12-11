@@ -3,27 +3,57 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\AssistantRequest;
+use App\Models\AssistantConversation;
 use App\Services\AssistantAnswerService;
 use App\Services\AssistantMoodService;
 use App\Services\AssistantSalesCalendarDate;
+use App\Services\AssistantSavedChatService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class AssistantController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, AssistantSavedChatService $savedChats): View
     {
         $request->session()->cache()->forget('assistant.visit_context');
         $request->session()->cache()->forget('assistant.public_chat_history');
+        $request->session()->cache()->forget('assistant.active_conversation');
 
-        return view('assistant.index');
+        return view('assistant.index', [
+            'conversations' => $savedChats->recentFor($request->user()),
+        ]);
     }
 
-    public function ask(AssistantRequest $request, AssistantAnswerService $answerService, AssistantSalesCalendarDate $salesCalendarDate, AssistantMoodService $moodService): View|JsonResponse
+    /**
+     * Reopen a saved chat and continue it where the Owner left off.
+     */
+    public function show(Request $request, AssistantConversation $conversation, AssistantSavedChatService $savedChats): View
     {
-        /** @var array{question: string} $validated */
+        $savedConversation = $savedChats->findFor($request->user(), $conversation->id);
+        abort_if($savedConversation === null, 404);
+
+        $this->switchToConversation($request, $savedConversation->id, $savedConversation->chat_memory);
+
+        return view('assistant.index', [
+            'conversation' => $savedConversation,
+            'savedMessages' => $savedConversation->messages()->get(),
+            'conversations' => $savedChats->recentFor($request->user()),
+        ]);
+    }
+
+    public function ask(AssistantRequest $request, AssistantAnswerService $answerService, AssistantSalesCalendarDate $salesCalendarDate, AssistantMoodService $moodService, AssistantSavedChatService $savedChats): View|JsonResponse
+    {
+        /** @var array{question: string, conversation?: int|string|null} $validated */
         $validated = $request->validated();
+        if ($request->has('conversation')) {
+            $conversation = $savedChats->findFor($request->user(), $validated['conversation'] ?? null);
+            $this->switchToConversation($request, $conversation?->id, $conversation?->chat_memory);
+        } else {
+            $active = $request->session()->cache()->get('assistant.active_conversation');
+            $conversation = is_array($active) && ($active['owner_id'] ?? null) === $request->user()->id
+                ? $savedChats->findFor($request->user(), $active['id'] ?? null) : null;
+        }
         $visitContext = $request->session()->cache()->get('assistant.visit_context');
         $trustedVisitContext = is_array($visitContext) && ($visitContext['owner_id'] ?? null) === $request->user()->id
             ? $visitContext : null;
@@ -158,17 +188,93 @@ class AssistantController extends Controller
             ], now()->addMinutes(20));
         }
 
+        $isPrivateDetail = ($result['visit_context']['private_detail'] ?? false) === true;
         unset($result['visit_context']);
         $result['mood'] = $moodService->moodFor($validated['question'], $result);
 
+        $conversation = $savedChats->record($request->user(), $conversation, $validated['question'], $result, $isPrivateDetail, $this->currentChatMemory($request));
+
+        if ($conversation !== null) {
+            $request->session()->cache()->put('assistant.active_conversation', [
+                'owner_id' => $request->user()->id,
+                'id' => $conversation->id,
+            ], now()->addMinutes(20));
+        }
+
         if ($request->expectsJson()) {
-            return response()->json(['result' => $result]);
+            return response()->json([
+                'result' => $result,
+                ...($conversation !== null ? ['conversation' => [
+                    'id' => $conversation->id,
+                    'title' => $conversation->title,
+                    'url' => route('assistant.chats.show', $conversation, false),
+                ]] : []),
+            ]);
         }
 
         return view('assistant.index', [
             'question' => $validated['question'],
             'result' => $result,
+            'conversation' => $conversation,
+            'conversations' => $savedChats->recentFor($request->user()),
         ]);
+    }
+
+    /**
+     * Load a saved chat's memory when the Owner moves to a different chat.
+     *
+     * Follow-up context always restarts; screened public-chat memory comes back
+     * only while conversation sharing is enabled.
+     *
+     * @param  array<string, mixed>|null  $chatMemory
+     */
+    private function switchToConversation(Request $request, ?int $conversationId, ?array $chatMemory): void
+    {
+        $cache = $request->session()->cache();
+        $active = $cache->get('assistant.active_conversation');
+        $activeId = is_array($active) && ($active['owner_id'] ?? null) === $request->user()->id ? ($active['id'] ?? null) : null;
+
+        if ($activeId === $conversationId) {
+            return;
+        }
+
+        $cache->forget('assistant.visit_context');
+        $cache->forget('assistant.public_chat_history');
+        $cache->forget('assistant.active_conversation');
+
+        if ($conversationId === null) {
+            return;
+        }
+
+        $cache->put('assistant.active_conversation', [
+            'owner_id' => $request->user()->id,
+            'id' => $conversationId,
+        ], now()->addMinutes(20));
+
+        if (config('services.gemini.allow_conversation', false) && is_array($chatMemory) && is_array($chatMemory['chat_history'] ?? null)) {
+            $cache->put('assistant.public_chat_history', [
+                ...$chatMemory,
+                'owner_id' => $request->user()->id,
+            ], now()->addMinutes(20));
+        }
+    }
+
+    /**
+     * The screened public-chat memory to keep with the saved chat, without the session owner marker.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function currentChatMemory(Request $request): ?array
+    {
+        $memory = $request->session()->cache()->get('assistant.public_chat_history');
+
+        if (! is_array($memory) || ($memory['owner_id'] ?? null) !== $request->user()->id) {
+            return null;
+        }
+
+        unset($memory['owner_id']);
+
+        return $memory;
     }
 
     /**

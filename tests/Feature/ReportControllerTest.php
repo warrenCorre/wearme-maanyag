@@ -238,7 +238,7 @@ class ReportControllerTest extends TestCase
             'date' => '2026-11-05',
         ]));
 
-        $response->assertSee('Collection Date');
+        $response->assertSee('Collection date');
         $response->assertSee('2026-10-15');
         $response->assertSee('Not recorded');
     }
@@ -958,7 +958,7 @@ class ReportControllerTest extends TestCase
             'lowStockCount' => 1,
         ])->render();
 
-        $this->assertStringContainsString('Low-Stock Details', $html);
+        $this->assertStringContainsString('Low stock details', $html);
         $this->assertStringContainsString('All Active Products', $html);
         $this->assertStringContainsString('Stock Adjustment History', $html);
         $this->assertStringContainsString('Synthetic damage', $html);
@@ -1100,11 +1100,11 @@ class ReportControllerTest extends TestCase
         $this->assertSame(1, $sheet->getCell('B'.($overviewRow + 1))->getValue());
         $this->assertSame(100.0, $sheet->getCell('B'.($overviewRow + 2))->getValue());
         $this->assertSame(1, $sheet->getCell('B'.($overviewRow + 3))->getValue());
-        $lowStockRow = $this->spreadsheetSectionDataRow($sheet, 'Low-Stock Details');
+        $lowStockRow = $this->spreadsheetSectionDataRow($sheet, 'Low stock details');
         $this->assertSame('SYN-001', $sheet->getCell('A'.$lowStockRow)->getValue());
         $this->assertSame('2026-10-15', $sheet->getCell('D'.$lowStockRow)->getValue());
         $productRow = $this->spreadsheetSectionDataRow($sheet, 'All Active Products');
-        $this->assertSame('Low Stock', $sheet->getCell('H'.$productRow)->getValue());
+        $this->assertSame('Low stock', $sheet->getCell('H'.$productRow)->getValue());
         $adjustmentRow = $this->spreadsheetSectionDataRow($sheet, 'Stock Adjustment History');
         $this->assertSame('Synthetic damaged item', $sheet->getCell('G'.$adjustmentRow)->getValue());
         $this->assertSame('Synthetic Pants', $sheet->getCell('B'.$adjustmentRow)->getValue());
@@ -1126,7 +1126,7 @@ class ReportControllerTest extends TestCase
         $this->assertSame(0, $sheet->getCell('B'.$overviewRow)->getValue());
         $this->assertSame(0, $sheet->getCell('B'.($overviewRow + 1))->getValue());
         $this->assertSame(0.0, $sheet->getCell('B'.($overviewRow + 2))->getValue());
-        $this->assertSame('No low-stock products.', $sheet->getCell('A'.$this->spreadsheetSectionDataRow($sheet, 'Low-Stock Details'))->getValue());
+        $this->assertSame('No low-stock products.', $sheet->getCell('A'.$this->spreadsheetSectionDataRow($sheet, 'Low stock details'))->getValue());
         $this->assertSame('No active products yet.', $sheet->getCell('A'.$this->spreadsheetSectionDataRow($sheet, 'All Active Products'))->getValue());
         $this->assertSame('No non-sales stock adjustments recorded yet.', $sheet->getCell('A'.$this->spreadsheetSectionDataRow($sheet, 'Stock Adjustment History'))->getValue());
     }

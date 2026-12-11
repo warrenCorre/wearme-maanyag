@@ -72,7 +72,7 @@ class AssistantControllerTest extends TestCase
             ->assertJsonPath('result.status', 'answered')
             ->assertJsonPath('result.sources.0.type', 'store_signals');
 
-        $this->assertStringContainsString('not a proven cause', $response->json('result.message'));
+        $this->assertStringContainsString('isn\'t a proven cause', $response->json('result.message'));
         $this->assertStringNotContainsString('Synthetic Owner', $response->json('result.message'));
     }
 
@@ -523,7 +523,7 @@ class AssistantControllerTest extends TestCase
         $this->postJson(route('assistant.ask'), ['question' => 'Which products sold best this month?'])
             ->assertOk()
             ->assertJsonPath('result.status', 'answered')
-            ->assertJsonPath('result.message', 'No recorded paid sales to rank for November 2026.')
+            ->assertJsonPath('result.message', 'There are no paid sales for November 2026, so I can\'t rank your best sellers.')
             ->assertJsonPath('result.sources.0.type', 'best_sellers');
 
         Http::assertSentCount(2);
@@ -602,7 +602,7 @@ class AssistantControllerTest extends TestCase
         $this->postJson(route('assistant.ask'), ['question' => 'Could you show the previous month too?'])
             ->assertJsonPath('result.status', 'answered')
             ->assertJsonPath('result.sources.0.type', 'sales')
-            ->assertSee('sales for October 2026');
+            ->assertSee('In October 2026, you recorded');
 
         Http::assertSentCount(5);
         $requests = Http::recorded()->map(fn (array $pair): Request => $pair[0]);
@@ -1231,10 +1231,10 @@ class AssistantControllerTest extends TestCase
             ->assertJsonPath('result.answer_type', 'fact')
             ->assertJsonPath('result.sources.0.type', 'recorded_activity')
             ->assertJsonPath('result.sources.0.as_of', '2026-11-17')
-            ->assertSee('Recorded store activity for November 17, 2026')
-            ->assertSee('Sales recorded: 0')
-            ->assertSee('Other tracked changes: none')
-            ->assertSee('Scheduled product collection dates today: 0')
+            ->assertSee('what was recorded today, November 17, 2026')
+            ->assertSee('Sales: **0**')
+            ->assertSee('Other changes: none')
+            ->assertSee('Collection dates scheduled today: 0')
             ->assertJsonMissingPath('result.visit_context');
         Http::assertNothingSent();
     }
@@ -1297,7 +1297,7 @@ class AssistantControllerTest extends TestCase
             ->assertJsonPath('result.status', 'general_chat');
         $this->postJson(route('assistant.ask'), ['question' => "What's going on in the Store for now?"])
             ->assertJsonPath('result.status', 'clarification')
-            ->assertSee('Which store information would you like')
+            ->assertSee('What would you like to check')
             ->assertJsonMissingPath('result.sources');
         $this->postJson(route('assistant.ask'), ['question' => 'Can I see stock and its value?'])
             ->assertJsonPath('result.status', 'answered')
@@ -1361,11 +1361,11 @@ class AssistantControllerTest extends TestCase
             ->assertJsonPath('result.sources.0.label', 'Sales summary');
         $this->postJson(route('assistant.ask'), ['question' => 'Could you show the previous month too?'])
             ->assertJsonPath('result.status', 'answered')
-            ->assertSee('sales for October 2026');
+            ->assertSee('In October 2026, you recorded');
         $this->postJson(route('assistant.ask'), ['question' => 'What about inventory?'])
             ->assertJsonPath('result.status', 'answered')
             ->assertJsonPath('result.sources.0.label', 'Inventory summary')
-            ->assertSee('0 active products, 0 units, stock value PHP 0.00');
+            ->assertJsonPath('result.message', 'You have **0 active products** with **0 items** in stock, worth **₱0.00**.');
         Http::assertNothingSent();
     }
 
@@ -1488,7 +1488,7 @@ class AssistantControllerTest extends TestCase
             ->assertJsonPath('result.status', 'clarification');
         $this->postJson(route('assistant.ask'), ['question' => 'Pila tanan nga wala nabayran'])
             ->assertJsonPath('result.status', 'answered')
-            ->assertSee('0 pending sales')
+            ->assertSee('no unpaid balances')
             ->assertJsonPath('result.sources.0.type', 'unpaid_summary')
             ->assertJsonPath('result.sources.0.as_of', '2026-11-16');
         Http::assertNothingSent();
@@ -1536,7 +1536,7 @@ class AssistantControllerTest extends TestCase
         $this->actingAs($owner)->postJson(route('assistant.ask'), ['question' => 'How many are Unpaid yet?'])
             ->assertJsonPath('result.status', 'answered')
             ->assertJsonPath('result.sources.0.type', 'unpaid_summary')
-            ->assertSee('0 pending sales')
+            ->assertSee('no unpaid balances')
             ->assertJsonPath('result.sources.0.as_of', '2026-11-16');
         Http::assertNothingSent();
     }
@@ -1680,7 +1680,7 @@ class AssistantControllerTest extends TestCase
         $this->postJson(route('assistant.ask'), ['question' => 'Show me sales for this month?'])
             ->assertJsonPath('result.status', 'answered')
             ->assertJsonPath('result.sources.0.type', 'sales')
-            ->assertSee('Recorded sales for November 2026');
+            ->assertSee('In November 2026, you recorded');
 
         Http::assertNothingSent();
     }
@@ -1770,11 +1770,11 @@ class AssistantControllerTest extends TestCase
         });
 
         $this->actingAs($owner)->postJson(route('assistant.ask'), ['question' => 'Joke'])
-            ->assertExactJson(['result' => ['status' => 'general_chat', 'message' => 'A jacket found a fresh chapter!', 'mood' => 'happy']]);
+            ->assertJsonPath('result', ['status' => 'general_chat', 'message' => 'A jacket found a fresh chapter!', 'mood' => 'happy']);
         $this->get(route('assistant.index'))->assertOk();
         $this->post(route('assistant.ask'), ['question' => 'What do you think about vintage fashion?'])
             ->assertOk()
-            ->assertSee('General chat · not store facts')
+            ->assertSee('Just chatting · not from your records')
             ->assertSee('Vintage style gives clothes a fresh chapter!');
     }
 
@@ -1923,7 +1923,7 @@ class AssistantControllerTest extends TestCase
             ->assertJsonPath('result.status', 'answered')
             ->assertJsonMissingPath('result.visit_context');
         $this->postJson(route('assistant.ask'), ['question' => 'Okay'])
-            ->assertExactJson(['result' => ['status' => 'general_chat', 'message' => 'Got it! Happy to chat more.', 'mood' => 'happy']]);
+            ->assertJsonPath('result', ['status' => 'general_chat', 'message' => 'Got it! Happy to chat more.', 'mood' => 'happy']);
     }
 
     public function test_unsafe_interlude_is_not_forwarded_or_confused_with_the_last_public_chat_turn(): void
@@ -2196,7 +2196,7 @@ class AssistantControllerTest extends TestCase
 
         $this->actingAs($owner)->postJson(route('assistant.ask'), ['question' => 'Show me sales for this year'])
             ->assertJsonPath('result.status', 'answered')
-            ->assertJsonPath('result.message', 'Recorded sales for 2026: 0 transactions totaling PHP 0.00.')
+            ->assertJsonPath('result.message', 'In 2026, you recorded **0 sales** worth **₱0.00**.')
             ->assertJsonPath('result.sources.0.type', 'sales')
             ->assertJsonPath('result.sources.0.as_of', '2026-11-15')
             ->assertJsonMissingPath('result.visit_context');
@@ -2212,7 +2212,7 @@ class AssistantControllerTest extends TestCase
 
         $this->actingAs($owner)->postJson(route('assistant.ask'), ['question' => 'How many unpaid transactions?'])
             ->assertJsonPath('result.status', 'answered')
-            ->assertJsonPath('result.message', 'Recorded aggregate unpaid balances: 0 pending sales with PHP 0.00 outstanding.')
+            ->assertJsonPath('result.message', 'Good news: you have **no unpaid balances** right now.')
             ->assertJsonPath('result.sources.0.type', 'unpaid_summary')
             ->assertJsonPath('result.sources.0.as_of', '2026-11-15')
             ->assertJsonMissingPath('result.visit_context');
@@ -2438,7 +2438,7 @@ class AssistantControllerTest extends TestCase
             ->assertJsonPath('result.status', 'clarification');
         $this->post(route('assistant.ask'), ['question' => 'Tell me a joke about thrift shopping'])
             ->assertOk()
-            ->assertSee('General chat · not store facts')
+            ->assertSee('Just chatting · not from your records')
             ->assertSee('A little thrift joke');
         $this->postJson(route('assistant.ask'), ['question' => 'Totals'])
             ->assertJsonPath('result.status', 'declined');
@@ -2480,11 +2480,11 @@ class AssistantControllerTest extends TestCase
         $this->actingAs($owner)->postJson(route('assistant.ask'), ['question' => 'Sales?'])
             ->assertJsonPath('result.status', 'clarification');
         $this->postJson(route('assistant.ask'), ['question' => 'Tell me a joke about thrift shopping'])
-            ->assertExactJson(['result' => [
+            ->assertJsonPath('result', [
                 'status' => 'general_chat',
                 'message' => 'A preloved jacket gets another chapter!',
                 'mood' => 'happy',
-            ]]);
+            ]);
         $this->postJson(route('assistant.ask'), ['question' => 'Totals'])
             ->assertJsonPath('result.status', 'clarification')
             ->assertJsonMissingPath('result.sources');
@@ -2518,9 +2518,9 @@ class AssistantControllerTest extends TestCase
         $response = $this->actingAs($owner)->get(route('assistant.index'));
 
         $response->assertOk()
-            ->assertSee('relative h-14 w-14 shrink-0 hidden', false)
+            ->assertSee('hidden items-center justify-between gap-4 border-b border-slate-100', false)
             ->assertSee('id="assistant-welcome"', false)
-            ->assertSee('This chat')
+            ->assertSee('Saved chats')
             ->assertSee('data-assistant-send', false)
             ->assertSee('data-assistant-reply', false)
             ->assertDontSee('data-maanyag-nudge', false);
@@ -2535,37 +2535,29 @@ class AssistantControllerTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('Maanyag Assistant');
-        $response->assertSee('Your smart assistant, Maanyag!');
+        $response->assertSee('Your smart assistant, <span class="text-rose-600">Maanyag!</span>', false);
+        $response->assertSee('Your chats stay here for 30 days. Pick one to continue where you left off.');
         $response->assertSee('New Chat');
         $response->assertSee('href="'.route('assistant.index').'"', false);
-        $response->assertSee('Maximum 500 characters');
-        $response->assertSee('cannot create, edit, delete, archive, or settle records');
-        $response->assertSee('Follow up during this visit');
-        $response->assertSee('With conversation sharing enabled, up to 40 screened public-chat exchanges are temporarily kept and may be sent to Gemini.');
-        $response->assertSee('Before enabling conversation sharing: screened, non-identifying store questions may be sent to Gemini only to choose an approved skill.');
-        $response->assertSee('Brief casual replies can reach Gemini as typed after basic privacy checks.');
-        $response->assertSee('Free-text screening can miss a private detail, including a lowercase name.');
-        $response->assertSee('With separate store-data sharing and a completed store-sharing review, Gemini may phrase approved aggregate summaries (sales, current inventory, aggregate unpaid) and receive them for RAG embeddings; this is allowed on the free tier, where Google may use inputs to improve its products.');
-        $response->assertSee('Product names, private skills, customer details, individual sales and unscreened history stay local.');
-        $response->assertSee('Gemini cannot directly access the database.');
-        $response->assertSee('New Chat, returning here, or logout clears them; they also expire after 20 minutes of inactivity. No permanent chat archive.');
-        $response->assertDontSee('chats are not saved');
-        $response->assertSee('Greetings and brief chat still work with a local fallback');
-        $response->assertSee('List recently collected products.');
-        $response->assertSee('How were sales last month?');
-        $response->assertSee('value="How were sales last month?"', false);
-        $response->assertSee('Show the latest unpaid sale.');
-        $response->assertSee('How many damaged item adjustments?');
-        $response->assertSee('value="How many damaged item adjustments?"', false);
-        $response->assertSee('Summarize stock adjustments.');
-        $response->assertSee('value="Summarize stock adjustments"', false);
-        $response->assertSee('Summarize stock adjustments this month.');
-        $response->assertSee('value="Summarize stock adjustments this month"', false);
-        $response->assertSee('aggregate stock-adjustment or damaged-item totals');
-        $response->assertSee('read-only stock-adjustment totals');
-        $response->assertSee('value="List recently collected products"', false);
+        $response->assertSee('maxlength="500"', false);
+        $response->assertSee('Maanyag only reads your records.');
+        $response->assertDontSee('Online</span> · Owner assistant · Read-only', false);
+        $response->assertDontSee('How chats are saved');
+        $response->assertDontSee('RAG embeddings');
+        $response->assertSee("Please don't type customer names, phone numbers or passwords; it may not catch them all.", false);
+        $response->assertDontSee('No permanent chat archive');
+        $response->assertSee('Store numbers are paused right now, but you can still chat with me.');
+        $response->assertSee('Your chats will show up here.');
+        $response->assertSee('name="conversation" value=""', false);
+        $response->assertSee('stock changes or damaged items');
+        $response->assertSee('Ask Maanyag about sales, inventory, unpaid balances and stock changes.');
+        $response->assertSee('value="Summarize inventory status"', false);
+        $response->assertSee('value="Show me sales for this month"', false);
+        $response->assertSee('value="List best-selling products"', false);
         $response->assertSee('Check Inventory');
         $response->assertSee('Sales Insights');
+        $response->assertSee('Best Sellers');
+        $response->assertDontSee('Supported questions');
         $response->assertDontSee('Generate Report');
         $response->assertViewMissing('result');
     }
@@ -2576,7 +2568,7 @@ class AssistantControllerTest extends TestCase
 
         $response = $this->actingAs($owner)->get(route('assistant.index'));
 
-        $response->assertSee('Enter to send · Shift+Enter for a new line.');
+        $response->assertDontSee('Enter to send');
     }
 
     public function test_owner_receives_a_mocked_answer_without_calling_gemini(): void
@@ -2660,7 +2652,7 @@ class AssistantControllerTest extends TestCase
         ]);
 
         $response->assertOk();
-        $response->assertSee('disabled until sharing store data');
+        $response->assertSee('paused right now');
     }
 
     public function test_owner_receives_sourced_empty_best_seller_answer_over_json_without_a_provider_call(): void
@@ -2673,14 +2665,14 @@ class AssistantControllerTest extends TestCase
         });
 
         $this->actingAs($owner)->postJson(route('assistant.ask'), ['question' => 'List best-selling products'])
-            ->assertExactJson(['result' => [
+            ->assertJsonPath('result', [
                 'status' => 'answered',
-                'message' => 'No best-selling products can be ranked from recorded paid sales yet.',
+                'message' => 'There are no paid sales yet, so I can\'t rank your best sellers.',
                 'sources' => [['type' => 'best_sellers', 'label' => 'Best sellers', 'as_of' => '2026-11-02']],
                 'answer_type' => 'fact',
                 'confidence' => 'high',
                 'mood' => 'happy',
-            ]]);
+            ]);
     }
 
     public function test_owner_receives_sourced_populated_best_sellers_from_mocked_provider_only(): void
@@ -2734,14 +2726,14 @@ class AssistantControllerTest extends TestCase
         });
 
         $this->actingAs($owner)->postJson(route('assistant.ask'), ['question' => 'List best-selling products'])
-            ->assertExactJson(['result' => [
+            ->assertJsonPath('result', [
                 'status' => 'answered',
                 'message' => 'Synthetic Jacket leads with 3 paid units and PHP 30 in paid sales.',
                 'sources' => [['type' => 'best_sellers', 'label' => 'Best sellers', 'as_of' => '2026-11-02']],
                 'answer_type' => 'summary',
                 'confidence' => 'high',
                 'mood' => 'happy',
-            ]]);
+            ]);
 
         $this->assertSame([['product_name' => 'Synthetic Jacket', 'units_sold' => 3, 'sales_total' => 30]], $providerContext['best_sellers']);
         $this->assertSame(['best_sellers' => 'Paid sales transactions only, all-time; not limited to the selected sales period.'], $providerContext['scopes']);
@@ -2777,14 +2769,14 @@ class AssistantControllerTest extends TestCase
         });
 
         $this->actingAs($owner)->post(route('assistant.ask'), ['question' => 'Hi!'])
-            ->assertSee('Maanyag · Chat')
-            ->assertSee('Hi! I am Maanyag.');
+            ->assertSee('Maanyag')
+            ->assertSee('Hi! I\'m Maanyag.');
         $this->postJson(route('assistant.ask'), ['question' => 'Good evening'])
-            ->assertExactJson(['result' => [
+            ->assertJsonPath('result', [
                 'status' => 'social',
-                'message' => 'Good evening! I am here for a quick chat or a supported store question.',
+                'message' => 'Good evening! I\'m here for a quick chat or a question about your store.',
                 'mood' => 'happy',
-            ]]);
+            ]);
     }
 
     public function test_cashier_cannot_submit_a_social_question(): void
@@ -2804,14 +2796,14 @@ class AssistantControllerTest extends TestCase
                 $receivedContexts[] = $context;
 
                 return $question === 'Hi!'
-                    ? ['status' => 'social', 'message' => 'Hi! I am Maanyag.']
+                    ? ['status' => 'social', 'message' => 'Hi! I\'m Maanyag.']
                     : ['status' => 'answered', 'message' => 'Synthetic verified answer.', 'visit_context' => ['intent' => 'sales_summary']];
             });
         });
 
         $this->actingAs($owner)->postJson(route('assistant.ask'), ['question' => 'Show me sales for this month']);
         $this->postJson(route('assistant.ask'), ['question' => 'Hi!'])
-            ->assertExactJson(['result' => ['status' => 'social', 'message' => 'Hi! I am Maanyag.', 'mood' => 'happy']]);
+            ->assertJsonPath('result', ['status' => 'social', 'message' => 'Hi! I\'m Maanyag.', 'mood' => 'happy']);
         $this->postJson(route('assistant.ask'), ['question' => 'What about yesterday?']);
 
         $this->assertSame([
@@ -2861,7 +2853,7 @@ class AssistantControllerTest extends TestCase
 
                 return [
                     'status' => 'clarification',
-                    'message' => 'Which exact completed calendar day?',
+                    'message' => 'Which exact day?',
                     'visit_context' => [
                         'intent' => 'historical_unpaid_summary',
                         'date' => '2026-12-06',
@@ -3122,7 +3114,7 @@ class AssistantControllerTest extends TestCase
         config(['services.gemini.allow_store_data' => true]);
         $this->postJson(route('assistant.ask'), ['question' => 'How many damaged item adjustments?'])
             ->assertJsonPath('result.status', 'answered')
-            ->assertJsonPath('result.message', 'Recorded damaged-item adjustments: 0 decreases, 0 units removed (all time). Reasons and product details are not shown.')
+            ->assertJsonPath('result.message', 'You recorded **0 damaged-item adjustments**, removing **0 items** from stock across all recorded time. Reasons and product details are not shown.')
             ->assertJsonPath('result.sources.0.type', 'inventory_adjustments')
             ->assertJsonMissingPath('result.visit_context');
 
@@ -3145,11 +3137,11 @@ class AssistantControllerTest extends TestCase
 
         $this->actingAs($owner)->postJson(route('assistant.ask'), ['question' => 'How many damaged item adjustments this month?'])
             ->assertJsonPath('result.status', 'answered')
-            ->assertJsonPath('result.message', 'Recorded damaged-item adjustments: 0 decreases, 0 units removed (during November 2026). Reasons and product details are not shown.')
+            ->assertJsonPath('result.message', 'You recorded **0 damaged-item adjustments**, removing **0 items** from stock during November 2026. Reasons and product details are not shown.')
             ->assertJsonPath('result.sources.0.as_of', '2026-11-14');
         $this->postJson(route('assistant.ask'), ['question' => 'How many damaged item adjustments last month?'])
             ->assertJsonPath('result.status', 'answered')
-            ->assertJsonPath('result.message', 'Recorded damaged-item adjustments: 0 decreases, 0 units removed (during October 2026). Reasons and product details are not shown.')
+            ->assertJsonPath('result.message', 'You recorded **0 damaged-item adjustments**, removing **0 items** from stock during October 2026. Reasons and product details are not shown.')
             ->assertJsonPath('result.sources.0.as_of', '2026-11-14');
         $this->postJson(route('assistant.ask'), ['question' => 'How many damaged item adjustments this month and last month?'])
             ->assertJsonPath('result.status', 'declined');
@@ -3174,7 +3166,7 @@ class AssistantControllerTest extends TestCase
         config(['services.gemini.allow_store_data' => true]);
         $this->postJson(route('assistant.ask'), ['question' => 'Summarize stock adjustments'])
             ->assertJsonPath('result.status', 'answered')
-            ->assertJsonPath('result.message', 'Recorded non-sales stock adjustments (all time): 0 increases (0 units added), 0 decreases (0 units removed). Reasons and product details are not shown.')
+            ->assertJsonPath('result.message', 'Not counting sales, you adjusted stock up **0 times** (**0 items** added) and down **0 times** (**0 items** removed) across all recorded time. Reasons and product details are not shown.')
             ->assertJsonPath('result.sources.0.type', 'inventory_adjustments');
         $this->actingAs($this->createUser('cashier'))->postJson(route('assistant.ask'), ['question' => 'Summarize stock adjustments'])
             ->assertForbidden();
@@ -3200,12 +3192,12 @@ class AssistantControllerTest extends TestCase
         config(['services.gemini.allow_store_data' => true]);
         $this->postJson(route('assistant.ask'), ['question' => 'Summarize stock adjustments this month'])
             ->assertJsonPath('result.status', 'answered')
-            ->assertJsonPath('result.message', 'Recorded non-sales stock adjustments (during November 2026): 0 increases (0 units added), 0 decreases (0 units removed). Reasons and product details are not shown.')
+            ->assertJsonPath('result.message', 'Not counting sales, you adjusted stock up **0 times** (**0 items** added) and down **0 times** (**0 items** removed) during November 2026. Reasons and product details are not shown.')
             ->assertJsonPath('result.sources.0.type', 'inventory_adjustments')
             ->assertJsonPath('result.sources.0.as_of', '2026-11-14');
         $this->postJson(route('assistant.ask'), ['question' => 'Summarize stock adjustments last month'])
             ->assertJsonPath('result.status', 'answered')
-            ->assertJsonPath('result.message', 'Recorded non-sales stock adjustments (during October 2026): 0 increases (0 units added), 0 decreases (0 units removed). Reasons and product details are not shown.')
+            ->assertJsonPath('result.message', 'Not counting sales, you adjusted stock up **0 times** (**0 items** added) and down **0 times** (**0 items** removed) during October 2026. Reasons and product details are not shown.')
             ->assertJsonPath('result.sources.0.as_of', '2026-11-14');
         $this->postJson(route('assistant.ask'), ['question' => 'Summarize stock adjustments this month and last month'])
             ->assertJsonPath('result.status', 'declined');
@@ -3232,20 +3224,20 @@ class AssistantControllerTest extends TestCase
             ->assertJsonMissingPath('result.visit_context');
         $this->postJson(route('assistant.ask'), ['question' => 'Last month'])
             ->assertJsonPath('result.status', 'answered')
-            ->assertJsonPath('result.message', 'Recorded non-sales stock adjustments (during October 2026): 0 increases (0 units added), 0 decreases (0 units removed). Reasons and product details are not shown.')
+            ->assertJsonPath('result.message', 'Not counting sales, you adjusted stock up **0 times** (**0 items** added) and down **0 times** (**0 items** removed) during October 2026. Reasons and product details are not shown.')
             ->assertJsonPath('result.sources.0.type', 'inventory_adjustments');
 
         $this->postJson(route('assistant.ask'), ['question' => 'Thanks'])
             ->assertJsonPath('result.status', 'social');
         $this->postJson(route('assistant.ask'), ['question' => 'This month'])
             ->assertJsonPath('result.status', 'answered')
-            ->assertJsonPath('result.message', 'Recorded non-sales stock adjustments (during November 2026): 0 increases (0 units added), 0 decreases (0 units removed). Reasons and product details are not shown.');
+            ->assertJsonPath('result.message', 'Not counting sales, you adjusted stock up **0 times** (**0 items** added) and down **0 times** (**0 items** removed) during November 2026. Reasons and product details are not shown.');
 
         $this->postJson(route('assistant.ask'), ['question' => 'How many damaged item adjustments?'])
             ->assertJsonPath('result.status', 'answered');
         $this->postJson(route('assistant.ask'), ['question' => 'What about last month?'])
             ->assertJsonPath('result.status', 'answered')
-            ->assertJsonPath('result.message', 'Recorded damaged-item adjustments: 0 decreases, 0 units removed (during October 2026). Reasons and product details are not shown.');
+            ->assertJsonPath('result.message', 'You recorded **0 damaged-item adjustments**, removing **0 items** from stock during October 2026. Reasons and product details are not shown.');
         $this->postJson(route('assistant.ask'), ['question' => 'Show damaged item reasons'])
             ->assertJsonPath('result.status', 'declined');
         $this->postJson(route('assistant.ask'), ['question' => 'Last month'])
@@ -3280,11 +3272,11 @@ class AssistantControllerTest extends TestCase
 
         $this->actingAs($owner)->postJson(route('assistant.ask'), ['question' => 'Summarize stock adjustments for last month'])
             ->assertJsonPath('result.status', 'answered')
-            ->assertJsonPath('result.message', 'Recorded non-sales stock adjustments (during October 2026): 0 increases (0 units added), 0 decreases (0 units removed). Reasons and product details are not shown.')
+            ->assertJsonPath('result.message', 'Not counting sales, you adjusted stock up **0 times** (**0 items** added) and down **0 times** (**0 items** removed) during October 2026. Reasons and product details are not shown.')
             ->assertJsonPath('result.sources.0.type', 'inventory_adjustments');
         $this->postJson(route('assistant.ask'), ['question' => 'How many damaged item adjustments were there this month?'])
             ->assertJsonPath('result.status', 'answered')
-            ->assertJsonPath('result.message', 'Recorded damaged-item adjustments: 0 decreases, 0 units removed (during November 2026). Reasons and product details are not shown.');
+            ->assertJsonPath('result.message', 'You recorded **0 damaged-item adjustments**, removing **0 items** from stock during November 2026. Reasons and product details are not shown.');
         $this->postJson(route('assistant.ask'), ['question' => 'How many damaged item adjustments were there this month for Synthetic Jacket?'])
             ->assertJsonPath('result.status', 'declined');
 
@@ -3309,14 +3301,14 @@ class AssistantControllerTest extends TestCase
         config(['services.gemini.allow_store_data' => true]);
         $this->postJson(route('assistant.ask'), ['question' => 'Summarize stock adjustments this week'])
             ->assertJsonPath('result.status', 'answered')
-            ->assertJsonPath('result.message', 'Recorded non-sales stock adjustments (during week of November 9, 2026): 0 increases (0 units added), 0 decreases (0 units removed). Reasons and product details are not shown.')
+            ->assertJsonPath('result.message', 'Not counting sales, you adjusted stock up **0 times** (**0 items** added) and down **0 times** (**0 items** removed) during week of November 9, 2026. Reasons and product details are not shown.')
             ->assertJsonPath('result.sources.0.type', 'inventory_adjustments');
         $this->postJson(route('assistant.ask'), ['question' => 'Last week'])
             ->assertJsonPath('result.status', 'answered')
-            ->assertJsonPath('result.message', 'Recorded non-sales stock adjustments (during week of November 2, 2026): 0 increases (0 units added), 0 decreases (0 units removed). Reasons and product details are not shown.');
+            ->assertJsonPath('result.message', 'Not counting sales, you adjusted stock up **0 times** (**0 items** added) and down **0 times** (**0 items** removed) during week of November 2, 2026. Reasons and product details are not shown.');
         $this->postJson(route('assistant.ask'), ['question' => 'How many damaged item adjustments last year?'])
             ->assertJsonPath('result.status', 'answered')
-            ->assertJsonPath('result.message', 'Recorded damaged-item adjustments: 0 decreases, 0 units removed (during 2025). Reasons and product details are not shown.')
+            ->assertJsonPath('result.message', 'You recorded **0 damaged-item adjustments**, removing **0 items** from stock during 2025. Reasons and product details are not shown.')
             ->assertJsonPath('result.sources.0.as_of', '2026-11-14');
         $this->postJson(route('assistant.ask'), ['question' => 'Show stock adjustment reasons this week'])
             ->assertJsonPath('result.status', 'declined');
@@ -3343,15 +3335,15 @@ class AssistantControllerTest extends TestCase
             ->assertJsonPath('result.status', 'declined');
         $this->postJson(route('assistant.ask'), ['question' => 'Summarize stock adjustments today'])
             ->assertJsonPath('result.status', 'answered')
-            ->assertJsonPath('result.message', 'Recorded non-sales stock adjustments (during November 14, 2026): 0 increases (0 units added), 0 decreases (0 units removed). Reasons and product details are not shown.');
+            ->assertJsonPath('result.message', 'Not counting sales, you adjusted stock up **0 times** (**0 items** added) and down **0 times** (**0 items** removed) during November 14, 2026. Reasons and product details are not shown.');
         $this->postJson(route('assistant.ask'), ['question' => 'Yesterday'])
             ->assertJsonPath('result.status', 'answered')
-            ->assertJsonPath('result.message', 'Recorded non-sales stock adjustments (during November 13, 2026): 0 increases (0 units added), 0 decreases (0 units removed). Reasons and product details are not shown.')
+            ->assertJsonPath('result.message', 'Not counting sales, you adjusted stock up **0 times** (**0 items** added) and down **0 times** (**0 items** removed) during November 13, 2026. Reasons and product details are not shown.')
             ->assertJsonPath('result.sources.0.type', 'inventory_adjustments')
             ->assertJsonPath('result.sources.0.as_of', '2026-11-14');
         $this->postJson(route('assistant.ask'), ['question' => 'How many damaged item adjustments yesterday?'])
             ->assertJsonPath('result.status', 'answered')
-            ->assertJsonPath('result.message', 'Recorded damaged-item adjustments: 0 decreases, 0 units removed (during November 13, 2026). Reasons and product details are not shown.');
+            ->assertJsonPath('result.message', 'You recorded **0 damaged-item adjustments**, removing **0 items** from stock during November 13, 2026. Reasons and product details are not shown.');
         $this->postJson(route('assistant.ask'), ['question' => 'Show damaged item reasons yesterday'])
             ->assertJsonPath('result.status', 'declined');
 
@@ -3383,11 +3375,11 @@ class AssistantControllerTest extends TestCase
         });
 
         $this->actingAs($owner)->postJson(route('assistant.ask'), ['question' => 'Could you pull up the most recent unpaid sale?'])
-            ->assertExactJson(['result' => [
+            ->assertJsonPath('result', [
                 'status' => 'answered',
                 'message' => 'No pending unpaid sale with a positive balance was found.',
                 'mood' => 'happy',
-            ]]);
+            ]);
     }
 
     public function test_unpaid_clarification_can_follow_into_a_local_sale_without_a_provider_call(): void
@@ -3401,11 +3393,11 @@ class AssistantControllerTest extends TestCase
         $this->actingAs($owner)->postJson(route('assistant.ask'), ['question' => 'Unpaid?'])
             ->assertJsonPath('result.status', 'clarification');
         $this->postJson(route('assistant.ask'), ['question' => 'The latest one'])
-            ->assertExactJson(['result' => [
+            ->assertJsonPath('result', [
                 'status' => 'answered',
                 'message' => 'No pending unpaid sale with a positive balance was found.',
                 'mood' => 'happy',
-            ]]);
+            ]);
         $this->postJson(route('assistant.ask'), ['question' => 'Aggregate'])
             ->assertJsonPath('result.status', 'declined');
     }
@@ -3440,11 +3432,11 @@ class AssistantControllerTest extends TestCase
         $this->actingAs($owner)->postJson(route('assistant.ask'), ['question' => 'Yes'])
             ->assertJsonPath('result.status', 'declined');
         $this->postJson(route('assistant.ask'), ['question' => 'Latest pending?'])
-            ->assertExactJson(['result' => [
+            ->assertJsonPath('result', [
                 'status' => 'clarification',
-                'message' => 'Do you mean the latest pending unpaid sale? Reply yes to look it up, or no to cancel.',
+                'message' => 'Do you want me to look up the **latest unpaid sale**? Reply yes to look it up, or no to cancel.',
                 'mood' => 'thinking',
-            ]]);
+            ]);
         $this->postJson(route('assistant.ask'), ['question' => 'Yes'])
             ->assertJsonPath('result.status', 'answered')
             ->assertSee('SYN-CONFIRM-001')
@@ -3465,7 +3457,7 @@ class AssistantControllerTest extends TestCase
         $this->actingAs($owner)->postJson(route('assistant.ask'), ['question' => 'Latest pending'])
             ->assertJsonPath('result.status', 'clarification');
         $this->postJson(route('assistant.ask'), ['question' => 'No'])
-            ->assertExactJson(['result' => ['status' => 'social', 'message' => "Okay, I won't look up a sale.", 'mood' => 'happy']]);
+            ->assertJsonPath('result', ['status' => 'social', 'message' => "Okay, I won't look up a sale.", 'mood' => 'happy']);
         $this->postJson(route('assistant.ask'), ['question' => 'Yes'])
             ->assertJsonPath('result.status', 'declined');
         $this->postJson(route('assistant.ask'), ['question' => 'Latest pending'])
@@ -3525,13 +3517,13 @@ class AssistantControllerTest extends TestCase
 
         $this->actingAs($owner)->postJson(route('assistant.ask'), ['question' => 'Unpaid balances?'])
             ->assertJsonPath('result.status', 'clarification')
-            ->assertJsonPath('result.message', 'Do you mean the aggregate unpaid balance or the latest pending sale? I can show either one.');
+            ->assertJsonPath('result.message', 'Do you want the **total of all unpaid balances**, or just the **latest unpaid sale**? I can show either one.');
         $this->postJson(route('assistant.ask'), ['question' => 'The latest one'])
-            ->assertExactJson(['result' => [
+            ->assertJsonPath('result', [
                 'status' => 'answered',
                 'message' => 'No pending unpaid sale with a positive balance was found.',
                 'mood' => 'happy',
-            ]]);
+            ]);
         $this->postJson(route('assistant.ask'), ['question' => 'Aggregate'])
             ->assertJsonPath('result.status', 'declined');
     }
@@ -3615,11 +3607,11 @@ class AssistantControllerTest extends TestCase
         $this->actingAs($owner)->postJson(route('assistant.ask'), ['question' => 'Sales?'])
             ->assertJsonPath('result.status', 'clarification');
         $this->postJson(route('assistant.ask'), ['question' => 'Hi!'])
-            ->assertExactJson(['result' => [
+            ->assertJsonPath('result', [
                 'status' => 'social',
-                'message' => 'Hi! I am Maanyag. Happy to chat briefly or help with a supported store question.',
+                'message' => 'Hi! I\'m Maanyag. Happy to chat or help with a question about your store.',
                 'mood' => 'happy',
-            ]]);
+            ]);
         $this->postJson(route('assistant.ask'), ['question' => 'Totals'])
             ->assertJsonPath('result.status', 'clarification')
             ->assertJsonPath('result.message', 'Which period for sales totals: today, yesterday, this week, last week, this month, last month, this year, or last year?');
@@ -3718,8 +3710,8 @@ class AssistantControllerTest extends TestCase
         $first = $this->actingAs($owner)->postJson(route('assistant.ask'), ['question' => 'Show me sales for this month']);
         $second = $this->postJson(route('assistant.ask'), ['question' => 'What about inventory?']);
 
-        $first->assertExactJson(['result' => ['status' => 'answered', 'message' => 'Synthetic answer for Show me sales for this month', 'mood' => 'happy']]);
-        $second->assertExactJson(['result' => ['status' => 'answered', 'message' => 'Synthetic answer for What about inventory?', 'mood' => 'happy']]);
+        $first->assertJsonPath('result', ['status' => 'answered', 'message' => 'Synthetic answer for Show me sales for this month', 'mood' => 'happy']);
+        $second->assertJsonPath('result', ['status' => 'answered', 'message' => 'Synthetic answer for What about inventory?', 'mood' => 'happy']);
         $this->assertSame([null, ['owner_id' => $owner->id, 'intent' => 'sales_summary']], $receivedContexts);
     }
 

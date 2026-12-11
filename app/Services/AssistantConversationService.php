@@ -76,9 +76,9 @@ class AssistantConversationService
                     'gentle' => 'Which period would you like for sales totals: today, yesterday, this week, last week, this month, last month, this year, or last year?',
                 ],
                 'unpaid_goal' => [
-                    'warm' => 'Do you mean the aggregate unpaid balance or the latest pending sale? I can show either one.',
-                    'bright' => 'Let’s clarify: would you like the aggregate unpaid balance or the latest pending sale?',
-                    'gentle' => 'Are you asking about the aggregate unpaid balance or the latest pending sale? Both are available.',
+                    'warm' => 'Do you want the **total of all unpaid balances**, or just the **latest unpaid sale**? I can show either one.',
+                    'bright' => 'Let’s clarify: would you like the **total of all unpaid balances**, or the **latest unpaid sale**?',
+                    'gentle' => 'Are you asking about the **total of all unpaid balances**, or the **latest unpaid sale**? I can show either one.',
                 ],
                 default => null,
             };
@@ -92,22 +92,22 @@ class AssistantConversationService
             'hi', 'hello', 'hey', 'morning', 'afternoon', 'evening' => [
                 'warm' => 'Hi! I’m Maanyag. How can I help with the store today?',
                 'bright' => 'Hey! Lovely to hear from you. Want to chat briefly or ask about the store?',
-                'gentle' => 'Hello! I’m here for a quick chat or a supported store question.',
+                'gentle' => 'Hello! I’m here for a quick chat or a question about your store.',
             ],
             'thanks' => [
                 'warm' => 'You’re welcome! I’m here whenever you need a hand with the store.',
-                'bright' => 'Glad to help! Ask me another supported store question anytime.',
+                'bright' => 'Glad to help! Ask me another question about your store anytime.',
                 'gentle' => 'Anytime. Would you like help with another store topic?',
             ],
             'check_in', 'help' => [
-                'warm' => 'I’m here and ready to help. Would you like a quick chat or a supported store topic?',
-                'bright' => 'Happy to chat briefly! I can also help with verified store questions.',
-                'gentle' => 'I can chat briefly and help with supported store questions, but I cannot change records.',
+                'warm' => 'I’m here and ready to help. Would you like a quick chat, or to check something in your store?',
+                'bright' => 'Happy to chat! I can also help with questions about your store.',
+                'gentle' => 'I can chat and help with questions about your store, but I can\'t change any records.',
             ],
             'goodbye' => [
                 'warm' => 'Take care! I’ll be here when you have another store question.',
                 'bright' => 'See you soon! Come back whenever you need help with the store.',
-                'gentle' => 'Goodbye! I’m here when you need a supported store answer.',
+                'gentle' => 'Goodbye! I’m here when you need an answer about your store.',
             ],
             'joke' => [
                 'warm' => 'Why did the hanger stay calm? It knew how to hang in there.',

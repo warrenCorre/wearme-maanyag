@@ -50,7 +50,7 @@ class AssistantDamagedAdjustmentServiceTest extends TestCase
         $product->delete();
 
         $this->assertSame(
-            'Recorded damaged-item adjustments: 2 decreases, 5 units removed (all time). Reasons and product details are not shown.',
+            'You recorded **2 damaged-item adjustments**, removing **5 items** from stock across all recorded time. Reasons and product details are not shown.',
             app(AssistantDamagedAdjustmentService::class)->answer(),
         );
     }
@@ -58,7 +58,7 @@ class AssistantDamagedAdjustmentServiceTest extends TestCase
     public function test_it_reports_zero_when_no_damaged_adjustments_exist(): void
     {
         $this->assertSame(
-            'Recorded damaged-item adjustments: 0 decreases, 0 units removed (all time). Reasons and product details are not shown.',
+            'You recorded **0 damaged-item adjustments**, removing **0 items** from stock across all recorded time. Reasons and product details are not shown.',
             app(AssistantDamagedAdjustmentService::class)->answer(),
         );
     }
@@ -87,7 +87,7 @@ class AssistantDamagedAdjustmentServiceTest extends TestCase
         ]);
 
         $this->assertSame(
-            'Recorded damaged-item adjustments: 1 decrease, 1 unit removed (all time). Reasons and product details are not shown.',
+            'You recorded **1 damaged-item adjustment**, removing **1 item** from stock across all recorded time. Reasons and product details are not shown.',
             app(AssistantDamagedAdjustmentService::class)->answer(),
         );
     }
@@ -129,39 +129,39 @@ class AssistantDamagedAdjustmentServiceTest extends TestCase
         $service = app(AssistantDamagedAdjustmentService::class);
 
         $this->assertSame(
-            'Recorded damaged-item adjustments: 1 decrease, 2 units removed (during November 2026). Reasons and product details are not shown.',
+            'You recorded **1 damaged-item adjustment**, removing **2 items** from stock during November 2026. Reasons and product details are not shown.',
             $service->answer('monthly', CarbonImmutable::parse('2026-11-14')),
         );
         $this->assertSame(
-            'Recorded damaged-item adjustments: 2 decreases, 5 units removed (during October 2026). Reasons and product details are not shown.',
+            'You recorded **2 damaged-item adjustments**, removing **5 items** from stock during October 2026. Reasons and product details are not shown.',
             $service->answer('monthly', CarbonImmutable::parse('2026-10-14')),
         );
         $this->assertSame(
-            'Recorded damaged-item adjustments: 5 decreases, 16 units removed (all time). Reasons and product details are not shown.',
+            'You recorded **5 damaged-item adjustments**, removing **16 items** from stock across all recorded time. Reasons and product details are not shown.',
             $service->answer(),
         );
         $this->assertSame(
-            'Recorded damaged-item adjustments: 2 decreases, 3 units removed (during week of October 26, 2026). Reasons and product details are not shown.',
+            'You recorded **2 damaged-item adjustments**, removing **3 items** from stock during week of October 26, 2026. Reasons and product details are not shown.',
             $service->answer('weekly', CarbonImmutable::parse('2026-11-01')),
         );
         $this->assertSame(
-            'Recorded damaged-item adjustments: 5 decreases, 16 units removed (during 2026). Reasons and product details are not shown.',
+            'You recorded **5 damaged-item adjustments**, removing **16 items** from stock during 2026. Reasons and product details are not shown.',
             $service->answer('yearly', CarbonImmutable::parse('2026-11-14')),
         );
         $this->assertSame(
-            'Recorded damaged-item adjustments: 0 decreases, 0 units removed (during 2025). Reasons and product details are not shown.',
+            'You recorded **0 damaged-item adjustments**, removing **0 items** from stock during 2025. Reasons and product details are not shown.',
             $service->answer('yearly', CarbonImmutable::parse('2025-12-31')),
         );
         $this->assertSame(
-            'Recorded damaged-item adjustments: 1 decrease, 2 units removed (during November 1, 2026). Reasons and product details are not shown.',
+            'You recorded **1 damaged-item adjustment**, removing **2 items** from stock during November 1, 2026. Reasons and product details are not shown.',
             $service->answer('daily', CarbonImmutable::parse('2026-11-01')),
         );
         $this->assertSame(
-            'Recorded damaged-item adjustments: 1 decrease, 1 unit removed (during October 31, 2026). Reasons and product details are not shown.',
+            'You recorded **1 damaged-item adjustment**, removing **1 item** from stock during October 31, 2026. Reasons and product details are not shown.',
             $service->answer('daily', CarbonImmutable::parse('2026-10-31')),
         );
         $this->assertSame(
-            'Recorded damaged-item adjustments: 0 decreases, 0 units removed (during November 14, 2026). Reasons and product details are not shown.',
+            'You recorded **0 damaged-item adjustments**, removing **0 items** from stock during November 14, 2026. Reasons and product details are not shown.',
             $service->answer('daily', CarbonImmutable::parse('2026-11-14')),
         );
     }

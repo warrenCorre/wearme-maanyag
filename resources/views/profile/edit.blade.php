@@ -5,7 +5,7 @@
 @section('page_description', 'Update your own name, email, and password.')
 
 @section('header_actions')
-    <a class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" href="{{ route('profile.show') }}">Back to Profile</a>
+    <x-button variant="outline" icon="arrow-left" :href="route('profile.show')">Back to profile</x-button>
 @endsection
 
 @section('content')
@@ -13,7 +13,7 @@
         @csrf
         @method('PATCH')
 
-        <section class="rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
+        <section class="rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
             <div class="flex items-center gap-3 border-b border-rose-100 pb-4">
                 <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600"><x-icon name="user-check" /></div>
                 <div>
@@ -46,7 +46,7 @@
         </section>
 
         <div class="flex flex-wrap items-center justify-end gap-3">
-            <button class="rounded-xl border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-rose-700" type="submit">Save Profile</button>
+            <x-button type="submit" icon="check">Save profile</x-button>
         </div>
     </form>
 @endsection

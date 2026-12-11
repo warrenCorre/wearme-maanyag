@@ -407,9 +407,9 @@ class AssistantAnswerServiceTest extends TestCase
         $damagedResult = $service->answer('How many damaged item adjustments last year?', $referenceDate);
 
         $this->assertSame('Recorded stock adjustments during October 2026.', $stockResult['message']);
-        $this->assertSame([['type' => 'inventory_adjustments', 'label' => 'Recorded non-sales stock adjustments', 'as_of' => '2026-11-14']], $stockResult['sources']);
+        $this->assertSame([['type' => 'inventory_adjustments', 'label' => 'Stock adjustment records', 'as_of' => '2026-11-14']], $stockResult['sources']);
         $this->assertSame('Recorded damaged-item adjustments during 2025.', $damagedResult['message']);
-        $this->assertSame([['type' => 'inventory_adjustments', 'label' => 'Recorded damaged-item adjustments', 'as_of' => '2026-11-14']], $damagedResult['sources']);
+        $this->assertSame([['type' => 'inventory_adjustments', 'label' => 'Damaged-item records', 'as_of' => '2026-11-14']], $damagedResult['sources']);
     }
 
     public function test_general_chat_keeps_only_a_bounded_topic_and_does_not_read_store_data(): void
@@ -508,7 +508,7 @@ class AssistantAnswerServiceTest extends TestCase
             );
 
             $this->assertSame('answered', $result['status']);
-            $this->assertSame('Recorded sales for November 2026: 4 transactions totaling PHP 125.00.', $result['message']);
+            $this->assertSame('In November 2026, you recorded **4 sales** worth **₱125.00**.', $result['message']);
             $this->assertSame('sales', $result['sources'][0]['type']);
         }
 
@@ -532,7 +532,7 @@ class AssistantAnswerServiceTest extends TestCase
         );
 
         $this->assertSame('disabled', $result['status']);
-        $this->assertStringContainsString('explicitly approved', $result['message']);
+        $this->assertStringContainsString('paused right now', $result['message']);
     }
 
     public function test_it_rejects_unsupported_questions_before_store_queries_or_gemini_calls(): void
@@ -552,7 +552,7 @@ class AssistantAnswerServiceTest extends TestCase
         );
 
         $this->assertSame('declined', $result['status']);
-        $this->assertStringContainsString('Customer-specific', $result['message']);
+        $this->assertStringContainsString('look up customers or personal details', $result['message']);
     }
 
     public function test_it_sends_only_normalized_question_and_intent_relevant_synthetic_context_to_the_mocked_client(): void
@@ -778,7 +778,7 @@ class AssistantAnswerServiceTest extends TestCase
         $result = $this->makeAnswerService($contextService, $geminiClient)->answer('List best-selling products');
 
         $this->assertSame('answered', $result['status']);
-        $this->assertSame('No best-selling products can be ranked from recorded paid sales yet.', $result['message']);
+        $this->assertSame('There are no paid sales yet, so I can\'t rank your best sellers.', $result['message']);
         $this->assertSame([['type' => 'best_sellers', 'label' => 'Best sellers', 'as_of' => '2026-11-02']], $result['sources']);
         $this->assertSame('fact', $result['answer_type']);
         $this->assertSame(['intent' => 'best_sellers'], $result['visit_context']);
@@ -810,7 +810,7 @@ class AssistantAnswerServiceTest extends TestCase
         $result = $this->makeAnswerService($contextService, $geminiClient)->answer('List best-selling products');
 
         $this->assertSame('refused', $result['status']);
-        $this->assertNotSame('No best-selling products can be ranked from recorded paid sales yet.', $result['message']);
+        $this->assertNotSame('There are no paid sales yet, so I can\'t rank your best sellers.', $result['message']);
     }
 
     public function test_it_keeps_collection_dates_behind_the_disabled_store_data_gate(): void
@@ -845,11 +845,11 @@ class AssistantAnswerServiceTest extends TestCase
             config(['services.gemini.allow_store_data' => $sharingEnabled]);
 
             foreach ([
-                'Hi!' => 'Hi! I am Maanyag.',
+                'Hi!' => 'Hi! I\'m Maanyag.',
                 'Hello Maanyag' => 'Hello! Nice to hear from you.',
-                'Hey there' => 'Hey! I am here',
+                'Hey there' => 'Hey! I\'m here',
                 'Good evening Maanyag' => 'Good evening!',
-                'Thank you!' => 'You are welcome!',
+                'Thank you!' => 'You\'re welcome!',
                 'How are you?' => 'Thanks for checking in!',
             ] as $question => $expectedOpening) {
                 $result = $service->answer($question, CarbonImmutable::parse('2026-11-07'));
@@ -908,7 +908,7 @@ class AssistantAnswerServiceTest extends TestCase
 
         $this->assertSame('answered', $result['status']);
         $this->assertSame('Latest unpaid sale: SYN-LOCAL for Synthetic Buyer.', $result['message']);
-        $this->assertSame(['store_topic' => 'unpaid'], $result['visit_context']);
+        $this->assertSame(['store_topic' => 'unpaid', 'private_detail' => true], $result['visit_context']);
         $this->assertArrayNotHasKey('sources', $result);
     }
 
@@ -926,14 +926,14 @@ class AssistantAnswerServiceTest extends TestCase
         $clarification = $service->answer('Latest pending?');
 
         $this->assertSame('clarification', $clarification['status']);
-        $this->assertSame('Do you mean the latest pending unpaid sale? Reply yes to look it up, or no to cancel.', $clarification['message']);
+        $this->assertSame('Do you want me to look up the **latest unpaid sale**? Reply yes to look it up, or no to cancel.', $clarification['message']);
         $this->assertSame(['pending' => 'latest_pending_sale_confirmation'], $clarification['visit_context']);
 
         $answer = $service->answer('Yes', null, $clarification['visit_context']);
 
         $this->assertSame('answered', $answer['status']);
         $this->assertSame('Synthetic local sale details.', $answer['message']);
-        $this->assertSame(['store_topic' => 'unpaid'], $answer['visit_context']);
+        $this->assertSame(['store_topic' => 'unpaid', 'private_detail' => true], $answer['visit_context']);
         $this->assertSame([
             'status' => 'social', 'message' => "Okay, I won't look up a sale.",
         ], $service->answer('No', null, $clarification['visit_context']));
@@ -968,7 +968,7 @@ class AssistantAnswerServiceTest extends TestCase
         $result = $this->makeAnswerService($contextService, $client)->answer('Okay', null, ['chat_history' => $history]);
 
         $this->assertSame('general_chat', $result['status']);
-        $this->assertStringContainsString('Start a New Chat', $result['message']);
+        $this->assertStringContainsString('start a New Chat', $result['message']);
         $this->assertSame($history, $result['visit_context']['chat_history']);
     }
 
@@ -999,7 +999,7 @@ class AssistantAnswerServiceTest extends TestCase
         $result = $this->makeAnswerService($contextService, $client)->answer('Unpaid?', CarbonImmutable::parse('2026-11-07'));
 
         $this->assertSame('clarification', $result['status']);
-        $this->assertStringContainsString('latest pending sale', $result['message']);
+        $this->assertStringContainsString('latest unpaid sale', $result['message']);
         $this->assertSame(['pending' => 'unpaid_goal'], $result['visit_context']);
     }
 
@@ -1145,7 +1145,7 @@ class AssistantAnswerServiceTest extends TestCase
         );
 
         $this->assertSame('answered', $result['status']);
-        $this->assertSame('Recorded sales for November 2026: 4 transactions totaling PHP 125.00.', $result['message']);
+        $this->assertSame('In November 2026, you recorded **4 sales** worth **₱125.00**.', $result['message']);
         $this->assertSame([['type' => 'sales', 'label' => 'Sales summary', 'as_of' => '2026-11-01']], $result['sources']);
     }
 
@@ -1198,7 +1198,7 @@ class AssistantAnswerServiceTest extends TestCase
         );
 
         $this->assertSame('answered', $result['status']);
-        $this->assertSame('Recorded sales for November 2026: 4 transactions totaling PHP 125.00.', $result['message']);
+        $this->assertSame('In November 2026, you recorded **4 sales** worth **₱125.00**.', $result['message']);
         $this->assertSame([['type' => 'sales', 'label' => 'Sales summary', 'as_of' => '2026-11-01']], $result['sources']);
         $this->assertSame(['intent' => 'sales_summary'], $result['visit_context']);
         Http::assertNothingSent();
@@ -1249,7 +1249,7 @@ class AssistantAnswerServiceTest extends TestCase
 
         $result = $this->makeAnswerService($contextService, $client)->answer('Show me sales for last month', CarbonImmutable::parse('2026-11-15'));
 
-        $this->assertSame('Recorded sales for October 2026: 1 transaction totaling PHP 500.00.', $result['message']);
+        $this->assertSame('In October 2026, you recorded **1 sale** worth **₱500.00**.', $result['message']);
         $this->assertSame([['type' => 'sales', 'label' => 'Sales summary', 'as_of' => '2026-11-15']], $result['sources']);
         Http::assertNothingSent();
     }
@@ -1265,7 +1265,7 @@ class AssistantAnswerServiceTest extends TestCase
 
         $result = (new AssistantVerifiedFallback)->answer($decision, $context, $sources);
 
-        $this->assertSame('Recorded sales for the week starting November 16, 2026: 2 transactions totaling PHP 375.00.', $result['message']);
+        $this->assertSame('For the week starting November 16, 2026, you recorded **2 sales** worth **₱375.00**.', $result['message']);
 
         $decision['date'] = $context['sales']['date'] = '2026-11-99';
         $this->assertNull((new AssistantVerifiedFallback)->answer($decision, $context, $sources));
@@ -1284,7 +1284,7 @@ class AssistantAnswerServiceTest extends TestCase
         );
 
         $this->assertSame('answered', $result['status']);
-        $this->assertSame('Recorded inventory: 1 active product, 2 units, stock value PHP 30.00.', $result['message']);
+        $this->assertSame('You have **1 active product** with **2 items** in stock, worth **₱30.00**.', $result['message']);
         $this->assertSame([['type' => 'inventory', 'label' => 'Inventory summary', 'as_of' => '2026-11-02']], $result['sources']);
         $this->assertSame(['intent' => 'inventory_summary'], $result['visit_context']);
         Http::assertNothingSent();
@@ -1307,9 +1307,9 @@ class AssistantAnswerServiceTest extends TestCase
         $service = $this->makeAnswerService($contextService, $client);
 
         foreach ([
-            ['List low-stock products', 'Products at or below their stock threshold: DEMO Tee (1 unit left).', 'inventory', 'Low-stock products', 'low_stock'],
-            ['List best-selling products', 'Best sellers by units from all recorded paid sales: DEMO Jacket (3 paid units).', 'best_sellers', 'Best sellers', 'best_sellers'],
-            ['List recently collected products', 'Most recently collected active products with recorded dates: DEMO Scarf (2026-11-01).', 'collection_dates', 'Collection dates', 'collection_dates'],
+            ['List low-stock products', "These products are running low:\n- **DEMO Tee**: 1 left", 'inventory', 'Low-stock products', 'low_stock'],
+            ['List best-selling products', "Here are your best sellers (paid sales only):\n- **DEMO Jacket**: 3 sold", 'best_sellers', 'Best sellers', 'best_sellers'],
+            ['List recently collected products', "Here are the products with the most recent collection dates:\n- **DEMO Scarf**: 2026-11-01", 'collection_dates', 'Collection dates', 'collection_dates'],
         ] as [$question, $answer, $source, $label, $intent]) {
             $result = $service->answer($question);
 
@@ -1339,7 +1339,7 @@ class AssistantAnswerServiceTest extends TestCase
 
         $empty = $service->answer('List recently collected products');
         $this->assertSame('answered', $empty['status']);
-        $this->assertSame('No active products have a recorded collection date.', $empty['message']);
+        $this->assertSame('No products have a collection date recorded yet.', $empty['message']);
         $this->assertSame('collection_dates', $empty['sources'][0]['type']);
 
         foreach (['missing list', 'bad date'] as $reason) {
@@ -1361,7 +1361,7 @@ class AssistantAnswerServiceTest extends TestCase
         $result = $this->makeAnswerService($contextService, $client)->answer('What is the total unpaid balance?');
 
         $this->assertSame('answered', $result['status']);
-        $this->assertSame('Recorded aggregate unpaid balances: 2 pending sales with PHP 90.00 outstanding.', $result['message']);
+        $this->assertSame('You have **2 sales with an unpaid balance**, adding up to **₱90.00** still to be collected.', $result['message']);
         $this->assertSame([['type' => 'unpaid_summary', 'label' => 'Unpaid summary', 'as_of' => '2026-11-02']], $result['sources']);
         $this->assertSame(['intent' => 'unpaid_summary'], $result['visit_context']);
         $this->assertStringNotContainsString('Synthetic Product', $result['message']);

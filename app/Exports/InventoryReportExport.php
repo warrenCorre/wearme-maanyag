@@ -61,9 +61,9 @@ class InventoryReportExport implements FromGenerator, WithCharts, WithColumnWidt
         yield ['Active Products', $this->stats['product_count'] ?? $this->products->count()];
         yield ['Units in Stock', $this->stats['total_units'] ?? $this->products->sum('quantity')];
         yield ['Stock Value (PHP)', $this->stats['stock_value'] ?? $this->products->sum(fn ($product): float => $product->quantity * (float) $product->price)];
-        yield ['Low Stock Products', $lowStockProducts->count()];
+        yield ['Low stock products', $lowStockProducts->count()];
         yield [''];
-        yield ['Low-Stock Details'];
+        yield ['Low stock details'];
         yield ['Code', 'Product', 'Category', 'Collection Date', 'Quantity', 'Reorder At'];
 
         foreach ($lowStockProducts as $product) {
@@ -94,7 +94,7 @@ class InventoryReportExport implements FromGenerator, WithCharts, WithColumnWidt
                 (float) $product->price,
                 (int) $product->quantity,
                 (int) $product->low_stock_threshold,
-                $product->quantity <= 0 ? 'Out of Stock' : ($product->quantity <= $product->low_stock_threshold ? 'Low Stock' : 'OK'),
+                $product->quantity <= 0 ? 'Out of stock' : ($product->quantity <= $product->low_stock_threshold ? 'Low stock' : 'Available'),
             ], $this->soldQuantities !== null ? [(int) ($this->soldQuantities[$product->id] ?? 0)] : []);
         }
 
@@ -172,7 +172,7 @@ class InventoryReportExport implements FromGenerator, WithCharts, WithColumnWidt
         for ($row = 2; $row <= $sheet->getHighestDataRow(); $row++) {
             $label = $sheet->getCell('A'.$row)->getValue();
 
-            if (in_array($label, ['Inventory Overview', 'Low-Stock Details', 'All Active Products', 'Stock Adjustment History'], true)) {
+            if (in_array($label, ['Inventory Overview', 'Low stock details', 'All Active Products', 'Stock Adjustment History'], true)) {
                 $styles[$row] = ['font' => ['bold' => true, 'color' => ['rgb' => '0F172A']], 'fill' => [
                     'fillType' => 'solid', 'startColor' => ['rgb' => 'FFE4E6'],
                 ]];

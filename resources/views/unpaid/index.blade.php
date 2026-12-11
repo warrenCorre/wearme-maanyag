@@ -1,16 +1,12 @@
 @extends('layouts.app')
 
-@section('title', 'Unpaid Transactions - Wear Me Maanyag')
-@section('page_title', 'Unpaid Transactions')
+@section('title', 'Unpaid sales - Wear Me Maanyag')
+@section('soft_nav', 'on')
+@section('page_title', 'Unpaid sales')
 @section('page_description', 'Track outstanding customer balances and settle them when payment is completed.')
 
 @section('header_actions')
-    <a
-        class="rounded-full border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-rose-700 hover:shadow-lift"
-        href="{{ route('unpaid.create') }}"
-    >
-        Record Unpaid Sale +
-    </a>
+    <x-button icon="plus" :href="route('unpaid.create')">Record unpaid sale</x-button>
 @endsection
 
 @section('content')
@@ -18,24 +14,20 @@
         $activeType = $filters['type'] ?? 'all';
         $isCustomRange = ($filters['range'] ?? null) === 'custom' || ! empty($filters['from']) || ! empty($filters['to']);
         $baseQuery = ['tab' => $isHistory ? 'history' : 'transactions'];
-        $pillBase = 'rounded-full border border-rose-200 px-4 py-1.5 text-xs font-bold transition focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2';
+        $pillBase = 'rounded-full border border-rose-200 px-4 py-1.5 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2';
         $pillOn = 'bg-rose-600 text-white';
         $pillOff = 'bg-white text-slate-800 hover:bg-slate-100';
     @endphp
 
     <section class="grid gap-4 sm:grid-cols-2">
-        <x-stat-card label="Unpaid transactions" :value="$pendingCount" icon="clock" :index="0" />
+        <x-stat-card label="Unpaid sales" :value="$pendingCount" icon="clock" :index="0" />
         <x-stat-card label="Outstanding balance" :value="'₱'.number_format($pendingBalance, 2)" icon="unpaid" tone="alert" :index="1" />
     </section>
 
     <section class="mt-6 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
         <div class="border-b border-rose-100 pb-4">
-            <p class="text-sm font-bold text-rose-600">
-                Payment tracking
-            </p>
-
-            <h2 class="mt-1 text-xl font-bold">
-                {{ $isHistory ? 'Settled Transactions' : 'Customer Balances' }}
+            <h2 text-xl font-bold">
+                {{ $isHistory ? 'Settled transactions' : 'Customer balances' }}
             </h2>
         </div>
 
@@ -49,7 +41,7 @@
                 class="{{ $pillBase }} {{ $isHistory ? $pillOn : $pillOff }}"
                 href="{{ route('unpaid.index', ['tab' => 'history']) }}"
                 @if ($isHistory) aria-current="page" @endif
-            >Transaction History</a>
+            >Transaction history</a>
         </div>
 
         <form method="GET" action="{{ route('unpaid.index') }}" class="mt-3 space-y-3">
@@ -57,16 +49,16 @@
 
             <div class="flex flex-wrap items-center gap-2">
                 <a class="{{ $pillBase }} {{ $activeType === 'all' && ! $isCustomRange ? $pillOn : $pillOff }}" href="{{ route('unpaid.index', $baseQuery) }}">All</a>
-                <a class="{{ $pillBase }} {{ $activeType === 'online' ? $pillOn : $pillOff }}" href="{{ route('unpaid.index', $baseQuery + ['type' => 'online']) }}">Online Orders</a>
-                <a class="{{ $pillBase }} {{ $activeType === 'walk_in' ? $pillOn : $pillOff }}" href="{{ route('unpaid.index', $baseQuery + ['type' => 'walk_in']) }}">Walk-In</a>
-                <a class="{{ $pillBase }} {{ $isCustomRange ? $pillOn : $pillOff }}" href="{{ route('unpaid.index', $baseQuery + ['type' => $activeType, 'range' => 'custom']) }}">Custom Range</a>
+                <a class="{{ $pillBase }} {{ $activeType === 'online' ? $pillOn : $pillOff }}" href="{{ route('unpaid.index', $baseQuery + ['type' => 'online']) }}">Online orders</a>
+                <a class="{{ $pillBase }} {{ $activeType === 'walk_in' ? $pillOn : $pillOff }}" href="{{ route('unpaid.index', $baseQuery + ['type' => 'walk_in']) }}">Walk-in</a>
+                <a class="{{ $pillBase }} {{ $isCustomRange ? $pillOn : $pillOff }}" href="{{ route('unpaid.index', $baseQuery + ['type' => $activeType, 'range' => 'custom']) }}">Custom range</a>
 
                 <input type="hidden" name="type" value="{{ $activeType }}">
                 @if ($isCustomRange)
                     <input type="hidden" name="range" value="custom">
                 @endif
 
-                <x-search-field :value="$filters['q'] ?? ''" placeholder="Search customer or item..." label="Search unpaid transactions" />
+                <x-search-field :value="$filters['q'] ?? ''" placeholder="Search customers..." label="Search unpaid transactions" />
             </div>
 
             @if ($isCustomRange)
@@ -75,7 +67,7 @@
                     <input class="rounded-lg border border-rose-200 px-3 py-1.5" type="date" id="filter_from" name="from" value="{{ $filters['from'] ?? '' }}">
                     <label for="filter_to">To</label>
                     <input class="rounded-lg border border-rose-200 px-3 py-1.5" type="date" id="filter_to" name="to" value="{{ $filters['to'] ?? '' }}">
-                    <button class="rounded-lg border border-rose-600 bg-rose-600 px-3 py-1.5 text-xs font-bold text-white" type="submit">Apply</button>
+                    <x-button type="submit" size="sm" variant="outline">Apply</x-button>
                 </div>
             @endif
 
@@ -92,7 +84,7 @@
             @elseif ($pendingCount === 0)
                 <x-empty-state mood="happy" title="All settled">
                     No unpaid transactions have been recorded yet.
-                    <x-slot:actions><a class="rounded-full border border-rose-600 bg-rose-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-700" href="{{ route('unpaid.create') }}">Record an unpaid sale</a></x-slot:actions>
+                    <x-slot:actions><a class="rounded-full border border-rose-600 bg-rose-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-700" href="{{ route('unpaid.create') }}">Record unpaid sale</a></x-slot:actions>
                 </x-empty-state>
             @else
                 <x-empty-state mood="thinking" title="Nothing found">
@@ -103,14 +95,14 @@
         @else
             <div class="mt-6 overflow-x-auto">
                 <table class="stack-table w-full min-w-[940px] text-left text-sm">
-                    <thead class="border-b border-rose-200 bg-rose-50/60 text-xs font-bold uppercase tracking-wider text-rose-800/70">
+                    <thead class="border-b border-rose-200 bg-rose-50/60 text-xs font-semibold text-rose-800/80">
                         <tr>
                             <th class="px-3 py-3">Customer</th>
-                            <th class="px-3 py-3">Item(s)</th>
-                            <th class="px-3 py-3">Sales Type</th>
-                            <th class="px-3 py-3">{{ $isHistory ? 'Amount' : 'Total / Balance' }}</th>
+                            <th class="px-3 py-3">Items</th>
+                            <th class="px-3 py-3">Sale type</th>
+                            <th class="px-3 py-3">{{ $isHistory ? 'Amount' : 'Total and balance' }}</th>
                             <th class="px-3 py-3">Status</th>
-                            <th class="px-3 py-3">{{ $isHistory ? 'Settled / Recorded' : 'Date / Time' }}</th>
+                            <th class="px-3 py-3">{{ $isHistory ? 'Settled and recorded' : 'Date and time' }}</th>
                             <th class="px-3 py-3">Actions</th>
                         </tr>
                     </thead>
@@ -148,23 +140,22 @@
 
                                 $paymentStatus = match ($transaction->payment_status) {
                                     'paid' => 'Paid',
-                                    'partially_paid' => 'Partially Paid',
+                                    'partially_paid' => 'Partially paid',
                                     default => 'Unpaid',
                                 };
                             @endphp
 
                             <tr class="transition hover:bg-rose-50/40">
-                                <td data-label="Customer" class="px-3 py-4">
+                                <td data-label="Customer" class="px-3 py-4"><div>
                                     <p class="font-bold text-slate-900">
                                         {{ $customerName }}
                                     </p>
 
                                     <p class="mt-1 text-xs font-medium text-slate-500">
                                         {{ $customerContact }}
-                                    </p>
-                                </td>
+                                    </p></div></td>
 
-                                <td data-label="Item(s)" class="px-3 py-4">
+                                <td data-label="Items" class="px-3 py-4">
                                     @if ($transaction->items->isNotEmpty())
                                         <div class="space-y-1">
                                             @foreach ($transaction->items as $item)
@@ -184,17 +175,16 @@
 
                                 </td>
 
-                                <td data-label="Sales Type" class="px-3 py-4 text-slate-600">
-                                    {{ $transaction->sale_type === 'online' ? 'Online' : 'Walk-In' }}
+                                <td data-label="Sale type" class="px-3 py-4 text-slate-600"><div>
+                                    {{ $transaction->sale_type === 'online' ? 'Online' : 'Walk-in' }}
 
                                     @if ($transaction->online_platform)
                                         <span class="block text-xs font-medium text-slate-400">
                                             {{ $transaction->online_platform }}
                                         </span>
-                                    @endif
-                                </td>
+                                    @endif</div></td>
 
-                                <td data-label="{{ $isHistory ? 'Amount' : 'Total / Balance' }}" class="px-3 py-4">
+                                <td data-label="{{ $isHistory ? 'Amount' : 'Total and balance' }}" class="px-3 py-4"><div>
                                     <p class="font-bold text-slate-700">
                                         ₱{{ number_format((float) $transaction->total_amount, 2) }}
                                     </p>
@@ -208,8 +198,7 @@
                                                 <div class="h-full rounded-full bg-emerald-500" style="width: {{ $paidPercent }}%"></div>
                                             </div>
                                         @endif
-                                    @endunless
-                                </td>
+                                    @endunless</div></td>
 
                                 <td data-label="Status" class="px-3 py-4">
                                     <span
@@ -224,7 +213,7 @@
                                     </span>
                                 </td>
 
-                                <td data-label="{{ $isHistory ? 'Settled / Recorded' : 'Date / Time' }}" class="px-3 py-4 text-slate-600">
+                                <td data-label="{{ $isHistory ? 'Settled and recorded' : 'Date and time' }}" class="px-3 py-4 text-slate-600">
                                     @if ($isHistory)
                                         @php($settledAt = $payment?->payment_date ?? $date)
                                         <p class="font-bold text-slate-700">
@@ -240,33 +229,32 @@
 
                                 <td data-label="Actions" class="px-3 py-4">
                                     @if ($isHistory)
-                                        <button
-                                            type="button"
-                                            class="rounded-full border border-rose-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                                        <x-icon-button
+                                            icon="eye"
+                                            label="View receipt"
+                                            :context="$transaction->transaction_no"
                                             data-receipt-open
-                                            data-receipt-url="{{ route('unpaid.receipt', $transaction) }}"
-                                            data-receipt-pdf-url="{{ route('unpaid.receipt.pdf', $transaction) }}"
-                                            data-receipt-title="{{ $transaction->transaction_no }}"
-                                        >
-                                            View
-                                        </button>
+                                            :data-receipt-url="route('unpaid.receipt', $transaction)"
+                                            :data-receipt-pdf-url="route('unpaid.receipt.pdf', $transaction)"
+                                            :data-receipt-title="$transaction->transaction_no"
+                                        />
                                     @else
-                                    <button
+                                    <x-button
                                         type="button"
-                                        class="rounded-full border border-rose-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                                        variant="outline"
+                                        size="sm"
+                                        icon="pencil"
                                         data-transaction-open
-                                        data-transaction-url="{{ route('unpaid.transaction.update', $transaction) }}"
-                                        data-customer-name="{{ $customerName }}"
-                                        data-customer-contact="{{ $customerContact }}"
-                                        data-delivery-address="{{ $transaction->delivery_address }}"
-                                        data-amount-paid="{{ number_format((float) ($payment?->amount_paid ?? 0), 2, '.', '') }}"
-                                        data-total-amount="{{ number_format((float) $transaction->total_amount, 2, '.', '') }}"
-                                        data-balance="{{ number_format($totalBalance, 2, '.', '') }}"
-                                        data-items="{{ $itemRows->toJson() }}"
-                                        data-history="{{ $historyRows->toJson() }}"
-                                    >
-                                        Update
-                                    </button>
+                                        :data-transaction-url="route('unpaid.transaction.update', $transaction)"
+                                        :data-customer-name="$customerName"
+                                        :data-customer-contact="$customerContact"
+                                        :data-delivery-address="$transaction->delivery_address"
+                                        :data-amount-paid="number_format((float) ($payment?->amount_paid ?? 0), 2, '.', '')"
+                                        :data-total-amount="number_format((float) $transaction->total_amount, 2, '.', '')"
+                                        :data-balance="number_format($totalBalance, 2, '.', '')"
+                                        :data-items="$itemRows->toJson()"
+                                        :data-history="$historyRows->toJson()"
+                                    >Update</x-button>
                                     @endif
                                 </td>
                             </tr>
@@ -298,13 +286,13 @@
                             class="mt-1 text-xl font-bold"
                             id="transaction-modal-title"
                         >
-                            Update Unpaid Transaction
+                            Update unpaid sale
                         </h2>
                     </div>
 
                     <button
                         type="button"
-                        class="rounded-full border border-rose-200 px-3 py-1.5 text-sm font-bold transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                        class="rounded-full border border-rose-200 px-3 py-1.5 text-sm font-bold transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
                         data-transaction-close
                     >
                         Close
@@ -443,7 +431,7 @@
 
                             <button
                                 type="button"
-                                class="rounded-full border border-rose-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                                class="rounded-full border border-rose-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
                                 data-pay-full
                             >
                                 Pay Full Balance
@@ -473,7 +461,7 @@
                     <div class="flex justify-end gap-3 pt-2">
                         <button
                             type="button"
-                            class="rounded-xl border border-rose-200 px-4 py-2.5 text-sm font-bold text-slate-800 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                            class="rounded-xl border border-rose-200 px-4 py-2.5 text-sm font-bold text-slate-800 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
                             data-transaction-cancel
                         >
                             Cancel
@@ -481,7 +469,7 @@
 
                         <button
                             type="submit"
-                            class="rounded-full border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-rose-700 hover:shadow-lift focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                            class="rounded-full border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
                         >
                             Save Changes
                         </button>
@@ -686,7 +674,7 @@
                     </div>
                     <button
                         type="button"
-                        class="rounded-full border border-rose-200 px-3 py-1.5 text-sm font-bold transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                        class="rounded-full border border-rose-200 px-3 py-1.5 text-sm font-bold transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
                         data-receipt-close
                     >
                         Close
@@ -707,13 +695,13 @@
                 <div class="mt-5 flex flex-wrap gap-3">
                     <button
                         type="button"
-                        class="rounded-full border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-rose-700 hover:shadow-lift focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                        class="rounded-full border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
                         data-receipt-print
                     >
                         Print Receipt
                     </button>
                     <a
-                        class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                        class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
                         href="#"
                         data-receipt-pdf
                     >

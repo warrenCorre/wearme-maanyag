@@ -39,7 +39,9 @@ class UnpaidPaymentControllerTest extends TestCase
         $this->assertSame(15.0, $summary['outstanding_balance']);
 
         $this->actingAs($owner)->get(route('unpaid.index'))
-            ->assertOk()->assertSee('Synthetic Customer')->assertSee('Synthetic Shirt')->assertSee('Synthetic Jacket');
+            ->assertOk()->assertSee('Synthetic Customer')->assertSee('Synthetic Shirt')->assertSee('Synthetic Jacket')
+            ->assertSee('data-items="[{&quot;', false)
+            ->assertDontSee('&amp;quot;', false);
         $this->actingAs($owner)->get(route('dashboard'))
             ->assertOk()->assertSee('Synthetic Customer')->assertSee('Synthetic Jacket');
     }
@@ -142,7 +144,7 @@ class UnpaidPaymentControllerTest extends TestCase
 
         $this->actingAs($owner)->get(route('unpaid.index'))
             ->assertOk()->assertSee('Pending Buyer')->assertDontSee('Settled Buyer')
-            ->assertSee('Transaction History');
+            ->assertSee('Transaction history');
 
         $this->actingAs($owner)->get(route('unpaid.index', ['tab' => 'history']))
             ->assertOk()->assertSee('Settled Buyer')->assertDontSee('Pending Buyer')
@@ -252,7 +254,7 @@ class UnpaidPaymentControllerTest extends TestCase
 
         $this->actingAs($owner)->get(route('unpaid.index', ['tab' => 'history']))->assertOk()
             ->assertSeeInOrder(['Recorded First', 'Dec 05, 2026 10:00 AM', 'Recorded Dec 01, 2026 10:00 AM', 'Recorded Second', 'Dec 04, 2026 10:00 AM', 'Recorded Dec 02, 2026 10:00 AM'])
-            ->assertSee('Settled / Recorded');
+            ->assertSee('Settled and recorded');
 
         $this->actingAs($owner)->get(route('unpaid.index', ['tab' => 'history', 'range' => 'custom', 'from' => '2026-12-05', 'to' => '2026-12-05']))
             ->assertSee('Recorded First')->assertDontSee('Recorded Second');

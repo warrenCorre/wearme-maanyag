@@ -22,13 +22,13 @@ class AssistantCurrentActivityServiceTest extends TestCase
         );
 
         $this->assertStringContainsString('November 17, 2026 (Philippine time)', $answer);
-        $this->assertStringContainsString('Sales recorded: 0 (transaction value PHP 0.00', $answer);
-        $this->assertStringContainsString('Non-sales stock adjustments: 0', $answer);
-        $this->assertStringContainsString('Products added in current records: 0', $answer);
-        $this->assertStringContainsString('Scheduled product collection dates today: 0', $answer);
-        $this->assertStringContainsString('Previously unpaid sales settled: 0', $answer);
-        $this->assertStringContainsString('Other tracked changes: none', $answer);
-        $this->assertStringContainsString('Older edits, partial payments, and account changes', $answer);
+        $this->assertStringContainsString('Sales: **0**, worth **₱0.00**', $answer);
+        $this->assertStringContainsString('Stock adjustments (not from sales): 0', $answer);
+        $this->assertStringContainsString('Products added: 0', $answer);
+        $this->assertStringContainsString('Collection dates scheduled today: 0', $answer);
+        $this->assertStringContainsString('Unpaid sales settled: 0', $answer);
+        $this->assertStringContainsString('Other changes: none', $answer);
+        $this->assertStringContainsString('Older edits, partial payments and account changes', $answer);
     }
 
     public function test_philippine_day_includes_utc_evening_and_excludes_the_next_local_day(): void
@@ -81,11 +81,11 @@ class AssistantCurrentActivityServiceTest extends TestCase
             CarbonImmutable::parse('2026-11-16 18:00:00', 'UTC'),
         );
 
-        $this->assertStringContainsString('Sales recorded: 1 (transaction value PHP 45.00', $answer);
-        $this->assertStringContainsString('Non-sales stock adjustments: 1', $answer);
-        $this->assertStringContainsString('Products added in current records: 1', $answer);
-        $this->assertStringContainsString('Scheduled product collection dates today: 1', $answer);
-        $this->assertStringContainsString('Previously unpaid sales settled: 1', $answer);
+        $this->assertStringContainsString('Sales: **1**, worth **₱45.00**', $answer);
+        $this->assertStringContainsString('Stock adjustments (not from sales): 1', $answer);
+        $this->assertStringContainsString('Products added: 1', $answer);
+        $this->assertStringContainsString('Collection dates scheduled today: 1', $answer);
+        $this->assertStringContainsString('Unpaid sales settled: 1', $answer);
         $this->assertStringNotContainsString('Synthetic', $answer);
         $this->assertStringNotContainsString('99.00', $answer);
     }

@@ -177,7 +177,7 @@ class AssistantToolRegistryTest extends TestCase
             'best_sellers', ['period' => 'last_month'], CarbonImmutable::parse('2026-11-15', 'Asia/Manila'),
         );
 
-        $this->assertSame('No recorded paid sales to rank for October 2026.', $answer['answer']['message']);
+        $this->assertSame('There are no paid sales for October 2026, so I can\'t rank your best sellers.', $answer['answer']['message']);
         $this->assertSame('best_sellers', $answer['answer']['sources'][0]['type']);
         $this->assertSame([], $answer['facts']['best_sellers']);
     }
@@ -190,7 +190,7 @@ class AssistantToolRegistryTest extends TestCase
         $result = app(AssistantToolRegistry::class)->execute('adjustment_totals', ['kind' => 'damaged']);
 
         $this->assertSame('answered', $result['answer']['status']);
-        $this->assertStringContainsString('all time', $result['answer']['message']);
+        $this->assertStringContainsString('all recorded time', $result['answer']['message']);
         $this->assertTrue($result['local_only']);
     }
 
@@ -206,7 +206,7 @@ class AssistantToolRegistryTest extends TestCase
         $this->assertFalse($activity['local_only']);
         $this->assertSame('2026-12-07', $activity['facts']['current_activity']['date']);
         $this->assertSame(['current_activity' => '2026-12-07'], $activity['facts']['as_of']);
-        $this->assertStringContainsString('Recorded store activity for December 7, 2026', $activity['answer']['message']);
+        $this->assertStringContainsString('Here\'s what was recorded today, December 7, 2026', $activity['answer']['message']);
         $this->assertStringNotContainsString('current_activity', $activity['answer']['message']);
 
         $stock = $registry->execute('adjustment_totals', ['kind' => 'stock', 'period' => 'last_month']);

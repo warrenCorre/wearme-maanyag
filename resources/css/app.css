@@ -41,7 +41,7 @@
 
     --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
     --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-    --ease-spring: linear(0, 0.18 4%, 0.52 10%, 0.82 17%, 0.97 24%, 1.04 31%, 1.05 36%, 1.03 44%, 1.005 56%, 0.998 68%, 1);
+    --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @layer base {
@@ -74,25 +74,56 @@
     ::selection {
         background: var(--color-rose-200);
     }
+
+    /* Tailwind v4 stopped giving buttons a pointer cursor; clickable things should look clickable. */
+    :where(button:not(:disabled), [role='button']:not([aria-disabled='true']), summary, input[type='submit']:not(:disabled), input[type='button']:not(:disabled), input[type='checkbox']:not(:disabled), input[type='radio']:not(:disabled), label[for]) {
+        cursor: pointer;
+    }
 }
 
 @layer components {
     .page-enter {
-        animation: page-enter 220ms var(--ease-out-expo) both;
+        animation: page-enter 150ms var(--ease-out-expo) both;
     }
 
     .reveal {
-        animation: page-enter 420ms var(--ease-out-expo) both;
-        animation-delay: calc(var(--i, 0) * 60ms);
+        animation: page-enter 280ms var(--ease-out-expo) both;
+        animation-delay: calc(min(var(--i, 0), 5) * 35ms);
     }
 
-    .card-lift {
-        transition: transform 160ms var(--ease-standard), box-shadow 160ms var(--ease-standard);
+    /* In-page filter and tab changes swap the content area without a page load (see ui.js). */
+    [data-soft-region][aria-busy='true'] {
+        opacity: 0.6;
+        transition: opacity 120ms linear;
     }
 
-    .card-lift:hover {
-        transform: translateY(-2px);
-        box-shadow: var(--shadow-lift);
+    html[data-soft-swapped] [data-soft-region] .page-enter,
+    html[data-soft-swapped] [data-soft-region] .reveal {
+        animation: none;
+    }
+
+    /* Thin progress line for navigations that take longer than a blink (script adds .is-loading after 150ms). */
+    .nav-progress {
+        position: fixed;
+        inset: 0 0 auto 0;
+        z-index: 70;
+        height: 3px;
+        opacity: 0;
+        transform: scaleX(0);
+        transform-origin: left;
+        background: linear-gradient(90deg, var(--color-rose-400), var(--color-rose-600));
+        pointer-events: none;
+    }
+
+    .nav-progress.is-loading {
+        opacity: 1;
+        animation: nav-progress 8s cubic-bezier(0.1, 0.6, 0.2, 1) forwards;
+    }
+}
+
+@keyframes nav-progress {
+    to {
+        transform: scaleX(0.92);
     }
 }
 
@@ -485,8 +516,8 @@ body:has(dialog[open]) {
 
     /* The active-page pill glides to the new link; multiply keeps the link labels readable underneath. */
     ::view-transition-group(nav-pill) {
-        animation-duration: 420ms;
-        animation-timing-function: var(--ease-spring);
+        animation-duration: 220ms;
+        animation-timing-function: var(--ease-out-expo);
         mix-blend-mode: multiply;
     }
 
@@ -500,16 +531,27 @@ body:has(dialog[open]) {
         display: none;
     }
 
-    /* Maanyag's card reshapes smoothly when its page hint changes. */
+    /*
+     * Maanyag's card reshapes when its bubble and chip come or go. The box springs to its new size while the
+     * two snapshots keep their own proportions (pinned to the top, never stretched) and cross-fade additively.
+     */
     ::view-transition-group(maanyag-card) {
-        animation-duration: 380ms;
+        animation-duration: 320ms;
         animation-timing-function: var(--ease-out-expo);
+    }
+
+    ::view-transition-image-pair(maanyag-card) {
+        isolation: auto;
     }
 
     ::view-transition-old(maanyag-card),
     ::view-transition-new(maanyag-card) {
         height: 100%;
-        animation-duration: 220ms;
+        object-fit: none;
+        object-position: left top;
+        mix-blend-mode: plus-lighter;
+        animation-duration: 360ms;
+        animation-timing-function: var(--ease-standard);
     }
 }
 
@@ -533,7 +575,7 @@ body:has(dialog[open]) {
     --shift-y: 0px;
     --press: 1;
     transform: perspective(700px) rotateX(var(--tilt-y)) rotateY(var(--tilt-x)) scale(var(--press));
-    transition: transform 700ms var(--ease-spring), box-shadow 300ms var(--ease-standard);
+    transition: transform 380ms var(--ease-settle), box-shadow 300ms var(--ease-standard);
 }
 
 .maanyag-card.is-tracking {
@@ -546,7 +588,7 @@ body:has(dialog[open]) {
 }
 
 .maanyag-card:has(a:active) {
-    --press: 0.98;
+    --press: 0.99;
 }
 
 .maanyag-card__glow {
@@ -581,7 +623,7 @@ body:has(dialog[open]) {
 
 .maanyag-card__avatar {
     transform: translate(var(--shift-x), var(--shift-y));
-    transition: transform 700ms var(--ease-spring);
+    transition: transform 380ms var(--ease-settle);
 }
 
 .maanyag-card.is-tracking .maanyag-card__avatar {
@@ -589,8 +631,8 @@ body:has(dialog[open]) {
 }
 
 .maanyag-card__blob {
-    transform: translate(calc(var(--shift-x) * -1.6), calc(var(--shift-y) * -1.6));
-    transition: transform 900ms var(--ease-spring);
+    transform: translate(calc(var(--shift-x) * -1.2), calc(var(--shift-y) * -1.2));
+    transition: transform 460ms var(--ease-settle);
 }
 
 .maanyag-chip::after {
@@ -634,7 +676,7 @@ body:has(dialog[open]) {
     }
 
     .maanyag-bubble.is-new {
-        animation: maanyag-bubble-pop 560ms var(--ease-spring) both;
+        animation: maanyag-bubble-pop 260ms var(--ease-settle) both;
     }
 
     .maanyag-word {
@@ -647,6 +689,81 @@ body:has(dialog[open]) {
     .maanyag-speaking [data-maanyag-nudge]:not(.is-new) {
         animation: maanyag-hold 1.2s;
     }
+}
+
+/* Arriving on the Assistant page: a soft wave spreads from her avatar, she pops in, and her status slides up. */
+.maanyag-card--active::after {
+    content: '';
+    position: absolute;
+    left: 2.375rem;
+    top: 2.375rem;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 9999px;
+    background: rgb(255 255 255 / 0.4);
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.4);
+}
+
+.maanyag-chatting {
+    display: none;
+}
+
+.maanyag-card--active .maanyag-chatting {
+    display: inline-flex;
+    gap: 0.1875rem;
+    margin-left: 0.375rem;
+    vertical-align: middle;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .maanyag-card--active::after {
+        animation: maanyag-wave 900ms var(--ease-out-expo) 150ms both;
+    }
+
+    .maanyag-card--active .maanyag-card__avatar {
+        animation: maanyag-avatar-pop 320ms var(--ease-settle) 120ms both;
+    }
+
+    .maanyag-card--active .maanyag-card__title > * {
+        animation: maanyag-rise 560ms var(--ease-out-expo) both;
+    }
+
+    .maanyag-card--active .maanyag-card__title > :nth-child(1) { animation-delay: 240ms; }
+    .maanyag-card--active .maanyag-card__title > :nth-child(2) { animation-delay: 340ms; }
+
+    .maanyag-card--active .maanyag-chevron {
+        animation: maanyag-rise 560ms var(--ease-out-expo) 440ms both;
+    }
+
+    .maanyag-chatting i {
+        animation: typing-dot 1s ease-in-out infinite;
+    }
+}
+
+.maanyag-chatting i {
+    display: block;
+    width: 0.25rem;
+    height: 0.25rem;
+    border-radius: 9999px;
+    background: currentColor;
+}
+
+.maanyag-chatting i:nth-child(2) { animation-delay: 150ms; }
+.maanyag-chatting i:nth-child(3) { animation-delay: 300ms; }
+
+@keyframes maanyag-wave {
+    from { opacity: 0.55; transform: translate(-50%, -50%) scale(0.4); }
+    to { opacity: 0; transform: translate(-50%, -50%) scale(9); }
+}
+
+@keyframes maanyag-avatar-pop {
+    from { opacity: 0; transform: translate(var(--shift-x), var(--shift-y)) scale(0.9); }
+}
+
+@keyframes maanyag-rise {
+    from { opacity: 0; transform: translateY(8px); filter: blur(3px); }
 }
 
 @keyframes maanyag-orbit {
@@ -664,7 +781,7 @@ body:has(dialog[open]) {
 }
 
 @keyframes maanyag-bubble-pop {
-    from { opacity: 0; transform: translateY(-6px) scale(0.55); }
+    from { opacity: 0; transform: translateY(-4px) scale(0.96); }
 }
 
 @keyframes maanyag-word {
@@ -697,7 +814,7 @@ body:has(dialog[open]) {
     }
 
     .note-pop {
-        animation: note-pop 620ms cubic-bezier(0.34, 1.56, 0.64, 1) 180ms both;
+        animation: note-pop 260ms var(--ease-out-expo) 120ms both;
     }
 
     .stagger-in > * {
@@ -731,7 +848,7 @@ body:has(dialog[open]) {
 @keyframes note-pop {
     from {
         opacity: 0;
-        transform: scale(0.6) rotate(-8deg);
+        transform: scale(0.94);
     }
 }
 

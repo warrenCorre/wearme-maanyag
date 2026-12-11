@@ -159,15 +159,15 @@ class AssistantReportService
             ],
             'activity_today' => [
                 'title' => 'Recorded activity today', 'scope' => $date->toDateString().' Philippine time; only activity recorded by this app', 'type' => 'text',
-                'lines' => explode("\n", $this->activityService->answer($date)),
+                'lines' => explode("\n", str_replace('**', '', $this->activityService->answer($date))),
             ],
             'stock_adjustments' => [
                 'title' => 'Non-sales stock adjustments', 'scope' => 'All recorded time; aggregate totals only, without reasons or product details', 'type' => 'text',
-                'lines' => [$this->stockAdjustmentService->answer()],
+                'lines' => [str_replace('**', '', $this->stockAdjustmentService->answer())],
             ],
             'damaged_adjustments' => [
                 'title' => 'Damaged-item adjustments', 'scope' => 'All recorded time; aggregate totals only, without reasons or product details', 'type' => 'text',
-                'lines' => [$this->damagedAdjustmentService->answer()],
+                'lines' => [str_replace('**', '', $this->damagedAdjustmentService->answer())],
             ],
             'store_signals' => [
                 'title' => 'Store sales signals',

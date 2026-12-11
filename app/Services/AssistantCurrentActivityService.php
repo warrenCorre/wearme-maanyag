@@ -65,7 +65,7 @@ class AssistantCurrentActivityService
 
         return [
             'message' => sprintf(
-                "Recorded store activity for %s (Philippine time):\nSales recorded: %d (transaction value PHP %s; may include unpaid sales).\nNon-sales stock adjustments: %d.\nProducts added in current records: %d.\nPreviously unpaid sales settled: %d.\nOther tracked changes: %s.\nRecent tracked actions: %s.\nScheduled product collection dates today: %d (a date does not confirm collection happened).\nOlder edits, partial payments, and account changes before activity tracking began cannot be reconstructed. Activity outside this app is not recorded.",
+                "Here's what was recorded today, %s (Philippine time):\n- Sales: **%d**, worth **₱%s** (this may include unpaid sales)\n- Stock adjustments (not from sales): %d\n- Products added: %d\n- Unpaid sales settled: %d\n- Other changes: %s\n- Recent actions: %s\n- Collection dates scheduled today: %d (a date doesn't confirm it was collected)\nOlder edits, partial payments and account changes from before tracking began can't be shown, and anything done outside this app isn't recorded.",
                 $today->format('F j, Y'),
                 $totals['sales_count'],
                 number_format($totals['sales_value'], 2),

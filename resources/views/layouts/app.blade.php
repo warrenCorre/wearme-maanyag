@@ -2,12 +2,12 @@
     $isOwner = auth()->user()->role === 'store_owner';
     $navigation = [
         ['label' => 'Dashboard', 'icon' => 'dashboard', 'route' => 'dashboard', 'pattern' => 'dashboard', 'owner' => true],
-        ['label' => 'Products Management', 'icon' => 'products', 'route' => 'products.index', 'pattern' => 'products.*', 'owner' => true],
-        ['label' => 'Sales Transaction', 'icon' => 'sales', 'route' => 'sales', 'pattern' => 'sales', 'owner' => false],
-        ['label' => 'Unpaid Transactions', 'icon' => 'unpaid', 'route' => 'unpaid.index', 'pattern' => 'unpaid.*', 'owner' => true],
+        ['label' => 'Products', 'icon' => 'products', 'route' => 'products.index', 'pattern' => 'products.*', 'owner' => true],
+        ['label' => 'Sales', 'icon' => 'sales', 'route' => 'sales', 'pattern' => 'sales', 'owner' => false],
+        ['label' => 'Unpaid sales', 'icon' => 'unpaid', 'route' => 'unpaid.index', 'pattern' => 'unpaid.*', 'owner' => true],
         ['label' => 'Reports', 'icon' => 'reports', 'route' => 'reports.index', 'pattern' => 'reports.*', 'owner' => true],
         ['label' => 'Maanyag Assistant', 'icon' => 'assistant', 'route' => 'assistant.index', 'pattern' => 'assistant.*', 'owner' => true],
-        ['label' => 'Cashier Management', 'icon' => 'cashiers', 'route' => 'cashiers.index', 'pattern' => 'cashiers.*', 'owner' => true],
+        ['label' => 'Cashiers', 'icon' => 'cashiers', 'route' => 'cashiers.index', 'pattern' => 'cashiers.*', 'owner' => true],
     ];
     $icon = fn (string $name, string $class = 'h-5 w-5'): string => view('components.icon', ['name' => $name, 'class' => $class])->render();
 
@@ -138,7 +138,7 @@
                                 <span class="relative {{ $isActive ? 'text-rose-600' : 'text-slate-400 group-hover:text-rose-600' }}">
                                     {!! $icon($item['icon']) !!}
                                     @if ($badge = $navBadges[$item['route']] ?? null)
-                                        <span class="absolute -right-2 -top-1.5 h-4 min-w-4 rounded-full px-1 text-center text-[10px] font-bold leading-4 shadow-sm ring-2 ring-white {{ $badge['tone'] }}" title="{{ $badge['label'] }}" data-nav-badge>{{ $badge['count'] }}<span class="sr-only"> {{ $badge['label'] }}</span></span>
+                                        <span class="absolute -right-2 -top-1.5 h-4 min-w-4 rounded-full px-1 text-center text-[10px] font-bold leading-4 shadow-sm ring-2 ring-white {{ $badge['tone'] }}" title="{{ $badge['label'] }}" data-nav-badge>{{ $badge['count'] > 9 ? '9+' : $badge['count'] }}<span class="sr-only"> {{ $badge['label'] }}</span></span>
                                     @endif
                                 </span>
                                 <span>{{ $item['label'] }}</span>
@@ -149,7 +149,7 @@
                     @if (!$isOwner)
                         <div class="flex cursor-not-allowed items-center gap-3.5 rounded-xl px-4 py-3 [@media(max-height:699px)]:py-2.5 text-sm font-semibold text-slate-400 lg:[@media(min-height:820px)]:py-3" title="This module is currently available for Store Owners first">
                             <span>{!! $icon('unpaid') !!}</span>
-                            <span>Unpaid Transactions</span>
+                            <span>Unpaid sales</span>
                         </div>
                         @php($receiptActive = request()->routeIs('receipts.*'))
                         <a class="group flex items-center gap-3.5 rounded-xl px-4 py-3 [@media(max-height:699px)]:py-2.5 text-sm font-semibold transition {{ $receiptActive ? 'bg-rose-100 text-rose-700' : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700' }}" href="{{ route('receipts.index') }}" @if ($receiptActive) aria-current="page" @endif>
@@ -161,21 +161,21 @@
 
                 <div class="my-auto px-4 pb-4 pt-3" data-maanyag-slot="center">
                     @if ($isOwner)
-                        <div class="maanyag-card relative overflow-hidden rounded-2xl bg-gradient-to-br from-rose-700 via-rose-600 to-rose-400 p-2 text-white shadow-pop {{ $onAssistant ? 'ring-2 ring-rose-300 ring-offset-2' : '' }}" data-maanyag-sidebar>
+                        <div class="maanyag-card relative overflow-hidden rounded-2xl bg-gradient-to-br from-rose-700 via-rose-600 to-rose-400 p-2 text-white shadow-pop {{ $onAssistant ? 'maanyag-card--active ring-2 ring-rose-300 ring-offset-2' : '' }}" data-maanyag-sidebar>
                             <span class="maanyag-card__blob pointer-events-none absolute -right-6 -top-10 h-24 w-24 rounded-full bg-white/10" aria-hidden="true"></span>
                             <span class="maanyag-card__blob maanyag-card__blob--low pointer-events-none absolute -bottom-8 -left-6 h-20 w-20 rounded-full bg-white/[0.07]" aria-hidden="true"></span>
                             <span class="maanyag-card__glow" aria-hidden="true"></span>
-                            <a class="group relative flex items-center gap-3 rounded-xl p-1.5 transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" href="{{ route('assistant.index') }}" title="Ask supported questions about sales, inventory, aggregate unpaid balances, and read-only stock-adjustment totals." @if ($onAssistant) aria-current="page" @endif>
+                            <a class="group relative flex items-center gap-3 rounded-xl p-1.5 transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" href="{{ route('assistant.index') }}" title="Ask Maanyag about sales, inventory, unpaid balances and stock changes." @if ($onAssistant) aria-current="page" @endif>
                                 <span class="maanyag-card__avatar relative block h-10 w-10 shrink-0 [@media(min-height:700px)]:h-12 [@media(min-height:700px)]:w-12">
                                     <x-maanyag-avatar class="h-full w-full group-hover:hidden group-focus-visible:hidden" size="48" framed />
                                     <x-maanyag-avatar class="hidden h-full w-full group-hover:block group-focus-visible:block" mood="waving" size="48" framed />
                                     <span class="maanyag-card__dot absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-emerald-300 ring-2 ring-rose-600" aria-hidden="true"></span>
                                 </span>
-                                <span class="min-w-0 flex-1">
+                                <span class="maanyag-card__title min-w-0 flex-1">
                                     <span class="block font-display text-base font-extrabold leading-tight">Maanyag</span>
-                                    <span class="block text-xs font-medium text-rose-100">{{ $onAssistant ? 'Chatting now' : 'Assistant · online' }}</span>
+                                    <span class="block text-xs font-medium text-rose-100">{{ $onAssistant ? 'Chatting now' : 'Assistant · online' }}@if ($onAssistant)<span class="maanyag-chatting" aria-hidden="true"><i></i><i></i><i></i></span>@endif</span>
                                 </span>
-                                <svg class="h-4 w-4 shrink-0 text-rose-100 transition group-hover:translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+                                <svg class="maanyag-chevron h-4 w-4 shrink-0 text-rose-100 transition group-hover:translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
                             </a>
                             @if ($maanyagNudge)
                                 <p class="maanyag-bubble relative mx-1.5 mt-1 rounded-2xl rounded-tl-sm bg-white/15 px-3 py-2 text-xs leading-snug text-white ring-1 ring-inset ring-white/25 {{ $assistantHint ? '[@media(max-height:799px)]:hidden' : '[@media(max-height:699px)]:hidden' }}" data-maanyag-nudge data-maanyag-line="{{ $maanyagGreeting }}! {{ $maanyagNudge }}">
@@ -211,8 +211,8 @@
             </div>
         </aside>
 
-        <main class="min-w-0 flex-1" id="main-content" tabindex="-1">
-            <div class="mx-auto max-w-7xl px-4 py-5 sm:px-8 lg:px-6 lg:py-8 xl:px-10">
+        <main class="min-w-0 flex-1" id="main-content" tabindex="-1" @hasSection('soft_nav') data-soft-nav @endif>
+            <div class="mx-auto max-w-7xl px-4 py-5 sm:px-8 lg:px-6 lg:py-8 xl:px-10" data-soft-region>
                 <header class="flex flex-col gap-5 pb-2 sm:flex-row sm:items-end sm:justify-between">
                     <div>
                         <h1 class="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">@yield('page_title')</h1>
@@ -289,9 +289,9 @@
             'items' => array_merge(
                 array_map(fn (array $item): array => ['group' => 'Go to', 'label' => $item['label'], 'url' => route($item['route'])], $navigation),
                 [
-                    ['group' => 'Go to', 'label' => 'Category Configuration', 'url' => route('categories.index')],
-                    ['group' => 'Go to', 'label' => 'Product Archive', 'url' => route('products.archive.index')],
-                    ['group' => 'Go to', 'label' => 'My Profile', 'url' => route('profile.show')],
+                    ['group' => 'Go to', 'label' => 'Categories', 'url' => route('categories.index')],
+                    ['group' => 'Go to', 'label' => 'Archived products', 'url' => route('products.archive.index')],
+                    ['group' => 'Go to', 'label' => 'My profile', 'url' => route('profile.show')],
                     ['group' => 'Quick actions', 'label' => 'Add a product', 'url' => route('products.create')],
                     ['group' => 'Quick actions', 'label' => 'Record a paid sale', 'url' => route('sales.create')],
                     ['group' => 'Quick actions', 'label' => 'Record an unpaid sale', 'url' => route('unpaid.create')],

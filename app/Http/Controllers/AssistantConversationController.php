@@ -1,0 +1,47 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\AssistantConversationRenameRequest;
+use App\Models\AssistantConversation;
+use App\Services\AssistantSavedChatService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+
+/**
+ * Rename and delete the Store Owner's saved Maanyag chats.
+ */
+class AssistantConversationController extends Controller
+{
+    public function update(AssistantConversationRenameRequest $request, AssistantConversation $conversation, AssistantSavedChatService $savedChats): RedirectResponse|JsonResponse
+    {
+        $savedConversation = $savedChats->findFor($request->user(), $conversation->id);
+        abort_if($savedConversation === null, 404);
+
+        $savedConversation->forceFill(['title' => $request->validated('title')])->save();
+
+        if ($request->expectsJson()) {
+            return response()->json(['conversation' => ['id' => $savedConversation->id, 'title' => $savedConversation->title]]);
+        }
+
+        return redirect()->route('assistant.chats.show', $savedConversation)->with('status', 'Chat renamed.');
+    }
+
+    public function destroy(Request $request, AssistantConversation $conversation): RedirectResponse
+    {
+        abort_unless($conversation->user_id === $request->user()->id, 404);
+
+        $active = $request->session()->cache()->get('assistant.active_conversation');
+
+        if (is_array($active) && ($active['id'] ?? null) === $conversation->id) {
+            $request->session()->cache()->forget('assistant.visit_context');
+            $request->session()->cache()->forget('assistant.public_chat_history');
+            $request->session()->cache()->forget('assistant.active_conversation');
+        }
+
+        $conversation->delete();
+
+        return redirect()->route('assistant.index')->with('status', 'Chat deleted.');
+    }
+}

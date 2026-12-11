@@ -272,14 +272,14 @@ class AssistantToolRegistry
         $asOf = $today->toDateString();
 
         if ($name === 'latest_unpaid_sale') {
-            return ['answer' => ['status' => 'answered', 'message' => $this->latestUnpaidSaleService->answer(), 'visit_context' => ['store_topic' => 'unpaid']], 'facts' => [], 'local_only' => true];
+            return ['answer' => ['status' => 'answered', 'message' => $this->latestUnpaidSaleService->answer(), 'visit_context' => ['store_topic' => 'unpaid', 'private_detail' => true]], 'facts' => [], 'local_only' => true];
         }
 
         if ($name === 'recent_activity') {
             $report = $this->currentActivityService->report($today);
 
             return [
-                'answer' => $this->localAnswer($report['message'], 'current_activity', 'recorded_activity', 'Recorded sales, stock adjustments, products, collection dates and settlements', $asOf),
+                'answer' => $this->localAnswer($report['message'], 'current_activity', 'recorded_activity', 'Today\'s store activity', $asOf),
                 'facts' => ['current_activity' => $report['totals'], 'as_of' => ['current_activity' => $asOf]],
                 'local_only' => false,
             ];
@@ -289,7 +289,7 @@ class AssistantToolRegistry
             $report = $this->storeSignalsService->report($today);
 
             return [
-                'answer' => $this->localAnswer($report['message'], 'store_signals', 'store_signals', 'Comparable current and prior month sales, and current stock indicators', $asOf),
+                'answer' => $this->localAnswer($report['message'], 'store_signals', 'store_signals', 'Sales this month compared with last month, and current stock', $asOf),
                 'facts' => ['store_signals' => $report['facts'], 'as_of' => ['store_signals' => $asOf]],
                 'local_only' => true,
             ];
@@ -304,7 +304,7 @@ class AssistantToolRegistry
             $sourceType = $damaged ? 'damaged_adjustments' : 'stock_adjustments';
 
             return [
-                'answer' => $this->localAnswer($report['message'], $sourceType, 'inventory_adjustments', $damaged ? 'Recorded damaged-item adjustments' : 'Recorded non-sales stock adjustments', $asOf),
+                'answer' => $this->localAnswer($report['message'], $sourceType, 'inventory_adjustments', $damaged ? 'Damaged-item records' : 'Stock adjustment records', $asOf),
                 'facts' => [$sourceType => $report['totals'], 'as_of' => [$sourceType => $asOf]],
                 'local_only' => true,
             ];
@@ -339,7 +339,7 @@ class AssistantToolRegistry
             return [
                 'answer' => [
                     'status' => 'answered',
-                    'message' => 'Your store overview PDF is ready. It labels today\'s activity and sales, current balances and stock, and all-time best sellers separately.',
+                    'message' => 'Your store overview PDF is ready. It keeps today\'s activity and sales, current balances and stock, and all-time best sellers in separate sections.',
                     'download' => URL::temporarySignedRoute('assistant.store.pdf', now()->addMinutes(20), [
                         'date' => $asOf, 'owner' => Auth::id(),
                     ], absolute: false),
@@ -369,7 +369,7 @@ class AssistantToolRegistry
                 'answer' => [
                     'status' => 'answered',
                     'message' => $spec->asOf === null
-                        ? 'Your Maanyag report PDF is ready to open. Each section labels its time scope.'
+                        ? 'Your Maanyag report PDF is ready to open. Each section says which dates it covers.'
                         : 'Your inventory PDF for '.$spec->asOf.' is ready to open.',
                     'download' => URL::temporarySignedRoute('assistant.report', now()->addMinutes(20), [
                         'format' => $spec->format, 'sections' => $spec->encodedSections(),
@@ -454,7 +454,7 @@ class AssistantToolRegistry
                 .$this->countLabel($productCount, 'active product').', '
                 .$this->countLabel($totalUnits, 'unit').' in stock, and PHP '
                 .number_format($stockValue, 2).' in stock value.';
-            $answer = $this->localAnswer($message, 'historical_inventory_summary', 'historical_inventory_summary', 'Verified historical end-of-day inventory aggregate', $date);
+            $answer = $this->localAnswer($message, 'historical_inventory_summary', 'historical_inventory_summary', 'Inventory at closing time', $date);
             $answer['visit_context']['date'] = $date;
 
             return [
@@ -486,7 +486,7 @@ class AssistantToolRegistry
             ? 'The verified snapshot for '.$label.' recorded an exact end-of-day closing balance: '.$this->countLabel($pendingCount, 'pending sale').' with PHP '.number_format($balance, 2).' outstanding.'
             : 'The verified snapshot for '.$label.' observed '.$this->countLabel($pendingCount, 'pending sale').' with PHP '.number_format($balance, 2).' outstanding at '
                 .$observedAt?->format('g:i A').' on '.$observedAt?->format('F j, Y').' Manila time. This is a post-midnight observation, not an exact closing balance.';
-        $answer = $this->localAnswer($message, 'historical_unpaid_summary', 'historical_unpaid_summary', 'Verified historical unpaid observation', $date);
+        $answer = $this->localAnswer($message, 'historical_unpaid_summary', 'historical_unpaid_summary', 'Unpaid balances recorded after midnight', $date);
         $answer['visit_context']['date'] = $date;
 
         return [

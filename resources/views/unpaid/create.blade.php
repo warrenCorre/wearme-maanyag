@@ -5,7 +5,7 @@
 @section('page_description', 'Record a sale the customer will finish paying later.')
 
 @section('header_actions')
-    <a class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" href="{{ route('unpaid.index') }}">Back to Unpaid</a>
+    <x-button variant="outline" icon="arrow-left" :href="route('unpaid.index')">Back to unpaid sales</x-button>
 @endsection
 
 @section('content')
@@ -16,17 +16,16 @@
     <form class="space-y-6" method="POST" action="{{ route('unpaid.store') }}">
         @csrf
 
-        <section class="rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
+        <section class="rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
             <div class="border-b border-rose-100 pb-4">
-                <p class="text-sm font-bold text-rose-600">Transaction details</p>
-                <h2 class="mt-1 text-xl font-bold">Sale and Items</h2>
+                <h2 class="mt-1 text-xl font-bold">Sale and items</h2>
             </div>
 
             <div class="mt-6 grid gap-5 md:grid-cols-2">
                 <fieldset>
                     <legend class="text-sm font-bold text-slate-700">Sales Type</legend>
                     <div class="mt-2 flex gap-3">
-                        @foreach (['walk_in' => 'Walk-In', 'online' => 'Online'] as $value => $label)
+                        @foreach (['walk_in' => 'Walk-in', 'online' => 'Online'] as $value => $label)
                             <label class="flex min-h-12 flex-1 cursor-pointer items-center gap-2 rounded-xl border border-rose-200 bg-white px-4 text-sm font-bold text-slate-700 transition hover:border-rose-300 has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50 has-[:checked]:text-rose-700 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-rose-100">
                                 <input class="accent-rose-600" type="radio" name="sale_type" value="{{ $value }}" @checked(old('sale_type', 'walk_in') === $value) required>
                                 {{ $label }}
@@ -54,15 +53,7 @@
                             </p>
                         </div>
 
-                        <button
-                            type="button"
-                            id="add-product"
-                            class="inline-flex min-h-11 items-center justify-center rounded-full border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-900 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                            {{ $products->isEmpty() ? 'disabled' : '' }}
-                        >
-                            <span class="mr-2 text-lg leading-none">+</span>
-                            Add Product
-                        </button>
+                        <x-button id="add-product" variant="outline" size="sm" icon="plus" :disabled="$products->isEmpty()">Add product</x-button>
                     </div>
 
                     <div
@@ -122,7 +113,7 @@
 
                                 <button
                                     type="button"
-                                    class="remove-product inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-600 transition hover:border-rose-500 hover:bg-rose-50 hover:text-rose-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2"
+                                    class="remove-product inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-600 transition hover:border-rose-500 hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2"
                                     aria-label="Remove product"
                                 >
                                     Remove
@@ -155,10 +146,9 @@
             </div>
         </section>
 
-        <section class="rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
+        <section class="rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
             <div class="border-b border-rose-100 pb-4">
-                <p class="text-sm font-bold text-rose-600">Customer details</p>
-                <h2 class="mt-1 text-xl font-bold">Follow-up Information</h2>
+                <h2 class="mt-1 text-xl font-bold">Follow-up details</h2>
             </div>
 
             <div class="mt-6 grid gap-5 md:grid-cols-2">
@@ -177,7 +167,7 @@
             </div>
         </section>
 
-        <div class="sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-rose-100 bg-white/95 p-4 shadow-pop backdrop-blur">
+        <div class="sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-rose-100 bg-white/95 p-4 shadow-lift backdrop-blur">
             <dl class="flex flex-wrap items-center gap-x-8 gap-y-2">
                 <div>
                     <dt class="text-xs font-medium text-slate-500">Sale total</dt>
@@ -194,7 +184,7 @@
             </dl>
             <div class="flex flex-col items-end gap-1">
                 <p class="hidden text-xs font-bold text-rose-700" data-summary-warning role="alert">Initial payment must stay below the sale total.</p>
-                <button class="inline-flex min-h-12 items-center rounded-full border border-rose-600 bg-rose-600 px-7 text-sm font-bold text-white shadow-card transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50" type="submit" {{ $products->isEmpty() ? 'disabled' : '' }}>Record Unpaid Sale</button>
+                <x-button type="submit" size="lg" icon="check" :disabled="$products->isEmpty()">Record unpaid sale</x-button>
             </div>
         </div>
     </form>

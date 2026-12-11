@@ -17,16 +17,16 @@ class AssistantStockAdjustmentService
 
         return [
             'message' => sprintf(
-                'Recorded non-sales stock adjustments (%s): %d %s (%d %s added), %d %s (%d %s removed). Reasons and product details are not shown.',
-                $measure['scope'],
+                'Not counting sales, you adjusted stock up **%d %s** (**%d %s** added) and down **%d %s** (**%d %s** removed) %s. Reasons and product details are not shown.',
                 $measure['increase_count'],
-                $measure['increase_count'] === 1 ? 'increase' : 'increases',
+                $measure['increase_count'] === 1 ? 'time' : 'times',
                 $measure['units_added'],
-                $measure['units_added'] === 1 ? 'unit' : 'units',
+                $measure['units_added'] === 1 ? 'item' : 'items',
                 $measure['decrease_count'],
-                $measure['decrease_count'] === 1 ? 'decrease' : 'decreases',
+                $measure['decrease_count'] === 1 ? 'time' : 'times',
                 $measure['units_removed'],
-                $measure['units_removed'] === 1 ? 'unit' : 'units',
+                $measure['units_removed'] === 1 ? 'item' : 'items',
+                $measure['scope'] === 'all time' ? 'across all recorded time' : $measure['scope'],
             ),
             'totals' => [
                 'period' => $measure['period'],

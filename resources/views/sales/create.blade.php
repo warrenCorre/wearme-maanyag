@@ -5,7 +5,7 @@
 @section('page_description', 'Record a paid sale. Stock is checked and deducted automatically.')
 
 @section('header_actions')
-    <a class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" href="{{ route('sales') }}">Back to Sales</a>
+    <x-button variant="outline" icon="arrow-left" :href="route('sales')">Back to sales</x-button>
 @endsection
 
 @section('content')
@@ -17,7 +17,7 @@
         @csrf
         <input type="hidden" name="payment_status" value="paid">
 
-        <section class="rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
+        <section class="rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
             <div class="flex items-center gap-3 border-b border-rose-100 pb-4">
                 <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600"><x-icon name="receipt" /></div>
                 <div>
@@ -32,7 +32,7 @@
                     <div class="mt-2 flex gap-3">
                         <label class="flex min-h-12 flex-1 cursor-pointer items-center gap-2 rounded-xl border border-rose-200 bg-white px-4 text-sm font-bold text-slate-700 transition hover:border-rose-300 has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50 has-[:checked]:text-rose-700 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-rose-100">
                             <input class="accent-rose-600" type="radio" name="sale_type" value="walk_in" checked>
-                            Walk-In
+                            Walk-in
                         </label>
                         <label class="flex min-h-12 flex-1 cursor-pointer items-center gap-2 rounded-xl border border-rose-200 bg-white px-4 text-sm font-bold text-slate-700 transition hover:border-rose-300 has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50 has-[:checked]:text-rose-700 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-rose-100">
                             <input class="accent-rose-600" type="radio" name="sale_type" value="online">
@@ -53,13 +53,12 @@
             </div>
         </section>
 
-        <section class="rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
+        <section class="rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
             <div class="flex flex-wrap items-end justify-between gap-3 border-b border-rose-100 pb-4">
                 <div>
-                    <p class="text-sm font-bold text-rose-600">Shared inventory</p>
                     <h2 class="mt-1 text-lg font-bold">Products in this sale</h2>
                 </div>
-                <button class="rounded-full border border-rose-200 px-3 py-2 text-xs font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" id="add-item" type="button" {{ $products->isEmpty() ? 'disabled' : '' }}>Add Item +</button>
+                <x-button id="add-item" size="sm" variant="outline" icon="plus" :disabled="$products->isEmpty()">Add item</x-button>
             </div>
 
             <div class="mt-5 space-y-3" id="sale-items">
@@ -89,12 +88,12 @@
             <p class="mt-4 text-xs font-medium text-slate-500">Totals shown here are a preview. The server recalculates each product price and total from the database at submission time.</p>
         </section>
 
-        <div class="sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-rose-100 bg-white/95 p-4 shadow-pop backdrop-blur">
+        <div class="sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-rose-100 bg-white/95 p-4 shadow-lift backdrop-blur">
             <div>
                 <p class="text-xs font-medium text-slate-500" data-summary-count>0 items</p>
                 <p class="font-display text-2xl font-extrabold tabular-nums text-rose-700" data-summary-total>₱0.00</p>
             </div>
-            <button class="inline-flex min-h-12 items-center gap-2 rounded-full border border-rose-600 bg-rose-600 px-7 text-sm font-bold text-white shadow-card transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50" type="submit" {{ $products->isEmpty() ? 'disabled' : '' }}>Record Paid Sale</button>
+            <x-button type="submit" size="lg" icon="check" :disabled="$products->isEmpty()">Record paid sale</x-button>
         </div>
     </form>
 

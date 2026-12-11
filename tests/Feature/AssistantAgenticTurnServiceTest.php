@@ -55,11 +55,11 @@ class AssistantAgenticTurnServiceTest extends TestCase
 
         $this->assertSame('answered', $result['status']);
         $this->assertSame('store_signals', $result['sources'][0]['type']);
-        $this->assertStringContainsString('not a proven cause', $result['message']);
+        $this->assertStringContainsString('isn\'t a proven cause', $result['message']);
         $this->assertStringNotContainsString('example.test', $result['message']);
         Http::assertSentCount(2);
         Http::assertSent(fn (Request $request): bool => str_contains($request['system_instruction'], 'use store_signals')
-            && ! str_contains(json_encode($request->data()), 'not a proven cause'));
+            && ! str_contains(json_encode($request->data()), 'isn\'t a proven cause'));
     }
 
     public function test_explicit_sales_assessment_pdf_selects_only_the_fixed_store_signals_section(): void
@@ -255,7 +255,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
 
         $this->assertSame(['tool' => 'inventory_summary', 'args' => []], $store['evaluation']);
         $this->assertSame('general_chat', $chat['status']);
-        $this->assertStringContainsString('Start a New Chat', $chat['message']);
+        $this->assertStringContainsString('start a New Chat', $chat['message']);
         $this->assertSame($history, $chat['visit_context']['chat_history']);
         Http::assertSentCount(2);
         foreach (Http::recorded() as [$request]) {
@@ -473,7 +473,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
         $result = app(AssistantAgenticTurnService::class)->answer('Sales totals, please', CarbonImmutable::parse('2026-11-22', 'Asia/Manila'), ['pending' => 'store_goal', 'period' => 'last_month']);
 
         $this->assertSame('answered', $result['status']);
-        $this->assertStringContainsString('Recorded sales for October 2026: 0 transactions totaling PHP 0.00.', $result['message']);
+        $this->assertStringContainsString('In October 2026, you recorded **0 sales** worth **₱0.00**.', $result['message']);
         $this->assertSame(now('Asia/Manila')->toDateString(), $result['sources'][0]['as_of'] ?? null);
         $this->assertDatabaseCount('tbl_ai_embeddings', 0);
         Http::assertSentCount(2);
@@ -1376,7 +1376,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
         $result = app(AssistantAgenticTurnService::class)->answer('Show sales by cashier this month?', routingOnly: true);
 
         $this->assertSame('clarification', $result['status']);
-        $this->assertSame('I cannot verify “by cashier” with this store summary. Please restate the full question for an overall view.', $result['message']);
+        $this->assertSame('I can\'t check “by cashier” with my store summaries. Could you ask the full question again for an overall view?', $result['message']);
         $this->assertSame(['pending' => 'scope_goal', 'reply_language' => 'en'], $result['visit_context']);
         Http::assertSentCount(3);
     }
@@ -1473,7 +1473,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
 
         $this->assertSame('clarification', $result['status']);
         $this->assertSame(['pending' => 'scope_goal', 'reply_language' => 'en'], $result['visit_context']);
-        $this->assertSame('I cannot verify “tops” with this store summary. Please restate the full question for an overall view.', $result['message']);
+        $this->assertSame('I can\'t check “tops” with my store summaries. Could you ask the full question again for an overall view?', $result['message']);
         $this->assertStringNotContainsString('filtered by tops', $result['message']);
         Http::assertSentCount(2);
     }
@@ -1698,7 +1698,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
         );
 
         $this->assertSame('answered', $result['status']);
-        $this->assertSame('No recorded paid sales to rank for November 2026.', $result['message']);
+        $this->assertSame('There are no paid sales for November 2026, so I can\'t rank your best sellers.', $result['message']);
         $this->assertSame('best_sellers', $result['sources'][0]['type']);
         Http::assertSentCount(2);
         Http::assertSent(fn (Request $request): bool => $request['store'] === false
@@ -2199,7 +2199,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
         $result = app(AssistantAgenticTurnService::class)->answer('How many damaged item adjustments?');
 
         $this->assertSame('answered', $result['status']);
-        $this->assertStringContainsString('all time', $result['message']);
+        $this->assertStringContainsString('all recorded time', $result['message']);
         $this->assertSame('inventory_adjustments', $result['sources'][0]['type']);
         Http::assertSentCount(1);
     }
@@ -2338,7 +2338,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
         $this->assertSame('answered', $result['status']);
         $this->assertSame('recorded_activity', $result['sources'][0]['type']);
         $this->assertSame('2026-12-07', $result['sources'][0]['as_of']);
-        $this->assertStringContainsString('Recorded store activity for December 7, 2026', $result['message']);
+        $this->assertStringContainsString('Here\'s what was recorded today, December 7, 2026', $result['message']);
         Http::assertSentCount(1);
         Http::assertSent(fn (Request $request): bool => ! str_contains(json_encode($request->data()), 'Current activity summary')
             && ! str_contains(json_encode($request->data()), 'knowledge_records'));
@@ -2358,7 +2358,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
         $this->assertSame('answered', $result['status']);
         $this->assertSame('store_signals', $result['sources'][0]['type']);
         $this->assertSame('2026-12-07', $result['sources'][0]['as_of']);
-        $this->assertStringContainsString('not a proven cause', $result['message']);
+        $this->assertStringContainsString('isn\'t a proven cause', $result['message']);
         Http::assertSentCount(1);
         Http::assertSent(fn (Request $request): bool => ! str_contains(json_encode($request->data()), 'Store signals;')
             && ! str_contains(json_encode($request->data()), 'knowledge_records'));
@@ -2421,7 +2421,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
         $result = app(AssistantAgenticTurnService::class)->answer('Show me the inventory for that day.');
 
         $this->assertSame('clarification', $result['status']);
-        $this->assertStringContainsString('Which exact completed calendar day', $result['message']);
+        $this->assertStringContainsString('Which exact day', $result['message']);
         $this->assertSame('historical_date', $result['visit_context']['pending']);
         $this->assertSame('historical_inventory_summary', $result['visit_context']['intent']);
         $this->assertArrayNotHasKey('download', $result);
@@ -2440,7 +2440,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
         $result = app(AssistantAgenticTurnService::class)->answer('Create a PDF of unpaid balances for December 7.');
 
         $this->assertSame('clarification', $result['status']);
-        $this->assertStringContainsString('historical unpaid balances cannot be reconstructed as an exact closing balance', $result['message']);
+        $this->assertStringContainsString('unpaid balances can\'t be worked out exactly after the day has ended', $result['message']);
         $this->assertArrayNotHasKey('download', $result);
         $this->assertSame('scope_goal', $result['visit_context']['pending']);
         Http::assertSentCount(1);

@@ -18,7 +18,7 @@
         ]) !!};
     </script>
 
-    <section class="rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
+    <section class="rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
         <div class="flex flex-wrap items-end justify-between gap-4">
             <div>
                 <p class="text-sm font-bold text-rose-600">Report Period</p>
@@ -45,7 +45,7 @@
                     <input class="mt-1 rounded-xl border border-rose-200 bg-white px-3 py-2 text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-rose-200" id="date" name="date" type="date" value="{{ old('date', $date) }}">
                 </div>
 
-                <button class="rounded-xl border border-rose-600 bg-rose-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-rose-700" type="submit">Apply</button>
+                <x-button type="submit" variant="outline">Apply</x-button>
             </form>
         </div>
 
@@ -69,7 +69,7 @@
         </section>
 
         <div class="mt-5 grid gap-5 lg:grid-cols-3">
-            <section class="rounded-3xl border border-rose-100 bg-white p-6 shadow-card lg:col-span-2">
+            <section class="rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6 lg:col-span-2">
                 <h2 class="text-lg font-bold text-slate-900">Revenue Trend</h2>
                 <p class="mt-1 text-xs font-bold text-rose-600">
                     @switch($period)
@@ -92,24 +92,24 @@
                 @endif
             </section>
 
-            <section class="rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
+            <section class="rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
                 <h2 class="text-lg font-bold text-slate-900">Summary</h2>
                 <dl class="mt-4 space-y-3 text-sm">
                     <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Total Revenue</dt><dd class="font-bold tabular-nums text-slate-900">{{ Number::currency($report['summary']['total_sales'], 'PHP') }}</dd></div>
                     <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Total Transactions</dt><dd class="font-bold tabular-nums text-slate-900">{{ $report['summary']['transaction_count'] }}</dd></div>
                     <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Average Sale</dt><dd class="font-bold tabular-nums text-slate-900">{{ Number::currency($report['summary']['average_sale'], 'PHP') }}</dd></div>
                     <div class="flex items-baseline justify-between gap-3 border-t border-rose-100 pt-3"><dt class="font-semibold text-slate-500">Available Stock</dt><dd class="font-bold tabular-nums text-slate-900">{{ number_format($inventoryStats['total_units']) }}</dd></div>
-                    <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Low-Stock Products</dt><dd class="font-bold tabular-nums text-slate-900">{{ $lowStockCount }}</dd></div>
+                    <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Low stock Products</dt><dd class="font-bold tabular-nums text-slate-900">{{ $lowStockCount }}</dd></div>
                 </dl>
             </section>
         </div>
 
-        <section class="mt-5 rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
+        <section class="mt-5 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div><p class="text-sm font-bold text-rose-600">Sales Breakdown</p><p class="mt-1 text-xs font-medium text-slate-500">Exports follow the Period and Date chosen above.</p></div>
                 <div class="flex flex-wrap gap-2">
-                    <a class="rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 transition hover:bg-rose-700 hover:text-white" href="{{ route('reports.sales.export', ['period' => $period, 'date' => $date, 'format' => 'pdf']) }}">Export PDF</a>
-                    <a class="rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 transition hover:bg-rose-700 hover:text-white" href="{{ route('reports.sales.export', ['period' => $period, 'date' => $date, 'format' => 'excel']) }}">Export Excel</a>
+                    <x-button variant="outline" size="sm" icon="file-text" aria-label="Export PDF" :href="route('reports.sales.export', ['period' => $period, 'date' => $date, 'format' => 'pdf'])">PDF</x-button>
+                    <x-button variant="outline" size="sm" icon="sheet" aria-label="Export Excel" :href="route('reports.sales.export', ['period' => $period, 'date' => $date, 'format' => 'excel'])">Excel</x-button>
                 </div>
             </div>
 
@@ -145,11 +145,11 @@
             <x-stat-card label="Active Products" compact :value="number_format($inventoryStats['product_count'])" icon="tag" :index="0" />
             <x-stat-card label="Units in Stock" compact :value="number_format($inventoryStats['total_units'])" icon="package" :index="1" />
             <x-stat-card label="Stock Value" compact :value="Number::currency($inventoryStats['stock_value'], 'PHP')" icon="peso" :index="2" />
-            <x-stat-card label="Low Stock" compact :value="$lowStockCount" :hint="'product'.($lowStockCount === 1 ? '' : 's').' at or below reorder level'" icon="alert" :tone="$lowStockCount > 0 ? 'alert' : 'default'" :index="3" />
+            <x-stat-card label="Low stock" compact :value="$lowStockCount" :hint="'product'.($lowStockCount === 1 ? '' : 's').' at or below reorder level'" icon="alert" :tone="$lowStockCount > 0 ? 'alert' : 'default'" :index="3" />
         </section>
 
         <div class="mt-5 grid gap-5 lg:grid-cols-3">
-            <section class="rounded-3xl border border-rose-100 bg-white p-6 shadow-card lg:col-span-2">
+            <section class="rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6 lg:col-span-2">
                 <h2 class="text-lg font-bold text-slate-900">Stock vs. Sold</h2>
                 <p class="mt-1 text-xs font-bold text-rose-600">Top products by current stock, with {{ $period }} units sold</p>
                 @if (count($stockChart['labels']) > 0)
@@ -163,28 +163,28 @@
                 @endif
             </section>
 
-            <section class="rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
+            <section class="rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
                 <h2 class="text-lg font-bold text-slate-900">Summary</h2>
                 <dl class="mt-4 space-y-3 text-sm">
                     <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Available Stock</dt><dd class="font-bold tabular-nums text-slate-900">{{ number_format($inventoryStats['total_units']) }}</dd></div>
-                    <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Low-Stock Products</dt><dd class="font-bold tabular-nums text-slate-900">{{ $lowStockCount }}</dd></div>
-                    <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Out of Stock</dt><dd class="font-bold tabular-nums text-slate-900">{{ $products->where('quantity', '<=', 0)->count() }}</dd></div>
+                    <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Low stock Products</dt><dd class="font-bold tabular-nums text-slate-900">{{ $lowStockCount }}</dd></div>
+                    <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Out of stock</dt><dd class="font-bold tabular-nums text-slate-900">{{ $products->where('quantity', '<=', 0)->count() }}</dd></div>
                     <div class="flex items-baseline justify-between gap-3 border-t border-rose-100 pt-3"><dt class="font-semibold text-slate-500">Units Sold ({{ ucfirst($period) }})</dt><dd class="font-bold tabular-nums text-slate-900">{{ number_format(array_sum($soldQuantities)) }}</dd></div>
                     <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Revenue ({{ ucfirst($period) }})</dt><dd class="font-bold tabular-nums text-slate-900">{{ Number::currency($report['summary']['total_sales'], 'PHP') }}</dd></div>
                 </dl>
             </section>
         </div>
 
-        <section class="mt-5 rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
+        <section class="mt-5 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <p class="text-sm font-bold text-rose-600">All Active Products</p>
                     <p class="mt-1 text-sm font-medium text-slate-500">Full inventory list with reorder levels. Sold Qty. follows the Period and Date chosen above.</p>
                 </div>
                 <div class="flex flex-wrap gap-2">
-                    <a class="rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 transition hover:bg-rose-700 hover:text-white" href="{{ route('reports.inventory.export', ['period' => $period, 'date' => $date, 'format' => 'pdf']) }}">Export PDF</a>
-                    <a class="rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 transition hover:bg-rose-700 hover:text-white" href="{{ route('reports.inventory.export', ['period' => $period, 'date' => $date, 'format' => 'excel']) }}">Export Excel</a>
-                    <a class="rounded-xl border border-rose-600 bg-rose-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-rose-700" href="{{ route('products.index') }}">Manage Products</a>
+                    <x-button variant="outline" size="sm" icon="file-text" aria-label="Export PDF" :href="route('reports.inventory.export', ['period' => $period, 'date' => $date, 'format' => 'pdf'])">PDF</x-button>
+                    <x-button variant="outline" size="sm" icon="sheet" aria-label="Export Excel" :href="route('reports.inventory.export', ['period' => $period, 'date' => $date, 'format' => 'excel'])">Excel</x-button>
+                    <x-button variant="outline" size="sm" icon="products" :href="route('products.index')">Manage products</x-button>
                 </div>
             </div>
 
@@ -198,12 +198,12 @@
                                 <th class="py-3 pr-4">Code</th>
                                 <th class="py-3 pr-4">Product</th>
                                 <th class="py-3 pr-4">Category</th>
-                                <th class="py-3 pr-4">Collection Date</th>
+                                <th class="py-3 pr-4">Collection date</th>
                                 <th class="py-3 pr-4 text-right">Price</th>
                                 <th class="py-3 pr-4 text-right">Qty</th>
-                                <th class="py-3 pr-4 text-right">Reorder At</th>
-                                <th class="py-3 pr-4 text-right">Sold Qty. ({{ ucfirst($period) }})</th>
-                                <th class="py-3 text-right">Stock Status</th>
+                                <th class="py-3 pr-4 text-right">Reorder at</th>
+                                <th class="py-3 pr-4 text-right">Sold qty. ({{ ucfirst($period) }})</th>
+                                <th class="py-3 text-right">Stock status</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-rose-200/80">
@@ -213,18 +213,18 @@
                                     <td data-label="Code" class="py-3 pr-4 font-bold tabular-nums text-slate-900">{{ $product->product_code }}</td>
                                     <td data-label="Product" class="py-3 pr-4 font-bold text-slate-900">{{ $product->product_name }}</td>
                                     <td data-label="Category" class="py-3 pr-4 font-medium text-slate-600">{{ $product->category?->category_name ?? 'Uncategorized' }}</td>
-                                    <td data-label="Collection Date" class="py-3 pr-4 font-medium tabular-nums text-slate-600">{{ $product->collection_date?->toDateString() ?? 'Not recorded' }}</td>
+                                    <td data-label="Collection date" class="py-3 pr-4 font-medium tabular-nums text-slate-600">{{ $product->collection_date?->toDateString() ?? 'Not recorded' }}</td>
                                     <td data-label="Price" class="py-3 pr-4 text-right font-semibold tabular-nums text-slate-700">{{ Number::currency($product->price, 'PHP') }}</td>
                                     <td data-label="Qty" class="py-3 pr-4 text-right font-bold tabular-nums text-slate-900">{{ $product->quantity }}</td>
-                                    <td data-label="Reorder At" class="py-3 pr-4 text-right font-semibold tabular-nums text-slate-600">{{ $product->low_stock_threshold }}</td>
-                                    <td data-label="Sold Qty. ({{ ucfirst($period) }})" class="py-3 pr-4 text-right font-bold tabular-nums text-slate-900">{{ $soldQuantities[$product->id] ?? 0 }}</td>
-                                    <td data-label="Stock Status" class="py-3 text-right">
+                                    <td data-label="Reorder at" class="py-3 pr-4 text-right font-semibold tabular-nums text-slate-600">{{ $product->low_stock_threshold }}</td>
+                                    <td data-label="Sold qty. ({{ ucfirst($period) }})" class="py-3 pr-4 text-right font-bold tabular-nums text-slate-900">{{ $soldQuantities[$product->id] ?? 0 }}</td>
+                                    <td data-label="Stock status" class="py-3 text-right">
                                         @if ($product->quantity <= 0)
-                                            <span class="rounded-xl border border-rose-300 bg-rose-100 px-3 py-1 text-xs font-bold text-rose-800">Out of Stock</span>
+                                            <span class="rounded-xl border border-rose-300 bg-rose-100 px-3 py-1 text-xs font-bold text-rose-800">Out of stock</span>
                                         @elseif ($isLowStock)
                                             <span class="rounded-xl border border-rose-300 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700">Low Stock</span>
                                         @else
-                                            <span class="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">OK</span>
+                                            <span class="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">Available</span>
                                         @endif
                                     </td>
                                 </tr>
@@ -234,7 +234,7 @@
                 </div>
             @endif
         </section>
-        <section class="mt-5 rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
+        <section class="mt-5 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
             <h2 class="text-sm font-bold text-rose-600">Stock Adjustment History</h2>
             <p class="mt-1 text-sm font-medium text-slate-500">Non-sales stock changes, including adjustments to archived products. Browse pages for the complete history.</p>
 
@@ -243,7 +243,7 @@
             @else
                 <div class="mt-4 overflow-x-auto">
                     <table class="stack-table w-full min-w-[800px] text-left text-sm">
-                        <thead class="border-b border-rose-200 bg-rose-50/60 text-xs font-bold uppercase tracking-wider text-rose-800/70">
+                        <thead class="border-b border-rose-200 bg-rose-50/60 text-xs font-semibold text-rose-800/80">
                             <tr>
                                 <th class="px-3 py-3">Recorded</th>
                                 <th class="px-3 py-3">Product</th>

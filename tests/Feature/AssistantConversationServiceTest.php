@@ -44,7 +44,7 @@ class AssistantConversationServiceTest extends TestCase
 
         $reply = (new AssistantConversationService($client))->reply('clarification', 'unpaid_goal');
 
-        $this->assertSame('Let’s clarify: would you like the aggregate unpaid balance or the latest pending sale?', $reply);
+        $this->assertSame('Let’s clarify: would you like the **total of all unpaid balances**, or the **latest unpaid sale**?', $reply);
     }
 
     public function test_unknown_topics_never_call_the_provider(): void

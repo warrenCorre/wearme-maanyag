@@ -17,12 +17,12 @@ class AssistantDamagedAdjustmentService
 
         return [
             'message' => sprintf(
-                'Recorded damaged-item adjustments: %d %s, %d %s removed (%s). Reasons and product details are not shown.',
+                'You recorded **%d damaged-item %s**, removing **%d %s** from stock %s. Reasons and product details are not shown.',
                 $measure['adjustment_count'],
-                $measure['adjustment_count'] === 1 ? 'decrease' : 'decreases',
+                $measure['adjustment_count'] === 1 ? 'adjustment' : 'adjustments',
                 $measure['removed_units'],
-                $measure['removed_units'] === 1 ? 'unit' : 'units',
-                $measure['scope'],
+                $measure['removed_units'] === 1 ? 'item' : 'items',
+                $measure['scope'] === 'all time' ? 'across all recorded time' : $measure['scope'],
             ),
             'totals' => [
                 'period' => $measure['period'],
