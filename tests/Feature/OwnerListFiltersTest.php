@@ -260,10 +260,10 @@ class OwnerListFiltersTest extends TestCase
         $this->actingAs($owner)->get(route('products.index'))
             ->assertOk()
             ->assertSee('Products above their low-stock alert')
-            ->assertSee('title="Edit product"', false)
-            ->assertSee('title="Adjust stock"', false)
-            ->assertSee('title="Move to Archive"', false)
-            ->assertSeeInOrder(['lg:sr-only">Edit', 'lg:sr-only">Adjust Stock', 'lg:sr-only">Archive'], false);
+            ->assertSee('aria-label="Edit Icon Tee"', false)
+            ->assertSee('aria-label="Adjust stock Icon Tee"', false)
+            ->assertSee('aria-label="Move to Archive Icon Tee"', false)
+            ->assertSeeInOrder(['aria-label="Edit Icon Tee"', 'aria-label="Adjust stock Icon Tee"', 'aria-label="Move to Archive Icon Tee"'], false);
 
         $this->actingAs($owner)->get(route('products.archive.index'))->assertOk();
         $this->actingAs($owner)->get(route('cashiers.index'))->assertOk()->assertSee('Cashiers able to log in');

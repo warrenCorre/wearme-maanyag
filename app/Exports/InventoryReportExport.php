@@ -94,7 +94,7 @@ class InventoryReportExport implements FromGenerator, WithCharts, WithColumnWidt
                 (float) $product->price,
                 (int) $product->quantity,
                 (int) $product->low_stock_threshold,
-                $product->quantity <= 0 ? 'Out of Stock' : ($product->quantity <= $product->low_stock_threshold ? 'Low Stock' : 'OK'),
+                $product->quantity <= 0 ? 'Out of Stock' : ($product->quantity <= $product->low_stock_threshold ? 'Low Stock' : 'Available'),
             ], $this->soldQuantities !== null ? [(int) ($this->soldQuantities[$product->id] ?? 0)] : []);
         }
 

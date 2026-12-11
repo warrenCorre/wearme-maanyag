@@ -6,12 +6,7 @@
 @section('page_description', 'Track outstanding customer balances and settle them when payment is completed.')
 
 @section('header_actions')
-    <a
-        class="rounded-full border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-rose-700 hover:shadow-lift"
-        href="{{ route('unpaid.create') }}"
-    >
-        Record Unpaid Sale +
-    </a>
+    <x-button icon="plus" :href="route('unpaid.create')">Record Unpaid Sale</x-button>
 @endsection
 
 @section('content')
@@ -241,33 +236,32 @@
 
                                 <td data-label="Actions" class="px-3 py-4">
                                     @if ($isHistory)
-                                        <button
-                                            type="button"
-                                            class="rounded-full border border-rose-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                                        <x-icon-button
+                                            icon="eye"
+                                            label="View receipt"
+                                            :context="$transaction->transaction_no"
                                             data-receipt-open
-                                            data-receipt-url="{{ route('unpaid.receipt', $transaction) }}"
-                                            data-receipt-pdf-url="{{ route('unpaid.receipt.pdf', $transaction) }}"
-                                            data-receipt-title="{{ $transaction->transaction_no }}"
-                                        >
-                                            View
-                                        </button>
+                                            :data-receipt-url="route('unpaid.receipt', $transaction)"
+                                            :data-receipt-pdf-url="route('unpaid.receipt.pdf', $transaction)"
+                                            :data-receipt-title="$transaction->transaction_no"
+                                        />
                                     @else
-                                    <button
+                                    <x-button
                                         type="button"
-                                        class="rounded-full border border-rose-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2"
+                                        variant="outline"
+                                        size="sm"
+                                        icon="pencil"
                                         data-transaction-open
-                                        data-transaction-url="{{ route('unpaid.transaction.update', $transaction) }}"
-                                        data-customer-name="{{ $customerName }}"
-                                        data-customer-contact="{{ $customerContact }}"
-                                        data-delivery-address="{{ $transaction->delivery_address }}"
-                                        data-amount-paid="{{ number_format((float) ($payment?->amount_paid ?? 0), 2, '.', '') }}"
-                                        data-total-amount="{{ number_format((float) $transaction->total_amount, 2, '.', '') }}"
-                                        data-balance="{{ number_format($totalBalance, 2, '.', '') }}"
-                                        data-items="{{ $itemRows->toJson() }}"
-                                        data-history="{{ $historyRows->toJson() }}"
-                                    >
-                                        Update
-                                    </button>
+                                        :data-transaction-url="route('unpaid.transaction.update', $transaction)"
+                                        :data-customer-name="$customerName"
+                                        :data-customer-contact="$customerContact"
+                                        :data-delivery-address="$transaction->delivery_address"
+                                        :data-amount-paid="number_format((float) ($payment?->amount_paid ?? 0), 2, '.', '')"
+                                        :data-total-amount="number_format((float) $transaction->total_amount, 2, '.', '')"
+                                        :data-balance="number_format($totalBalance, 2, '.', '')"
+                                        :data-items="$itemRows->toJson()"
+                                        :data-history="$historyRows->toJson()"
+                                    >Update</x-button>
                                     @endif
                                 </td>
                             </tr>

@@ -6,7 +6,7 @@
 @section('page_description', 'Record and review walk-in and manually entered online sales.')
 
 @section('header_actions')
-    <a class="rounded-full border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-rose-700 hover:shadow-lift" href="{{ route('sales.create') }}">New Sale +</a>
+    <x-button icon="plus" :href="route('sales.create')">New Sale</x-button>
 @endsection
 
 @section('content')
@@ -105,9 +105,9 @@
                                 @if ($isOwner)
                                     <td data-label="Receipt" class="px-3 py-4">
                                         @if ($transaction->payment_status === 'paid')
-                                            <div class="flex flex-wrap gap-2">
-                                                <button class="rounded-full border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" data-receipt-open="{{ $transaction->id }}" type="button">Print</button>
-                                                <a class="rounded-full border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" href="{{ route('receipts.download', $transaction) }}">Download</a>
+                                            <div class="flex flex-wrap items-center gap-1">
+                                                <x-icon-button icon="printer" label="Print" :context="$transaction->transaction_no" :data-receipt-open="$transaction->id" />
+                                                <x-icon-button icon="download" label="Download" :context="$transaction->transaction_no" :href="route('receipts.download', $transaction)" />
                                             </div>
                                             <template id="receipt-template-{{ $transaction->id }}">
                                                 @include('receipts.partials.document', ['transaction' => $transaction])

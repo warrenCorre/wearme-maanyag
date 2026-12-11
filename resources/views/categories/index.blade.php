@@ -6,7 +6,7 @@
 @section('page_description', 'Create and manage the categories you pick from when adding products.')
 
 @section('header_actions')
-    <a class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" href="{{ route('products.index') }}">Back to Products</a>
+    <x-button variant="outline" icon="arrow-left" :href="route('products.index')">Back to Products</x-button>
 @endsection
 
 @section('content')
@@ -57,7 +57,7 @@
                                             <label class="sr-only" for="category_name_{{ $category->id }}">Category Name</label>
                                             <input class="w-44 rounded-xl border border-rose-200 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-2 focus:ring-rose-100" type="text" id="category_name_{{ $category->id }}" name="category_name" value="{{ $category->category_name }}" maxlength="100" required>
                                             <input type="hidden" name="status" value="{{ $category->status }}">
-                                            <button class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 transition hover:border-rose-400 hover:text-rose-700" type="submit">Save</button>
+                                            <x-button type="submit" size="sm" variant="outline" icon="check">Save</x-button>
                                         </form>
                                     </td>
                                     <td data-label="Status" class="px-3 py-4 align-top"><span class="inline-flex rounded-full px-2.5 py-1 text-xs font-bold {{ $category->status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600' }}">{{ ucfirst($category->status) }}</span></td>
@@ -66,7 +66,7 @@
                                         <form method="POST" action="{{ route('categories.status', $category) }}" @if ($category->status === 'active') onsubmit="return confirm('Deactivate this category?');" data-confirm="It will no longer appear in the Category list when adding or editing products. Existing products keep it, and you can activate it again any time." data-confirm-title="Deactivate {{ $category->category_name }}?" data-confirm-label="Deactivate" @endif>
                                             @csrf
                                             @method('PATCH')
-                                            <button class="rounded-lg px-3 py-2 text-xs font-bold transition {{ $category->status === 'active' ? 'bg-rose-50 text-rose-700 hover:bg-rose-100' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' }}" type="submit">{{ $category->status === 'active' ? 'Deactivate' : 'Activate' }}</button>
+                                            <x-button type="submit" size="sm" :variant="$category->status === 'active' ? 'caution' : 'good'" :icon="$category->status === 'active' ? 'power' : 'check'">{{ $category->status === 'active' ? 'Deactivate' : 'Activate' }}</x-button>
                                         </form>
                                     </td>
                                 </tr>

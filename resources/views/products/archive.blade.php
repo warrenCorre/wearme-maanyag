@@ -5,7 +5,7 @@
 @section('page_description', 'Restore archived products or permanently remove only records that are safe to delete.')
 
 @section('header_actions')
-    <a class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" href="{{ route('products.index') }}">Back to Products</a>
+    <x-button variant="outline" icon="arrow-left" :href="route('products.index')">Back to Products</x-button>
 @endsection
 
 @section('content')
@@ -53,16 +53,16 @@
                                 <td data-label="Category" class="px-3 py-4 font-semibold text-slate-600">{{ $product->category->category_name }}</td>
                                 <td data-label="Archived On" class="px-3 py-4 text-slate-600">{{ $product->deleted_at?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') }}</td>
                                 <td data-label="Actions" class="px-3 py-4">
-                                    <div class="flex flex-wrap gap-2">
+                                    <div class="flex flex-wrap items-center gap-2">
                                         <form method="POST" action="{{ route('products.restore', $product->id) }}">
                                             @csrf
                                             @method('PATCH')
-                                            <button class="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100" type="submit">Restore</button>
+                                            <x-button type="submit" size="sm" variant="good" icon="restore">Restore</x-button>
                                         </form>
                                         <form method="POST" action="{{ route('products.permanent', $product->id) }}" onsubmit="return confirm('Permanently remove this product? This cannot be undone.');" data-confirm="This product will be permanently removed. This cannot be undone." data-confirm-title="Remove permanently?" data-confirm-label="Remove permanently">
                                             @csrf
                                             @method('DELETE')
-                                            <button class="rounded-lg bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-100" type="submit">Remove Permanently</button>
+                                            <x-icon-button type="submit" icon="trash" label="Remove permanently" :context="$product->product_name" tone="danger" />
                                         </form>
                                     </div>
                                 </td>

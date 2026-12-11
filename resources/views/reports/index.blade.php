@@ -108,8 +108,8 @@
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div><p class="text-sm font-bold text-rose-600">Sales Breakdown</p><p class="mt-1 text-xs font-medium text-slate-500">Exports follow the Period and Date chosen above.</p></div>
                 <div class="flex flex-wrap gap-2">
-                    <a class="rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 transition hover:bg-rose-700 hover:text-white" href="{{ route('reports.sales.export', ['period' => $period, 'date' => $date, 'format' => 'pdf']) }}">Export PDF</a>
-                    <a class="rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 transition hover:bg-rose-700 hover:text-white" href="{{ route('reports.sales.export', ['period' => $period, 'date' => $date, 'format' => 'excel']) }}">Export Excel</a>
+                    <x-button variant="outline" size="sm" icon="file-text" aria-label="Export PDF" :href="route('reports.sales.export', ['period' => $period, 'date' => $date, 'format' => 'pdf'])">PDF</x-button>
+                    <x-button variant="outline" size="sm" icon="sheet" aria-label="Export Excel" :href="route('reports.sales.export', ['period' => $period, 'date' => $date, 'format' => 'excel'])">Excel</x-button>
                 </div>
             </div>
 
@@ -182,9 +182,9 @@
                     <p class="mt-1 text-sm font-medium text-slate-500">Full inventory list with reorder levels. Sold Qty. follows the Period and Date chosen above.</p>
                 </div>
                 <div class="flex flex-wrap gap-2">
-                    <a class="rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 transition hover:bg-rose-700 hover:text-white" href="{{ route('reports.inventory.export', ['period' => $period, 'date' => $date, 'format' => 'pdf']) }}">Export PDF</a>
-                    <a class="rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 transition hover:bg-rose-700 hover:text-white" href="{{ route('reports.inventory.export', ['period' => $period, 'date' => $date, 'format' => 'excel']) }}">Export Excel</a>
-                    <a class="rounded-xl border border-rose-600 bg-rose-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-rose-700" href="{{ route('products.index') }}">Manage Products</a>
+                    <x-button variant="outline" size="sm" icon="file-text" aria-label="Export PDF" :href="route('reports.inventory.export', ['period' => $period, 'date' => $date, 'format' => 'pdf'])">PDF</x-button>
+                    <x-button variant="outline" size="sm" icon="sheet" aria-label="Export Excel" :href="route('reports.inventory.export', ['period' => $period, 'date' => $date, 'format' => 'excel'])">Excel</x-button>
+                    <x-button size="sm" icon="products" :href="route('products.index')">Manage Products</x-button>
                 </div>
             </div>
 
@@ -224,7 +224,7 @@
                                         @elseif ($isLowStock)
                                             <span class="rounded-xl border border-rose-300 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700">Low Stock</span>
                                         @else
-                                            <span class="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">OK</span>
+                                            <span class="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">Available</span>
                                         @endif
                                     </td>
                                 </tr>

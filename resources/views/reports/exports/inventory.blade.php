@@ -129,7 +129,7 @@
                         @if ($soldQuantities !== null)
                             <td class="num">{{ $soldQuantities[$product->id] ?? 0 }}</td>
                         @endif
-                        <td>{{ $product->quantity <= 0 ? 'Out of Stock' : ($product->quantity <= $product->low_stock_threshold ? 'Low Stock' : 'OK') }}</td>
+                        <td>{{ $product->quantity <= 0 ? 'Out of Stock' : ($product->quantity <= $product->low_stock_threshold ? 'Low Stock' : 'Available') }}</td>
                     </tr>
                 @endforeach
             </tbody>

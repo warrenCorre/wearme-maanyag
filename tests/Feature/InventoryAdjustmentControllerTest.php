@@ -17,7 +17,7 @@ class InventoryAdjustmentControllerTest extends TestCase
     {
         [$owner, $product] = $this->createOwnerAndProduct();
 
-        $this->actingAs($owner)->get(route('products.index'))->assertSee('Adjust Stock');
+        $this->actingAs($owner)->get(route('products.index'))->assertSee('aria-label="Adjust stock', false);
         $this->actingAs($owner)->get(route('products.adjustments.create', $product))
             ->assertOk()->assertSee('No stock adjustments have been recorded');
 

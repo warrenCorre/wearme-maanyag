@@ -7,8 +7,8 @@
 
 @section('header_actions')
     <div class="flex flex-wrap gap-3">
-        <a class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" href="{{ route('products.archive.index') }}">Archive</a>
-        <a class="rounded-full border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-rose-700 hover:shadow-lift" href="{{ route('products.create') }}">Add Product +</a>
+        <x-button variant="outline" icon="archive" :href="route('products.archive.index')">Archive</x-button>
+        <x-button icon="plus" :href="route('products.create')">Add Product</x-button>
     </div>
 @endsection
 
@@ -109,21 +109,12 @@
                                 <td data-label="Status" class="px-3 py-4"><span class="inline-flex rounded-full px-2.5 py-1 text-xs font-bold {{ $isOut ? 'bg-rose-100 text-rose-700' : ($isLowStock ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700') }}">{{ $isOut ? 'Out of Stock' : ($isLowStock ? 'Low-Stock' : 'Available') }}</span></td>
                                 <td data-label="Actions" class="px-3 py-4">
                                     <div class="flex flex-wrap items-center gap-2">
-                                        <a class="inline-flex items-center gap-1.5 rounded-full border border-rose-100 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" href="{{ route('products.edit', $product) }}" title="Edit product">
-                                            <x-icon name="pencil" class="h-4 w-4" />
-                                            <span class="lg:sr-only">Edit</span>
-                                        </a>
-                                        <a class="inline-flex items-center gap-1.5 rounded-full border border-rose-100 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" href="{{ route('products.adjustments.create', $product) }}" title="Adjust stock">
-                                            <x-icon name="sliders" class="h-4 w-4" />
-                                            <span class="lg:sr-only">Adjust Stock</span>
-                                        </a>
+                                        <x-icon-button icon="pencil" label="Edit" :context="$product->product_name" :href="route('products.edit', $product)" />
+                                        <x-icon-button icon="sliders" label="Adjust stock" :context="$product->product_name" :href="route('products.adjustments.create', $product)" />
                                         <form method="POST" action="{{ route('products.archive', $product) }}" onsubmit="return confirm('Move this product to the Archive?');" data-confirm="It will be hidden from active inventory and can be restored from the Archive any time." data-confirm-title="Move to Archive?" data-confirm-label="Move to Archive">
                                             @csrf
                                             @method('PATCH')
-                                            <button class="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-100" type="submit" title="Move to Archive">
-                                                <x-icon name="archive" class="h-4 w-4" />
-                                                <span class="lg:sr-only">Archive</span>
-                                            </button>
+                                            <x-icon-button type="submit" icon="archive" label="Move to Archive" :context="$product->product_name" />
                                         </form>
                                     </div>
                                 </td>

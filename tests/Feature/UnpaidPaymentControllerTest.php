@@ -39,7 +39,9 @@ class UnpaidPaymentControllerTest extends TestCase
         $this->assertSame(15.0, $summary['outstanding_balance']);
 
         $this->actingAs($owner)->get(route('unpaid.index'))
-            ->assertOk()->assertSee('Synthetic Customer')->assertSee('Synthetic Shirt')->assertSee('Synthetic Jacket');
+            ->assertOk()->assertSee('Synthetic Customer')->assertSee('Synthetic Shirt')->assertSee('Synthetic Jacket')
+            ->assertSee('data-items="[{&quot;', false)
+            ->assertDontSee('&amp;quot;', false);
         $this->actingAs($owner)->get(route('dashboard'))
             ->assertOk()->assertSee('Synthetic Customer')->assertSee('Synthetic Jacket');
     }
