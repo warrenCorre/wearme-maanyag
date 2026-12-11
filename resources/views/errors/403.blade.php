@@ -1,0 +1,1 @@
+@include('errors.layout', ['code' => '403', 'title' => "You can't open this page", 'message' => "This page is only for the Store Owner. If you think this is a mistake, sign in with the right account."])

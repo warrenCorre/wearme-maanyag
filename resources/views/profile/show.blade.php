@@ -7,10 +7,6 @@
 @section('header_actions')
     <div class="flex flex-wrap gap-3">
         <x-button icon="pencil" :href="route('profile.edit')">Edit profile</x-button>
-        <form method="POST" action="{{ route('logout') }}">
-            @csrf
-            <x-button type="submit" variant="outline" icon="logout">Logout</x-button>
-        </form>
     </div>
 @endsection
 
@@ -72,10 +68,7 @@
                         <p class="text-xs font-medium text-slate-500">Role: <span class="capitalize">{{ $roleLabel }}</span></p>
                     </div>
                 </div>
-                <p class="mt-4 text-sm font-medium leading-relaxed text-slate-600">Keep your email current and change your password from time to time. Only you can edit your own profile.</p>
-                <a class="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-rose-700 transition hover:bg-rose-50" href="{{ route('profile.edit') }}">
-                    <x-icon name="pencil" class="h-4 w-4" /> Edit details or password
-                </a>
+                <p class="mt-4 text-sm font-medium leading-relaxed text-slate-600">Keep your email current and change your password from time to time. Use Edit profile at the top to update your details or password.</p>
             </section>
 
             @if ($user->role === 'store_owner')
