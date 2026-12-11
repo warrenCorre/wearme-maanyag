@@ -6,6 +6,7 @@
 @section('page_description', 'Record and review walk-in and manually entered online sales.')
 
 @section('header_actions')
+    <x-button variant="outline" icon="receipt" :href="route('receipts.index')">Receipts</x-button>
     <x-button icon="plus" :href="route('sales.create')">New sale</x-button>
 @endsection
 

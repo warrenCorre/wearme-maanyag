@@ -3,7 +3,7 @@
     $navigation = [
         ['label' => 'Dashboard', 'icon' => 'dashboard', 'route' => 'dashboard', 'pattern' => 'dashboard', 'owner' => true],
         ['label' => 'Products', 'icon' => 'products', 'route' => 'products.index', 'pattern' => 'products.*', 'owner' => true],
-        ['label' => 'Sales', 'icon' => 'sales', 'route' => 'sales', 'pattern' => 'sales', 'owner' => false],
+        ['label' => 'Sales', 'icon' => 'sales', 'route' => $isOwner ? 'sales' : 'sales.create', 'pattern' => $isOwner ? 'sales' : 'sales.create', 'owner' => false],
         ['label' => 'Unpaid sales', 'icon' => 'unpaid', 'route' => 'unpaid.index', 'pattern' => 'unpaid.*', 'owner' => false],
         ['label' => 'Reports', 'icon' => 'reports', 'route' => 'reports.index', 'pattern' => 'reports.*', 'owner' => true],
         ['label' => 'Maanyag Assistant', 'icon' => 'assistant', 'route' => 'assistant.index', 'pattern' => 'assistant.*', 'owner' => true],

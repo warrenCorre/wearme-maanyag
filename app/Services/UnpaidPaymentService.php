@@ -12,6 +12,11 @@ use Illuminate\Validation\ValidationException;
 
 class UnpaidPaymentService
 {
+    /**
+     * Retry the whole operation if the database picks it as a deadlock victim.
+     */
+    private const DEADLOCK_ATTEMPTS = 3;
+
     public function __construct(private StoreActivityRecorder $activities) {}
 
     public function recordPendingItems(array $data, User $updatedBy): SalesTransaction
@@ -21,7 +26,7 @@ class UnpaidPaymentService
             $items = [];
             $totalCents = 0;
 
-            foreach ($data['products'] as $row) {
+            foreach ($this->inLockOrder($data['products']) as $row) {
                 $product = Product::query()
                     ->whereKey($row['product_id'])
                     ->where('status', 'active')
@@ -115,7 +120,7 @@ class UnpaidPaymentService
                 'user',
                 'unpaidPayment.updatedBy',
             ]);
-        });
+        }, self::DEADLOCK_ATTEMPTS);
     }
 
     public function updateTransaction(
@@ -145,7 +150,7 @@ class UnpaidPaymentService
             $newProductRows = $data['products'] ?? [];
             $this->rejectDuplicateProducts($newProductRows);
 
-            foreach ($newProductRows as $row) {
+            foreach ($this->inLockOrder($newProductRows) as $row) {
                 $product = Product::query()
                     ->whereKey($row['product_id'])
                     ->where('status', 'active')
@@ -245,7 +250,7 @@ class UnpaidPaymentService
                 'user',
                 'unpaidPayment.updatedBy',
             ]);
-        });
+        }, self::DEADLOCK_ATTEMPTS);
     }
 
     public function updateCumulativePayment(UnpaidPayment $unpaidPayment, int $amountPaidCents, User $updatedBy): UnpaidPayment
@@ -308,7 +313,7 @@ class UnpaidPaymentService
             }
 
             return $payment->load(['salesTransaction', 'updatedBy']);
-        });
+        }, self::DEADLOCK_ATTEMPTS);
     }
 
     private function recordEntry(UnpaidPayment $payment, int $amountCents, int $balanceAfterCents, string $type, User $recordedBy): void
@@ -320,6 +325,20 @@ class UnpaidPaymentService
             'recorded_by' => $recordedBy->id,
             'created_at' => now(),
         ]);
+    }
+
+    /**
+     * Lock product rows in ascending ID order everywhere, so two sales that share
+     * products always queue for the same row first instead of deadlocking.
+     *
+     * @param  array<int, array{product_id: int|string, quantity: int|string}>  $rows
+     * @return list<array{product_id: int|string, quantity: int|string}>
+     */
+    private function inLockOrder(array $rows): array
+    {
+        usort($rows, fn (array $first, array $second): int => (int) $first['product_id'] <=> (int) $second['product_id']);
+
+        return $rows;
     }
 
     private function rejectDuplicateProducts(array $rows): void

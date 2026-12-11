@@ -234,7 +234,7 @@ class OwnerListFiltersTest extends TestCase
         $this->actingAs($owner)->get(route('assistant.index', ['draft' => 'Summarize <b>inventory</b>']))
             ->assertOk()->assertSee('Summarize &lt;b&gt;inventory&lt;/b&gt;', false);
 
-        $this->actingAs($cashier)->get(route('sales'))->assertOk()->assertDontSee('id="ask-maanyag"', false);
+        $this->actingAs($cashier)->get(route('sales.create'))->assertOk()->assertDontSee('id="ask-maanyag"', false);
     }
 
     public function test_owner_tables_label_every_cell_for_the_phone_card_layout(): void
@@ -299,9 +299,10 @@ class OwnerListFiltersTest extends TestCase
             $this->actingAs($owner)->get($url)->assertOk();
         }
 
-        foreach ([route('sales'), route('sales.create'), route('receipts.index'), route('profile.show')] as $url) {
+        foreach ([route('sales.create'), route('receipts.index'), route('profile.show')] as $url) {
             $this->actingAs($cashier)->get($url)->assertOk();
         }
+        $this->actingAs($cashier)->get(route('sales'))->assertForbidden();
 
         $this->actingAs($owner)->get(route('sales.create'))
             ->assertSee('data-price="', false)
@@ -440,7 +441,7 @@ class OwnerListFiltersTest extends TestCase
             ->assertOk()
             ->assertSee('id="command-palette-data"', false);
 
-        $this->actingAs($cashier)->get(route('sales'))
+        $this->actingAs($cashier)->get(route('sales.create'))
             ->assertOk()
             ->assertDontSee('id="command-palette-data"', false);
     }
@@ -576,7 +577,7 @@ class OwnerListFiltersTest extends TestCase
             ->assertSee('10 products low or out of stock')
             ->assertSee('>9+<span', false);
 
-        $this->actingAs($cashier)->get(route('sales'))
+        $this->actingAs($cashier)->get(route('sales.create'))
             ->assertOk()
             ->assertDontSee('data-nav-badge', false)
             ->assertDontSee('data-command-palette-open', false);

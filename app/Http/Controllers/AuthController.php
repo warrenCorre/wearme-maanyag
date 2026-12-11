@@ -147,7 +147,7 @@ class AuthController extends Controller
         }
 
         if ($user->role === 'cashier') {
-            return redirect('/sales');
+            return redirect()->route('sales.create');
         }
 
         Auth::logout();

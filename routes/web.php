@@ -163,7 +163,7 @@ Route::get('/assistant/report', [ReportController::class, 'assistantReport'])
     ->name('assistant.report');
 
 Route::get('/sales', [SalesTransactionController::class, 'index'])
-    ->middleware(['auth', 'role:store_owner,cashier'])
+    ->middleware(['auth', 'role:store_owner'])
     ->name('sales');
 
 Route::get('/sales/create', [SalesTransactionController::class, 'create'])
@@ -175,7 +175,7 @@ Route::post('/sales', [SalesTransactionController::class, 'store'])
     ->name('sales.store');
 
 Route::get('/receipt-generation/{transaction?}', [ReceiptController::class, 'index'])
-    ->middleware(['auth', 'role:cashier'])
+    ->middleware(['auth', 'role:store_owner,cashier'])
     ->name('receipts.index');
 
 Route::get('/sales/{transaction}/receipt/download', [ReceiptController::class, 'download'])

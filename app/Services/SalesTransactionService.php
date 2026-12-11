@@ -11,6 +11,11 @@ use Illuminate\Validation\ValidationException;
 
 class SalesTransactionService
 {
+    /**
+     * Retry the whole sale if the database picks it as a deadlock victim.
+     */
+    private const DEADLOCK_ATTEMPTS = 3;
+
     public function __construct(private StoreActivityRecorder $activities) {}
 
     public function createPaidSale(array $data, User $recordedBy): SalesTransaction
@@ -43,6 +48,7 @@ class SalesTransactionService
             $products = Product::query()
                 ->whereIn('id', $productIds->all())
                 ->where('status', 'active')
+                ->orderBy('id')
                 ->lockForUpdate()
                 ->get()
                 ->keyBy('id');
@@ -83,6 +89,9 @@ class SalesTransactionService
                 'transaction_no' => $this->generateTransactionNumber(),
                 'sale_type' => $data['sale_type'],
                 'online_platform' => $data['online_platform'] ?? '',
+                'customer_name' => $data['customer_name'] ?? null,
+                'customer_contact' => $data['customer_contact'] ?? null,
+                'delivery_address' => $data['delivery_address'] ?? null,
                 'total_amount' => number_format($totalCents / 100, 2, '.', ''),
                 'payment_status' => 'paid',
                 'recorded_by' => $recordedBy->id,
@@ -108,7 +117,7 @@ class SalesTransactionService
             $this->activities->record('sale_created_paid', 'sale', $transaction->id, $recordedBy->id);
 
             return $transaction->load('items.product');
-        });
+        }, self::DEADLOCK_ATTEMPTS);
     }
 
     private function generateTransactionNumber(): string
