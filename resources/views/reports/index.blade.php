@@ -18,7 +18,7 @@
         ]) !!};
     </script>
 
-    <section class="rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
+    <section class="rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
         <div class="flex flex-wrap items-end justify-between gap-4">
             <div>
                 <p class="text-sm font-bold text-rose-600">Report Period</p>
@@ -69,7 +69,7 @@
         </section>
 
         <div class="mt-5 grid gap-5 lg:grid-cols-3">
-            <section class="rounded-3xl border border-rose-100 bg-white p-6 shadow-card lg:col-span-2">
+            <section class="rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6 lg:col-span-2">
                 <h2 class="text-lg font-bold text-slate-900">Revenue Trend</h2>
                 <p class="mt-1 text-xs font-bold text-rose-600">
                     @switch($period)
@@ -92,7 +92,7 @@
                 @endif
             </section>
 
-            <section class="rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
+            <section class="rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
                 <h2 class="text-lg font-bold text-slate-900">Summary</h2>
                 <dl class="mt-4 space-y-3 text-sm">
                     <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Total Revenue</dt><dd class="font-bold tabular-nums text-slate-900">{{ Number::currency($report['summary']['total_sales'], 'PHP') }}</dd></div>
@@ -104,7 +104,7 @@
             </section>
         </div>
 
-        <section class="mt-5 rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
+        <section class="mt-5 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div><p class="text-sm font-bold text-rose-600">Sales Breakdown</p><p class="mt-1 text-xs font-medium text-slate-500">Exports follow the Period and Date chosen above.</p></div>
                 <div class="flex flex-wrap gap-2">
@@ -149,7 +149,7 @@
         </section>
 
         <div class="mt-5 grid gap-5 lg:grid-cols-3">
-            <section class="rounded-3xl border border-rose-100 bg-white p-6 shadow-card lg:col-span-2">
+            <section class="rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6 lg:col-span-2">
                 <h2 class="text-lg font-bold text-slate-900">Stock vs. Sold</h2>
                 <p class="mt-1 text-xs font-bold text-rose-600">Top products by current stock, with {{ $period }} units sold</p>
                 @if (count($stockChart['labels']) > 0)
@@ -163,7 +163,7 @@
                 @endif
             </section>
 
-            <section class="rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
+            <section class="rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
                 <h2 class="text-lg font-bold text-slate-900">Summary</h2>
                 <dl class="mt-4 space-y-3 text-sm">
                     <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Available Stock</dt><dd class="font-bold tabular-nums text-slate-900">{{ number_format($inventoryStats['total_units']) }}</dd></div>
@@ -175,7 +175,7 @@
             </section>
         </div>
 
-        <section class="mt-5 rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
+        <section class="mt-5 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <p class="text-sm font-bold text-rose-600">All Active Products</p>
@@ -234,7 +234,7 @@
                 </div>
             @endif
         </section>
-        <section class="mt-5 rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
+        <section class="mt-5 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
             <h2 class="text-sm font-bold text-rose-600">Stock Adjustment History</h2>
             <p class="mt-1 text-sm font-medium text-slate-500">Non-sales stock changes, including adjustments to archived products. Browse pages for the complete history.</p>
 

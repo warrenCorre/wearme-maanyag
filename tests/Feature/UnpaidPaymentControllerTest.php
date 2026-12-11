@@ -144,7 +144,7 @@ class UnpaidPaymentControllerTest extends TestCase
 
         $this->actingAs($owner)->get(route('unpaid.index'))
             ->assertOk()->assertSee('Pending Buyer')->assertDontSee('Settled Buyer')
-            ->assertSee('Transaction History');
+            ->assertSee('Transaction history');
 
         $this->actingAs($owner)->get(route('unpaid.index', ['tab' => 'history']))
             ->assertOk()->assertSee('Settled Buyer')->assertDontSee('Pending Buyer')
@@ -254,7 +254,7 @@ class UnpaidPaymentControllerTest extends TestCase
 
         $this->actingAs($owner)->get(route('unpaid.index', ['tab' => 'history']))->assertOk()
             ->assertSeeInOrder(['Recorded First', 'Dec 05, 2026 10:00 AM', 'Recorded Dec 01, 2026 10:00 AM', 'Recorded Second', 'Dec 04, 2026 10:00 AM', 'Recorded Dec 02, 2026 10:00 AM'])
-            ->assertSee('Settled / Recorded');
+            ->assertSee('Settled and recorded');
 
         $this->actingAs($owner)->get(route('unpaid.index', ['tab' => 'history', 'range' => 'custom', 'from' => '2026-12-05', 'to' => '2026-12-05']))
             ->assertSee('Recorded First')->assertDontSee('Recorded Second');

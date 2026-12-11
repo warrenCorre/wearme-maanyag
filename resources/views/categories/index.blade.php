@@ -11,7 +11,7 @@
 
 @section('content')
     <div class="grid gap-6 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.6fr)]">
-        <section class="min-w-0 rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
+        <section class="min-w-0 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
             <h2 class="mt-1 text-xl font-bold">New category</h2>
 
             <form class="mt-6 space-y-4" method="POST" action="{{ route('categories.store') }}">
@@ -24,7 +24,7 @@
             </form>
         </section>
 
-        <section class="min-w-0 rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
+        <section class="min-w-0 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
             <div class="flex items-center justify-between gap-4">
                 <div>
                     <h2 class="mt-1 text-xl font-bold">Categories</h2>

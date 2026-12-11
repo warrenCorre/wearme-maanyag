@@ -64,7 +64,7 @@
         </section>
 
         <aside class="space-y-5">
-            <section class="reveal rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
+            <section class="reveal rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
                 <div class="flex items-center gap-3">
                     <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-100 text-rose-600"><x-icon name="shield" /></span>
                     <div>

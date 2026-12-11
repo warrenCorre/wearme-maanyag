@@ -25,7 +25,7 @@
         ];
     @endphp
 
-    <section class="rounded-3xl border border-rose-100 bg-white p-6 shadow-card sm:p-8">
+    <section class="rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6 sm:p-8">
         <div class="flex items-center gap-4">
             <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full font-display text-lg font-extrabold {{ $isActive ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-500' }}" aria-hidden="true">{{ $initials }}</span>
             <div class="min-w-0">

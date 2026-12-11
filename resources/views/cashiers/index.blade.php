@@ -32,7 +32,7 @@
                 <a class="{{ $pillBase }} {{ $activeStatus === 'all' ? $pillOn : $pillOff }}" href="{{ route('cashiers.index', $baseQuery) }}">All</a>
                 <a class="{{ $pillBase }} {{ $activeStatus === 'active' ? $pillOn : $pillOff }}" href="{{ route('cashiers.index', $baseQuery + ['status' => 'active']) }}">Active</a>
                 <a class="{{ $pillBase }} {{ $activeStatus === 'inactive' ? $pillOn : $pillOff }}" href="{{ route('cashiers.index', $baseQuery + ['status' => 'inactive']) }}">Inactive</a>
-                <x-search-field :value="$filters['q'] ?? ''" placeholder="Search name, email or phone..." label="Search cashiers" />
+                <x-search-field :value="$filters['q'] ?? ''" placeholder="Search cashiers..." label="Search cashiers" />
             </div>
             @if ($filterErrors->any())
                 <p class="rounded-xl bg-rose-50 p-3 text-sm font-bold text-rose-700" role="alert">{{ $filterErrors->first() }} Showing unfiltered results.</p>

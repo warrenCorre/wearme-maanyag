@@ -20,7 +20,7 @@
     @endphp
 
     <section class="grid gap-4 sm:grid-cols-2">
-        <x-stat-card label="Unpaid transactions" :value="$pendingCount" icon="clock" :index="0" />
+        <x-stat-card label="Unpaid sales" :value="$pendingCount" icon="clock" :index="0" />
         <x-stat-card label="Outstanding balance" :value="'₱'.number_format($pendingBalance, 2)" icon="unpaid" tone="alert" :index="1" />
     </section>
 
@@ -41,7 +41,7 @@
                 class="{{ $pillBase }} {{ $isHistory ? $pillOn : $pillOff }}"
                 href="{{ route('unpaid.index', ['tab' => 'history']) }}"
                 @if ($isHistory) aria-current="page" @endif
-            >Transaction History</a>
+            >Transaction history</a>
         </div>
 
         <form method="GET" action="{{ route('unpaid.index') }}" class="mt-3 space-y-3">
@@ -58,7 +58,7 @@
                     <input type="hidden" name="range" value="custom">
                 @endif
 
-                <x-search-field :value="$filters['q'] ?? ''" placeholder="Search customer or item..." label="Search unpaid transactions" />
+                <x-search-field :value="$filters['q'] ?? ''" placeholder="Search customers..." label="Search unpaid transactions" />
             </div>
 
             @if ($isCustomRange)
@@ -100,9 +100,9 @@
                             <th class="px-3 py-3">Customer</th>
                             <th class="px-3 py-3">Items</th>
                             <th class="px-3 py-3">Sale type</th>
-                            <th class="px-3 py-3">{{ $isHistory ? 'Amount' : 'Total / Balance' }}</th>
+                            <th class="px-3 py-3">{{ $isHistory ? 'Amount' : 'Total and balance' }}</th>
                             <th class="px-3 py-3">Status</th>
-                            <th class="px-3 py-3">{{ $isHistory ? 'Settled / Recorded' : 'Date / Time' }}</th>
+                            <th class="px-3 py-3">{{ $isHistory ? 'Settled and recorded' : 'Date and time' }}</th>
                             <th class="px-3 py-3">Actions</th>
                         </tr>
                     </thead>
@@ -140,21 +140,20 @@
 
                                 $paymentStatus = match ($transaction->payment_status) {
                                     'paid' => 'Paid',
-                                    'partially_paid' => 'Partially Paid',
+                                    'partially_paid' => 'Partially paid',
                                     default => 'Unpaid',
                                 };
                             @endphp
 
                             <tr class="transition hover:bg-rose-50/40">
-                                <td data-label="Customer" class="px-3 py-4">
+                                <td data-label="Customer" class="px-3 py-4"><div>
                                     <p class="font-bold text-slate-900">
                                         {{ $customerName }}
                                     </p>
 
                                     <p class="mt-1 text-xs font-medium text-slate-500">
                                         {{ $customerContact }}
-                                    </p>
-                                </td>
+                                    </p></div></td>
 
                                 <td data-label="Items" class="px-3 py-4">
                                     @if ($transaction->items->isNotEmpty())
@@ -176,17 +175,16 @@
 
                                 </td>
 
-                                <td data-label="Sale type" class="px-3 py-4 text-slate-600">
+                                <td data-label="Sale type" class="px-3 py-4 text-slate-600"><div>
                                     {{ $transaction->sale_type === 'online' ? 'Online' : 'Walk-in' }}
 
                                     @if ($transaction->online_platform)
                                         <span class="block text-xs font-medium text-slate-400">
                                             {{ $transaction->online_platform }}
                                         </span>
-                                    @endif
-                                </td>
+                                    @endif</div></td>
 
-                                <td data-label="{{ $isHistory ? 'Amount' : 'Total / Balance' }}" class="px-3 py-4">
+                                <td data-label="{{ $isHistory ? 'Amount' : 'Total and balance' }}" class="px-3 py-4"><div>
                                     <p class="font-bold text-slate-700">
                                         ₱{{ number_format((float) $transaction->total_amount, 2) }}
                                     </p>
@@ -200,8 +198,7 @@
                                                 <div class="h-full rounded-full bg-emerald-500" style="width: {{ $paidPercent }}%"></div>
                                             </div>
                                         @endif
-                                    @endunless
-                                </td>
+                                    @endunless</div></td>
 
                                 <td data-label="Status" class="px-3 py-4">
                                     <span
@@ -216,7 +213,7 @@
                                     </span>
                                 </td>
 
-                                <td data-label="{{ $isHistory ? 'Settled / Recorded' : 'Date / Time' }}" class="px-3 py-4 text-slate-600">
+                                <td data-label="{{ $isHistory ? 'Settled and recorded' : 'Date and time' }}" class="px-3 py-4 text-slate-600">
                                     @if ($isHistory)
                                         @php($settledAt = $payment?->payment_date ?? $date)
                                         <p class="font-bold text-slate-700">

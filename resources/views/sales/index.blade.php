@@ -39,7 +39,7 @@
                 <a class="{{ $pillBase }} {{ $activeRange === 'week' ? $pillOn : $pillOff }}" href="{{ route('sales', $baseQuery + ['range' => 'week']) }}">This week</a>
                 <a class="{{ $pillBase }} {{ $activeRange === 'month' ? $pillOn : $pillOff }}" href="{{ route('sales', $baseQuery + ['range' => 'month']) }}">This month</a>
                 <a class="{{ $pillBase }} {{ $activeRange === 'custom' ? $pillOn : $pillOff }}" href="{{ route('sales', $baseQuery + ['range' => 'custom']) }}">Custom range</a>
-                <x-search-field :value="$filters['q'] ?? ''" placeholder="Search receipt, cashier or item..." label="Search sales" />
+                <x-search-field :value="$filters['q'] ?? ''" placeholder="Search sales..." label="Search sales" />
             </div>
             @if ($activeRange === 'custom')
                 <div class="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-700">

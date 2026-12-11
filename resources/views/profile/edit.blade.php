@@ -13,7 +13,7 @@
         @csrf
         @method('PATCH')
 
-        <section class="rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
+        <section class="rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
             <div class="flex items-center gap-3 border-b border-rose-100 pb-4">
                 <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600"><x-icon name="user-check" /></div>
                 <div>

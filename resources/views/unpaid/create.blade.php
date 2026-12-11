@@ -16,7 +16,7 @@
     <form class="space-y-6" method="POST" action="{{ route('unpaid.store') }}">
         @csrf
 
-        <section class="rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
+        <section class="rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
             <div class="border-b border-rose-100 pb-4">
                 <h2 class="mt-1 text-xl font-bold">Sale and items</h2>
             </div>
@@ -146,7 +146,7 @@
             </div>
         </section>
 
-        <section class="rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
+        <section class="rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
             <div class="border-b border-rose-100 pb-4">
                 <h2 class="mt-1 text-xl font-bold">Follow-up details</h2>
             </div>
