@@ -40,15 +40,15 @@ Route::post('/logout', [AuthController::class, 'logout'])
     ->name('logout');
 
 Route::get('/profile', [ProfileController::class, 'show'])
-    ->middleware('auth')
+    ->middleware(['auth', 'role:store_owner,cashier'])
     ->name('profile.show');
 
 Route::get('/profile/edit', [ProfileController::class, 'edit'])
-    ->middleware('auth')
+    ->middleware(['auth', 'role:store_owner,cashier'])
     ->name('profile.edit');
 
 Route::patch('/profile', [ProfileController::class, 'update'])
-    ->middleware('auth')
+    ->middleware(['auth', 'role:store_owner,cashier'])
     ->name('profile.update');
 
 Route::get('/categories', [CategoryController::class, 'index'])
@@ -132,7 +132,7 @@ Route::get('/assistant', [AssistantController::class, 'index'])
     ->name('assistant.index');
 
 Route::post('/assistant', [AssistantController::class, 'ask'])
-    ->middleware(['auth', 'role:store_owner'])
+    ->middleware(['auth', 'role:store_owner', 'throttle:assistant'])
     ->name('assistant.ask');
 
 Route::get('/assistant/chats/{conversation}', [AssistantController::class, 'show'])

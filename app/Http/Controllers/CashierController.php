@@ -125,6 +125,9 @@ class CashierController extends Controller
             if ($cashier->wasChanged(['name', 'email', 'phone', 'address', 'password'])) {
                 $this->activities->record('cashier_updated', 'cashier', $cashier->id, (int) Auth::id());
             }
+            if ($cashier->wasChanged('password')) {
+                $this->endSessionsOf($cashier);
+            }
         });
 
         return redirect()->route('cashiers.index')
@@ -150,6 +153,9 @@ class CashierController extends Controller
         DB::transaction(function () use ($cashier, $newStatus): void {
             $cashier->update(['status' => $newStatus]);
             $this->activities->record('cashier_status_changed', 'cashier', $cashier->id, (int) Auth::id());
+            if ($newStatus === 'inactive') {
+                $this->endSessionsOf($cashier);
+            }
         });
 
         return redirect()->route('cashiers.index')
@@ -173,10 +179,26 @@ class CashierController extends Controller
         DB::transaction(function () use ($cashier): void {
             $cashier->delete();
             $this->activities->record('cashier_deleted', 'cashier', $cashier->id, (int) Auth::id());
+            $this->endSessionsOf($cashier);
         });
 
         return redirect()->route('cashiers.index')
             ->with('status', 'Cashier account deleted.');
+    }
+
+    /**
+     * Sign the cashier out everywhere by removing their stored sessions.
+     *
+     * Only the database session driver keeps sessions in a table; the role
+     * middleware still rejects an inactive account on any driver.
+     */
+    private function endSessionsOf(User $cashier): void
+    {
+        if (config('session.driver') !== 'database') {
+            return;
+        }
+
+        DB::table(config('session.table', 'sessions'))->where('user_id', $cashier->id)->delete();
     }
 
     private function validateCashier(Request $request, ?User $cashier = null): array

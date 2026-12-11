@@ -631,11 +631,14 @@
                         body: data,
                     });
 
-                    if (!response.ok) {
+                    if (!response.ok && response.status !== 429) {
                         throw new Error('Assistant request failed');
                     }
 
                     const { result, conversation } = await response.json();
+                    if (!result) {
+                        throw new Error('Assistant reply missing');
+                    }
                     fillAssistantReply(exchange, result);
 
                     if (conversation) {

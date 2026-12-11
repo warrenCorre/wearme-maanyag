@@ -1,0 +1,149 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use App\Providers\AppServiceProvider;
+use App\Services\AssistantAnswerService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Mockery\MockInterface;
+use Tests\TestCase;
+
+class AccountSecurityTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_a_deactivated_cashier_is_signed_out_on_the_next_request(): void
+    {
+        $cashier = $this->createUser('cashier', 'cashier@example.test');
+        $this->actingAs($cashier)->get(route('sales.create'))->assertOk();
+
+        $cashier->update(['status' => 'inactive']);
+
+        $this->get(route('sales.create'))
+            ->assertRedirect(route('login'))
+            ->assertSessionHasErrors('email');
+        $this->assertGuest();
+    }
+
+    public function test_a_deactivated_account_cannot_keep_using_the_profile_page(): void
+    {
+        $cashier = $this->createUser('cashier', 'cashier@example.test', 'inactive');
+
+        $this->actingAs($cashier)->get(route('profile.show'))->assertRedirect(route('login'));
+        $this->assertGuest();
+    }
+
+    public function test_deactivating_a_cashier_removes_their_stored_sessions(): void
+    {
+        config(['session.driver' => 'database']);
+        $owner = $this->createUser('store_owner', 'owner@example.test');
+        $cashier = $this->createUser('cashier', 'cashier@example.test');
+        $this->storeSessionFor($cashier, 'cashier-session');
+        $this->storeSessionFor($owner, 'owner-session');
+
+        $this->actingAs($owner)->patch(route('cashiers.status', $cashier))->assertRedirect(route('cashiers.index'));
+
+        $this->assertDatabaseMissing('sessions', ['id' => 'cashier-session']);
+        $this->assertDatabaseHas('sessions', ['id' => 'owner-session']);
+    }
+
+    public function test_changing_a_cashier_password_removes_their_stored_sessions(): void
+    {
+        config(['session.driver' => 'database']);
+        $owner = $this->createUser('store_owner', 'owner@example.test');
+        $cashier = $this->createUser('cashier', 'cashier@example.test');
+        $this->storeSessionFor($cashier, 'cashier-session');
+
+        $this->actingAs($owner)->put(route('cashiers.update', $cashier), [
+            'name' => $cashier->name, 'email' => $cashier->email,
+            'phone' => $cashier->phone, 'address' => $cashier->address,
+            'password' => 'Fresh-password-2026', 'password_confirmation' => 'Fresh-password-2026',
+        ])->assertRedirect(route('cashiers.index'));
+
+        $this->assertDatabaseMissing('sessions', ['id' => 'cashier-session']);
+    }
+
+    public function test_editing_cashier_details_without_a_password_keeps_their_session(): void
+    {
+        config(['session.driver' => 'database']);
+        $owner = $this->createUser('store_owner', 'owner@example.test');
+        $cashier = $this->createUser('cashier', 'cashier@example.test');
+        $this->storeSessionFor($cashier, 'cashier-session');
+
+        $this->actingAs($owner)->put(route('cashiers.update', $cashier), [
+            'name' => 'Renamed Cashier', 'email' => $cashier->email,
+            'phone' => $cashier->phone, 'address' => $cashier->address,
+        ])->assertRedirect(route('cashiers.index'));
+
+        $this->assertDatabaseHas('sessions', ['id' => 'cashier-session']);
+    }
+
+    public function test_login_does_not_reveal_an_inactive_account_without_the_right_password(): void
+    {
+        $this->createUser('cashier', 'cashier@example.test', 'inactive');
+
+        $this->from(route('login'))->post(route('login.authenticate'), [
+            'email' => 'cashier@example.test', 'password' => 'wrong-password-1',
+        ])->assertSessionHasErrors(['email' => 'Invalid email or password.']);
+
+        $this->from(route('login'))->post(route('login.authenticate'), [
+            'email' => 'cashier@example.test', 'password' => 'synthetic-password-123',
+        ])->assertSessionHasErrors(['email' => 'Your account is inactive.']);
+        $this->assertGuest();
+    }
+
+    public function test_new_passwords_need_ten_characters_with_letters_and_numbers(): void
+    {
+        $owner = $this->createUser('store_owner', 'owner@example.test');
+
+        foreach (['short1', 'onlyletterspassword', '12345678901'] as $weak) {
+            $this->actingAs($owner)->from(route('cashiers.create'))->post(route('cashiers.store'), [
+                'name' => 'New Cashier', 'email' => 'new@example.test', 'phone' => '0000000000',
+                'address' => 'Synthetic address', 'password' => $weak, 'password_confirmation' => $weak,
+            ])->assertSessionHasErrors('password');
+        }
+
+        $this->actingAs($owner)->post(route('cashiers.store'), [
+            'name' => 'New Cashier', 'email' => 'new@example.test', 'phone' => '0000000000',
+            'address' => 'Synthetic address', 'password' => 'Strong-pass-2026', 'password_confirmation' => 'Strong-pass-2026',
+        ])->assertRedirect(route('cashiers.index'));
+    }
+
+    public function test_the_assistant_is_rate_limited_per_owner_with_a_friendly_reply(): void
+    {
+        $this->mock(AssistantAnswerService::class, function (MockInterface $mock): void {
+            $mock->shouldReceive('answer')->andReturn(['status' => 'social', 'message' => 'Hi!']);
+        });
+        config(['assistant.questions_per_minute' => 10]);
+        $owner = $this->createUser('store_owner', 'owner@example.test');
+
+        for ($attempt = 1; $attempt <= 10; $attempt++) {
+            $this->actingAs($owner)->postJson(route('assistant.ask'), ['question' => 'hi'])->assertOk();
+        }
+
+        $this->actingAs($owner)->postJson(route('assistant.ask'), ['question' => 'hi'])
+            ->assertStatus(429)
+            ->assertJsonPath('result.status', 'unavailable')
+            ->assertJsonPath('result.message', AppServiceProvider::ASSISTANT_LIMIT_MESSAGE);
+    }
+
+    private function storeSessionFor(User $user, string $id): void
+    {
+        DB::table('sessions')->insert([
+            'id' => $id, 'user_id' => $user->id, 'ip_address' => '127.0.0.1',
+            'user_agent' => 'synthetic', 'payload' => '', 'last_activity' => now()->timestamp,
+        ]);
+    }
+
+    private function createUser(string $role, string $email, string $status = 'active'): User
+    {
+        return User::query()->create([
+            'name' => 'Synthetic '.$role, 'email' => $email,
+            'password' => 'synthetic-password-123', 'phone' => '0000000000',
+            'address' => 'Synthetic address', 'role' => $role,
+            'profile_image' => '', 'status' => $status,
+        ]);
+    }
+}

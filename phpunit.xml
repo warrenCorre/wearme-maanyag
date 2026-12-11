@@ -36,5 +36,7 @@
         <env name="ASSISTANT_SEND_STORE_RESULTS_TO_GEMINI" value="false"/>
         <env name="ASSISTANT_STORE_SHARING_REVIEWED" value="false"/>
         <env name="ASSISTANT_RAG_EMBEDDINGS" value="false"/>
+        <env name="ASSISTANT_QUESTIONS_PER_MINUTE" value="1000"/>
+        <env name="ASSISTANT_QUESTIONS_PER_DAY" value="10000"/>
     </php>
 </phpunit>
