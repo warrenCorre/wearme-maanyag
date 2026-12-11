@@ -401,7 +401,63 @@ function initMaanyagCard() {
     });
 }
 
+/**
+ * Immediate feedback for navigation: a thin progress line that only appears if the next page takes
+ * longer than 150ms, so quick page changes never flash it. The browser clears it when the new page loads.
+ */
+function initNavigationFeedback() {
+    const bar = document.createElement('div');
+    bar.className = 'nav-progress';
+    bar.setAttribute('aria-hidden', 'true');
+    document.body.append(bar);
+
+    let timer = null;
+    const start = () => {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => bar.classList.add('is-loading'), 150);
+    };
+    // Other handlers (confirmation dialogs, palettes) may cancel the event, so decide after they have run.
+    const startUnlessHandled = (event) => {
+        queueMicrotask(() => {
+            if (!event.defaultPrevented) {
+                start();
+            }
+        });
+    };
+    const reset = () => {
+        window.clearTimeout(timer);
+        bar.classList.remove('is-loading');
+    };
+
+    document.addEventListener('click', (event) => {
+        const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+
+        if (!link || event.button !== 0 || event.metaKey || event.ctrlKey
+            || event.shiftKey || event.altKey || link.target === '_blank' || link.hasAttribute('download')
+            || link.origin !== window.location.origin) {
+            return;
+        }
+
+        const next = new URL(link.href);
+
+        if (next.pathname === window.location.pathname && next.search === window.location.search) {
+            return;
+        }
+
+        startUnlessHandled(event);
+    });
+
+    document.addEventListener('submit', (event) => {
+        if (event.target instanceof HTMLFormElement && !event.target.target) {
+            startUnlessHandled(event);
+        }
+    });
+
+    window.addEventListener('pageshow', reset);
+}
+
 document.addEventListener('DOMContentLoaded', () => {
+    initNavigationFeedback();
     initToasts();
     initConfirmations();
     initCommandPalette();

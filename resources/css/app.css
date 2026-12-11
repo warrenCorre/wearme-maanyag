@@ -74,16 +74,45 @@
     ::selection {
         background: var(--color-rose-200);
     }
+
+    /* Tailwind v4 stopped giving buttons a pointer cursor; clickable things should look clickable. */
+    :where(button:not(:disabled), [role='button']:not([aria-disabled='true']), summary, input[type='submit']:not(:disabled), input[type='button']:not(:disabled), input[type='checkbox']:not(:disabled), input[type='radio']:not(:disabled), label[for]) {
+        cursor: pointer;
+    }
 }
 
 @layer components {
     .page-enter {
-        animation: page-enter 220ms var(--ease-out-expo) both;
+        animation: page-enter 150ms var(--ease-out-expo) both;
     }
 
     .reveal {
-        animation: page-enter 420ms var(--ease-out-expo) both;
-        animation-delay: calc(var(--i, 0) * 60ms);
+        animation: page-enter 280ms var(--ease-out-expo) both;
+        animation-delay: calc(min(var(--i, 0), 5) * 35ms);
+    }
+
+    /* Instant "I heard you" response: controls dip slightly while pressed. */
+    :where(button:not(:disabled), [role='button']):active,
+    #app-sidebar nav a:active {
+        scale: 0.97;
+    }
+
+    /* Thin progress line for navigations that take longer than a blink (script adds .is-loading after 150ms). */
+    .nav-progress {
+        position: fixed;
+        inset: 0 0 auto 0;
+        z-index: 70;
+        height: 3px;
+        opacity: 0;
+        transform: scaleX(0);
+        transform-origin: left;
+        background: linear-gradient(90deg, var(--color-rose-400), var(--color-rose-600));
+        pointer-events: none;
+    }
+
+    .nav-progress.is-loading {
+        opacity: 1;
+        animation: nav-progress 8s cubic-bezier(0.1, 0.6, 0.2, 1) forwards;
     }
 
     .card-lift {
@@ -93,6 +122,12 @@
     .card-lift:hover {
         transform: translateY(-2px);
         box-shadow: var(--shadow-lift);
+    }
+}
+
+@keyframes nav-progress {
+    to {
+        transform: scaleX(0.92);
     }
 }
 
@@ -485,7 +520,7 @@ body:has(dialog[open]) {
 
     /* The active-page pill glides to the new link; multiply keeps the link labels readable underneath. */
     ::view-transition-group(nav-pill) {
-        animation-duration: 420ms;
+        animation-duration: 260ms;
         animation-timing-function: var(--ease-spring);
         mix-blend-mode: multiply;
     }
@@ -505,7 +540,7 @@ body:has(dialog[open]) {
      * two snapshots keep their own proportions (pinned to the top, never stretched) and cross-fade additively.
      */
     ::view-transition-group(maanyag-card) {
-        animation-duration: 620ms;
+        animation-duration: 420ms;
         animation-timing-function: var(--ease-spring);
     }
 
