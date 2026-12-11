@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Products - Wear Me Maanyag')
+@section('soft_nav', 'on')
 @section('page_title', 'Products Management')
 @section('page_description', 'Maintain the shared store inventory and monitor low-stock products.')
 

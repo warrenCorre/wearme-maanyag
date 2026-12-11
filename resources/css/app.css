@@ -97,6 +97,17 @@
         scale: 0.97;
     }
 
+    /* In-page filter and tab changes swap the content area without a page load (see ui.js). */
+    [data-soft-region][aria-busy='true'] {
+        opacity: 0.6;
+        transition: opacity 120ms linear;
+    }
+
+    html[data-soft-swapped] [data-soft-region] .page-enter,
+    html[data-soft-swapped] [data-soft-region] .reveal {
+        animation: none;
+    }
+
     /* Thin progress line for navigations that take longer than a blink (script adds .is-loading after 150ms). */
     .nav-progress {
         position: fixed;

@@ -81,6 +81,19 @@ function buildConfirmDialog() {
     return dialog;
 }
 
+let confirmationsReady = false;
+
+/** After the page content is swapped in place, make new confirm forms use the styled dialog too. */
+function refreshConfirmations() {
+    if (confirmationsReady) {
+        document.querySelectorAll('form[data-confirm]').forEach((form) => form.removeAttribute('onsubmit'));
+
+        return;
+    }
+
+    initConfirmations();
+}
+
 function initConfirmations() {
     const forms = document.querySelectorAll('form[data-confirm]');
     // Pages that add confirm forms after load (e.g. Maanyag's chat list) opt in with [data-confirm-dynamic].
@@ -140,6 +153,8 @@ function initConfirmations() {
             form.requestSubmit();
         }
     });
+
+    confirmationsReady = true;
 }
 
 /**
@@ -454,10 +469,193 @@ function initNavigationFeedback() {
     });
 
     window.addEventListener('pageshow', reset);
+
+    return { start, reset };
+}
+
+/**
+ * In-page filters, tabs, search and pagination on opted-in pages ([data-soft-nav]) swap only the page
+ * content instead of reloading everything: scroll and focus stay put and the back button still works.
+ * Anything unexpected (redirects, other pages, external scripts, errors) falls back to a normal page load.
+ */
+function initSoftNavigation(feedback) {
+    if (!document.querySelector('[data-soft-nav]') || !window.fetch || !window.DOMParser) {
+        return;
+    }
+
+    const regionSelector = '[data-soft-region]';
+    let controller = null;
+
+    const isSameDocumentPath = (url) => url.origin === window.location.origin && url.pathname === window.location.pathname;
+    const fallback = (url) => window.location.assign(url.href);
+
+    const focusKeyOf = (element) => {
+        if (!(element instanceof HTMLElement)) {
+            return null;
+        }
+
+        if (element instanceof HTMLAnchorElement) {
+            const link = new URL(element.href);
+
+            return { selector: `a[href="${link.pathname}${link.search}"], a[href="${element.href}"]` };
+        }
+
+        if (element.id) {
+            return { selector: `#${CSS.escape(element.id)}`, caret: true };
+        }
+
+        if (element.getAttribute('name')) {
+            return { selector: `[name="${CSS.escape(element.getAttribute('name'))}"]`, caret: true };
+        }
+
+        return null;
+    };
+
+    const restoreFocus = (key) => {
+        if (!key) {
+            return;
+        }
+
+        const target = document.querySelector(`${regionSelector} ${key.selector.split(', ').join(`, ${regionSelector} `)}`);
+
+        if (!target) {
+            return;
+        }
+
+        target.focus({ preventScroll: true });
+
+        if (key.caret && typeof target.setSelectionRange === 'function' && target.value !== undefined) {
+            try {
+                const end = target.value.length;
+                target.setSelectionRange(end, end);
+            } catch {
+                // Some input types (e.g. number, date) do not support selection.
+            }
+        }
+    };
+
+    const runInlineScripts = (region) => {
+        region.querySelectorAll('script:not([type="application/json"])').forEach((original) => {
+            const script = document.createElement('script');
+            script.textContent = `(() => {\n${original.textContent}\n})();`;
+            original.replaceWith(script);
+        });
+    };
+
+    const swap = (incoming, title, url, push) => {
+        const region = document.querySelector(regionSelector);
+        const focusKey = region.contains(document.activeElement) ? focusKeyOf(document.activeElement) : null;
+
+        region.replaceChildren(...Array.from(incoming.childNodes, (node) => document.importNode(node, true)));
+        runInlineScripts(region);
+
+        if (push) {
+            window.history.pushState({ soft: true }, '', url.href);
+        }
+
+        document.title = title;
+        document.documentElement.setAttribute('data-soft-swapped', '');
+        initToasts();
+        refreshConfirmations();
+        restoreFocus(focusKey);
+    };
+
+    const load = async (url, { push }) => {
+        controller?.abort();
+        controller = new AbortController();
+        const current = controller;
+        const region = document.querySelector(regionSelector);
+        const busyTimer = window.setTimeout(() => region.setAttribute('aria-busy', 'true'), 120);
+
+        feedback.start();
+
+        try {
+            const response = await fetch(url.href, {
+                credentials: 'same-origin',
+                headers: { Accept: 'text/html', 'X-Requested-With': 'XMLHttpRequest' },
+                signal: current.signal,
+            });
+            const finalUrl = new URL(response.url);
+
+            if (!response.ok || !(response.headers.get('content-type') ?? '').includes('text/html') || !isSameDocumentPath(finalUrl)) {
+                fallback(url);
+
+                return;
+            }
+
+            const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+            const incoming = doc.querySelector(regionSelector);
+
+            if (!incoming || !doc.querySelector('[data-soft-nav]') || incoming.querySelector('script[src]')) {
+                fallback(url);
+
+                return;
+            }
+
+            swap(incoming, doc.title, finalUrl, push);
+        } catch (error) {
+            if (error?.name !== 'AbortError') {
+                fallback(url);
+            }
+        } finally {
+            window.clearTimeout(busyTimer);
+
+            if (current === controller) {
+                region.removeAttribute('aria-busy');
+                feedback.reset();
+            }
+        }
+    };
+
+    document.addEventListener('click', (event) => {
+        const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+
+        if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
+            || link.target === '_blank' || link.hasAttribute('download') || link.hasAttribute('data-no-soft')
+            || !link.closest(regionSelector)) {
+            return;
+        }
+
+        const url = new URL(link.href);
+
+        if (!isSameDocumentPath(url) || (url.hash !== '' && url.search === window.location.search)) {
+            return;
+        }
+
+        event.preventDefault();
+        load(url, { push: true });
+    });
+
+    document.addEventListener('submit', (event) => {
+        const form = event.target;
+
+        if (event.defaultPrevented || !(form instanceof HTMLFormElement) || !form.closest(regionSelector)
+            || (form.getAttribute('method') ?? 'get').toLowerCase() !== 'get' || form.target || form.hasAttribute('data-no-soft')) {
+            return;
+        }
+
+        const url = new URL(form.action || window.location.href, window.location.href);
+
+        if (!isSameDocumentPath(url)) {
+            return;
+        }
+
+        const params = new URLSearchParams(new FormData(form));
+
+        if (event.submitter?.name) {
+            params.set(event.submitter.name, event.submitter.value);
+        }
+
+        url.search = params.toString();
+        event.preventDefault();
+        load(url, { push: true });
+    });
+
+    window.addEventListener('popstate', () => load(new URL(window.location.href), { push: false }));
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-    initNavigationFeedback();
+    initSoftNavigation(initNavigationFeedback());
     initToasts();
     initConfirmations();
     initCommandPalette();

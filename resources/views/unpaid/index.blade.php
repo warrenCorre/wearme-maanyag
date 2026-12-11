@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Unpaid Transactions - Wear Me Maanyag')
+@section('soft_nav', 'on')
 @section('page_title', 'Unpaid Transactions')
 @section('page_description', 'Track outstanding customer balances and settle them when payment is completed.')
 

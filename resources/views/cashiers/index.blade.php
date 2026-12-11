@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Cashier Management - Wear Me Maanyag')
+@section('soft_nav', 'on')
 @section('page_title', 'Cashier Management')
 @section('page_description', 'Create, update, activate, deactivate, and delete cashier accounts.')
 
