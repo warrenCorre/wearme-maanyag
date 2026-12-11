@@ -5,7 +5,7 @@
 @section('page_description', 'Record a sale the customer will finish paying later.')
 
 @section('header_actions')
-    <a class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" href="{{ route('unpaid.index') }}">Back to Unpaid</a>
+    <x-button variant="outline" icon="arrow-left" :href="route('unpaid.index')">Back to unpaid sales</x-button>
 @endsection
 
 @section('content')
@@ -53,15 +53,7 @@
                             </p>
                         </div>
 
-                        <button
-                            type="button"
-                            id="add-product"
-                            class="inline-flex min-h-11 items-center justify-center rounded-full border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-900 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                            {{ $products->isEmpty() ? 'disabled' : '' }}
-                        >
-                            <span class="mr-2 text-lg leading-none">+</span>
-                            Add Product
-                        </button>
+                        <x-button id="add-product" variant="outline" size="sm" icon="plus" :disabled="$products->isEmpty()">Add product</x-button>
                     </div>
 
                     <div
@@ -192,7 +184,7 @@
             </dl>
             <div class="flex flex-col items-end gap-1">
                 <p class="hidden text-xs font-bold text-rose-700" data-summary-warning role="alert">Initial payment must stay below the sale total.</p>
-                <button class="inline-flex min-h-12 items-center rounded-full border border-rose-600 bg-rose-600 px-7 text-sm font-bold text-white shadow-card transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50" type="submit" {{ $products->isEmpty() ? 'disabled' : '' }}>Record unpaid sale</button>
+                <x-button type="submit" size="lg" icon="check" :disabled="$products->isEmpty()">Record unpaid sale</x-button>
             </div>
         </div>
     </form>

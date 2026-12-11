@@ -45,7 +45,7 @@
                     <input class="mt-1 rounded-xl border border-rose-200 bg-white px-3 py-2 text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-rose-200" id="date" name="date" type="date" value="{{ old('date', $date) }}">
                 </div>
 
-                <button class="rounded-xl border border-rose-600 bg-rose-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-rose-700" type="submit">Apply</button>
+                <x-button type="submit" variant="outline">Apply</x-button>
             </form>
         </div>
 
@@ -184,7 +184,7 @@
                 <div class="flex flex-wrap gap-2">
                     <x-button variant="outline" size="sm" icon="file-text" aria-label="Export PDF" :href="route('reports.inventory.export', ['period' => $period, 'date' => $date, 'format' => 'pdf'])">PDF</x-button>
                     <x-button variant="outline" size="sm" icon="sheet" aria-label="Export Excel" :href="route('reports.inventory.export', ['period' => $period, 'date' => $date, 'format' => 'excel'])">Excel</x-button>
-                    <x-button size="sm" icon="products" :href="route('products.index')">Manage Products</x-button>
+                    <x-button variant="outline" size="sm" icon="products" :href="route('products.index')">Manage products</x-button>
                 </div>
             </div>
 

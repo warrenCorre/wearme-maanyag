@@ -125,8 +125,8 @@ class CashierControllerTest extends TestCase
             ->assertSee('data-confirm-label="Delete account"', false)
             ->assertSeeText('Deactivate')
             ->assertSeeText('Reactivate')
-            ->assertSeeText('Add Cashier')
-            ->assertDontSee('Add Cashier +', false);
+            ->assertSeeText('Add cashier')
+            ->assertDontSee('Add cashier +', false);
         $this->assertNotNull($inactive->id);
     }
 

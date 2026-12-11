@@ -62,9 +62,7 @@
             >
         </div>
 
-        <button class="mt-6 w-full rounded-xl border border-rose-600 bg-rose-600 px-4 py-3 text-sm font-bold text-white shadow-pop transition" type="submit">
-            Reset Password
-        </button>
+        <x-button class="mt-6 w-full" type="submit" size="lg">Reset password</x-button>
 
         <p class="mt-5 text-center text-sm font-medium text-slate-500">
             <a class="font-bold text-rose-600 transition hover:text-rose-600 hover:underline" href="{{ route('login') }}">Back to Login</a>

@@ -5,7 +5,7 @@
 @section('page_description', 'Restore archived products or permanently remove only records that are safe to delete.')
 
 @section('header_actions')
-    <x-button variant="outline" icon="arrow-left" :href="route('products.index')">Back to Products</x-button>
+    <x-button variant="outline" icon="arrow-left" :href="route('products.index')">Back to products</x-button>
 @endsection
 
 @section('content')

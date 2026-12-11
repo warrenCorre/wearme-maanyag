@@ -5,7 +5,7 @@
 @section('page_description', 'Update your own name, email, and password.')
 
 @section('header_actions')
-    <a class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" href="{{ route('profile.show') }}">Back to Profile</a>
+    <x-button variant="outline" icon="arrow-left" :href="route('profile.show')">Back to profile</x-button>
 @endsection
 
 @section('content')
@@ -46,7 +46,7 @@
         </section>
 
         <div class="flex flex-wrap items-center justify-end gap-3">
-            <button class="rounded-xl border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-rose-700" type="submit">Save Profile</button>
+            <x-button type="submit" icon="check">Save profile</x-button>
         </div>
     </form>
 @endsection

@@ -17,8 +17,9 @@
     $sizes = [
         'md' => 'h-10 px-5 text-sm',
         'sm' => 'h-9 px-3.5 text-xs',
+        'lg' => 'h-12 px-7 text-sm',
     ];
-    $classes = 'inline-flex shrink-0 items-center justify-center gap-2 rounded-full border font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500 '
+    $classes = 'inline-flex shrink-0 items-center justify-center gap-2 rounded-full border font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500 '
         .($variants[$variant] ?? $variants['primary']).' '.($sizes[$size] ?? $sizes['md']);
     $iconSize = $size === 'sm' ? 'h-4 w-4' : 'h-[18px] w-[18px]';
 @endphp

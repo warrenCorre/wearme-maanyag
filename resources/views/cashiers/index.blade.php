@@ -6,7 +6,7 @@
 @section('page_description', 'Create, update, activate, deactivate, and delete cashier accounts.')
 
 @section('header_actions')
-    <x-button icon="plus" :href="route('cashiers.create')">Add Cashier</x-button>
+    <x-button icon="plus" :href="route('cashiers.create')">Add cashier</x-button>
 @endsection
 
 @section('content')
@@ -43,7 +43,7 @@
             @if ($totalCount === 0)
                 <x-empty-state mood="waving" title="No cashiers yet">
                     No cashier accounts have been created yet.
-                    <x-slot:actions><x-button size="sm" icon="plus" :href="route('cashiers.create')">Add a cashier</x-button></x-slot:actions>
+                    <x-slot:actions><x-button variant="outline" size="sm" icon="plus" :href="route('cashiers.create')">Add a cashier</x-button></x-slot:actions>
                 </x-empty-state>
             @else
                 <x-empty-state mood="thinking" title="Nothing found">

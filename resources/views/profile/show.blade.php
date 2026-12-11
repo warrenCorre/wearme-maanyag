@@ -6,10 +6,10 @@
 
 @section('header_actions')
     <div class="flex flex-wrap gap-3">
-        <a class="rounded-full border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-rose-700" href="{{ route('profile.edit') }}">Edit Profile</a>
+        <x-button icon="pencil" :href="route('profile.edit')">Edit profile</x-button>
         <form method="POST" action="{{ route('logout') }}">
             @csrf
-            <button class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" type="submit">Logout</button>
+            <x-button type="submit" variant="outline" icon="logout">Logout</x-button>
         </form>
     </div>
 @endsection

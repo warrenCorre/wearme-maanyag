@@ -5,7 +5,7 @@
 @section('page_description', $product->exists ? 'Update the details of this product. Stock changes go through Adjust Stock so history is kept.' : 'Add a new item to the store inventory.')
 
 @section('header_actions')
-    <a class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" href="{{ route('products.index') }}">Back to Products</a>
+    <x-button variant="outline" icon="arrow-left" :href="route('products.index')">Back to products</x-button>
 @endsection
 
 @section('content')
@@ -96,8 +96,8 @@
         </section>
 
         <div class="flex flex-wrap items-center justify-end gap-3">
-            <a class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" href="{{ route('products.index') }}">Cancel</a>
-            <button class="rounded-xl border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50" type="submit" {{ $categories->isEmpty() ? 'disabled' : '' }}>{{ $product->exists ? 'Save Product' : 'Create Product' }}</button>
+            <x-button variant="outline" :href="route('products.index')">Cancel</x-button>
+            <x-button type="submit" icon="check" :disabled="$categories->isEmpty()">{{ $product->exists ? 'Save product' : 'Create product' }}</x-button>
         </div>
     </form>
 @endsection

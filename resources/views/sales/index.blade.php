@@ -6,7 +6,7 @@
 @section('page_description', 'Record and review walk-in and manually entered online sales.')
 
 @section('header_actions')
-    <x-button icon="plus" :href="route('sales.create')">New Sale</x-button>
+    <x-button icon="plus" :href="route('sales.create')">New sale</x-button>
 @endsection
 
 @section('content')
@@ -47,7 +47,7 @@
                     <input class="rounded-lg border border-rose-200 px-3 py-1.5" type="date" id="filter_from" name="from" value="{{ $filters['from'] ?? '' }}">
                     <label for="filter_to">To</label>
                     <input class="rounded-lg border border-rose-200 px-3 py-1.5" type="date" id="filter_to" name="to" value="{{ $filters['to'] ?? '' }}">
-                    <button class="rounded-lg border border-rose-600 bg-rose-600 px-3 py-1.5 text-xs font-bold text-white" type="submit">Apply</button>
+                    <x-button type="submit" size="sm" variant="outline">Apply</x-button>
                 </div>
             @endif
             @if ($filterErrors->any())

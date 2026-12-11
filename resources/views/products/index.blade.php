@@ -8,7 +8,7 @@
 @section('header_actions')
     <div class="flex flex-wrap gap-3">
         <x-button variant="outline" icon="archive" :href="route('products.archive.index')">Archive</x-button>
-        <x-button icon="plus" :href="route('products.create')">Add Product</x-button>
+        <x-button icon="plus" :href="route('products.create')">Add product</x-button>
     </div>
 @endsection
 
@@ -49,7 +49,7 @@
                     <input class="rounded-lg border border-rose-200 px-3 py-1.5" type="date" id="filter_from" name="from" value="{{ $filters['from'] ?? '' }}">
                     <label for="filter_to">to</label>
                     <input class="rounded-lg border border-rose-200 px-3 py-1.5" type="date" id="filter_to" name="to" value="{{ $filters['to'] ?? '' }}">
-                    <button class="rounded-lg border border-rose-600 bg-rose-600 px-3 py-1.5 text-xs font-bold text-white" type="submit">Apply</button>
+                    <x-button type="submit" size="sm" variant="outline">Apply</x-button>
                 </div>
             @endif
             @if ($filterErrors->any())

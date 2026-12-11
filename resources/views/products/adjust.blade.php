@@ -5,7 +5,7 @@
 @section('page_description', 'Record a non-sales stock change and keep its history.')
 
 @section('header_actions')
-    <a class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" href="{{ route('products.index') }}">Back to Products</a>
+    <x-button variant="outline" icon="arrow-left" :href="route('products.index')">Back to products</x-button>
 @endsection
 
 @section('content')
@@ -55,8 +55,8 @@
                 <textarea class="mt-2 min-h-28 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="reason" name="reason" maxlength="240" required>{{ old('reason') }}</textarea>
             </div>
             <div class="flex flex-wrap justify-end gap-3 md:col-span-2">
-                <a class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" href="{{ route('products.index') }}">Cancel</a>
-                <button class="rounded-xl border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-rose-700" type="submit">Record Adjustment</button>
+                <x-button variant="outline" :href="route('products.index')">Cancel</x-button>
+                <x-button type="submit" icon="check">Record adjustment</x-button>
             </div>
         </form>
     </section>
