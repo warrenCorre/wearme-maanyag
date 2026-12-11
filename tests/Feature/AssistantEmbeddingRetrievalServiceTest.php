@@ -175,7 +175,7 @@ class AssistantEmbeddingRetrievalServiceTest extends TestCase
             'content_text' => $content,
             'embedding_vector' => $vector,
             'content_hash' => hash('sha256', $content),
-            'embedding_model' => $model ?? 'gemini-embedding-001',
+            'embedding_model' => $model ?? 'gemini-embedding-001#task-v2',
             'embedding_dimensions' => $dimensions,
         ]);
     }

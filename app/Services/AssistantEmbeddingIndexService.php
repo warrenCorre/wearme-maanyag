@@ -36,7 +36,7 @@ class AssistantEmbeddingIndexService
             return;
         }
 
-        $embeddingModel = (string) config('services.gemini.embedding_model');
+        $embeddingModel = GeminiClient::embeddingIdentity();
 
         foreach ($records as $record) {
             if (! in_array($record['source_type'], self::EMBEDDABLE_SOURCE_TYPES, true)) {

@@ -46,7 +46,7 @@ class AssistantEmbeddingIndexServiceTest extends TestCase
         $this->assertSame($record['content_text'], $stored->content_text);
         $this->assertSame([0.25, 0.75], $stored->embedding_vector);
         $this->assertSame(hash('sha256', $record['content_text']), $stored->content_hash);
-        $this->assertSame('gemini-embedding-001', $stored->embedding_model);
+        $this->assertSame('gemini-embedding-001#task-v2', $stored->embedding_model);
         $this->assertSame(2, $stored->embedding_dimensions);
     }
 
@@ -62,7 +62,7 @@ class AssistantEmbeddingIndexServiceTest extends TestCase
             'content_text' => $record['content_text'],
             'embedding_vector' => [1.0, 0.0],
             'content_hash' => hash('sha256', $record['content_text']),
-            'embedding_model' => 'gemini-embedding-001',
+            'embedding_model' => 'gemini-embedding-001#task-v2',
             'embedding_dimensions' => 2,
         ]);
 
@@ -87,7 +87,7 @@ class AssistantEmbeddingIndexServiceTest extends TestCase
             'content_text' => 'Old aggregate summary.',
             'embedding_vector' => [0.0, 1.0],
             'content_hash' => hash('sha256', 'Old aggregate summary.'),
-            'embedding_model' => 'gemini-embedding-001',
+            'embedding_model' => 'gemini-embedding-001#task-v2',
             'embedding_dimensions' => 2,
         ]);
 
@@ -103,7 +103,34 @@ class AssistantEmbeddingIndexServiceTest extends TestCase
         $this->assertSame([0.6, 0.8], $stored->embedding_vector);
         $this->assertSame(hash('sha256', $record['content_text']), $stored->content_hash);
         $this->assertSame('2026-12-07', $stored->reference_date->toDateString());
-        $this->assertTrue($stored->isFreshFor($record['content_text'], 'gemini-embedding-001'));
+        $this->assertTrue($stored->isFreshFor($record['content_text'], 'gemini-embedding-001#task-v2'));
+    }
+
+    public function test_vectors_from_the_old_request_shape_are_re_embedded(): void
+    {
+        $record = $this->record();
+
+        Embedding::query()->create([
+            'source_type' => $record['source_type'],
+            'source_id' => null,
+            'source_key' => $record['source_key'],
+            'reference_date' => '2026-12-07',
+            'content_text' => $record['content_text'],
+            'embedding_vector' => [1.0, 0.0],
+            'content_hash' => hash('sha256', $record['content_text']),
+            'embedding_model' => 'gemini-embedding-001',
+            'embedding_dimensions' => 2,
+        ]);
+
+        $client = Mockery::mock(GeminiClient::class);
+        $client->shouldReceive('embedContent')->once()->with($record['content_text'])->andReturn([0.6, 0.8]);
+        $this->app->instance(GeminiClient::class, $client);
+
+        app(AssistantEmbeddingIndexService::class)->index([$record]);
+
+        $stored = Embedding::query()->sole();
+        $this->assertSame([0.6, 0.8], $stored->embedding_vector);
+        $this->assertSame('gemini-embedding-001#task-v2', $stored->embedding_model);
     }
 
     public function test_it_writes_nothing_when_any_reviewed_gate_is_off(): void

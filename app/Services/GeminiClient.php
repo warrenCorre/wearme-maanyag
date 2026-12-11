@@ -16,6 +16,13 @@ class GeminiClient
     private const BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/';
 
     /**
+     * Bumped when the embedding request changes in a way that changes the vectors.
+     * v2 sends taskType at the top level of the REST body, where Google applies it;
+     * the earlier nested embedContentConfig.taskType was silently ignored.
+     */
+    private const EMBEDDING_REQUEST_VERSION = 'task-v2';
+
+    /**
      * @param  array<string, mixed>|null  $responseSchema
      */
     public function generateText(
@@ -107,6 +114,15 @@ class GeminiClient
     }
 
     /**
+     * The model name stored with each embedding, including the request version, so
+     * vectors made by an older request shape are treated as stale and re-embedded.
+     */
+    public static function embeddingIdentity(): string
+    {
+        return config('services.gemini.embedding_model').'#'.self::EMBEDDING_REQUEST_VERSION;
+    }
+
+    /**
      * @return array<int, float>
      */
     public function embedContent(string $text, string $taskType = 'RETRIEVAL_DOCUMENT'): array
@@ -119,9 +135,7 @@ class GeminiClient
                         ['text' => $text],
                     ],
                 ],
-                'embedContentConfig' => [
-                    'taskType' => $taskType,
-                ],
+                'taskType' => $taskType,
             ])
             ->throw();
 

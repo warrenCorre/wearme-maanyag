@@ -524,7 +524,7 @@ class AssistantDailySnapshotServiceTest extends TestCase
             'content_text' => 'Synthetic historical aggregate summary.',
             'embedding_vector' => [1.0, 0.0],
             'content_hash' => hash('sha256', 'Synthetic historical aggregate summary.'),
-            'embedding_model' => 'gemini-embedding-001',
+            'embedding_model' => 'gemini-embedding-001#task-v2',
             'embedding_dimensions' => 2,
         ]);
     }
