@@ -228,6 +228,10 @@ Route::get('/cashiers/{cashier}/edit', [CashierController::class, 'edit'])
     ->middleware(['auth', 'role:store_owner'])
     ->name('cashiers.edit');
 
+Route::get('/cashiers/{cashier}', [CashierController::class, 'show'])
+    ->middleware(['auth', 'role:store_owner'])
+    ->name('cashiers.show');
+
 Route::put('/cashiers/{cashier}', [CashierController::class, 'update'])
     ->middleware(['auth', 'role:store_owner'])
     ->name('cashiers.update');

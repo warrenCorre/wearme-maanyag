@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\SalesTransaction;
 use App\Models\User;
 use App\Services\StoreActivityRecorder;
 use Illuminate\Http\RedirectResponse;
@@ -77,6 +78,23 @@ class CashierController extends Controller
 
         return redirect()->route('cashiers.index')
             ->with('status', 'Cashier account created successfully.');
+    }
+
+    public function show(User $cashier): View
+    {
+        if ($cashier->role !== 'cashier') {
+            abort(403);
+        }
+
+        $recordedSales = SalesTransaction::query()->where('recorded_by', $cashier->id);
+        $salesCount = (clone $recordedSales)->count();
+        $lastSale = (clone $recordedSales)->orderByDesc('transaction_date')->first(['transaction_date']);
+
+        return view('cashiers.show', [
+            'cashier' => $cashier,
+            'salesCount' => $salesCount,
+            'lastSaleAt' => $lastSale?->transaction_date,
+        ]);
     }
 
     public function edit(User $cashier): View

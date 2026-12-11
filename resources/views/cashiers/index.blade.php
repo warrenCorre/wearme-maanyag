@@ -5,7 +5,7 @@
 @section('page_description', 'Create, update, activate, deactivate, and delete cashier accounts.')
 
 @section('header_actions')
-    <a class="rounded-full border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-rose-700 hover:shadow-lift" href="{{ route('cashiers.create') }}">Add Cashier +</a>
+    <x-button icon="plus" :href="route('cashiers.create')">Add Cashier</x-button>
 @endsection
 
 @section('content')
@@ -43,7 +43,7 @@
             @if ($totalCount === 0)
                 <x-empty-state mood="waving" title="No cashiers yet">
                     No cashier accounts have been created yet.
-                    <x-slot:actions><a class="rounded-full border border-rose-600 bg-rose-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-700" href="{{ route('cashiers.create') }}">Add a cashier</a></x-slot:actions>
+                    <x-slot:actions><x-button size="sm" icon="plus" :href="route('cashiers.create')">Add a cashier</x-button></x-slot:actions>
                 </x-empty-state>
             @else
                 <x-empty-state mood="thinking" title="Nothing found">
@@ -78,19 +78,20 @@
                                     <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-bold {{ $cashier->status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600' }}">{{ $cashier->status === 'active' ? 'Active' : 'Inactive' }}</span>
                                 </td>
                                 <td data-label="Actions" class="px-3 py-4">
-                                    <div class="flex flex-wrap gap-2">
-                                        <a class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 transition hover:border-rose-400 hover:text-rose-700" href="{{ route('cashiers.edit', $cashier) }}">Edit</a>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <x-icon-button icon="eye" label="View" :context="$cashier->name" :href="route('cashiers.show', $cashier)" />
+                                        <x-icon-button icon="pencil" label="Edit" :context="$cashier->name" :href="route('cashiers.edit', $cashier)" />
                                         @if ($cashier->id !== auth()->id())
                                             <form method="POST" action="{{ route('cashiers.status', $cashier) }}" onsubmit="return confirm('{{ $cashier->status === 'active' ? 'Deactivate' : 'Reactivate' }} this cashier account?');" data-confirm="{{ $cashier->status === 'active' ? 'They will not be able to log in until you reactivate the account. Sales history is kept.' : 'They will be able to log in again.' }}" data-confirm-title="{{ $cashier->status === 'active' ? 'Deactivate' : 'Reactivate' }} this cashier?" data-confirm-label="{{ $cashier->status === 'active' ? 'Deactivate' : 'Reactivate' }}">
                                                 @csrf
                                                 @method('PATCH')
-                                                <button class="rounded-lg bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-100" type="submit">{{ $cashier->status === 'active' ? 'Deactivate' : 'Reactivate' }}</button>
+                                                <x-button type="submit" size="sm" :variant="$cashier->status === 'active' ? 'caution' : 'good'" :icon="$cashier->status === 'active' ? 'user-x' : 'user-check'">{{ $cashier->status === 'active' ? 'Deactivate' : 'Reactivate' }}</x-button>
                                             </form>
                                             @if ($cashier->status === 'inactive')
                                                 <form method="POST" action="{{ route('cashiers.destroy', $cashier) }}" onsubmit="return confirm('Permanently delete this cashier account? Past sales keep the cashier name, but the account cannot be restored.');" data-confirm="Past sales keep the cashier name, but the account cannot be restored." data-confirm-title="Delete this cashier account?" data-confirm-label="Delete account">
                                                     @csrf
                                                     @method('DELETE')
-                                                    <button class="rounded-lg bg-rose-600 px-3 py-2 text-xs font-bold text-white transition hover:bg-rose-700" type="submit">Delete</button>
+                                                    <x-icon-button type="submit" icon="trash" label="Delete" :context="$cashier->name" tone="danger" />
                                                 </form>
                                             @endif
                                         @endif
