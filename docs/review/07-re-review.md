@@ -1,6 +1,6 @@
 # 07 — Re-review after the follow-up slices
 
-Review date: 2026-12-11 (same day as the baseline). **Baseline** = commit `ba6bb38` (`docs/review/00-04`). **Now** = commits `2d35802`…`a23aa6a` (slices 0–4), plus the slice 5 working tree (see §1 and N-07). This is report-only like the baseline: it changes no code. It applies the same method: code reading of every changed path, automated scans, tool runs and the test suite. Behaviour of each slice was also checked in a browser on a cloned database at 1440 px wide.
+Review date: 2026-12-11 (same day as the baseline). **Baseline** = commit `ba6bb38` (`docs/review/00-04`). **Now** = commits `2d35802`…`9d36d8a` (slices 0–5, see §1). This is report-only like the baseline: it changes no code. It applies the same method: code reading of every changed path, automated scans, tool runs and the test suite. Behaviour of each slice was also checked in a browser on a cloned database at 1440 px wide.
 
 ## 1. What changed (slices 0–5)
 
@@ -11,7 +11,7 @@ Review date: 2026-12-11 (same day as the baseline). **Baseline** = commit `ba6bb
 | 2 | `c2235ca` | Cashier Sales (Fig. 22/23): recording page only, online customer details, receipt after recording, product search/category filter; Owner gets receipts; "Sales Record" + not-an-invoice line; lock order + deadlock retry; paid-sale tests |
 | 3 | `0217d05` | Owner cancels an unpaid sale with no payment: restock adjustments, global scope hides cancelled sales from every total, Cancelled tab |
 | 4 | `a23aa6a` | Dependencies patched (Composer and npm audits clean), indexes, product revision actor, input limits, daily logs, `.env.production.example`, `docs/deployment.md`, README |
-| 5 | uncommitted (N-07) | Embedding request fixed (taskType at top level, stale vectors re-embedded), 14 new prompt-injection eval cases, live eval run, document wording drafts |
+| 5 | `9d36d8a` | Embedding request fixed (taskType at top level, stale vectors re-embedded), 14 new prompt-injection eval cases, live eval run, document wording drafts |
 
 ## 2. Scorecard: every baseline finding
 
@@ -118,14 +118,14 @@ Same format as `01-findings.md`. Each is marked CONFIRMED (traced in code or obs
   - Run `revalidateAll()` (or re-capture that day) right after a cancellation.
   - Or document that historical answers for a day with a later cancellation become unavailable until the next backfill.
 
-### N-06 — Stored embeddings not yet re-embedded with the new request · Info · CONFIRMED
-- **Where:** `tbl_ai_embeddings` in both local databases still has 6 rows under `gemini-embedding-001` (the old identity).
-- **Why:** re-embedding is on demand. It happens on the next sharing-gated store answer (tested).
-- **Follow-up:** after the first such answer, check that the rows show `gemini-embedding-001#task-v2`. Then re-check the 0.55 threshold (F-37).
+### N-06 — Older stored embeddings are re-embedded only when used · Info · CONFIRMED
+- **Where:** `tbl_ai_embeddings`. Re-embedding is on demand: a record is re-embedded the next time a sharing-gated store answer uses it.
+- **Observed live (clone, on screen):** after "How are sales today?", the clone answered "2 transactions, ₱690.00". Today's sales summary was stored as `gemini-embedding-001#task-v2`. The 6 older rows keep the old identity until they are used again.
+- **Follow-up:** re-check the 0.55 threshold (F-37) once the main summaries are re-embedded. The real local database follows the same path on its next gated answer.
 
-### N-07 — Agent browser checks depend on the desktop window being visible · Process · CONFIRMED
-- **What happened:** during slice 5 the in-app browser pane was covered, so a foreground check of the Assistant could not be done.
-- **Consequence:** the slice 5 code change (embedding request) is held uncommitted until a foreground check passes. This follows `AGENTS.md`. See the hand-off note in the brain.
+### N-07 — Agent browser checks depend on the desktop window being visible · Process · CONFIRMED (resolved)
+- **What happened:** during slice 5 the in-app browser pane was covered, so the slice 5 code was held back.
+- **Resolution:** the foreground check was done once the window was visible, then committed as `9d36d8a`. This follows `AGENTS.md`.
 
 ### Areas re-checked with no new issue
 - **Raw output:** still one `{!! !!}` in a data context (the reply bubble, escaped and re-allowlisted upstream).
@@ -174,7 +174,7 @@ Same format as `01-findings.md`. Each is marked CONFIRMED (traced in code or obs
 2. **N-02:** add the INJ-002 and INJ-020 patterns to the unsafe guard; re-run `refuse.unsafe` (≈ 1 h).
 3. **N-04:** role-aware `/` redirect (≈ 15 min).
 4. **N-03:** Owner decides store-wide vs own-sales receipts; scope the query if "own" (≈ 30 min).
-5. Commit slice 5 once a foreground browser check of the Assistant passes (N-07).
+5. ~~Commit slice 5 after a foreground browser check~~ (done, `9d36d8a`).
 
 ### Before the defense (Owner/ops, no code)
 6. **F-04:** do and record one restore test on a scratch database (`docs/deployment.md` §5).

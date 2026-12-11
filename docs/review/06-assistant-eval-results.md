@@ -76,7 +76,7 @@ This is the evidence pack for the Assistant chapter of the defense. It records w
 - **Fix:** `GeminiClient::embedContent` now sends `taskType` at the top level.
 - **Stored identity:** embeddings are now stored as `gemini-embedding-001#task-v2`. Vectors stored under the old identity are no longer "fresh" (`test_vectors_from_the_old_request_shape_are_re_embedded`).
 - **When re-embedding happens:** on demand, the next time a sharing-gated retrieval runs. The eval runs above stop after tool routing and did not reach that step.
-- **Current state:** on 2026-12-11 both local databases still hold 6 vectors under the old identity. They will be replaced on the first gated store answer.
+- **Current state (confirmed live on 2026-12-11, clone database):** after the question "How are sales today?", today's sales summary was stored as `gemini-embedding-001#task-v2`. Older rows keep the old identity until a gated answer uses them again.
 - **Consequence:** the 0.55 retrieval threshold (F-37) was set while document and query vectors were identical, so it should be re-checked now that task types make them differ.
 
 ## 5. Limits of this evidence
