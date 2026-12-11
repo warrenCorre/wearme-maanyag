@@ -271,11 +271,11 @@ class ProductController extends Controller
             ],
             'description' => ['required', 'string'],
             'collection_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.today('Asia/Manila')->toDateString()],
-            'price' => ['required', 'numeric', 'min:0'],
+            'price' => ['required', 'decimal:0,2', 'min:0', 'max:99999999.99'],
             'quantity' => $product?->exists
                 ? ['prohibited']
-                : ['required', 'integer', 'min:0'],
-            'low_stock_threshold' => ['required', 'integer', 'min:0'],
+                : ['required', 'integer', 'min:0', 'max:100000'],
+            'low_stock_threshold' => ['required', 'integer', 'min:0', 'max:100000'],
             'image' => $imageRule,
         ], [], [
             'category_id' => 'category',

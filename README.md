@@ -49,15 +49,15 @@ The application is built with Laravel, Blade, Tailwind CSS, and MySQL. The AI as
 | --- | :---: | :---: |
 | Dashboard | Yes | — |
 | Categories and products | Yes | — |
-| Record paid sales (walk-in or online) | Yes | Yes |
-| Receipts | Download paid receipts | Generate and download paid receipts |
-| Unpaid transactions | Yes | No (current gap) |
+| Record paid sales (walk-in or online) | Yes, plus the full sales list | Yes (recording page only, no store totals) |
+| Receipts | View, print and download paid receipts | Print or download right after recording, or from Receipt Generation |
+| Unpaid transactions | Yes: list, history, cancelled, edits, receipts, cancel | Record unpaid sales and new payments (short customer names, no history) |
 | Reports and PDF/Excel exports | Yes | — |
 | Cashier account management | Yes | — |
 | Maanyag Assistant | Yes | — |
 | View/edit own profile | Yes | Yes |
 
-The current unpaid-transaction routes are Owner-only. The SRS and SPMP assign unpaid-item recording to the Cashier, so this remains an open product/document decision. See [Known limitations](#known-limitations).
+Cashiers record; the Owner reviews and manages. Online sales paid in full through a third party are recorded as sales; partial or pay-after-delivery orders are recorded as unpaid sales. A deactivated account is signed out on its next request.
 
 ## Features
 
@@ -83,12 +83,14 @@ The current unpaid-transaction routes are Owner-only. The SRS and SPMP assign un
 - Receipt generation for Cashiers and receipt download from paid sales.
 - Receipt documents are downloadable HTML files; report exports use PDF and Excel.
 
-### Unpaid payments (Owner)
+### Unpaid payments
 
 - Record multi-product unpaid or partially paid transactions with customer details.
 - Initial payment must be less than the total; the balance is tracked per payment record.
 - Update cumulative payments, settle balances, add products to an existing unpaid transaction, and edit shared customer/item details.
 - Unpaid records deduct stock when the transaction is recorded.
+- The Owner can cancel an unpaid sale that has no payment yet (returned parcel, customer cancelled, recorded by mistake): its items go back into stock through a restock adjustment, it stops counting in every total, and it stays visible under Cancelled.
+- Cashiers record unpaid sales and new payments only.
 
 ### Dashboard and reports
 
@@ -338,6 +340,8 @@ For active development, `composer run dev` starts the Laravel server, queue, and
 
 Never commit `.env` or real credentials. Use `.env.example` for placeholders only.
 
+For a hosted install use `.env.production.example`, and follow [docs/deployment.md](docs/deployment.md) for the production checklist, the required scheduler cron entry, nightly backups and the restore test.
+
 ## Testing
 
 Run the full suite:
@@ -377,7 +381,8 @@ Notes:
 
 ## Known limitations
 
-- **Cashier unpaid workflow:** The SRS and SPMP assign unpaid-item recording/updating to the Cashier, but the current `/unpaid-transactions` routes and sidebar link are Owner-only. This needs a product/document decision.
+- **Returns and refunds:** Paid sales cannot be voided or returned, and a partially paid unpaid sale cannot be cancelled in the app; only an unpaid sale with no payment can be cancelled.
+- **Receipts:** Receipts are internal sales records ("This is not an invoice and is not valid for claiming input tax"). The app is not a BIR-registered invoicing system; confirm wording with the RDO.
 - **Live AI:** Gemini calls and store-data sharing are disabled by default. The reviewed aggregate path requires explicit sharing and review switches; free-tier use may be rate-limited and may use inputs to improve Google products.
 - **AI observability:** Assistant logging is not wired. Aggregate embedding indexing is wired behind the reviewed sharing gates; `tbl_ai_embeddings` stores only the approved numeric summaries.
 - **AI privacy:** Product names remain in low-stock and best-seller context but are not embedded; the product-name privacy review is pending.

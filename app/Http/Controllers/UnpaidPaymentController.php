@@ -182,12 +182,12 @@ class UnpaidPaymentController extends Controller
                     $query->where('status', 'active');
                 }),
             ],
-            'products.*.quantity' => ['required', 'integer', 'min:1'],
+            'products.*.quantity' => ['required', 'integer', 'min:1', 'max:100000'],
 
             'customer_name' => ['required', 'string', 'max:150'],
             'customer_contact' => ['required', 'string', 'max:20'],
             'delivery_address' => ['nullable', 'string', 'max:255'],
-            'amount_paid' => ['required', 'numeric', 'min:0'],
+            'amount_paid' => ['required', 'decimal:0,2', 'min:0', 'max:99999999.99'],
         ], [], [
             'products.*.product_id' => 'product',
             'products.*.quantity' => 'quantity',
@@ -210,7 +210,7 @@ class UnpaidPaymentController extends Controller
     public function updatePayment(Request $request, UnpaidPayment $unpaidPayment, UnpaidPaymentService $unpaidPaymentService): RedirectResponse
     {
         $validated = $request->validate([
-            'amount_paid' => ['required', 'numeric', 'min:0'],
+            'amount_paid' => ['required', 'decimal:0,2', 'min:0', 'max:99999999.99'],
         ]);
 
         $payment = $unpaidPaymentService->updateCumulativePayment(
@@ -248,11 +248,11 @@ class UnpaidPaymentController extends Controller
                     $query->where('status', 'active');
                 }),
             ],
-            'products.*.quantity' => ['required', 'integer', 'min:1'],
+            'products.*.quantity' => ['required', 'integer', 'min:1', 'max:100000'],
 
-            'amount_paid' => ['nullable', 'numeric', 'min:0', 'required_without:expected_amount_paid'],
-            'expected_amount_paid' => ['nullable', 'numeric', 'min:0', 'required_without:amount_paid', 'required_with:payment_amount'],
-            'payment_amount' => ['nullable', 'numeric', 'min:0.01'],
+            'amount_paid' => ['nullable', 'decimal:0,2', 'min:0', 'max:99999999.99', 'required_without:expected_amount_paid'],
+            'expected_amount_paid' => ['nullable', 'decimal:0,2', 'min:0', 'max:99999999.99', 'required_without:amount_paid', 'required_with:payment_amount'],
+            'payment_amount' => ['nullable', 'decimal:0,2', 'min:0.01', 'max:99999999.99'],
         ], [], [
             'products.*.product_id' => 'product',
             'products.*.quantity' => 'quantity',

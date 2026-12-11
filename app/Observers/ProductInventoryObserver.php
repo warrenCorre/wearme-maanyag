@@ -4,6 +4,7 @@ namespace App\Observers;
 
 use App\Models\Product;
 use App\Models\ProductInventoryRevision;
+use Illuminate\Support\Facades\Auth;
 
 class ProductInventoryObserver
 {
@@ -43,6 +44,7 @@ class ProductInventoryObserver
             'low_stock_threshold' => $product->low_stock_threshold,
             'collection_date' => $product->collection_date?->toDateString(),
             'available' => $product->exists && $product->status === 'active' && ! $product->trashed(),
+            'changed_by' => Auth::id(),
             'recorded_at' => now('UTC'),
         ]);
     }
