@@ -18,8 +18,7 @@
     <section class="mt-6 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
-                <p class="text-sm font-bold text-rose-600">User management</p>
-                <h2 class="mt-1 text-xl font-bold">All Cashier Accounts</h2>
+                <h2 class="mt-1 text-xl font-bold">Cashier accounts</h2>
             </div>
             <p class="text-xs font-bold text-slate-500">Deactivation blocks login without deleting history.</p>
         </div>
@@ -55,7 +54,7 @@
         @else
             <div class="mt-6 overflow-x-auto">
                 <table class="stack-table w-full min-w-[760px] text-left text-sm">
-                    <thead class="border-b border-rose-200 bg-rose-50/60 text-xs font-bold uppercase tracking-wider text-rose-800/70">
+                    <thead class="border-b border-rose-200 bg-rose-50/60 text-xs font-semibold text-rose-800/80">
                         <tr>
                             <th class="px-3 py-3">Name</th>
                             <th class="px-3 py-3">Email</th>

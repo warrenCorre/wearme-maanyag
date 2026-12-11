@@ -32,7 +32,7 @@
                     <div class="mt-2 flex gap-3">
                         <label class="flex min-h-12 flex-1 cursor-pointer items-center gap-2 rounded-xl border border-rose-200 bg-white px-4 text-sm font-bold text-slate-700 transition hover:border-rose-300 has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50 has-[:checked]:text-rose-700 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-rose-100">
                             <input class="accent-rose-600" type="radio" name="sale_type" value="walk_in" checked>
-                            Walk-In
+                            Walk-in
                         </label>
                         <label class="flex min-h-12 flex-1 cursor-pointer items-center gap-2 rounded-xl border border-rose-200 bg-white px-4 text-sm font-bold text-slate-700 transition hover:border-rose-300 has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50 has-[:checked]:text-rose-700 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-rose-100">
                             <input class="accent-rose-600" type="radio" name="sale_type" value="online">
@@ -56,7 +56,6 @@
         <section class="rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
             <div class="flex flex-wrap items-end justify-between gap-3 border-b border-rose-100 pb-4">
                 <div>
-                    <p class="text-sm font-bold text-rose-600">Shared inventory</p>
                     <h2 class="mt-1 text-lg font-bold">Products in this sale</h2>
                 </div>
                 <button class="rounded-full border border-rose-200 px-3 py-2 text-xs font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" id="add-item" type="button" {{ $products->isEmpty() ? 'disabled' : '' }}>Add Item +</button>

@@ -18,7 +18,7 @@
     @php
         $roleLabel = str_replace('_', ' ', $user->role);
         $details = [
-            ['label' => 'Full Name', 'value' => $user->name, 'icon' => 'user-check'],
+            ['label' => 'Full name', 'value' => $user->name, 'icon' => 'user-check'],
             ['label' => 'Email', 'value' => $user->email, 'icon' => 'mail'],
             ['label' => 'Phone', 'value' => $user->phone ?: '—', 'icon' => 'phone'],
             ['label' => 'Address', 'value' => $user->address ?: '—', 'icon' => 'map-pin'],
@@ -54,7 +54,7 @@
                         <div class="flex min-w-0 items-start gap-3 rounded-2xl border border-rose-100 bg-rose-50/40 p-4">
                             <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-rose-600 ring-1 ring-rose-100"><x-icon :name="$detail['icon']" /></span>
                             <div class="min-w-0">
-                                <dt class="text-xs font-bold uppercase tracking-wider text-slate-500">{{ $detail['label'] }}</dt>
+                                <dt class="text-xs font-semibold text-slate-500">{{ $detail['label'] }}</dt>
                                 <dd class="mt-1 break-words text-sm font-semibold text-slate-900">{{ $detail['value'] }}</dd>
                             </div>
                         </div>

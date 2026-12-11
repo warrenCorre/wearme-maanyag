@@ -198,12 +198,12 @@
                                 <th class="py-3 pr-4">Code</th>
                                 <th class="py-3 pr-4">Product</th>
                                 <th class="py-3 pr-4">Category</th>
-                                <th class="py-3 pr-4">Collection Date</th>
+                                <th class="py-3 pr-4">Collection date</th>
                                 <th class="py-3 pr-4 text-right">Price</th>
                                 <th class="py-3 pr-4 text-right">Qty</th>
-                                <th class="py-3 pr-4 text-right">Reorder At</th>
-                                <th class="py-3 pr-4 text-right">Sold Qty. ({{ ucfirst($period) }})</th>
-                                <th class="py-3 text-right">Stock Status</th>
+                                <th class="py-3 pr-4 text-right">Reorder at</th>
+                                <th class="py-3 pr-4 text-right">Sold qty. ({{ ucfirst($period) }})</th>
+                                <th class="py-3 text-right">Stock status</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-rose-200/80">
@@ -213,12 +213,12 @@
                                     <td data-label="Code" class="py-3 pr-4 font-bold tabular-nums text-slate-900">{{ $product->product_code }}</td>
                                     <td data-label="Product" class="py-3 pr-4 font-bold text-slate-900">{{ $product->product_name }}</td>
                                     <td data-label="Category" class="py-3 pr-4 font-medium text-slate-600">{{ $product->category?->category_name ?? 'Uncategorized' }}</td>
-                                    <td data-label="Collection Date" class="py-3 pr-4 font-medium tabular-nums text-slate-600">{{ $product->collection_date?->toDateString() ?? 'Not recorded' }}</td>
+                                    <td data-label="Collection date" class="py-3 pr-4 font-medium tabular-nums text-slate-600">{{ $product->collection_date?->toDateString() ?? 'Not recorded' }}</td>
                                     <td data-label="Price" class="py-3 pr-4 text-right font-semibold tabular-nums text-slate-700">{{ Number::currency($product->price, 'PHP') }}</td>
                                     <td data-label="Qty" class="py-3 pr-4 text-right font-bold tabular-nums text-slate-900">{{ $product->quantity }}</td>
-                                    <td data-label="Reorder At" class="py-3 pr-4 text-right font-semibold tabular-nums text-slate-600">{{ $product->low_stock_threshold }}</td>
-                                    <td data-label="Sold Qty. ({{ ucfirst($period) }})" class="py-3 pr-4 text-right font-bold tabular-nums text-slate-900">{{ $soldQuantities[$product->id] ?? 0 }}</td>
-                                    <td data-label="Stock Status" class="py-3 text-right">
+                                    <td data-label="Reorder at" class="py-3 pr-4 text-right font-semibold tabular-nums text-slate-600">{{ $product->low_stock_threshold }}</td>
+                                    <td data-label="Sold qty. ({{ ucfirst($period) }})" class="py-3 pr-4 text-right font-bold tabular-nums text-slate-900">{{ $soldQuantities[$product->id] ?? 0 }}</td>
+                                    <td data-label="Stock status" class="py-3 text-right">
                                         @if ($product->quantity <= 0)
                                             <span class="rounded-xl border border-rose-300 bg-rose-100 px-3 py-1 text-xs font-bold text-rose-800">Out of Stock</span>
                                         @elseif ($isLowStock)
@@ -243,7 +243,7 @@
             @else
                 <div class="mt-4 overflow-x-auto">
                     <table class="stack-table w-full min-w-[800px] text-left text-sm">
-                        <thead class="border-b border-rose-200 bg-rose-50/60 text-xs font-bold uppercase tracking-wider text-rose-800/70">
+                        <thead class="border-b border-rose-200 bg-rose-50/60 text-xs font-semibold text-rose-800/80">
                             <tr>
                                 <th class="px-3 py-3">Recorded</th>
                                 <th class="px-3 py-3">Product</th>

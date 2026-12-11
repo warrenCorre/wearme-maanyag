@@ -148,7 +148,7 @@ class OwnerListFiltersTest extends TestCase
         $this->assertSame([$jacket->id => 3], $monthly);
 
         $this->actingAs($owner)->get(route('reports.index', ['period' => 'daily', 'date' => '2026-12-10']))
-            ->assertOk()->assertSee('Sold Qty. (Daily)')->assertSee('Out of Stock');
+            ->assertOk()->assertSee('Sold qty. (Daily)')->assertSee('Out of Stock');
         $this->assertArrayNotHasKey($belt->id, $daily);
     }
 

@@ -46,7 +46,7 @@ class SoftNavigationMarkupTest extends TestCase
             ->get(route('cashiers.index', ['status' => 'inactive']))
             ->assertOk()
             ->assertSee('data-soft-region', false)
-            ->assertSee('All Cashier Accounts');
+            ->assertSee('Cashier accounts');
     }
 
     private function owner(): User

@@ -18,15 +18,14 @@
 
         <section class="rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
             <div class="border-b border-rose-100 pb-4">
-                <p class="text-sm font-bold text-rose-600">Transaction details</p>
-                <h2 class="mt-1 text-xl font-bold">Sale and Items</h2>
+                <h2 class="mt-1 text-xl font-bold">Sale and items</h2>
             </div>
 
             <div class="mt-6 grid gap-5 md:grid-cols-2">
                 <fieldset>
                     <legend class="text-sm font-bold text-slate-700">Sales Type</legend>
                     <div class="mt-2 flex gap-3">
-                        @foreach (['walk_in' => 'Walk-In', 'online' => 'Online'] as $value => $label)
+                        @foreach (['walk_in' => 'Walk-in', 'online' => 'Online'] as $value => $label)
                             <label class="flex min-h-12 flex-1 cursor-pointer items-center gap-2 rounded-xl border border-rose-200 bg-white px-4 text-sm font-bold text-slate-700 transition hover:border-rose-300 has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50 has-[:checked]:text-rose-700 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-rose-100">
                                 <input class="accent-rose-600" type="radio" name="sale_type" value="{{ $value }}" @checked(old('sale_type', 'walk_in') === $value) required>
                                 {{ $label }}
@@ -157,8 +156,7 @@
 
         <section class="rounded-3xl border border-rose-100 bg-white p-6 shadow-card">
             <div class="border-b border-rose-100 pb-4">
-                <p class="text-sm font-bold text-rose-600">Customer details</p>
-                <h2 class="mt-1 text-xl font-bold">Follow-up Information</h2>
+                <h2 class="mt-1 text-xl font-bold">Follow-up details</h2>
             </div>
 
             <div class="mt-6 grid gap-5 md:grid-cols-2">
@@ -194,7 +192,7 @@
             </dl>
             <div class="flex flex-col items-end gap-1">
                 <p class="hidden text-xs font-bold text-rose-700" data-summary-warning role="alert">Initial payment must stay below the sale total.</p>
-                <button class="inline-flex min-h-12 items-center rounded-full border border-rose-600 bg-rose-600 px-7 text-sm font-bold text-white shadow-card transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50" type="submit" {{ $products->isEmpty() ? 'disabled' : '' }}>Record Unpaid Sale</button>
+                <button class="inline-flex min-h-12 items-center rounded-full border border-rose-600 bg-rose-600 px-7 text-sm font-bold text-white shadow-card transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50" type="submit" {{ $products->isEmpty() ? 'disabled' : '' }}>Record unpaid sale</button>
             </div>
         </div>
     </form>

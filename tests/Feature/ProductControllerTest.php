@@ -41,7 +41,7 @@ class ProductControllerTest extends TestCase
 
         $response = $this->actingAs($owner)->get(route('products.index'));
 
-        $response->assertSee('Collection Date');
+        $response->assertSee('Collection date');
         $response->assertSee('2026-10-15');
         $response->assertSee('Not recorded');
     }

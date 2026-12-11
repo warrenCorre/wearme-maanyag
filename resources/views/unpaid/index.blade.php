@@ -6,7 +6,7 @@
 @section('page_description', 'Track outstanding customer balances and settle them when payment is completed.')
 
 @section('header_actions')
-    <x-button icon="plus" :href="route('unpaid.create')">Record Unpaid Sale</x-button>
+    <x-button icon="plus" :href="route('unpaid.create')">Record unpaid sale</x-button>
 @endsection
 
 @section('content')
@@ -26,12 +26,8 @@
 
     <section class="mt-6 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
         <div class="border-b border-rose-100 pb-4">
-            <p class="text-sm font-bold text-rose-600">
-                Payment tracking
-            </p>
-
-            <h2 class="mt-1 text-xl font-bold">
-                {{ $isHistory ? 'Settled Transactions' : 'Customer Balances' }}
+            <h2 text-xl font-bold">
+                {{ $isHistory ? 'Settled transactions' : 'Customer balances' }}
             </h2>
         </div>
 
@@ -53,9 +49,9 @@
 
             <div class="flex flex-wrap items-center gap-2">
                 <a class="{{ $pillBase }} {{ $activeType === 'all' && ! $isCustomRange ? $pillOn : $pillOff }}" href="{{ route('unpaid.index', $baseQuery) }}">All</a>
-                <a class="{{ $pillBase }} {{ $activeType === 'online' ? $pillOn : $pillOff }}" href="{{ route('unpaid.index', $baseQuery + ['type' => 'online']) }}">Online Orders</a>
-                <a class="{{ $pillBase }} {{ $activeType === 'walk_in' ? $pillOn : $pillOff }}" href="{{ route('unpaid.index', $baseQuery + ['type' => 'walk_in']) }}">Walk-In</a>
-                <a class="{{ $pillBase }} {{ $isCustomRange ? $pillOn : $pillOff }}" href="{{ route('unpaid.index', $baseQuery + ['type' => $activeType, 'range' => 'custom']) }}">Custom Range</a>
+                <a class="{{ $pillBase }} {{ $activeType === 'online' ? $pillOn : $pillOff }}" href="{{ route('unpaid.index', $baseQuery + ['type' => 'online']) }}">Online orders</a>
+                <a class="{{ $pillBase }} {{ $activeType === 'walk_in' ? $pillOn : $pillOff }}" href="{{ route('unpaid.index', $baseQuery + ['type' => 'walk_in']) }}">Walk-in</a>
+                <a class="{{ $pillBase }} {{ $isCustomRange ? $pillOn : $pillOff }}" href="{{ route('unpaid.index', $baseQuery + ['type' => $activeType, 'range' => 'custom']) }}">Custom range</a>
 
                 <input type="hidden" name="type" value="{{ $activeType }}">
                 @if ($isCustomRange)
@@ -88,7 +84,7 @@
             @elseif ($pendingCount === 0)
                 <x-empty-state mood="happy" title="All settled">
                     No unpaid transactions have been recorded yet.
-                    <x-slot:actions><a class="rounded-full border border-rose-600 bg-rose-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-700" href="{{ route('unpaid.create') }}">Record an unpaid sale</a></x-slot:actions>
+                    <x-slot:actions><a class="rounded-full border border-rose-600 bg-rose-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-700" href="{{ route('unpaid.create') }}">Record unpaid sale</a></x-slot:actions>
                 </x-empty-state>
             @else
                 <x-empty-state mood="thinking" title="Nothing found">
@@ -99,11 +95,11 @@
         @else
             <div class="mt-6 overflow-x-auto">
                 <table class="stack-table w-full min-w-[940px] text-left text-sm">
-                    <thead class="border-b border-rose-200 bg-rose-50/60 text-xs font-bold uppercase tracking-wider text-rose-800/70">
+                    <thead class="border-b border-rose-200 bg-rose-50/60 text-xs font-semibold text-rose-800/80">
                         <tr>
                             <th class="px-3 py-3">Customer</th>
-                            <th class="px-3 py-3">Item(s)</th>
-                            <th class="px-3 py-3">Sales Type</th>
+                            <th class="px-3 py-3">Items</th>
+                            <th class="px-3 py-3">Sale type</th>
                             <th class="px-3 py-3">{{ $isHistory ? 'Amount' : 'Total / Balance' }}</th>
                             <th class="px-3 py-3">Status</th>
                             <th class="px-3 py-3">{{ $isHistory ? 'Settled / Recorded' : 'Date / Time' }}</th>
@@ -160,7 +156,7 @@
                                     </p>
                                 </td>
 
-                                <td data-label="Item(s)" class="px-3 py-4">
+                                <td data-label="Items" class="px-3 py-4">
                                     @if ($transaction->items->isNotEmpty())
                                         <div class="space-y-1">
                                             @foreach ($transaction->items as $item)
@@ -180,8 +176,8 @@
 
                                 </td>
 
-                                <td data-label="Sales Type" class="px-3 py-4 text-slate-600">
-                                    {{ $transaction->sale_type === 'online' ? 'Online' : 'Walk-In' }}
+                                <td data-label="Sale type" class="px-3 py-4 text-slate-600">
+                                    {{ $transaction->sale_type === 'online' ? 'Online' : 'Walk-in' }}
 
                                     @if ($transaction->online_platform)
                                         <span class="block text-xs font-medium text-slate-400">

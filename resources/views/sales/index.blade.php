@@ -15,13 +15,12 @@
     <section class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <x-stat-card label="Today" compact :value="'₱'.number_format($todayTotal, 2)" icon="peso" :index="0" />
         <x-stat-card label="This week" compact :value="'₱'.number_format($weekTotal, 2)" icon="calendar" :index="1" />
-        <x-stat-card label="Transactions (shown)" compact :value="number_format($filteredCount)" icon="receipt" tone="alert" :index="2" />
-        <x-stat-card label="Avg. sale (shown)" compact :value="'₱'.number_format($averageSale, 2)" icon="activity" :index="3" />
+        <x-stat-card label="Sales listed" compact :value="number_format($filteredCount)" icon="receipt" tone="alert" :index="2" />
+        <x-stat-card label="Average sale" compact :value="'₱'.number_format($averageSale, 2)" icon="activity" :index="3" />
     </section>
 
     <section class="mt-6 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
         <div>
-            <p class="text-sm font-bold text-rose-600">Transaction history</p>
             <h2 class="mt-1 text-xl font-bold">Sales</h2>
         </div>
 
@@ -37,9 +36,9 @@
             <div class="flex flex-wrap items-center gap-2">
                 <a class="{{ $pillBase }} {{ $activeRange === 'all' ? $pillOn : $pillOff }}" href="{{ route('sales', $baseQuery) }}">All</a>
                 <a class="{{ $pillBase }} {{ $activeRange === 'today' ? $pillOn : $pillOff }}" href="{{ route('sales', $baseQuery + ['range' => 'today']) }}">Today</a>
-                <a class="{{ $pillBase }} {{ $activeRange === 'week' ? $pillOn : $pillOff }}" href="{{ route('sales', $baseQuery + ['range' => 'week']) }}">This Week</a>
-                <a class="{{ $pillBase }} {{ $activeRange === 'month' ? $pillOn : $pillOff }}" href="{{ route('sales', $baseQuery + ['range' => 'month']) }}">This Month</a>
-                <a class="{{ $pillBase }} {{ $activeRange === 'custom' ? $pillOn : $pillOff }}" href="{{ route('sales', $baseQuery + ['range' => 'custom']) }}">Custom Range</a>
+                <a class="{{ $pillBase }} {{ $activeRange === 'week' ? $pillOn : $pillOff }}" href="{{ route('sales', $baseQuery + ['range' => 'week']) }}">This week</a>
+                <a class="{{ $pillBase }} {{ $activeRange === 'month' ? $pillOn : $pillOff }}" href="{{ route('sales', $baseQuery + ['range' => 'month']) }}">This month</a>
+                <a class="{{ $pillBase }} {{ $activeRange === 'custom' ? $pillOn : $pillOff }}" href="{{ route('sales', $baseQuery + ['range' => 'custom']) }}">Custom range</a>
                 <x-search-field :value="$filters['q'] ?? ''" placeholder="Search receipt, cashier or item..." label="Search sales" />
             </div>
             @if ($activeRange === 'custom')
@@ -71,14 +70,14 @@
         @else
             <div class="mt-6 overflow-x-auto">
                 <table class="stack-table w-full min-w-[900px] text-left text-sm">
-                    <thead class="border-b border-rose-200 bg-rose-50/60 text-xs font-bold uppercase tracking-wider text-rose-800/70">
+                    <thead class="border-b border-rose-200 bg-rose-50/60 text-xs font-semibold text-rose-800/80">
                         <tr>
-                            <th class="px-3 py-3">Transaction No.</th>
-                            <th class="px-3 py-3">Date / Time</th>
+                            <th class="px-3 py-3">Transaction no.</th>
+                            <th class="px-3 py-3">Date and time</th>
                             <th class="px-3 py-3">Items</th>
-                            <th class="px-3 py-3">Recorded By</th>
+                            <th class="px-3 py-3">Recorded by</th>
                             <th class="px-3 py-3">Total</th>
-                            <th class="px-3 py-3">Sale Type</th>
+                            <th class="px-3 py-3">Sale type</th>
                             <th class="px-3 py-3">Status</th>
                             @if ($isOwner)
                                 <th class="px-3 py-3">Receipt</th>
@@ -88,13 +87,13 @@
                     <tbody class="divide-y divide-rose-200/80">
                         @foreach ($transactions as $transaction)
                             <tr class="transition hover:bg-rose-50/40">
-                                <td data-label="Transaction No." class="px-3 py-4 font-bold text-slate-900">{{ $transaction->transaction_no }}</td>
-                                <td data-label="Date / Time" class="px-3 py-4 text-slate-600">{{ $transaction->transaction_date?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') }}</td>
+                                <td data-label="Transaction no." class="px-3 py-4 font-bold text-slate-900">{{ $transaction->transaction_no }}</td>
+                                <td data-label="Date and time" class="px-3 py-4 text-slate-600">{{ $transaction->transaction_date?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') }}</td>
                                 <td data-label="Items" class="px-3 py-4 font-bold text-slate-700">{{ $transaction->items->sum('quantity') }}</td>
-                                <td data-label="Recorded By" class="px-3 py-4 text-slate-600">{{ $transaction->user->name }}</td>
+                                <td data-label="Recorded by" class="px-3 py-4 text-slate-600">{{ $transaction->user->name }}</td>
                                 <td data-label="Total" class="px-3 py-4 font-bold text-slate-700">₱{{ number_format((float) $transaction->total_amount, 2) }}</td>
-                                <td data-label="Sale Type" class="px-3 py-4 text-slate-600">
-                                    {{ $transaction->sale_type === 'walk_in' ? 'Walk-In' : 'Online' }}
+                                <td data-label="Sale type" class="px-3 py-4 text-slate-600">
+                                    {{ $transaction->sale_type === 'walk_in' ? 'Walk-in' : 'Online' }}
                                     @if ($transaction->online_platform)
                                         <span class="block text-xs font-medium text-slate-400">{{ $transaction->online_platform }}</span>
                                     @endif
@@ -113,7 +112,7 @@
                                                 @include('receipts.partials.document', ['transaction' => $transaction])
                                             </template>
                                         @else
-                                            <span class="text-xs font-bold text-slate-400">Available after settlement</span>
+                                            <span class="text-xs font-bold text-slate-400">Ready once paid</span>
                                         @endif
                                     </td>
                                 @endif
