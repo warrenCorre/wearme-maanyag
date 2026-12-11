@@ -1,8 +1,8 @@
 @extends('layouts.app')
 
-@section('title', 'Sales Transactions - Wear Me Maanyag')
+@section('title', 'Sales - Wear Me Maanyag')
 @section('soft_nav', 'on')
-@section('page_title', 'Sales Transactions')
+@section('page_title', 'Sales')
 @section('page_description', 'Record and review walk-in and manually entered online sales.')
 
 @section('header_actions')

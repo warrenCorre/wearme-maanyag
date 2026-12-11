@@ -87,7 +87,7 @@ class ProductControllerTest extends TestCase
         $this->actingAs($owner)->get(route('products.index', ['status' => 'low_stock']))
             ->assertSee('Graphic Tee')->assertDontSee('Leather Belt')->assertDontSee('Denim Jacket');
         $this->actingAs($owner)->get(route('products.index', ['status' => 'out_of_stock']))
-            ->assertSee('Leather Belt')->assertSee('Out of Stock')->assertDontSee('Graphic Tee');
+            ->assertSee('Leather Belt')->assertSee('Out of stock')->assertDontSee('Graphic Tee');
     }
 
     public function test_search_matches_name_code_and_category_and_treats_wildcards_literally(): void

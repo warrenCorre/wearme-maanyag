@@ -2,12 +2,12 @@
     $isOwner = auth()->user()->role === 'store_owner';
     $navigation = [
         ['label' => 'Dashboard', 'icon' => 'dashboard', 'route' => 'dashboard', 'pattern' => 'dashboard', 'owner' => true],
-        ['label' => 'Products Management', 'icon' => 'products', 'route' => 'products.index', 'pattern' => 'products.*', 'owner' => true],
-        ['label' => 'Sales Transaction', 'icon' => 'sales', 'route' => 'sales', 'pattern' => 'sales', 'owner' => false],
-        ['label' => 'Unpaid Transactions', 'icon' => 'unpaid', 'route' => 'unpaid.index', 'pattern' => 'unpaid.*', 'owner' => true],
+        ['label' => 'Products', 'icon' => 'products', 'route' => 'products.index', 'pattern' => 'products.*', 'owner' => true],
+        ['label' => 'Sales', 'icon' => 'sales', 'route' => 'sales', 'pattern' => 'sales', 'owner' => false],
+        ['label' => 'Unpaid sales', 'icon' => 'unpaid', 'route' => 'unpaid.index', 'pattern' => 'unpaid.*', 'owner' => true],
         ['label' => 'Reports', 'icon' => 'reports', 'route' => 'reports.index', 'pattern' => 'reports.*', 'owner' => true],
         ['label' => 'Maanyag Assistant', 'icon' => 'assistant', 'route' => 'assistant.index', 'pattern' => 'assistant.*', 'owner' => true],
-        ['label' => 'Cashier Management', 'icon' => 'cashiers', 'route' => 'cashiers.index', 'pattern' => 'cashiers.*', 'owner' => true],
+        ['label' => 'Cashiers', 'icon' => 'cashiers', 'route' => 'cashiers.index', 'pattern' => 'cashiers.*', 'owner' => true],
     ];
     $icon = fn (string $name, string $class = 'h-5 w-5'): string => view('components.icon', ['name' => $name, 'class' => $class])->render();
 
@@ -149,7 +149,7 @@
                     @if (!$isOwner)
                         <div class="flex cursor-not-allowed items-center gap-3.5 rounded-xl px-4 py-3 [@media(max-height:699px)]:py-2.5 text-sm font-semibold text-slate-400 lg:[@media(min-height:820px)]:py-3" title="This module is currently available for Store Owners first">
                             <span>{!! $icon('unpaid') !!}</span>
-                            <span>Unpaid Transactions</span>
+                            <span>Unpaid sales</span>
                         </div>
                         @php($receiptActive = request()->routeIs('receipts.*'))
                         <a class="group flex items-center gap-3.5 rounded-xl px-4 py-3 [@media(max-height:699px)]:py-2.5 text-sm font-semibold transition {{ $receiptActive ? 'bg-rose-100 text-rose-700' : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700' }}" href="{{ route('receipts.index') }}" @if ($receiptActive) aria-current="page" @endif>
@@ -289,9 +289,9 @@
             'items' => array_merge(
                 array_map(fn (array $item): array => ['group' => 'Go to', 'label' => $item['label'], 'url' => route($item['route'])], $navigation),
                 [
-                    ['group' => 'Go to', 'label' => 'Category Configuration', 'url' => route('categories.index')],
-                    ['group' => 'Go to', 'label' => 'Product Archive', 'url' => route('products.archive.index')],
-                    ['group' => 'Go to', 'label' => 'My Profile', 'url' => route('profile.show')],
+                    ['group' => 'Go to', 'label' => 'Categories', 'url' => route('categories.index')],
+                    ['group' => 'Go to', 'label' => 'Archived products', 'url' => route('products.archive.index')],
+                    ['group' => 'Go to', 'label' => 'My profile', 'url' => route('profile.show')],
                     ['group' => 'Quick actions', 'label' => 'Add a product', 'url' => route('products.create')],
                     ['group' => 'Quick actions', 'label' => 'Record a paid sale', 'url' => route('sales.create')],
                     ['group' => 'Quick actions', 'label' => 'Record an unpaid sale', 'url' => route('unpaid.create')],

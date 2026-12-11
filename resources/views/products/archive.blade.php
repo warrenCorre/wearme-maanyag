@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
-@section('title', 'Product Archive - Wear Me Maanyag')
-@section('page_title', 'Product Archive')
+@section('title', 'Archived products - Wear Me Maanyag')
+@section('page_title', 'Archived products')
 @section('page_description', 'Restore archived products or permanently remove only records that are safe to delete.')
 
 @section('header_actions')

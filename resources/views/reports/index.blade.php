@@ -99,7 +99,7 @@
                     <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Total Transactions</dt><dd class="font-bold tabular-nums text-slate-900">{{ $report['summary']['transaction_count'] }}</dd></div>
                     <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Average Sale</dt><dd class="font-bold tabular-nums text-slate-900">{{ Number::currency($report['summary']['average_sale'], 'PHP') }}</dd></div>
                     <div class="flex items-baseline justify-between gap-3 border-t border-rose-100 pt-3"><dt class="font-semibold text-slate-500">Available Stock</dt><dd class="font-bold tabular-nums text-slate-900">{{ number_format($inventoryStats['total_units']) }}</dd></div>
-                    <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Low-Stock Products</dt><dd class="font-bold tabular-nums text-slate-900">{{ $lowStockCount }}</dd></div>
+                    <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Low stock Products</dt><dd class="font-bold tabular-nums text-slate-900">{{ $lowStockCount }}</dd></div>
                 </dl>
             </section>
         </div>
@@ -145,7 +145,7 @@
             <x-stat-card label="Active Products" compact :value="number_format($inventoryStats['product_count'])" icon="tag" :index="0" />
             <x-stat-card label="Units in Stock" compact :value="number_format($inventoryStats['total_units'])" icon="package" :index="1" />
             <x-stat-card label="Stock Value" compact :value="Number::currency($inventoryStats['stock_value'], 'PHP')" icon="peso" :index="2" />
-            <x-stat-card label="Low Stock" compact :value="$lowStockCount" :hint="'product'.($lowStockCount === 1 ? '' : 's').' at or below reorder level'" icon="alert" :tone="$lowStockCount > 0 ? 'alert' : 'default'" :index="3" />
+            <x-stat-card label="Low stock" compact :value="$lowStockCount" :hint="'product'.($lowStockCount === 1 ? '' : 's').' at or below reorder level'" icon="alert" :tone="$lowStockCount > 0 ? 'alert' : 'default'" :index="3" />
         </section>
 
         <div class="mt-5 grid gap-5 lg:grid-cols-3">
@@ -167,8 +167,8 @@
                 <h2 class="text-lg font-bold text-slate-900">Summary</h2>
                 <dl class="mt-4 space-y-3 text-sm">
                     <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Available Stock</dt><dd class="font-bold tabular-nums text-slate-900">{{ number_format($inventoryStats['total_units']) }}</dd></div>
-                    <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Low-Stock Products</dt><dd class="font-bold tabular-nums text-slate-900">{{ $lowStockCount }}</dd></div>
-                    <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Out of Stock</dt><dd class="font-bold tabular-nums text-slate-900">{{ $products->where('quantity', '<=', 0)->count() }}</dd></div>
+                    <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Low stock Products</dt><dd class="font-bold tabular-nums text-slate-900">{{ $lowStockCount }}</dd></div>
+                    <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Out of stock</dt><dd class="font-bold tabular-nums text-slate-900">{{ $products->where('quantity', '<=', 0)->count() }}</dd></div>
                     <div class="flex items-baseline justify-between gap-3 border-t border-rose-100 pt-3"><dt class="font-semibold text-slate-500">Units Sold ({{ ucfirst($period) }})</dt><dd class="font-bold tabular-nums text-slate-900">{{ number_format(array_sum($soldQuantities)) }}</dd></div>
                     <div class="flex items-baseline justify-between gap-3"><dt class="font-semibold text-slate-500">Revenue ({{ ucfirst($period) }})</dt><dd class="font-bold tabular-nums text-slate-900">{{ Number::currency($report['summary']['total_sales'], 'PHP') }}</dd></div>
                 </dl>
@@ -220,7 +220,7 @@
                                     <td data-label="Sold qty. ({{ ucfirst($period) }})" class="py-3 pr-4 text-right font-bold tabular-nums text-slate-900">{{ $soldQuantities[$product->id] ?? 0 }}</td>
                                     <td data-label="Stock status" class="py-3 text-right">
                                         @if ($product->quantity <= 0)
-                                            <span class="rounded-xl border border-rose-300 bg-rose-100 px-3 py-1 text-xs font-bold text-rose-800">Out of Stock</span>
+                                            <span class="rounded-xl border border-rose-300 bg-rose-100 px-3 py-1 text-xs font-bold text-rose-800">Out of stock</span>
                                         @elseif ($isLowStock)
                                             <span class="rounded-xl border border-rose-300 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700">Low Stock</span>
                                         @else

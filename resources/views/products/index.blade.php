@@ -2,7 +2,7 @@
 
 @section('title', 'Products - Wear Me Maanyag')
 @section('soft_nav', 'on')
-@section('page_title', 'Products Management')
+@section('page_title', 'Products')
 @section('page_description', 'Maintain the shared store inventory and monitor low-stock products.')
 
 @section('header_actions')
@@ -104,7 +104,7 @@
                                 <td data-label="Collection date" class="px-3 py-4 font-semibold text-slate-600">{{ $product->collection_date?->toDateString() ?? 'Not recorded' }}@if ($product->collection_date && isset($collectionLabels[$product->collection_date->toDateString()]))<span class="block text-xs font-medium text-slate-500">{{ $collectionLabels[$product->collection_date->toDateString()] }}</span>@endif</td>
                                 <td data-label="Price" class="px-3 py-4 font-bold text-slate-700">₱{{ number_format((float) $product->price, 2) }}</td>
                                 <td data-label="Stock" class="px-3 py-4"><span class="font-bold {{ $isLowStock ? 'text-rose-600' : 'text-slate-700' }}">{{ $product->quantity }}</span><span class="block text-xs font-medium text-slate-500">Alert at {{ $product->low_stock_threshold }}</span></td>
-                                <td data-label="Status" class="px-3 py-4"><span class="inline-flex rounded-full px-2.5 py-1 text-xs font-bold {{ $isOut ? 'bg-rose-100 text-rose-700' : ($isLowStock ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700') }}">{{ $isOut ? 'Out of Stock' : ($isLowStock ? 'Low-Stock' : 'Available') }}</span></td>
+                                <td data-label="Status" class="px-3 py-4"><span class="inline-flex rounded-full px-2.5 py-1 text-xs font-bold {{ $isOut ? 'bg-rose-100 text-rose-700' : ($isLowStock ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700') }}">{{ $isOut ? 'Out of stock' : ($isLowStock ? 'Low stock' : 'Available') }}</span></td>
                                 <td data-label="Actions" class="px-3 py-4">
                                     <div class="flex flex-wrap items-center gap-2">
                                         <x-icon-button icon="pencil" label="Edit" :context="$product->product_name" :href="route('products.edit', $product)" />

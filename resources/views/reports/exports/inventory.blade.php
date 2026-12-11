@@ -49,7 +49,7 @@
                 <p class="card-value">PHP {{ number_format($stats['stock_value'], 2) }}</p>
             </td>
             <td width="25%" class="{{ $lowStockCount > 0 ? 'warn' : '' }}">
-                <p class="card-label">Low Stock</p>
+                <p class="card-label">Low stock</p>
                 <p class="card-value">{{ $lowStockCount }}</p>
                 <p class="card-note">at or below reorder level</p>
             </td>
@@ -64,7 +64,7 @@
         </div>
     @endif
 
-    <p class="section-title">Low-Stock Details</p>
+    <p class="section-title">Low stock details</p>
 
     @if ($lowStockProducts->isEmpty())
         <div class="note">No low-stock products.</div>
@@ -129,7 +129,7 @@
                         @if ($soldQuantities !== null)
                             <td class="num">{{ $soldQuantities[$product->id] ?? 0 }}</td>
                         @endif
-                        <td>{{ $product->quantity <= 0 ? 'Out of Stock' : ($product->quantity <= $product->low_stock_threshold ? 'Low Stock' : 'Available') }}</td>
+                        <td>{{ $product->quantity <= 0 ? 'Out of stock' : ($product->quantity <= $product->low_stock_threshold ? 'Low stock' : 'Available') }}</td>
                     </tr>
                 @endforeach
             </tbody>

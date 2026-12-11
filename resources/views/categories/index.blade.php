@@ -1,8 +1,8 @@
 @extends('layouts.app')
 
-@section('title', 'Category Configuration - Wear Me Maanyag')
+@section('title', 'Categories - Wear Me Maanyag')
 @section('soft_nav', 'on')
-@section('page_title', 'Category Configuration')
+@section('page_title', 'Categories')
 @section('page_description', 'Create and manage the categories you pick from when adding products.')
 
 @section('header_actions')

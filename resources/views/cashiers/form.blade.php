@@ -20,7 +20,7 @@
                 <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600"><x-icon name="cashiers" /></div>
                 <div>
                     <h2 class="text-lg font-bold">Cashier details</h2>
-                    <p class="text-xs font-medium text-slate-500">Cashier Management creates and updates login accounts only.</p>
+                    <p class="text-xs font-medium text-slate-500">Cashier accounts are for logging in only.</p>
                 </div>
             </div>
 

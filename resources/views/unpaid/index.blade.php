@@ -1,8 +1,8 @@
 @extends('layouts.app')
 
-@section('title', 'Unpaid Transactions - Wear Me Maanyag')
+@section('title', 'Unpaid sales - Wear Me Maanyag')
 @section('soft_nav', 'on')
-@section('page_title', 'Unpaid Transactions')
+@section('page_title', 'Unpaid sales')
 @section('page_description', 'Track outstanding customer balances and settle them when payment is completed.')
 
 @section('header_actions')
@@ -289,7 +289,7 @@
                             class="mt-1 text-xl font-bold"
                             id="transaction-modal-title"
                         >
-                            Update Unpaid Transaction
+                            Update unpaid sale
                         </h2>
                     </div>
 
