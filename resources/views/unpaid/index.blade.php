@@ -22,7 +22,7 @@
         };
         $activeType = $filters['type'] ?? 'all';
         $isCustomRange = ($filters['range'] ?? null) === 'custom' || ! empty($filters['from']) || ! empty($filters['to']);
-        $baseQuery = ['tab' => $isHistory ? 'history' : 'transactions'];
+        $baseQuery = ['tab' => $isCancelled ? 'cancelled' : ($isHistory ? 'history' : 'transactions')];
         $pillBase = 'rounded-full border border-rose-200 px-4 py-1.5 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2';
         $pillOn = 'bg-rose-600 text-white';
         $pillOff = 'bg-white text-slate-800 hover:bg-slate-100';
@@ -38,22 +38,27 @@
     <section class="rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
         <div class="border-b border-rose-100 pb-4">
             <h2 text-xl font-bold">
-                {{ $isHistory ? 'Settled transactions' : 'Customer balances' }}
+                {{ $isCancelled ? 'Cancelled sales' : ($isHistory ? 'Settled transactions' : 'Customer balances') }}
             </h2>
         </div>
 
         @if ($isOwner)
         <div class="mt-4 flex flex-wrap gap-2" aria-label="Unpaid transaction views">
             <a
-                class="{{ $pillBase }} {{ ! $isHistory ? $pillOn : $pillOff }}"
+                class="{{ $pillBase }} {{ ! $isHistory && ! $isCancelled ? $pillOn : $pillOff }}"
                 href="{{ route('unpaid.index') }}"
-                @if (! $isHistory) aria-current="page" @endif
+                @if (! $isHistory && ! $isCancelled) aria-current="page" @endif
             >Transactions</a>
             <a
                 class="{{ $pillBase }} {{ $isHistory ? $pillOn : $pillOff }}"
                 href="{{ route('unpaid.index', ['tab' => 'history']) }}"
                 @if ($isHistory) aria-current="page" @endif
             >Transaction history</a>
+            <a
+                class="{{ $pillBase }} {{ $isCancelled ? $pillOn : $pillOff }}"
+                href="{{ route('unpaid.index', ['tab' => 'cancelled']) }}"
+                @if ($isCancelled) aria-current="page" @endif
+            >Cancelled</a>
         </div>
         @endif
 
@@ -92,7 +97,9 @@
         </form>
 
         @if ($transactions->isEmpty())
-            @if ($isHistory)
+            @if ($isCancelled)
+                <x-empty-state mood="happy" title="No cancelled sales">No unpaid sale has been cancelled.</x-empty-state>
+            @elseif ($isHistory)
                 <x-empty-state mood="thinking" title="Nothing found">No settled unpaid transactions match these filters.</x-empty-state>
             @elseif ($pendingCount === 0)
                 <x-empty-state mood="happy" title="All settled">
@@ -113,9 +120,9 @@
                             <th class="px-3 py-3">Customer</th>
                             <th class="px-3 py-3">Items</th>
                             <th class="px-3 py-3">Sale type</th>
-                            <th class="px-3 py-3">{{ $isHistory ? 'Amount' : 'Total and balance' }}</th>
+                            <th class="px-3 py-3">{{ $isHistory || $isCancelled ? 'Amount' : 'Total and balance' }}</th>
                             <th class="px-3 py-3">Status</th>
-                            <th class="px-3 py-3">{{ $isHistory ? 'Settled and recorded' : 'Date and time' }}</th>
+                            <th class="px-3 py-3">{{ $isCancelled ? 'Cancelled and recorded' : ($isHistory ? 'Settled and recorded' : 'Date and time') }}</th>
                             <th class="px-3 py-3">Actions</th>
                         </tr>
                     </thead>
@@ -154,8 +161,11 @@
                                 $paymentStatus = match ($transaction->payment_status) {
                                     'paid' => 'Paid',
                                     'partially_paid' => 'Partially paid',
+                                    'cancelled' => 'Cancelled',
                                     default => 'Unpaid',
                                 };
+                                $canCancel = $isOwner && ! $isHistory && ! $isCancelled
+                                    && $transaction->payment_status === 'unpaid' && (float) ($payment?->amount_paid ?? 0) === 0.0;
                             @endphp
 
                             <tr class="transition hover:bg-rose-50/40">
@@ -199,12 +209,12 @@
                                         </span>
                                     @endif</div></td>
 
-                                <td data-label="{{ $isHistory ? 'Amount' : 'Total and balance' }}" class="px-3 py-4"><div>
+                                <td data-label="{{ $isHistory || $isCancelled ? 'Amount' : 'Total and balance' }}" class="px-3 py-4"><div>
                                     <p class="font-bold text-slate-700">
                                         ₱{{ number_format((float) $transaction->total_amount, 2) }}
                                     </p>
 
-                                    @unless ($isHistory)
+                                    @unless ($isHistory || $isCancelled)
                                         <p class="mt-1 text-xs font-bold text-rose-600">
                                             Balance: ₱{{ number_format($totalBalance, 2) }}
                                         </p>
@@ -221,6 +231,7 @@
                                         {{ match ($transaction->payment_status) {
                                             'paid' => 'bg-emerald-100 text-emerald-700',
                                             'partially_paid' => 'bg-blue-100 text-blue-700',
+                                            'cancelled' => 'bg-slate-200 text-slate-700',
                                             default => 'bg-amber-100 text-amber-800',
                                         } }}"
                                     >
@@ -228,8 +239,18 @@
                                     </span>
                                 </td>
 
-                                <td data-label="{{ $isHistory ? 'Settled and recorded' : 'Date and time' }}" class="px-3 py-4 text-slate-600">
-                                    @if ($isHistory)
+                                <td data-label="{{ $isCancelled ? 'Cancelled and recorded' : ($isHistory ? 'Settled and recorded' : 'Date and time') }}" class="px-3 py-4 text-slate-600">
+                                    @if ($isCancelled)
+                                        <p class="font-bold text-slate-700">
+                                            Cancelled {{ $payment?->cancelled_at?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') ?? '—' }}
+                                        </p>
+                                        <p class="mt-1 text-xs font-medium text-slate-500">
+                                            {{ \App\Models\SalesTransaction::CANCEL_REASONS[$payment?->cancel_reason] ?? 'No reason' }} · {{ $payment?->cancelledBy?->name ?? 'Unknown' }}
+                                        </p>
+                                        <p class="mt-1 text-xs font-medium text-slate-400">
+                                            Recorded {{ $date?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') ?? '—' }}
+                                        </p>
+                                    @elseif ($isHistory)
                                         @php($settledAt = $payment?->payment_date ?? $date)
                                         <p class="font-bold text-slate-700">
                                             {{ $settledAt?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') ?? '—' }}
@@ -243,7 +264,9 @@
                                 </td>
 
                                 <td data-label="Actions" class="px-3 py-4">
-                                    @if ($isHistory)
+                                    @if ($isCancelled)
+                                        <span class="text-xs font-medium text-slate-400">Stock returned</span>
+                                    @elseif ($isHistory)
                                         <x-icon-button
                                             icon="eye"
                                             label="View receipt"
@@ -270,6 +293,17 @@
                                         :data-items="$itemRows->toJson()"
                                         :data-history="$isOwner ? $historyRows->toJson() : '[]'"
                                     >Update</x-button>
+                                    @if ($canCancel)
+                                        <x-icon-button
+                                            icon="trash"
+                                            tone="danger"
+                                            label="Cancel sale"
+                                            :context="$transaction->transaction_no"
+                                            data-cancel-open
+                                            :data-cancel-url="route('unpaid.cancel', $transaction)"
+                                            :data-cancel-label="$transaction->transaction_no.' · ₱'.number_format((float) $transaction->total_amount, 2)"
+                                        />
+                                    @endif
                                     @endif
                                 </td>
                             </tr>
@@ -284,7 +318,51 @@
         @endif
     </section>
 
-    @if (! $isHistory && $transactions->isNotEmpty())
+    @if ($isOwner && ! $isHistory && ! $isCancelled && $transactions->isNotEmpty())
+        <dialog
+            class="m-auto w-full max-w-md rounded-2xl border border-rose-200 bg-white p-0 shadow-lift backdrop:bg-slate-950/70"
+            data-cancel-modal
+            aria-labelledby="cancel-modal-title"
+        >
+            <form class="p-5 sm:p-6" method="POST" data-cancel-form>
+                @csrf
+                @method('PATCH')
+                <h2 class="text-xl font-bold" id="cancel-modal-title">Cancel this unpaid sale?</h2>
+                <p class="mt-1 text-sm font-bold text-rose-700" data-cancel-label></p>
+                <p class="mt-2 text-sm text-slate-600">Its items go back into stock and it stops counting in sales and unpaid totals. The record is kept under Cancelled.</p>
+                <fieldset class="mt-4 space-y-2">
+                    <legend class="text-sm font-bold text-slate-700">Reason</legend>
+                    @foreach (\App\Models\SalesTransaction::CANCEL_REASONS as $value => $label)
+                        <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-rose-200 px-4 py-2.5 text-sm font-bold text-slate-700 has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50">
+                            <input class="accent-rose-600" type="radio" name="reason" value="{{ $value }}" required>
+                            {{ $label }}
+                        </label>
+                    @endforeach
+                </fieldset>
+                <div class="mt-5 flex justify-end gap-3">
+                    <x-button variant="outline" data-cancel-close>Keep sale</x-button>
+                    <x-button type="submit" icon="trash">Cancel sale</x-button>
+                </div>
+            </form>
+        </dialog>
+        <script>
+            (() => {
+                const cancelModal = document.querySelector('[data-cancel-modal]');
+                const cancelForm = cancelModal?.querySelector('[data-cancel-form]');
+                document.querySelectorAll('[data-cancel-open]').forEach((button) => {
+                    button.addEventListener('click', () => {
+                        cancelForm.action = button.dataset.cancelUrl;
+                        cancelForm.reset();
+                        cancelModal.querySelector('[data-cancel-label]').textContent = button.dataset.cancelLabel ?? '';
+                        cancelModal.showModal();
+                    });
+                });
+                cancelModal?.querySelector('[data-cancel-close]')?.addEventListener('click', () => cancelModal.close());
+            })();
+        </script>
+    @endif
+
+    @if (! $isHistory && ! $isCancelled && $transactions->isNotEmpty())
         <dialog
             class="m-auto max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-rose-200 bg-white p-0 shadow-lift backdrop:bg-slate-950/70"
             data-transaction-modal

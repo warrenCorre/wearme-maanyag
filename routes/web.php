@@ -212,6 +212,11 @@ Route::patch('/unpaid-transactions/{transaction}/update', [UnpaidPaymentControll
     ->middleware(['auth', 'role:store_owner,cashier'])
     ->name('unpaid.transaction.update');
 
+Route::patch('/unpaid-transactions/{transaction}/cancel', [UnpaidPaymentController::class, 'cancel'])
+    ->whereNumber('transaction')
+    ->middleware(['auth', 'role:store_owner'])
+    ->name('unpaid.cancel');
+
 Route::get('/cashiers', [CashierController::class, 'index'])
     ->middleware(['auth', 'role:store_owner'])
     ->name('cashiers.index');

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\AssistantDailySnapshot;
 use App\Models\Embedding;
+use App\Models\SalesTransaction;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Cache;
@@ -193,6 +194,7 @@ class AssistantDailySnapshotService
         [$start, $end] = $this->reportService->salesRangeUtc('daily', $day);
 
         $row = DB::table('tbl_sales_transactions')
+            ->where('payment_status', '!=', SalesTransaction::CANCELLED)
             ->where('transaction_date', '>=', $start)
             ->where('transaction_date', '<', $end)
             ->selectRaw('COUNT(*) as transaction_count')

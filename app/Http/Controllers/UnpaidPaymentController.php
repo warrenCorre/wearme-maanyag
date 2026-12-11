@@ -24,7 +24,7 @@ class UnpaidPaymentController extends Controller
     public function index(Request $request): View
     {
         $validator = Validator::make($request->query(), [
-            'tab' => ['nullable', Rule::in(['transactions', 'history'])],
+            'tab' => ['nullable', Rule::in(['transactions', 'history', 'cancelled'])],
             'type' => ['nullable', Rule::in(['all', 'online', 'walk_in'])],
             'range' => ['nullable', Rule::in(['custom'])],
             'from' => ['nullable', 'date_format:Y-m-d'],
@@ -34,16 +34,21 @@ class UnpaidPaymentController extends Controller
 
         $filterErrors = $validator->errors();
         $filters = $validator->fails() ? [] : $validator->validated();
-        $isHistory = ($filters['tab'] ?? 'transactions') === 'history';
+        $tab = $filters['tab'] ?? 'transactions';
+        $isHistory = $tab === 'history';
+        $isCancelled = $tab === 'cancelled';
         $isOwner = $request->user()->role === 'store_owner';
 
-        abort_if($isHistory && ! $isOwner, 403);
+        abort_if(($isHistory || $isCancelled) && ! $isOwner, 403);
 
         $query = SalesTransaction::query()
-            ->with(['user', 'items.product', 'unpaidPayment.updatedBy', 'unpaidPayment.entries.recordedBy'])
+            ->with(['user', 'items.product', 'unpaidPayment.updatedBy', 'unpaidPayment.entries.recordedBy', 'unpaidPayment.cancelledBy'])
             ->orderByDesc('transaction_date');
 
-        if ($isHistory) {
+        if ($isCancelled) {
+            $query->withoutGlobalScope(SalesTransaction::NOT_CANCELLED_SCOPE)
+                ->where('payment_status', SalesTransaction::CANCELLED);
+        } elseif ($isHistory) {
             $query->where('payment_status', 'paid')->whereHas('unpaidPayment')
                 ->reorder()->orderByRaw(self::SETTLED_AT_SQL.' desc');
         } else {
@@ -67,6 +72,7 @@ class UnpaidPaymentController extends Controller
         return view('unpaid.index', [
             'transactions' => $transactions,
             'isHistory' => $isHistory,
+            'isCancelled' => $isCancelled,
             'filters' => $filters,
             'filterErrors' => $filterErrors,
             'pendingCount' => $pendingCount,
@@ -279,6 +285,18 @@ class UnpaidPaymentController extends Controller
                 'status',
                 "Unpaid transaction for {$this->customerLabel($request, $updatedTransaction->customer_name)} updated successfully."
             );
+    }
+
+    public function cancel(Request $request, SalesTransaction $transaction, UnpaidPaymentService $unpaidPaymentService): RedirectResponse
+    {
+        $validated = $request->validate([
+            'reason' => ['required', Rule::in(array_keys(SalesTransaction::CANCEL_REASONS))],
+        ], [], ['reason' => 'cancellation reason']);
+
+        $cancelled = $unpaidPaymentService->cancel($transaction, $validated['reason'], $request->user());
+
+        return redirect()->route('unpaid.index')
+            ->with('status', "Sale {$cancelled->transaction_no} was cancelled and its items are back in stock.");
     }
 
     /**

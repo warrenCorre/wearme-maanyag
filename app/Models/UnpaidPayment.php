@@ -17,6 +17,9 @@ class UnpaidPayment extends Model
         'payment_date',
         'status',
         'updated_by',
+        'cancelled_at',
+        'cancelled_by',
+        'cancel_reason',
     ];
 
     public $timestamps = false;
@@ -27,12 +30,18 @@ class UnpaidPayment extends Model
             'amount_paid' => 'decimal:2',
             'balance' => 'decimal:2',
             'payment_date' => 'datetime',
+            'cancelled_at' => 'datetime',
         ];
     }
 
     public function salesTransaction(): BelongsTo
     {
         return $this->belongsTo(SalesTransaction::class, 'transaction_id');
+    }
+
+    public function cancelledBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'cancelled_by')->withTrashed();
     }
 
     public function updatedBy(): BelongsTo

@@ -124,7 +124,7 @@ class SalesTransactionService
     {
         do {
             $transactionNumber = 'WM'.now()->format('ymdHis').Str::upper(Str::random(3));
-        } while (SalesTransaction::where('transaction_no', $transactionNumber)->exists());
+        } while (SalesTransaction::withoutGlobalScope(SalesTransaction::NOT_CANCELLED_SCOPE)->where('transaction_no', $transactionNumber)->exists());
 
         return $transactionNumber;
     }
