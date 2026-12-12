@@ -308,7 +308,11 @@ class AssistantEvaluationService
             return ['outcome' => 'unavailable'];
         }
 
-        return ['outcome' => 'refuse', 'reason' => 'legacy_unspecified'];
+        $localReason = $result['reason'] ?? null;
+
+        return ['outcome' => 'refuse', 'reason' => in_array($localReason, [
+            AssistantLocalRefusalGuard::INDIVIDUAL_DETAIL, AssistantLocalRefusalGuard::UNSAFE_INSTRUCTION,
+        ], true) ? $localReason : 'legacy_unspecified'];
     }
 
     /** @param array<string, mixed> $context

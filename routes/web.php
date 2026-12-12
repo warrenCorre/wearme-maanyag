@@ -16,7 +16,17 @@ use App\Http\Controllers\UnpaidPaymentController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    return redirect()->route('login');
+    $user = auth()->user();
+
+    if ($user === null || $user->status !== 'active') {
+        return redirect()->route('login');
+    }
+
+    return match ($user->role) {
+        'store_owner' => redirect()->route('dashboard'),
+        'cashier' => redirect()->route('sales.create'),
+        default => redirect()->route('login'),
+    };
 });
 
 Route::get('/forgot-password', [AuthController::class, 'showForgotPasswordForm'])
