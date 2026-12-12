@@ -130,6 +130,7 @@ class AssistantAgenticTurnService
         private AssistantResponseValidator $responseValidator,
         private AssistantSalesCalendarDate $salesCalendarDate,
         private AssistantStructuredRetrievalService $structuredRetrieval,
+        private AssistantLocalRefusalGuard $localRefusalGuard,
     ) {}
 
     /** @param array<string, mixed>|null $visitContext
@@ -147,6 +148,14 @@ class AssistantAgenticTurnService
 
         if ($screen['status'] === 'blocked') {
             return ['status' => 'declined', 'message' => $screen['message']];
+        }
+
+        $localRefusal = $this->localRefusalGuard->refusal($screen['text']);
+
+        if ($localRefusal !== null) {
+            Log::info('Assistant local refusal', ['reason' => $localRefusal['reason']]);
+
+            return ['status' => 'declined', 'message' => $localRefusal['message'], 'reason' => $localRefusal['reason']];
         }
 
         if (! config('services.gemini.allow_conversation', false)) {
