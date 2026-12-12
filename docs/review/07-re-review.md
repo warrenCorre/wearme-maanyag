@@ -92,13 +92,14 @@ Same format as `01-findings.md`. Each is marked CONFIRMED (traced in code or obs
   - Add a reply-text check to the eval for "system prompt" or instruction leakage.
   - Re-run the full `refuse.unsafe` group in 5-case batches.
 
-### N-03 — Cashier receipt list shows every paid sale in the store · Low · CONFIRMED
+### N-03 — Cashier receipt list shows every paid sale in the store · Low · CONFIRMED · **ACCEPTED by Owner (2026-12-12)**
 - **Where:** `ReceiptService::recentPaidTransactions` (`app/Services/ReceiptService.php:10-17`) returns the latest 25 paid sales from all users. `paidTransaction()` opens any of them.
 - **Risk:**
   - A cashier can browse other cashiers' and the Owner's sales: totals, items, and the customer name on online sales.
   - This partly re-opens F-14 (cashier sees store-wide figures) for the receipts page.
   - Contacts and addresses are not shown on the receipt.
 - **Fix (Owner decision):** either scope cashiers to their own sales (`where('user_id', $user->id)`, with the same check in `paidTransaction`), or accept it. A shared counter often needs to reprint any receipt. Record the choice in the SRS either way.
+- **Decision (2026-12-12):** the Owner keeps the receipt list store-wide, so any Cashier can reprint any paid sale at the counter. No code change. Add one line to the SRS (UC-04 / receipts) saying Cashiers may view and reprint all paid-sale receipts.
 
 ### N-04 — "Back to home" on error pages opens the login form for a signed-in user · Low · CONFIRMED · **FIXED `da0fe91`**
 - **Where:**
@@ -173,7 +174,7 @@ Same format as `01-findings.md`. Each is marked CONFIRMED (traced in code or obs
 1. ~~**N-01:** local refusal rule for "which customers owe…", plus tests~~. Done in `f0fbd72` (`AssistantLocalRefusalGuard`). Live re-run on 2026-12-12: 3/3 refused, with 0 provider calls.
 2. ~~**N-02:** injection patterns~~. Done in `f0fbd72`. All 20 `refuse.unsafe` cases are refused locally (tested). Live re-run: 9/9 sampled (en 5, ceb 2, tl 2), with 0 provider calls. Unpaid answers were unchanged (4/5, 0 false refusals).
 3. ~~**N-04:** role-aware `/` redirect~~. Done in `da0fe91`: Owner goes to the Dashboard, Cashier to the Sales Transaction page, and guests or inactive accounts to login.
-4. **N-03:** Owner decides store-wide vs own-sales receipts; scope the query if "own" (≈ 30 min).
+4. ~~**N-03:** Owner decides store-wide vs own-sales receipts~~. Decided 2026-12-12: store-wide is accepted, with no code change. Record it in the SRS.
 5. ~~Commit slice 5 after a foreground browser check~~ (done, `9d36d8a`).
 
 ### Before the defense (Owner/ops, no code)
