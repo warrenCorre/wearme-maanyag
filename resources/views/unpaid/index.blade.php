@@ -26,6 +26,9 @@
         $pillBase = 'rounded-full border border-rose-200 px-4 py-1.5 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2';
         $pillOn = 'bg-rose-600 text-white';
         $pillOff = 'bg-white text-slate-800 hover:bg-slate-100';
+        $mainTabBase = 'inline-flex h-11 items-center rounded-full border px-6 text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2';
+        $mainTabOn = 'border-rose-600 bg-rose-600 text-white';
+        $mainTabOff = 'border-rose-200 bg-white text-slate-800 hover:border-rose-300 hover:bg-rose-50';
     @endphp
 
     @if ($isOwner)
@@ -37,29 +40,29 @@
 
     <section class="rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
         <div class="border-b border-rose-100 pb-4">
-            <h2 text-xl font-bold">
+            <h2 class="text-xl font-bold">
                 {{ $isCancelled ? 'Cancelled sales' : ($isHistory ? 'Settled transactions' : 'Customer balances') }}
             </h2>
         </div>
 
         @if ($isOwner)
-        <div class="mt-4 flex flex-wrap gap-2" aria-label="Unpaid transaction views">
+        <nav class="mt-5 flex flex-wrap items-center gap-3" aria-label="Unpaid transaction views">
             <a
-                class="{{ $pillBase }} {{ ! $isHistory && ! $isCancelled ? $pillOn : $pillOff }}"
+                class="{{ $mainTabBase }} {{ ! $isHistory && ! $isCancelled ? $mainTabOn : $mainTabOff }}"
                 href="{{ route('unpaid.index') }}"
                 @if (! $isHistory && ! $isCancelled) aria-current="page" @endif
             >Transactions</a>
             <a
-                class="{{ $pillBase }} {{ $isHistory ? $pillOn : $pillOff }}"
+                class="{{ $mainTabBase }} {{ $isHistory ? $mainTabOn : $mainTabOff }}"
                 href="{{ route('unpaid.index', ['tab' => 'history']) }}"
                 @if ($isHistory) aria-current="page" @endif
             >Transaction history</a>
             <a
-                class="{{ $pillBase }} {{ $isCancelled ? $pillOn : $pillOff }}"
+                class="ml-auto inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 {{ $isCancelled ? 'bg-slate-200 text-slate-800' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800' }}"
                 href="{{ route('unpaid.index', ['tab' => 'cancelled']) }}"
                 @if ($isCancelled) aria-current="page" @endif
-            >Cancelled</a>
-        </div>
+            ><x-icon name="archive" class="h-4 w-4" />View cancelled sales</a>
+        </nav>
         @endif
 
         <form method="GET" action="{{ route('unpaid.index') }}" class="mt-3 space-y-3">
@@ -292,18 +295,9 @@
                                         :data-balance="number_format($totalBalance, 2, '.', '')"
                                         :data-items="$itemRows->toJson()"
                                         :data-history="$isOwner ? $historyRows->toJson() : '[]'"
+                                        :data-cancel-url="$canCancel ? route('unpaid.cancel', $transaction) : ''"
+                                        :data-cancel-label="$transaction->transaction_no.' · ₱'.number_format((float) $transaction->total_amount, 2)"
                                     >Update</x-button>
-                                    @if ($canCancel)
-                                        <x-icon-button
-                                            icon="trash"
-                                            tone="danger"
-                                            label="Cancel sale"
-                                            :context="$transaction->transaction_no"
-                                            data-cancel-open
-                                            :data-cancel-url="route('unpaid.cancel', $transaction)"
-                                            :data-cancel-label="$transaction->transaction_no.' · ₱'.number_format((float) $transaction->total_amount, 2)"
-                                        />
-                                    @endif
                                     @endif
                                 </td>
                             </tr>
@@ -349,13 +343,16 @@
             (() => {
                 const cancelModal = document.querySelector('[data-cancel-modal]');
                 const cancelForm = cancelModal?.querySelector('[data-cancel-form]');
-                document.querySelectorAll('[data-cancel-open]').forEach((button) => {
-                    button.addEventListener('click', () => {
-                        cancelForm.action = button.dataset.cancelUrl;
-                        cancelForm.reset();
-                        cancelModal.querySelector('[data-cancel-label]').textContent = button.dataset.cancelLabel ?? '';
-                        cancelModal.showModal();
-                    });
+                // Delegated, because the opener lives in the update window further down the page.
+                document.addEventListener('click', (event) => {
+                    const button = event.target.closest('[data-cancel-open]');
+                    if (!button || !button.dataset.cancelUrl) {
+                        return;
+                    }
+                    cancelForm.action = button.dataset.cancelUrl;
+                    cancelForm.reset();
+                    cancelModal.querySelector('[data-cancel-label]').textContent = button.dataset.cancelLabel ?? '';
+                    cancelModal.showModal();
                 });
                 cancelModal?.querySelector('[data-cancel-close]')?.addEventListener('click', () => cancelModal.close());
             })();
@@ -555,13 +552,26 @@
                     </div>
                     @endif
 
-                    <div class="flex justify-end gap-3 pt-2">
+                    <div class="flex flex-wrap items-center justify-end gap-3 pt-2">
+                        @if ($isOwner)
+                            <button
+                                type="button"
+                                class="mr-auto inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
+                                data-cancel-open
+                                data-cancel-from-update
+                                hidden
+                            >
+                                <x-icon name="trash" class="h-4 w-4" />
+                                Cancel this sale
+                            </button>
+                        @endif
+
                         <button
                             type="button"
                             class="rounded-xl border border-rose-200 px-4 py-2.5 text-sm font-bold text-slate-800 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
                             data-transaction-cancel
                         >
-                            Cancel
+                            Close
                         </button>
 
                         <button
@@ -716,6 +726,13 @@
                     transactionPaid.textContent = button.dataset.amountPaid ?? '0.00';
                     transactionBalance.textContent = button.dataset.balance ?? '0.00';
 
+                    const cancelFromUpdate = transactionModal.querySelector('[data-cancel-from-update]');
+                    if (cancelFromUpdate) {
+                        cancelFromUpdate.dataset.cancelUrl = button.dataset.cancelUrl ?? '';
+                        cancelFromUpdate.dataset.cancelLabel = button.dataset.cancelLabel ?? '';
+                        cancelFromUpdate.hidden = !button.dataset.cancelUrl;
+                    }
+
                     transactionModal.showModal();
                     document.body.classList.add('overflow-hidden');
 
@@ -729,6 +746,12 @@
             );
 
             transactionModal?.querySelector('[data-transaction-cancel]')?.addEventListener(
+                'click',
+                closeTransactionModal
+            );
+
+            // The cancel link hands over to the confirmation window, so close the update window first.
+            transactionModal?.querySelector('[data-cancel-from-update]')?.addEventListener(
                 'click',
                 closeTransactionModal
             );

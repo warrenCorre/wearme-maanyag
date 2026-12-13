@@ -105,10 +105,29 @@ class CancelUnpaidSaleTest extends TestCase
         $this->actingAs($owner)->get(route('unpaid.index'))
             ->assertOk()
             ->assertSee(route('unpaid.cancel', $unpaid), false)
-            ->assertDontSee(route('unpaid.cancel', $partial), false);
+            ->assertDontSee(route('unpaid.cancel', $partial), false)
+            ->assertSee('data-cancel-from-update', false)
+            ->assertSee('Cancel this sale');
         $this->actingAs($cashier)->get(route('unpaid.index'))
             ->assertOk()
-            ->assertDontSee(route('unpaid.cancel', $unpaid), false);
+            ->assertDontSee(route('unpaid.cancel', $unpaid), false)
+            ->assertDontSee('Cancel this sale');
+    }
+
+    public function test_owner_sees_two_main_tabs_and_a_small_link_to_cancelled_sales(): void
+    {
+        [$owner, $jacket] = $this->setUpStore();
+        $cashier = $this->createUser('cashier', 'cashier@example.test');
+        $this->recordUnpaidSale($owner, $jacket, '0');
+
+        $this->actingAs($owner)->get(route('unpaid.index'))
+            ->assertOk()
+            ->assertSeeInOrder(['Transactions', 'Transaction history', 'View cancelled sales'])
+            ->assertSee('<h2 class="text-xl font-bold">', false)
+            ->assertDontSee('label="Cancel sale"', false);
+        $this->actingAs($cashier)->get(route('unpaid.index'))
+            ->assertOk()
+            ->assertDontSee('View cancelled sales');
     }
 
     private function recordUnpaidSale(User $owner, Product $product, string $amountPaid): SalesTransaction
