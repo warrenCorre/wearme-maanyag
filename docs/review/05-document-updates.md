@@ -2,6 +2,11 @@
 
 These are drafts for the team to paste into `WearMe_Maanyag_Final_SRS.docx`, `…_SDD.docx` and `…_SPMP.docx`. The Word files are not edited by the agent. Each item says where it goes, the suggested text, and why.
 
+> **Status (2026-12-13):** applied to the three Word files as **tracked changes** by "Claude (review updates)", for the team to accept or reject in Word (Review → Accept/Reject). The original files are kept in `../Doc_Backups_before_review_updates_2026-12-13/`.
+> - **SRS:** S1–S9, S11 and S12 applied, plus S2 includes the N-03 receipt decision. S11 (RDO wording) and S12 (`[N]` months) carry Word comments because they still need the Owner's input. **S10 was not applied**: the coverage table in `03-srs-coverage.md` is a review snapshot with code notes, not requirement statements; numbered requirements need to be written separately.
+> - **SDD:** D1–D7 applied (enum values, three new `tbl_unpaid_payments` rows, indexes, `changed_by`, the reserved logs table, the embedding identity). D8–D10 were applied to the class-diagram descriptions; Figures 4.0, 5.0, 9.0 and 15.0 still need redrawing (Word comments mark them).
+> - **SPMP:** P1–P4 applied with current results (929 tests, MySQL 8.0.46 run, last-unit concurrency, local restore test), plus Messenger and constrained tool calling for consistency with the SRS.
+
 ## SRS
 
 | # | Where | Suggested text | Why |
