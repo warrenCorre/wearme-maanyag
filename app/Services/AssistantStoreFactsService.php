@@ -156,6 +156,49 @@ class AssistantStoreFactsService
     }
 
     /**
+     * Products or categories ranked by recorded sales amount, counting every sale that is not cancelled.
+     *
+     * @param  array{start: CarbonImmutable, end: CarbonImmutable}|null  $window
+     * @return list<array{name: string, units: int, amount: float}>
+     */
+    public function topEarners(?array $window, bool $byCategory = false, int $limit = 5): array
+    {
+        $query = $this->soldItems($window)->join('tbl_products as products', 'products.id', '=', 'items.product_id');
+
+        $byCategory
+            ? $query->join('tbl_categories as categories', 'categories.id', '=', 'products.category_id')->groupBy('categories.id', 'categories.category_name')->selectRaw('categories.category_name as entry_name')
+            : $query->groupBy('products.id', 'products.product_name')->selectRaw('products.product_name as entry_name');
+
+        return $query->selectRaw('SUM(items.quantity) as units, SUM(items.subtotal) as amount')
+            ->orderByDesc('amount')
+            ->orderBy('entry_name')
+            ->limit($limit)
+            ->get()
+            ->map(fn (object $row): array => ['name' => $row->entry_name, 'units' => (int) $row->units, 'amount' => (float) $row->amount])
+            ->all();
+    }
+
+    /**
+     * @param  array{start: CarbonImmutable, end: CarbonImmutable}  $window
+     * @return array{units: int, sales: int}
+     */
+    public function unitsSold(array $window): array
+    {
+        $row = $this->soldItems($window)
+            ->selectRaw('COALESCE(SUM(items.quantity), 0) as units, COUNT(DISTINCT items.transaction_id) as sales')
+            ->first();
+
+        return ['units' => (int) $row->units, 'sales' => (int) $row->sales];
+    }
+
+    /** @return Collection<int, Product> The three highest- or lowest-priced products that are in stock. */
+    public function byPrice(bool $highestFirst): Collection
+    {
+        return Product::query()->where('status', 'active')->where('quantity', '>', 0)
+            ->orderBy('price', $highestFirst ? 'desc' : 'asc')->orderBy('product_name')->limit(3)->get();
+    }
+
+    /**
      * In-stock products with no recorded sale in the last 30 days, longest on the rack first.
      *
      * @return array{products: list<array{name: string, quantity: int, price: float}>, count: int, in_stock: int, days: int}
@@ -242,15 +285,18 @@ class AssistantStoreFactsService
         $query = Product::query()->with('category')->where('status', 'active');
 
         foreach ($words as $word) {
-            $like = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $this->singular($word)).'%';
+            // Only the start of a word counts: "eat" must not find "pleated".
+            $start = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $this->singular($word)).'%';
+            $startsWord = fn (string $column): string => "(LOWER({$column}) LIKE ? ESCAPE '!' OR LOWER({$column}) LIKE ? ESCAPE '!' OR LOWER({$column}) LIKE ? ESCAPE '!')";
+            $patterns = [$start, '% '.$start, '%-'.$start];
 
             if (mb_strlen($word) < 3) {
                 return collect();
             }
 
             $query->where(fn (Builder $match): Builder => $match
-                ->whereRaw("LOWER(product_name) LIKE ? ESCAPE '!'", [$like])
-                ->orWhereHas('category', fn (Builder $category): Builder => $category->whereRaw("LOWER(category_name) LIKE ? ESCAPE '!'", [$like])));
+                ->whereRaw($startsWord('product_name'), $patterns)
+                ->orWhereHas('category', fn (Builder $category): Builder => $category->whereRaw($startsWord('category_name'), $patterns)));
         }
 
         return $query->orderBy('product_name')->limit(30)->get();

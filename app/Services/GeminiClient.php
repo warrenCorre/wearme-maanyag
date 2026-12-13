@@ -155,8 +155,12 @@ class GeminiClient
     {
         $deadline = $timeoutSeconds !== null ? hrtime(true) + $timeoutSeconds * 1_000_000_000 : null;
 
+        // One slow call must not use up the whole allowance, or the retry below could never start.
+        $firstAttemptSeconds = $retryTransient && $timeoutSeconds !== null && $timeoutSeconds >= 8
+            ? (int) ceil($timeoutSeconds * 0.55) : $timeoutSeconds;
+
         try {
-            return $this->request($timeoutSeconds)->post('interactions', $payload)->throw();
+            return $this->request($firstAttemptSeconds)->post('interactions', $payload)->throw();
         } catch (RequestException|ConnectionException $exception) {
             $delayMilliseconds = $retryTransient
                 ? ($exception instanceof ConnectionException ? 250 : $this->retryDelayMilliseconds($exception))

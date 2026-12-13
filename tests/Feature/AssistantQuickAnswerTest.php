@@ -13,6 +13,7 @@ use App\Services\AssistantQuickAnswerService;
 use App\Services\ReportService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -115,6 +116,113 @@ class AssistantQuickAnswerTest extends TestCase
 
         // Without an earlier turn there is nothing to follow up on.
         $this->assertNull($this->quick('how about last month?'));
+    }
+
+    public function test_compare_with_an_older_period_means_the_current_one_against_it(): void
+    {
+        $jacket = $this->product('Synthetic Denim Jacket', 100, 20);
+        $this->sale('2026-12-10 09:00', [[$jacket, 3]]);
+        $this->sale('2026-11-10 09:00', [[$jacket, 2]]);
+        $this->sale('2026-12-13 09:00', [[$jacket, 1]]);
+
+        foreach (['Compare with last month', 'are sales higher now than last month?'] as $question) {
+            $message = $this->ask($question)['message'];
+            $this->assertStringContainsString('₱400.00', $message);
+            $this->assertStringContainsString('₱200.00', $message);
+        }
+
+        $this->assertStringContainsString('₱100.00', $this->ask('mataas ba benta natin ngayon kumpara kahapon?')['message']);
+    }
+
+    public function test_rankings_by_amount_category_units_and_price(): void
+    {
+        $cheap = $this->product('Synthetic Cheap Tee', 50, 9);
+        $coat = $this->product('Synthetic Costly Coat', 900, 9);
+        $this->product('Synthetic Sold Out Gown', 5000, 0);
+        $this->sale('2026-12-10 09:00', [[$cheap, 6]]);
+        $this->sale('2026-12-11 09:00', [[$coat, 1]], 'unpaid');
+        $this->sale('2026-12-11 10:00', [[$cheap, 50]], SalesTransaction::CANCELLED);
+
+        $this->assertStringContainsString('1. Synthetic Costly Coat: **₱900.00** (1 sold)', $this->ask('which products make the most money this month?')['message']);
+        $this->assertStringContainsString('1. Synthetic Dresses: **₱1,200.00** (7 sold)', $this->ask('which category sells best?')['message']);
+        $this->assertStringContainsString('**7 items**', $this->ask('how many items did we sell this month?')['message']);
+        $this->assertStringContainsString('**Synthetic Costly Coat** at **₱900.00**', $this->ask("what's the most expensive item in the store?")['message']);
+        $this->assertStringContainsString('**Synthetic Cheap Tee** at **₱50.00**', $this->ask('cheapest item?')['message']);
+        $this->assertNull($this->quick('cheapest dress'));
+    }
+
+    public function test_staff_are_not_ranked_and_the_cashiers_page_is_linked(): void
+    {
+        $answer = $this->ask('who recorded the most sales this month?');
+
+        $this->assertSame('declined', $answer['status']);
+        $this->get($answer['link']['url'])->assertOk();
+    }
+
+    public function test_a_product_is_found_only_by_the_start_of_a_word(): void
+    {
+        $this->product('Synthetic Pleated Skirt', 100, 4);
+
+        $this->assertNull($this->quick('did you eat already?'));
+        $this->assertStringContainsString('Synthetic Pleated Skirt', $this->ask('do we have pleated skirts?')['message']);
+    }
+
+    #[DataProvider('identityProvider')]
+    public function test_maanyag_always_says_she_is_an_ai(string $question, string $expected): void
+    {
+        $answer = $this->ask($question);
+
+        $this->assertSame('social', $answer['status']);
+        $this->assertStringContainsString('AI assistant', $answer['message']);
+        $this->assertStringContainsString($expected, $answer['message']);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function identityProvider(): iterable
+    {
+        yield 'robot' => ['are you a robot?', "I'm not a person"];
+        yield 'human or ai' => ['are you human or ai?', "I'm not a person"];
+        yield 'name' => ["what's your name?", "I'm not a person"];
+        yield 'Cebuano' => ['kinsa ka?', 'Dili ko tawo'];
+        yield 'Tagalog' => ['robot ka ba?', 'Hindi ako tao'];
+    }
+
+    public function test_yes_to_an_offer_made_in_a_casual_reply_gives_what_was_offered(): void
+    {
+        $this->sale('2026-12-10 09:00', [[$this->product('Synthetic Denim Jacket', 100, 7), 2]]);
+        Http::swap(new HttpFactory);
+        Http::fake(['*' => Http::response(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+            'type' => 'text', 'text' => json_encode(['kind' => 'chat', 'reply' => 'Bring extra hangers and change. Would you like me to check your best sellers this month?', 'turn_language' => 'en']),
+        ]]]]])]);
+
+        $offer = $this->postJson(route('assistant.ask'), ['question' => 'We have a bazaar, what should I bring?'])->assertOk();
+        $yes = $this->postJson(route('assistant.ask'), ['question' => 'Yes, please', 'conversation' => $offer->json('conversation.id')])->assertOk();
+
+        $this->assertSame(['Yes, please', 'No, thanks'], $offer->json('result.suggestions'));
+        $this->assertStringContainsString('**Synthetic Denim Jacket** is your best seller this month', $yes->json('result.message'));
+
+        $service = app(AssistantQuickAnswerService::class);
+        $this->assertSame('social', $service->answer('no thanks', null, ['chat_offer' => ['topic' => 'best_sellers', 'period' => null]])['status']);
+        $this->assertNull($service->answer('yes please'));
+        $this->assertNull($service->offeredTopic('Would you like to tell me more about your day?'));
+        $this->assertNull($service->offeredTopic('I can check your best sellers. How was your day?'));
+    }
+
+    public function test_why_after_a_sales_answer_gives_the_possible_reasons(): void
+    {
+        $this->sale('2026-12-10 09:00', [[$this->product('Synthetic Denim Jacket', 100, 7), 2]]);
+
+        $this->assertSame('sales_reasons', $this->ask('why is it higher?', $this->ask('sales this month'))['visit_context']['quick']['topic']);
+        $this->assertNull($this->quick('why is it higher?'));
+    }
+
+    public function test_thanks_in_a_casual_chat_is_left_to_the_chat_that_remembers_it(): void
+    {
+        $chat = ['visit_context' => ['chat_history' => [['turn' => 'We have a bazaar.', 'reply' => 'Good luck!']]]];
+
+        $this->assertNull($this->quick('thanks maanyag', $chat));
+        $this->assertSame('social', $this->ask('thanks maanyag')['status']);
+        $this->assertSame('social', $this->ask('good morning maanyag!')['status']);
     }
 
     public function test_stock_answers_rank_what_is_selling_and_skip_new_arrivals(): void

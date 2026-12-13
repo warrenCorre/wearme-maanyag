@@ -187,13 +187,10 @@ class AssistantController extends Controller
         } elseif ($result['status'] === 'general_chat' && ($result['visit_context']['chat_topic'] ?? null) === 'thrift') {
             $request->session()->cache()->put('assistant.visit_context', [
                 'owner_id' => $request->user()->id,
-                'chat_topic' => 'thrift',
-            ], now()->addMinutes(20));
-        } elseif ($result['status'] === 'general_chat' && $this->quickContext($trustedVisitContext) !== []) {
-            // A friendly aside ("nice!") should not make Maanyag forget what "last month?" refers to.
-            $request->session()->cache()->put('assistant.visit_context', [
-                'owner_id' => $request->user()->id,
+                // A friendly aside ("nice!") should not make Maanyag forget what "last month?" refers to.
                 ...$this->quickContext($trustedVisitContext),
+                ...$this->chatOffer($quickAnswers, $result['message']),
+                'chat_topic' => 'thrift',
             ], now()->addMinutes(20));
         }
 
@@ -289,6 +286,14 @@ class AssistantController extends Controller
         unset($memory['owner_id']);
 
         return $memory;
+    }
+
+    /** @return array{chat_offer?: array{topic: string, period: ?string}} */
+    private function chatOffer(AssistantQuickAnswerService $quickAnswers, string $reply): array
+    {
+        $offer = config('assistant.quick_answers', true) ? $quickAnswers->offeredTopic($reply) : null;
+
+        return $offer === null ? [] : ['chat_offer' => $offer];
     }
 
     /**

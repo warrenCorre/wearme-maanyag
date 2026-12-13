@@ -18,7 +18,13 @@ class AssistantQuickAnswerService
     private const SALES_TOPICS = ['sales', 'average_sale', 'best_day', 'compare'];
 
     /** Topics that only exist as "right now", so a past period cannot be answered from them. */
-    private const CURRENT_ONLY = ['inventory', 'low_stock', 'unpaid', 'slow_movers', 'overview', 'activity'];
+    private const CURRENT_ONLY = ['price_extremes', 'discount_ideas', 'inventory', 'low_stock', 'unpaid', 'slow_movers', 'overview', 'activity'];
+
+    /** Rankings can also cover everything recorded so far. */
+    private const RANKINGS = ['best_sellers', 'top_earners', 'top_categories'];
+
+    /** What a casual reply may offer to look up. */
+    private const OFFERABLE = ['best_sellers', 'top_earners', 'top_categories', 'slow_movers', 'low_stock', 'unpaid', 'compare', 'sales', 'inventory'];
 
     private const COMBINABLE = ['sales', 'inventory', 'low_stock', 'unpaid', 'best_sellers'];
 
@@ -48,7 +54,12 @@ class AssistantQuickAnswerService
         $language = $parsed['language'];
         $this->writer->speak($language, $now);
 
-        if (($social = $this->writer->social($parsed['text'])) !== null) {
+        // In the middle of a casual chat, "thanks" and "bye" deserve a reply that remembers the chat.
+        $fullText = trim($this->parser->normalize($turn));
+        $closesCasualChat = ($context['chat_history'] ?? []) !== [] && ! isset($context['quick'])
+            && preg_match('/(?:^| )(?:thanks?|thank you|salamat|bye|goodbye|good night|see you|paalam) ?/u', $fullText) === 1;
+
+        if (! $closesCasualChat && ($social = $this->writer->social($fullText) ?? $this->writer->social($parsed['text'])) !== null) {
             return $this->result('social', $social['message'], $language, suggestions: $social['suggestions']);
         }
 
@@ -56,7 +67,18 @@ class AssistantQuickAnswerService
             return $this->result($guide['command'] ? 'declined' : 'social', $guide['message'], $language, link: $guide['link']);
         }
 
-        $intent = $this->resolve($parsed, $turn, $context);
+        if (($offer = $this->trustedChatOffer($context)) !== null) {
+            if (preg_match('/^(?:(?:no|nope|nah|not now|not yet|never mind|dili|ayaw|hindi|huwag|wag)(?: (?:thanks?|thank you|salamat|na|sa|lang|muna|po|need|for now|it s ok|ok))*)$/u', $fullText) === 1) {
+                return $this->result('social', $this->writer->declinedOffer(), $language);
+            }
+
+            if (preg_match('/^(?:(?:yes|yeah|yep|yup|sure|ok|okay|please|go ahead|go|do it|do|check it|check|show me|show it|that|it|would help|great|good idea|thanks?|oo|opo|sige|cge|palihug|palihog|paki|nga|lang|na|po|ana|tan awa|tingnan mo) ?)+$/u', $fullText) === 1) {
+                return $this->compose([...$offer, 'other_period' => null], $parsed, $now, $language);
+            }
+        }
+
+        $intent = $this->followsUpWithWhy($fullText, $context)
+            ? ['topic' => 'sales_reasons', 'period' => null, 'other_period' => null] : $this->resolve($parsed, $turn, $context);
 
         // A sales channel can narrow sales figures only; nothing else is recorded per channel.
         $this->channel = $parsed['channel'];
@@ -90,6 +112,15 @@ class AssistantQuickAnswerService
         // Costs are not recorded, so this answer is the same whatever the question adds to it.
         if (in_array('profit', $topics, true)) {
             return ['topic' => 'profit', 'period' => null, 'other_period' => null];
+        }
+
+        if (in_array('staff_sales', $topics, true)) {
+            return ['topic' => 'staff_sales', 'period' => null, 'other_period' => null];
+        }
+
+        // "Compare with last month" names only the older period; the current one is the other side.
+        if (in_array('compare', $topics, true) && $otherPeriod === null) {
+            $otherPeriod = ['yesterday' => 'today', 'last_week' => 'this_week', 'last_month' => 'this_month', 'last_year' => 'this_year'][$period ?? ''] ?? null;
         }
 
         if ($otherPeriod !== null && $period !== 'all_time' && $otherPeriod !== 'all_time'
@@ -144,8 +175,8 @@ class AssistantQuickAnswerService
         $topic = $topics[0];
 
         // "How many sold last month?" right after a product answer is still about that product.
-        if ($topic === 'sales' && $previous['products'] !== null && $otherPeriod === null && $period !== 'all_time'
-            && preg_match('/ (?:how many|pila|pilay|ilan|ilang)(?: \pL+)? (?:sold|nahalin|halin|nabenta) /u', ' '.$parsed['text'].' ') === 1) {
+        if (in_array($topic, ['sales', 'units_sold'], true) && $previous['products'] !== null && $otherPeriod === null && $period !== 'all_time'
+            && preg_match('/ (?:how many|pila|pilay|ilan|ilang)(?: \pL+){0,3} (?:sold|nahalin|halin|nabenta) /u', ' '.$parsed['text'].' ') === 1) {
             return ['topic' => 'product_sales', 'period' => $period ?? 'last_30_days', 'other_period' => null, 'products' => $previous['products']];
         }
 
@@ -171,7 +202,7 @@ class AssistantQuickAnswerService
             return null;
         }
 
-        if ($period === 'all_time' && $topic !== 'best_sellers') {
+        if ($period === 'all_time' && ! in_array($topic, self::RANKINGS, true)) {
             return null;
         }
 
@@ -195,7 +226,7 @@ class AssistantQuickAnswerService
             return ['topic' => 'sales', 'period' => $previous['period'], 'other_period' => null];
         }
 
-        if ($period === null || $period === 'all_time' && $previous['topic'] !== 'best_sellers') {
+        if ($period === null || $period === 'all_time' && ! in_array($previous['topic'], self::RANKINGS, true)) {
             return null;
         }
 
@@ -209,7 +240,7 @@ class AssistantQuickAnswerService
         }
 
         return match (true) {
-            in_array($previous['topic'], ['sales', 'average_sale', 'best_day', 'best_sellers'], true) => $otherPeriod === null
+            in_array($previous['topic'], ['sales', 'average_sale', 'best_day', 'units_sold', ...self::RANKINGS], true) => $otherPeriod === null
                 ? ['topic' => $previous['topic'], 'period' => $period, 'other_period' => null] : null,
             in_array($previous['topic'], ['compare', 'overview', 'store'], true) => ['topic' => 'sales', 'period' => $period, 'other_period' => $otherPeriod],
             default => null,
@@ -277,7 +308,11 @@ class AssistantQuickAnswerService
             'best_day' => [$this->writer->bestDay($period ?? 'this_month', $this->facts->window($period ?? 'this_month', $now), $this->facts->bestDay($this->facts->window($period ?? 'this_month', $now), $this->channel)), 'sales'],
             'best_sellers' => [$this->bestSellersMessage($period, $now, preg_match('/ (?:top|best) (?:3|three) /u', ' '.$parsed['text'].' ') === 1 ? 3 : 5), 'best_sellers'],
             'slow_movers' => [$this->writer->slowMovers($this->facts->slowMovers($now)), 'products'],
-            'slow_advice' => [$this->writer->slowAdvice($this->facts->slowMovers($now)), 'products'],
+            'top_earners', 'top_categories' => [$this->topEarnersMessage($period, $now, $topic === 'top_categories'), 'sales'],
+            'units_sold' => [$this->writer->unitsSold($period ?? 'this_month', $this->facts->window($period ?? 'this_month', $now), $this->facts->unitsSold($this->facts->window($period ?? 'this_month', $now))), 'sales'],
+            'price_extremes' => [$this->byPriceMessage($parsed['text']), 'products'],
+            'staff_sales' => [$this->writer->staffSales(), null],
+            'slow_advice', 'discount_ideas' => [$this->writer->slowAdvice($this->facts->slowMovers($now)), 'products'],
             'low_stock' => [$this->writer->lowStock($this->facts->lowStock($now, $intent['products'] ?? null), $intent['name'] ?? null), 'products'],
             'inventory' => [$this->writer->inventory($this->facts->inventory(), count($this->facts->lowStock($now))), 'products'],
             'unpaid' => [$this->writer->unpaid($this->facts->unpaid()), 'unpaid'],
@@ -300,10 +335,11 @@ class AssistantQuickAnswerService
         }
 
         return $this->result(
-            $topic === 'profit' ? 'declined' : 'answered', $message, $language,
+            in_array($topic, ['profit', 'staff_sales'], true) ? 'declined' : 'answered', $message, $language,
             topic: $topic, period: $period, source: $source, asOf: $now->toDateString(),
             products: $intent['products'] ?? null,
-            suggestions: $this->writer->suggestions($topic, $period),
+            suggestions: $this->writer->suggestions($topic === 'discount_ideas' ? 'slow_advice' : $topic, $period),
+            link: $topic === 'staff_sales' ? ['label' => 'Open Cashiers', 'url' => route('cashiers.index', absolute: false)] : null,
         );
     }
 
@@ -320,11 +356,57 @@ class AssistantQuickAnswerService
         $this->writer->speak($this->parser->language($turn, $context), CarbonImmutable::now('Asia/Manila'));
 
         return match (true) {
-            in_array($pending, ['offered_tool', 'latest_pending_sale_confirmation'], true) => $this->writer->confirmation(),
+            in_array($pending, ['offered_tool', 'latest_pending_sale_confirmation'], true),
+            ($result['status'] ?? null) === 'general_chat' && $this->offeredTopic($result['message'] ?? '') !== null => $this->writer->confirmation(),
             in_array($pending, ['sales_goal', 'sales_period'], true) => $this->writer->suggestions('sales_choices', null),
             in_array($result['status'] ?? null, ['unavailable', 'clarification', 'declined', 'refused', 'invalid'], true) => $this->writer->suggestions('fallback', null),
             default => [],
         };
+    }
+
+    /**
+     * What Maanyag offered to check at the end of a casual reply, so "yes, please" can be answered.
+     *
+     * @return array{topic: string, period: ?string}|null
+     */
+    public function offeredTopic(string $reply): ?array
+    {
+        $question = preg_match('/([^.!?\n]+)\?\s*$/u', trim($reply), $match) === 1 ? $match[1] : '';
+
+        if (preg_match('/(?<!\pL)(?:check|look|see|show|pull|find|i-?check|tan-?aw|tan-?awon|susihon|tingnan|ipakita)/iu', $question) !== 1) {
+            return null;
+        }
+
+        $parsed = $this->parser->parse($question);
+        $topic = array_values(array_intersect($parsed['topics'], self::OFFERABLE))[0] ?? null;
+        $period = count($parsed['periods']) === 1 ? $parsed['periods'][0] : null;
+
+        if ($topic === null || (in_array($topic, self::CURRENT_ONLY, true) && ! in_array($period, [null, 'today'], true))) {
+            return $topic === null ? null : ['topic' => $topic, 'period' => null];
+        }
+
+        return ['topic' => $topic, 'period' => $period === 'all_time' && ! in_array($topic, self::RANKINGS, true) ? null : $period];
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $context
+     * @return array{topic: string, period: ?string}|null
+     */
+    private function trustedChatOffer(?array $context): ?array
+    {
+        $offer = $context['chat_offer'] ?? null;
+
+        return is_array($offer) && in_array($offer['topic'] ?? null, self::OFFERABLE, true)
+            ? ['topic' => $offer['topic'], 'period' => is_string($offer['period'] ?? null) ? $offer['period'] : null] : null;
+    }
+
+    /** @param array<string, mixed>|null $context */
+    private function followsUpWithWhy(string $text, ?array $context): bool
+    {
+        $previous = $this->previous($context);
+
+        return in_array($previous['topic'], [...self::SALES_TOPICS, 'sales_reasons'], true) && in_array($previous['period'], [null, 'this_month'], true)
+            && preg_match('/^(?:(?:but|and|so|ok|okay) )*(?:why|ngano|nganong|bakit)(?: (?:is|are|was|were|did|it|that|this|they|so|man|kaya|ba|nga|ang|na|much|higher|lower|up|down|low|high|less|more|better|worse|bigger|smaller|mitaas|misaka|mikunhod|taas|ubos|mataas|mababa|bumaba|tumaas|go|went|drop|dropped))*$/u', $text) === 1;
     }
 
     private function asksForTotals(string $text): bool
@@ -368,6 +450,20 @@ class AssistantQuickAnswerService
         $window = $period === null || $period === 'all_time' ? null : $this->facts->window($period, $now);
 
         return $this->writer->bestSellers($period, $window, $this->facts->bestSellers($window, $limit));
+    }
+
+    private function topEarnersMessage(?string $period, CarbonImmutable $now, bool $byCategory): string
+    {
+        $window = $period === null || $period === 'all_time' ? null : $this->facts->window($period, $now);
+
+        return $this->writer->topEarners($period, $window, $this->facts->topEarners($window, $byCategory), $byCategory);
+    }
+
+    private function byPriceMessage(string $text): string
+    {
+        $highestFirst = preg_match('/ (?:cheapest|least expensive|lowest(?: priced?| prices?)?|pinaka ?(?:barato|mura)) /u', ' '.$text.' ') !== 1;
+
+        return $this->writer->byPrice($this->facts->byPrice($highestFirst), $highestFirst);
     }
 
     private function overviewMessage(CarbonImmutable $now): string

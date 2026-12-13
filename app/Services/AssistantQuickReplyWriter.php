@@ -81,6 +81,14 @@ class AssistantQuickReplyWriter
             ]), 'suggestions' => $this->suggestions('social', null)];
         }
 
+        if (preg_match('/^(?:(?:so|wait|hey|maanyag) )*(?:(?:are|r) (?:you|u) (?:(?:a|an|really|actually|just|even) )*(?:robot|bot|chatbot|ai|human|person|real|real person|machine|computer|program)(?: or (?:a |an )?(?:robot|bot|ai|human|person|real person|machine))?|(?:who|what) are you|what your name|(?:robot|bot|ai|tao|tawo|totoong tao|tinuod nga tawo)(?: po)? (?:ka|ba)(?: (?:ba|ka|lang|ra|talaga|diay))*|(?:sino|kinsa) ka(?: ba| man)?|(?:ano|unsa|unsay) (?:ang )?(?:pangalan mo|imong (?:pangalan|ngalan)))'.$tail.'$/u', $text) === 1) {
+            return ['message' => $this->say(
+                "I'm Maanyag, the AI assistant of your Wear Me Maanyag system. I'm not a person, but I can read your store records, explain them, and keep you company while you work.",
+                'Ako si Maanyag, ang AI assistant sa imong Wear Me Maanyag system. Dili ko tawo, pero makabasa ko sa records sa imong tindahan, makapasabot niini, ug makig-estorya nimo samtang nagtrabaho ka.',
+                'Ako si Maanyag, ang AI assistant ng Wear Me Maanyag system mo. Hindi ako tao, pero kaya kong basahin at ipaliwanag ang records ng store mo, at samahan ka habang nagtatrabaho.',
+            ), 'suggestions' => $this->suggestions('social', null)];
+        }
+
         if (preg_match('/^(?:(?:ok|okay|great|nice|cool|perfect|sige|all right|alright) )*(?:thanks|thank you|thank u|ty|tnx|salamat|maraming salamat|daghang salamat)'.$tail.'$/u', $text) === 1) {
             return ['message' => Arr::random([
                 $this->say('You\'re welcome! Just message me if something else comes up.', 'Walay sapayan! Ingna lang ko kung naa pa kay pangutana.', 'Walang anuman! Sabihan mo lang ako kung may kailangan ka pa.'),
@@ -247,6 +255,79 @@ class AssistantQuickReplyWriter
         $lines = array_map(fn (array $product, int $index): string => ($index + 1).'. '.$this->name($product['name']).': **'.$product['units'].'** '.$this->say('sold', 'nahalin', 'nabenta'), $products, array_keys($products));
 
         return $lead."\n".implode("\n", $lines)."\n\n".$this->say('This counts fully paid sales only.', 'Ang bayad na nga sales ra ang giapil niini.', 'Bayad na sales lang ang kasama rito.');
+    }
+
+    /**
+     * @param  array{start: CarbonImmutable, end: CarbonImmutable, running: bool}|null  $window
+     * @param  list<array{name: string, units: int, amount: float}>  $entries
+     */
+    public function topEarners(?string $period, ?array $window, array $entries, bool $byCategory = false): string
+    {
+        $when = $window === null ? $this->say('of all time', 'sukad sa sinugdan', 'mula noong simula') : $this->when($period, $window);
+
+        if ($entries === []) {
+            return $this->say("There are no sales recorded {$when}, so there's nothing to rank yet.", "Walay sales nga na-record {$when}, mao nga wala pay ma-rank.", "Walang na-record na sales {$when}, kaya wala pang mai-rank.");
+        }
+
+        $top = $this->name($entries[0]['name']);
+        $lead = $byCategory
+            ? $this->say("**{$top}** is your strongest category {$when}:", "**{$top}** ang pinakakusog nga category {$when}:", "**{$top}** ang pinakamalakas na category {$when}:")
+            : $this->say("**{$top}** brought in the most {$when}:", "**{$top}** ang naghatag og pinakadako nga halin {$when}:", "**{$top}** ang may pinakamalaking benta {$when}:");
+        $lines = array_map(fn (array $entry, int $index): string => ($index + 1).'. '.$this->name($entry['name']).': **'.$this->money($entry['amount']).'** ('.$entry['units'].' '.$this->say('sold', 'nahalin', 'nabenta').')', $entries, array_keys($entries));
+
+        return $lead."\n".implode("\n", $lines)."\n\n".$this->say(
+            'This is sales amount, not profit, and it includes unpaid sales.',
+            'Kantidad ni sa halin, dili ganansya, ug apil ang wala pa mabayri.',
+            'Halaga ito ng benta, hindi tubo, at kasama ang hindi pa bayad.',
+        );
+    }
+
+    /**
+     * @param  array{start: CarbonImmutable, end: CarbonImmutable, running: bool}  $window
+     * @param  array{units: int, sales: int}  $sold
+     */
+    public function unitsSold(string $period, array $window, array $sold): string
+    {
+        $when = $this->when($period, $window);
+
+        if ($sold['units'] === 0) {
+            return $this->say("No items sold {$when}.", "Walay nahalin nga item {$when}.", "Walang nabentang item {$when}.");
+        }
+
+        $items = $sold['units'] === 1 ? 'item' : 'items';
+
+        return $this->say(
+            "You sold **{$sold['units']} {$items}** {$when}, across {$this->countSales($sold['sales'])}.",
+            "**{$sold['units']} ka item** ang nahalin {$when}, gikan sa {$this->countSales($sold['sales'])}.",
+            "**{$sold['units']} na item** ang nabenta {$when}, mula sa {$this->countSales($sold['sales'])}.",
+        );
+    }
+
+    /** @param Collection<int, Product> $products */
+    public function byPrice(Collection $products, bool $highestFirst): string
+    {
+        if ($products->isEmpty()) {
+            return $this->say('Nothing is in stock right now, so there are no prices to compare.', 'Walay stock karon, mao nga walay presyo nga makumpara.', 'Walang stock ngayon, kaya walang presyong maikukumpara.');
+        }
+
+        $first = $products->first();
+        $name = $this->name($first->product_name);
+        $price = $this->money((float) $first->price);
+        $lead = $highestFirst
+            ? $this->say("Your most expensive item in stock is **{$name}** at **{$price}**.", "Ang pinakamahal nga naay stock kay ang **{$name}**, **{$price}**.", "Ang pinakamahal na may stock ay ang **{$name}**, **{$price}**.")
+            : $this->say("Your cheapest item in stock is **{$name}** at **{$price}**.", "Ang pinakabarato nga naay stock kay ang **{$name}**, **{$price}**.", "Ang pinakamura na may stock ay ang **{$name}**, **{$price}**.");
+        $next = $products->skip(1)->map(fn (Product $product): string => '- '.$this->name($product->product_name).': '.$this->money((float) $product->price))->implode("\n");
+
+        return $next === '' ? $lead : $lead."\n\n".$this->say('Next in line:', 'Ang sunod:', 'Ang kasunod:')."\n".$next;
+    }
+
+    public function staffSales(): string
+    {
+        return $this->say(
+            "I don't rank your staff. To see how many sales one person recorded, open **Cashiers** and press the view icon on their row.",
+            'Dili nako i-rank ang imong staff. Aron makita kung pila ka sales ang na-record sa usa ka tawo, ablihi ang **Cashiers** ug pindota ang view icon sa iyang row.',
+            'Hindi ko niraranggo ang staff mo. Para makita kung ilang sales ang na-record ng isang tao, buksan ang **Cashiers** at pindutin ang view icon sa row niya.',
+        );
     }
 
     /** @param array{products: list<array{name: string, quantity: int, price: float}>, count: int, in_stock: int, days: int} $slow */
@@ -513,6 +594,11 @@ class AssistantQuickReplyWriter
         return [$this->say('Yes, please', 'Oo, palihug', 'Oo, sige'), $this->say('No, thanks', 'Dili lang, salamat', 'Huwag na, salamat')];
     }
 
+    public function declinedOffer(): string
+    {
+        return $this->say('No problem. I\'m here if you change your mind.', 'Walay problema. Naa ra ko diri kung mausab ang imong huna-huna.', 'Walang problema. Nandito lang ako kung magbago ang isip mo.');
+    }
+
     /**
      * Natural next questions for this answer. Every one of them is answered without a provider call.
      *
@@ -535,6 +621,8 @@ class AssistantQuickReplyWriter
             'average' => ["What's my average sale this month?", 'Average sale karong bulana', 'Average sale ngayong buwan'],
             'tips' => ['Any tips to sell more?', 'Unsaon pagpadaghan sa halin?', 'Paano mapataas ang benta?'],
             'move' => ['Any ideas to move slow stock?', 'Naa bay tips para sa slow stock?', 'May tips ba para sa slow stock?'],
+            'earners' => ['Which products earn the most?', 'Unsang produkto ang pinakadako og kita?', 'Anong produkto ang pinakamalaki ang kita?'],
+            'categories' => ['Which category sells best?', 'Unsang category ang kusog mahalin?', 'Anong category ang mabenta?'],
             'inventory' => ['How much stock do we have?', 'Pila tanan ang stock?', 'Ilan lahat ng stock natin?'],
         ];
         $keys = match ($topic) {
@@ -542,7 +630,12 @@ class AssistantQuickReplyWriter
             'compare' => ['best_day', 'best', 'tips'],
             'average_sale' => ['compare_month', 'best_day', 'best'],
             'best_day' => ['average', 'compare_month', 'best'],
-            'best_sellers' => ['slow', 'low', 'month'],
+            'best_sellers' => ['earners', 'slow', 'low'],
+            'top_earners' => ['categories', 'best', 'slow'],
+            'top_categories' => ['earners', 'slow', 'month'],
+            'units_sold' => ['best', 'average', 'month'],
+            'price_extremes' => ['best', 'slow', 'inventory'],
+            'staff_sales' => ['month', 'best_day', 'best'],
             'slow_movers' => ['move', 'best', 'inventory'],
             'slow_advice' => ['best', 'low', 'month'],
             'low_stock' => ['best', 'slow', 'inventory'],

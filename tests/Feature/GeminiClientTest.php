@@ -141,6 +141,23 @@ class GeminiClientTest extends TestCase
         }
     }
 
+    public function test_a_retrying_request_keeps_time_for_its_second_attempt(): void
+    {
+        Sleep::fake();
+        $timeouts = [];
+        Http::fake(['generativelanguage.googleapis.com/*' => function ($request, array $options) use (&$timeouts) {
+            $timeouts[] = $options['timeout'];
+
+            return count($timeouts) === 1
+                ? Http::failedConnection()
+                : Http::response(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => 'Synthetic reply.']]]]]);
+        }]);
+
+        $this->assertSame('Synthetic reply.', app(GeminiClient::class)->generateText('Fictional question', timeoutSeconds: 11, retryTransient: true));
+        $this->assertSame(7, $timeouts[0]);
+        $this->assertCount(2, $timeouts);
+    }
+
     public function test_agentic_text_request_retries_a_429_only_with_a_short_explicit_delay(): void
     {
         Sleep::fake();
