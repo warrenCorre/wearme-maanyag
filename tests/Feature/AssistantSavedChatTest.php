@@ -199,7 +199,7 @@ class AssistantSavedChatTest extends TestCase
             ->assertJsonPath('result.download', '/assistant/sales-report.pdf?signature=fictional');
 
         $reply = AssistantMessage::query()->where('role', 'maanyag')->sole();
-        $this->assertSame([['type' => 'sales_summary', 'label' => 'Recorded sales', 'as_of' => '2026-12-10']], $reply->sources);
+        $this->assertEquals([['type' => 'sales_summary', 'label' => 'Recorded sales', 'as_of' => '2026-12-10']], $reply->sources);
         $this->assertSame(0, AssistantMessage::query()->where('body', 'like', '%signature%')->count());
     }
 

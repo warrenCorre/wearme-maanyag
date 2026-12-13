@@ -92,6 +92,15 @@ Then point a copy of the app at `wearme_restore_test` (set `DB_DATABASE` in a se
 | 1 | 2026-12-13 | `wearme_maanyag_db-2026-12-13.sql` and `photos-2026-12-13.tar.gz` (local XAMPP, MariaDB 10.4) | **Pass.** All 25 tables match the live database in row count and `CHECKSUM TABLE`; the 4 restored photo files are byte-identical; signed in as the Owner on a copy pointed at `wearme_restore_test` (check-only password set on that copy); the latest sale (`WM-DEMO2-SETTLED`, 2026-12-04) is listed; all 10 product photos load. Test database deleted afterwards. | Claude (agent), browser in the foreground at 1440×900; Owner sign-off pending |
 | 2 | | Repeat on the real host once it is set up | | |
 
+### MySQL compatibility check
+
+| Check | Date | Server | Result | Checked by |
+|---|---|---|---|---|
+| 1 | 2026-12-13 | MySQL Community 8.0.46 (throwaway instance on port 3307, default strict `sql_mode` incl. `ONLY_FULL_GROUP_BY`) | **Pass.** Full suite 929/929 after three test-only fixes (two test sale numbers were longer than the 20-character column, which SQLite does not enforce; one test assumed JSON key order, which MySQL normalises). The 2026-12-13 MariaDB dump imported without errors, and all 27 migrations show as run. Owner sign-in worked and all 14 Owner pages returned 200. Sales reports (daily, weekly, monthly, yearly), quantities sold and stock were identical to MariaDB. Instance and data deleted afterwards. | Claude (agent), browser in the foreground at 1440×900; Owner sign-off pending |
+| 2 | | Repeat on the host's MySQL version (8.4 LTS recommended), with a two-tab sale on the last unit of stock | | |
+
+To repeat: run `php artisan test` with `DB_CONNECTION=mysql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE` (an empty scratch database), `DB_USERNAME` and `DB_PASSWORD` set in the environment. `phpunit.xml` does not force SQLite, so these values win.
+
 ## 5. Restoring service after an interruption
 
 1. Put the app in maintenance mode: `php artisan down`.

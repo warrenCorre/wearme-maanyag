@@ -34,7 +34,7 @@ Status: **Closed** (fixed and tested) · **Partly closed** · **Open** (unchange
 | F-13 | Revisions lack "who" | **Closed** | `product_inventory_revisions.changed_by`; test. |
 | F-14 | Cashier sees store totals | **Closed** | Cashier has no access to the sales list (403); recording page only. |
 | F-15 | Lock order / no deadlock retry | **Closed in code** | Sorted locking in both services, 3 attempts. Still unproven on MySQL (F-16). |
-| F-16 | Concurrency unprovable; three engines | **Open / Owner action** | Needs one test run on MySQL 8.4 or MariaDB 10.11+; dev DB still MariaDB 10.4 (EOL). |
+| F-16 | Concurrency unprovable; three engines | **Partly closed** | 2026-12-13: full suite 929/929 on MySQL 8.0.46 (strict mode, `ONLY_FULL_GROUP_BY`) after fixing 3 test-only issues; the real data imported cleanly, all 14 Owner pages returned 200, and every report gave identical results on MySQL and MariaDB. Not yet done: the two-tab last-unit sale, and a run on 8.4 itself. The dev DB is still MariaDB 10.4 (EOL). |
 | F-17 | No paid-sale integrity tests | **Closed** | `SalesTransactionStoreTest` (9). |
 | F-18 | No route × role matrix | **Closed** | `RouteAuthorizationMatrixTest` lists all 59 routes. |
 | F-19 | Receipt disclaimer | **Closed (wording to confirm)** | "Sales Record" + "This is not an invoice and is not valid for claiming input tax." on every receipt. Confirm with the RDO. |
@@ -64,7 +64,7 @@ Status: **Closed** (fixed and tested) · **Partly closed** · **Open** (unchange
 - 6 partly closed.
 - 1 needing an Owner action only (F-24).
 - 14 open:
-  - F-16 needs a MySQL run.
+  - F-16: the suite now passes on MySQL 8.0.46; the two-tab last-unit sale is still unproven.
   - F-36 and F-38 are open by decision.
   - The rest are post-defense cleanup. Of the 6 baseline P1s, 4 are closed (F-02, F-03, F-06, and F-01 for its realistic case). The other 2 (F-04 backup, F-05 scheduler) are documented; a local restore test passed on 2026-12-13, and they still need a repeat restore test and the cron install on the real host.
 
@@ -179,7 +179,7 @@ Same format as `01-findings.md`. Each is marked CONFIRMED (traced in code or obs
 
 ### Before the defense (Owner/ops, no code)
 6. ~~**F-04:** do and record one restore test on a scratch database~~. Passed locally on 2026-12-13 (`docs/deployment.md` §4): all 25 tables matched, photos identical, Owner sign-in and the latest sale checked. Repeat it once on the real host.
-7. **F-16:** run the suite once on MySQL 8.4 (or MariaDB 10.11+), with a two-tab sale on the last unit of stock.
+7. **F-16:** ~~run the suite once on MySQL~~. Passed on MySQL 8.0.46 on 2026-12-13 (929/929; see `docs/deployment.md` §4). Still to do: a two-tab sale on the last unit of stock, and a run on 8.4 once the host's version is known.
 8. **F-19:** confirm the receipt wording with the RDO. **F-20:** choose a retention period for customer contacts.
 9. Apply the SRS/SDD/SPMP wording in `05-document-updates.md`. Quote the eval results as "k of n, 95% interval" (`06-assistant-eval-results.md`).
 10. Re-run `composer audit` and `npm audit` the week of the defense.
