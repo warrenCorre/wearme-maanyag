@@ -142,16 +142,67 @@ class SalesTransactionStoreTest extends TestCase
         $this->actingAs($cashier)->get(route('sales'))->assertForbidden();
     }
 
-    public function test_owner_keeps_the_sales_list_and_can_open_receipts(): void
+    public function test_owner_stays_on_the_recording_page_with_receipt_actions_and_keeps_the_sales_list(): void
     {
         [$cashier, $tee] = $this->setUpStore();
         $owner = $this->createUser('store_owner', 'owner@example.test');
         $this->actingAs($owner)->post(route('sales.store'), $this->walkIn([['product_id' => $tee->id, 'quantity' => 1]]))
-            ->assertRedirect(route('sales'));
+            ->assertRedirect(route('sales.create'));
         $sale = SalesTransaction::query()->sole();
+
+        $this->actingAs($owner)->get(route('sales.create'))
+            ->assertOk()
+            ->assertSee($sale->transaction_no)
+            ->assertSee(route('receipts.index', $sale), false)
+            ->assertSee(route('receipts.download', $sale), false)
+            ->assertSee('Back to sales');
 
         $this->actingAs($owner)->get(route('sales'))->assertOk()->assertSee(route('receipts.index'), false);
         $this->actingAs($owner)->get(route('receipts.index', $sale))->assertOk()->assertSee($sale->transaction_no);
+    }
+
+    public function test_the_recording_page_lists_every_sellable_product_with_price_stock_and_quantity_controls(): void
+    {
+        [$cashier, $tee, $belt] = $this->setUpStore();
+        $belt->update(['quantity' => 0]);
+
+        $this->actingAs($cashier)->get(route('sales.create'))
+            ->assertOk()
+            ->assertSeeInOrder(['Walk-In Sales', 'Online Sales', 'Select products', 'Transaction summary', 'Record transaction', 'After recording'])
+            ->assertSee('Fictional Tee')
+            ->assertSee('₱150.00')
+            ->assertSee('name="items['.$tee->id.'][quantity]"', false)
+            ->assertSee('max="5"', false)
+            ->assertSee('Add one Fictional Tee')
+            ->assertDontSee('Fictional Belt')
+            ->assertSee('Available once the sale is recorded.');
+    }
+
+    public function test_items_keyed_by_product_from_the_table_are_recorded(): void
+    {
+        [$cashier, $tee, $belt] = $this->setUpStore();
+
+        $this->actingAs($cashier)->post(route('sales.store'), $this->walkIn([
+            $belt->id => ['product_id' => $belt->id, 'quantity' => 1],
+            $tee->id => ['product_id' => $tee->id, 'quantity' => 2],
+        ]))->assertSessionHasNoErrors()->assertRedirect(route('sales.create'));
+
+        $this->assertSame('420.00', SalesTransaction::query()->sole()->total_amount);
+        $this->assertSame(3, $tee->fresh()->quantity);
+        $this->assertSame(0, $belt->fresh()->quantity);
+    }
+
+    public function test_a_stock_error_is_shown_and_the_chosen_quantity_is_kept(): void
+    {
+        [$cashier, $tee] = $this->setUpStore();
+
+        $this->actingAs($cashier)->from(route('sales.create'))
+            ->post(route('sales.store'), $this->walkIn([$tee->id => ['product_id' => $tee->id, 'quantity' => 6]]))
+            ->assertRedirect(route('sales.create'));
+
+        $this->actingAs($cashier)->get(route('sales.create'))
+            ->assertSee('Not enough stock for Fictional Tee. Available quantity: 5.')
+            ->assertSee('value="6" data-quantity-input', false);
     }
 
     public function test_receipts_say_they_are_not_an_invoice(): void
