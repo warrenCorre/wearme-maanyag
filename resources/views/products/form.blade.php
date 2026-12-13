@@ -70,7 +70,8 @@
                 </div>
                 <div>
                     <label class="text-sm font-bold text-slate-700" for="low_stock_threshold">Low-stock Threshold</label>
-                    <input class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="number" id="low_stock_threshold" name="low_stock_threshold" value="{{ old('low_stock_threshold', $product->low_stock_threshold) }}" min="0" required>
+                    <input class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="number" id="low_stock_threshold" name="low_stock_threshold" value="{{ old('low_stock_threshold', $product->low_stock_threshold) }}" min="0" aria-describedby="low_stock_hint" required>
+                    <p class="mt-2 text-xs font-medium text-slate-500" id="low_stock_hint">You'll get a low-stock alert when the quantity reaches this number. Use 0 to be alerted only when it sells out.</p>
                 </div>
                 <div class="md:col-span-2">
                     <label class="text-sm font-bold text-slate-700" for="description">Description</label>
@@ -98,6 +99,9 @@
         <div class="flex flex-wrap items-center justify-end gap-3">
             <x-button variant="outline" :href="route('products.index')">Cancel</x-button>
             <x-button type="submit" icon="check" :disabled="$categories->isEmpty()">{{ $product->exists ? 'Save product' : 'Create product' }}</x-button>
+            @unless ($product->exists)
+                <x-button type="submit" variant="outline" icon="plus" name="add_another" value="1" :disabled="$categories->isEmpty()">Save and add another</x-button>
+            @endunless
         </div>
     </form>
 @endsection

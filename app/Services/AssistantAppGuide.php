@@ -67,7 +67,7 @@ class AssistantAppGuide
         ],
         'add_product' => [
             'all' => ['product|products|item|items|produkto|stock|stocks|arrivals?|clothes|paninda', 'add|create|new|enter|encode|upload|idugang|dugang|idagdag|magdagdag'],
-            'steps' => "1. Open **Products** and press **Add product**.\n2. Add a photo, the name, category, collection date, price, quantity and low-stock threshold.\n3. Save it, and it's ready to sell.",
+            'steps' => "1. Open **Products** and press **Add product**.\n2. Add a photo, the name, category, collection date, price, quantity and low-stock threshold.\n3. Press **Create product**, or **Save and add another** to keep the same category and collection date for the next item.",
             'link' => ['label' => 'Add a product', 'route' => 'products.create'],
         ],
         'record_sale' => [

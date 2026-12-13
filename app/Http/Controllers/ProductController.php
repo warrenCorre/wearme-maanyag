@@ -126,6 +126,13 @@ class ProductController extends Controller
             $this->activities->record('product_created', 'product', $product->id, (int) Auth::id());
         });
 
+        // Items from one collection usually share these, so the next form starts with them filled in.
+        if ($request->boolean('add_another')) {
+            return redirect()->route('products.create')
+                ->withInput($request->only(['category_id', 'collection_date', 'low_stock_threshold']))
+                ->with('status', "{$validated['product_name']} was added. You can add the next one now.");
+        }
+
         return redirect()->route('products.index')
             ->with('status', 'Product created successfully.');
     }

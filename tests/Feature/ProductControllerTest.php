@@ -180,6 +180,23 @@ class ProductControllerTest extends TestCase
         ]);
     }
 
+    public function test_owner_can_save_and_add_another_item_from_the_same_collection(): void
+    {
+        Storage::fake('public');
+        $this->travelTo(CarbonImmutable::parse('2026-11-05 12:00:00'));
+        $category = Category::query()->create(['category_name' => 'Pants', 'status' => 'active']);
+        $payload = [...$this->productPayload($category, '2026-10-15'), 'add_another' => '1'];
+
+        $this->actingAs($this->createOwner())->followingRedirects()->post(route('products.store'), $payload)
+            ->assertOk()
+            ->assertSee($payload['product_name'].' was added. You can add the next one now.')
+            ->assertSee('value="2026-10-15"', false)
+            ->assertSee('value="'.$category->id.'" selected', false)
+            ->assertDontSee('value="'.$payload['product_code'].'"', false);
+
+        $this->assertDatabaseHas('tbl_products', ['product_code' => $payload['product_code']]);
+    }
+
     public function test_owner_cannot_create_a_product_without_a_collection_date(): void
     {
         $owner = $this->createOwner();
