@@ -96,7 +96,7 @@
                                 <td data-label="Sale type" class="px-3 py-4 text-slate-600">
                                     {{ $transaction->sale_type === 'walk_in' ? 'Walk-in' : 'Online' }}
                                     @if ($transaction->online_platform)
-                                        <span class="block text-xs font-medium text-slate-400">{{ $transaction->online_platform }}</span>
+                                        <span class="block text-xs font-medium text-slate-500">{{ $transaction->online_platform }}</span>
                                     @endif
                                 </td>
                                 <td data-label="Status" class="px-3 py-4">

@@ -48,7 +48,7 @@
             <nav class="min-h-0 flex-1 overflow-y-auto px-2 pb-3 pt-2 [scrollbar-width:thin]" aria-label="Saved chats" data-chat-list>
                 @foreach ($chatGroups as $groupLabel => $groupChats)
                     <section class="mb-3 last:mb-0" data-chat-group="{{ $groupLabel }}">
-                        <h3 class="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">{{ $groupLabel }}</h3>
+                        <h3 class="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">{{ $groupLabel }}</h3>
                         <ul class="space-y-0.5" data-chat-group-list>
                             @foreach ($groupChats as $chat)
                                 <x-assistant.chat-item :id="$chat->id" :title="$chat->title" :url="route('assistant.chats.show', $chat, false)" :active="$chat->id === $activeConversationId" />
@@ -170,7 +170,7 @@
                         <svg class="hidden h-5 w-5 animate-spin group-aria-busy/send:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9" /></svg>
                     </button>
                 </div>
-                <p class="mt-2 px-2 text-[11px] font-medium text-slate-400">Maanyag only reads your records. Please don't type customer names, phone numbers or passwords; it may not catch them all.</p>
+                <p class="mt-2 px-2 text-[11px] font-medium text-slate-500">Maanyag only reads your records. Please don't type customer names, phone numbers or passwords; it may not catch them all.</p>
             </form>
         </section>
     </div>
@@ -543,7 +543,7 @@
                 const group = document.createElement('section');
                 group.className = 'mb-3 last:mb-0';
                 group.dataset.chatGroup = 'Today';
-                group.innerHTML = '<h3 class="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">Today</h3><ul class="space-y-0.5" data-chat-group-list></ul>';
+                group.innerHTML = '<h3 class="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">Today</h3><ul class="space-y-0.5" data-chat-group-list></ul>';
                 chatList.prepend(group);
                 today = group.querySelector('[data-chat-group-list]');
             }

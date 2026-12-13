@@ -167,7 +167,7 @@
 
                             <tr class="transition hover:bg-rose-50/40">
                                 <td data-label="Customer" class="px-3 py-4"><div>
-                                    <p class="font-bold text-slate-900">
+                                    <p class="font-bold text-slate-900" data-customer-label>
                                         {{ $customerName }}
                                     </p>
 
@@ -199,7 +199,7 @@
                                     {{ $transaction->sale_type === 'online' ? 'Online' : 'Walk-in' }}
 
                                     @if ($transaction->online_platform)
-                                        <span class="block text-xs font-medium text-slate-400">
+                                        <span class="block text-xs font-medium text-slate-500">
                                             {{ $transaction->online_platform }}
                                         </span>
                                     @endif</div></td>
@@ -232,7 +232,7 @@
                                         <p class="mt-1 text-xs font-medium text-slate-500">
                                             {{ \App\Models\SalesTransaction::CANCEL_REASONS[$payment?->cancel_reason] ?? 'No reason' }} · {{ $payment?->cancelledBy?->name ?? 'Unknown' }}
                                         </p>
-                                        <p class="mt-1 text-xs font-medium text-slate-400">
+                                        <p class="mt-1 text-xs font-medium text-slate-500">
                                             Recorded {{ $date?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') ?? '—' }}
                                         </p>
                                     @elseif ($isHistory)
@@ -240,7 +240,7 @@
                                         <p class="font-bold text-slate-700">
                                             {{ $settledAt?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') ?? '—' }}
                                         </p>
-                                        <p class="mt-1 text-xs font-medium text-slate-400">
+                                        <p class="mt-1 text-xs font-medium text-slate-500">
                                             Recorded {{ $date?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') ?? '—' }}
                                         </p>
                                     @else
@@ -250,7 +250,7 @@
 
                                 <td data-label="Actions" class="px-3 py-4">
                                     @if ($isCancelled)
-                                        <span class="text-xs font-medium text-slate-400">Stock returned</span>
+                                        <span class="text-xs font-medium text-slate-500">Stock returned</span>
                                     @elseif ($isHistory)
                                         <x-icon-button
                                             icon="eye"
@@ -348,11 +348,9 @@
             aria-labelledby="transaction-modal-title"
         >
             <div class="p-5 sm:p-6">
-                <div class="flex items-start justify-between gap-4 border-b border-rose-100 pb-4">
+                <div class="sticky top-0 z-10 -mx-5 -mt-5 flex items-center justify-between gap-4 border-b border-rose-100 bg-white px-5 py-4 sm:-mx-6 sm:-mt-6 sm:px-6">
                     <div>
-                        <p class="text-sm font-bold text-rose-600">
-                            Transaction update
-                        </p>
+                        <p class="text-sm font-bold text-rose-600" data-transaction-customer></p>
 
                         <h2
                             class="mt-1 text-xl font-bold"
@@ -372,9 +370,9 @@
                 </div>
 
                 <div class="mt-5 rounded-xl bg-slate-50 p-4">
-                    <div class="grid gap-3 sm:grid-cols-3">
+                    <div class="grid grid-cols-3 gap-3">
                         <div>
-                            <p class="text-xs font-bold text-slate-400">
+                            <p class="text-xs font-bold text-slate-500">
                                 Total
                             </p>
 
@@ -384,7 +382,7 @@
                         </div>
 
                         <div>
-                            <p class="text-xs font-bold text-slate-400">
+                            <p class="text-xs font-bold text-slate-500">
                                 Paid
                             </p>
 
@@ -394,7 +392,7 @@
                         </div>
 
                         <div>
-                            <p class="text-xs font-bold text-slate-400">
+                            <p class="text-xs font-bold text-slate-500">
                                 Balance
                             </p>
 
@@ -405,75 +403,13 @@
                     </div>
                 </div>
 
-                <div class="mt-5">
-                    <p class="text-xs font-bold text-slate-400">
-                        Items in this sale
-                    </p>
-
-                    <ul class="mt-2 space-y-2" data-transaction-items></ul>
-                </div>
-
                 <form
-                    class="mt-5 space-y-4"
+                    class="mt-5 space-y-5"
                     method="POST"
                     data-transaction-form
                 >
                     @csrf
                     @method('PATCH')
-
-                    @if ($isOwner)
-                    <div>
-                        <label
-                            class="text-sm font-bold text-slate-700"
-                            for="transaction_customer_name"
-                        >
-                            Customer Name
-                        </label>
-
-                        <input
-                            class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100"
-                            id="transaction_customer_name"
-                            name="customer_name"
-                            type="text"
-                            maxlength="150"
-                            required
-                        >
-                    </div>
-
-                    <div>
-                        <label
-                            class="text-sm font-bold text-slate-700"
-                            for="transaction_customer_contact"
-                        >
-                            Customer Contact
-                        </label>
-
-                        <input
-                            class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100"
-                            id="transaction_customer_contact"
-                            name="customer_contact"
-                            type="text"
-                            maxlength="20"
-                            required
-                        >
-                    </div>
-
-                    <div>
-                        <label
-                            class="text-sm font-bold text-slate-700"
-                            for="transaction_delivery_address"
-                        >
-                            Delivery Address (optional)
-                        </label>
-
-                        <textarea
-                            class="mt-2 min-h-24 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100"
-                            id="transaction_delivery_address"
-                            name="delivery_address"
-                            maxlength="255"
-                        ></textarea>
-                    </div>
-                    @endif
 
                     <div>
                         <input type="hidden" name="expected_amount_paid" data-expected-paid>
@@ -482,7 +418,7 @@
                             class="text-sm font-bold text-slate-700"
                             for="transaction_payment_amount"
                         >
-                            Record New Payment (optional)
+                            Record New Payment
                         </label>
 
                         <div class="mt-2 flex gap-2">
@@ -524,9 +460,17 @@
                         </p>
                     </div>
 
+                    <div>
+                        <p class="text-xs font-bold text-slate-500">
+                            Items in this sale
+                        </p>
+
+                        <ul class="mt-2 space-y-2" data-transaction-items></ul>
+                    </div>
+
                     @if ($isOwner)
                     <div>
-                        <p class="text-xs font-bold text-slate-400">
+                        <p class="text-xs font-bold text-slate-500">
                             Payment history
                         </p>
 
@@ -534,7 +478,67 @@
                     </div>
                     @endif
 
-                    <div class="flex flex-wrap items-center justify-end gap-3 pt-2">
+                    @if ($isOwner)
+                        <fieldset class="border-t border-rose-100 pt-4">
+                            <legend class="float-left w-full text-xs font-bold text-slate-500">Customer details</legend>
+                            <div class="clear-both grid gap-4 pt-3 sm:grid-cols-2">
+                            <div>
+                                <label
+                                    class="text-sm font-bold text-slate-700"
+                                    for="transaction_customer_name"
+                                >
+                                    Customer Name
+                                </label>
+
+                                <input
+                                    class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100"
+                                    id="transaction_customer_name"
+                                    name="customer_name"
+                                    type="text"
+                                    maxlength="150"
+                                    required
+                                >
+                            </div>
+
+                            <div>
+                                <label
+                                    class="text-sm font-bold text-slate-700"
+                                    for="transaction_customer_contact"
+                                >
+                                    Customer Contact
+                                </label>
+
+                                <input
+                                    class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100"
+                                    id="transaction_customer_contact"
+                                    name="customer_contact"
+                                    type="text"
+                                    maxlength="20"
+                                    required
+                                >
+                            </div>
+
+                            <div class="sm:col-span-2">
+                                <label
+                                    class="text-sm font-bold text-slate-700"
+                                    for="transaction_delivery_address"
+                                >
+                                    Delivery Address (optional)
+                                </label>
+
+                                <textarea
+                                    rows="2"
+                                    class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100"
+                                    id="transaction_delivery_address"
+                                    name="delivery_address"
+                                    maxlength="255"
+                                ></textarea>
+                            </div>
+                            </div>
+                        </fieldset>
+                    @endif
+
+                    <div class="sticky bottom-0 z-10 -mx-5 -mb-5 flex flex-wrap items-center justify-end gap-3 border-t border-rose-100 bg-white px-5 py-4 sm:-mx-6 sm:-mb-6 sm:px-6">
                         @if ($isOwner)
                             <button
                                 type="button"
@@ -602,7 +606,7 @@
                         image.alt = item.name;
                         row.append(image);
                     } else {
-                        row.append(textElement('div', 'flex h-12 w-12 items-center justify-center rounded-lg bg-slate-100 text-[10px] font-bold text-slate-400', 'No image'));
+                        row.append(textElement('div', 'flex h-12 w-12 items-center justify-center rounded-lg bg-slate-100 text-[10px] font-bold text-slate-500', 'No image'));
                     }
 
                     const details = document.createElement('div');
@@ -704,6 +708,7 @@
                     renderHistory(JSON.parse(button.dataset.history ?? '[]'));
                     updateRemaining();
 
+                    transactionModal.querySelector('[data-transaction-customer]').textContent = button.closest('tr')?.querySelector('[data-customer-label]')?.textContent.trim() ?? '';
                     transactionTotal.textContent = button.dataset.totalAmount ?? '0.00';
                     transactionPaid.textContent = button.dataset.amountPaid ?? '0.00';
                     transactionBalance.textContent = button.dataset.balance ?? '0.00';
@@ -718,7 +723,7 @@
                     transactionModal.showModal();
                     document.body.classList.add('overflow-hidden');
 
-                    (customerNameInput ?? paymentInput).focus();
+                    paymentInput.focus();
                 });
             });
 

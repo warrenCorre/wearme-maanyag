@@ -93,7 +93,7 @@
                                     @if ($product->image)
                                         <img class="h-11 w-11 rounded-xl border border-slate-200 object-cover" src="{{ asset('storage/' . $product->image) }}" alt="{{ $product->product_name }}">
                                     @else
-                                        <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-xs font-bold text-slate-400">N/A</div>
+                                        <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-xs font-bold text-slate-500">N/A</div>
                                     @endif
                                 </td>
                                 <td data-label="Product name" class="px-3 py-4"><div>
