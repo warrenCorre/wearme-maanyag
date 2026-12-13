@@ -89,7 +89,7 @@
                         @foreach ($transactions as $transaction)
                             <tr class="transition hover:bg-rose-50/40">
                                 <td data-label="Transaction no." class="px-3 py-4 font-bold text-slate-900">{{ $transaction->transaction_no }}</td>
-                                <td data-label="Date and time" class="px-3 py-4 text-slate-600">{{ $transaction->transaction_date?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') }}</td>
+                                <td data-label="Date and time" class="whitespace-nowrap px-3 py-4 text-slate-600">{{ $transaction->transaction_date?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') }}</td>
                                 <td data-label="Items" class="px-3 py-4 font-bold text-slate-700">{{ $transaction->items->sum('quantity') }}</td>
                                 <td data-label="Recorded by" class="px-3 py-4 text-slate-600">{{ $transaction->user->name }}</td>
                                 <td data-label="Total" class="px-3 py-4 font-bold text-slate-700">₱{{ number_format((float) $transaction->total_amount, 2) }}</td>
@@ -100,7 +100,7 @@
                                     @endif
                                 </td>
                                 <td data-label="Status" class="px-3 py-4">
-                                    <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-bold {{ $transaction->payment_status === 'paid' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800' }}">{{ ucfirst(str_replace('_', ' ', $transaction->payment_status)) }}</span>
+                                    <x-status-badge :status="$transaction->payment_status" />
                                 </td>
                                 @if ($isOwner)
                                     <td data-label="Receipt" class="px-3 py-4">
@@ -113,7 +113,7 @@
                                                 @include('receipts.partials.document', ['transaction' => $transaction])
                                             </template>
                                         @else
-                                            <span class="text-xs font-bold text-slate-400">Ready once paid</span>
+                                            <span class="whitespace-nowrap text-xs font-semibold text-slate-500">Ready once paid</span>
                                         @endif
                                     </td>
                                 @endif

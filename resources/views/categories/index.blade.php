@@ -48,7 +48,7 @@
                         <tbody class="divide-y divide-rose-200/80">
                             @foreach ($categories as $category)
                                 <tr>
-                                    <td data-label="Name" class="px-3 py-4 align-top">
+                                    <td data-label="Name" class="px-3 py-3">
                                         <form class="flex flex-wrap items-center gap-2" method="POST" action="{{ route('categories.update', $category) }}">
                                             @csrf
                                             @method('PUT')
@@ -58,9 +58,9 @@
                                             <x-button type="submit" size="sm" variant="outline" icon="check">Save</x-button>
                                         </form>
                                     </td>
-                                    <td data-label="Status" class="px-3 py-4 align-top"><span class="inline-flex rounded-full px-2.5 py-1 text-xs font-bold {{ $category->status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600' }}">{{ ucfirst($category->status) }}</span></td>
-                                    <td data-label="Products" class="px-3 py-4 align-top font-bold text-slate-700">{{ $category->products_count }}</td>
-                                    <td data-label="Actions" class="px-3 py-4 align-top">
+                                    <td data-label="Status" class="px-3 py-3"><x-status-badge :status="$category->status" /></td>
+                                    <td data-label="Products" class="px-3 py-3 font-bold text-slate-700">{{ $category->products_count }}</td>
+                                    <td data-label="Actions" class="px-3 py-3">
                                         <form method="POST" action="{{ route('categories.status', $category) }}" @if ($category->status === 'active') onsubmit="return confirm('Deactivate this category?');" data-confirm="It will no longer appear in the Category list when adding or editing products. Existing products keep it, and you can activate it again any time." data-confirm-title="Deactivate {{ $category->category_name }}?" data-confirm-label="Deactivate" @endif>
                                             @csrf
                                             @method('PATCH')

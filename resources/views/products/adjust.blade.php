@@ -83,7 +83,7 @@
                     <tbody class="divide-y divide-rose-200/80">
                         @foreach ($adjustments as $adjustment)
                             <tr>
-                                <td data-label="Recorded" class="px-3 py-4 text-slate-600">{{ $adjustment->created_at->copy()->setTimezone('Asia/Manila')->format('M d, Y g:i A') }}</td>
+                                <td data-label="Recorded" class="whitespace-nowrap px-3 py-4 text-slate-600">{{ $adjustment->created_at->copy()->setTimezone('Asia/Manila')->format('M d, Y g:i A') }}</td>
                                 <td data-label="Change" class="px-3 py-4 font-bold {{ $adjustment->direction === 'increase' ? 'text-emerald-700' : 'text-rose-700' }}">{{ $adjustment->direction === 'increase' ? '+' : '-' }}{{ $adjustment->quantity }}</td>
                                 <td data-label="Before" class="px-3 py-4 text-slate-600">{{ $adjustment->quantity_before }}</td>
                                 <td data-label="After" class="px-3 py-4 text-slate-600">{{ $adjustment->quantity_after }}</td>

@@ -471,6 +471,23 @@ class OwnerListFiltersTest extends TestCase
             ]);
     }
 
+    public function test_reports_list_the_most_sold_products_of_the_period_in_order(): void
+    {
+        $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
+        $slower = $this->makeProduct($owner, 'Ranked Tee', 9);
+        $faster = $this->makeProduct($owner, 'Ranked Skirt', 9);
+        $unsold = $this->makeProduct($owner, 'Unsold Coat', 9);
+        $this->makeSale($owner, $slower, 'TXN-RANK-1', '2026-12-08 02:00:00', 1);
+        $this->makeSale($owner, $faster, 'TXN-RANK-2', '2026-12-08 03:00:00', 3);
+
+        $response = $this->actingAs($owner)->get(route('reports.index', ['period' => 'daily', 'date' => '2026-12-08']))
+            ->assertOk()->assertSeeInOrder(['Most units sold', '1. Ranked Skirt', '2. Ranked Tee']);
+        $this->assertNotContains($unsold->id, $response['topSold']->pluck('id'));
+
+        $this->actingAs($owner)->get(route('reports.index', ['period' => 'daily', 'date' => '2026-12-09']))
+            ->assertOk()->assertSee('Nothing sold in this period yet.');
+    }
+
     public function test_sales_receipt_preview_uses_a_native_dialog(): void
     {
         $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');

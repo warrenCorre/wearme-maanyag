@@ -75,7 +75,7 @@
                                 <td data-label="Email" class="px-3 py-4 font-semibold text-slate-600">{{ $cashier->email }}</td>
                                 <td data-label="Phone" class="px-3 py-4 font-semibold text-slate-600">{{ $cashier->phone ?: '—' }}</td>
                                 <td data-label="Status" class="px-3 py-4">
-                                    <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-bold {{ $cashier->status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600' }}">{{ $cashier->status === 'active' ? 'Active' : 'Inactive' }}</span>
+                                    <x-status-badge :status="$cashier->status" />
                                 </td>
                                 <td data-label="Actions" class="px-3 py-4">
                                     <div class="flex flex-wrap items-center gap-2">

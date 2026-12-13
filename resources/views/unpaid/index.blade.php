@@ -161,12 +161,6 @@
                                     'by' => $entry->recordedBy?->name,
                                 ])->values();
 
-                                $paymentStatus = match ($transaction->payment_status) {
-                                    'paid' => 'Paid',
-                                    'partially_paid' => 'Partially paid',
-                                    'cancelled' => 'Cancelled',
-                                    default => 'Unpaid',
-                                };
                                 $canCancel = $isOwner && ! $isHistory && ! $isCancelled
                                     && $transaction->payment_status === 'unpaid' && (float) ($payment?->amount_paid ?? 0) === 0.0;
                             @endphp
@@ -189,9 +183,7 @@
                                             @foreach ($transaction->items as $item)
                                                 <p class="font-bold text-slate-700">
                                                     {{ $item->product?->product_name ?? 'Product unavailable' }}
-                                                    <span class="text-xs font-medium text-slate-400">
-                                                        × {{ $item->quantity }}
-                                                    </span>
+                                                    <span class="whitespace-nowrap text-xs font-medium text-slate-500">× {{ $item->quantity }}</span>
                                                 </p>
                                             @endforeach
                                         </div>
@@ -229,20 +221,10 @@
                                     @endunless</div></td>
 
                                 <td data-label="Status" class="px-3 py-4">
-                                    <span
-                                        class="inline-flex rounded-full px-2.5 py-1 text-xs font-bold
-                                        {{ match ($transaction->payment_status) {
-                                            'paid' => 'bg-emerald-100 text-emerald-700',
-                                            'partially_paid' => 'bg-blue-100 text-blue-700',
-                                            'cancelled' => 'bg-slate-200 text-slate-700',
-                                            default => 'bg-amber-100 text-amber-800',
-                                        } }}"
-                                    >
-                                        {{ $paymentStatus }}
-                                    </span>
+                                    <x-status-badge :status="$transaction->payment_status" />
                                 </td>
 
-                                <td data-label="{{ $isCancelled ? 'Cancelled and recorded' : ($isHistory ? 'Settled and recorded' : 'Date and time') }}" class="px-3 py-4 text-slate-600">
+                                <td data-label="{{ $isCancelled ? 'Cancelled and recorded' : ($isHistory ? 'Settled and recorded' : 'Date and time') }}" class="whitespace-nowrap px-3 py-4 text-slate-600">
                                     @if ($isCancelled)
                                         <p class="font-bold text-slate-700">
                                             Cancelled {{ $payment?->cancelled_at?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') ?? '—' }}

@@ -17,13 +17,13 @@
             @else
                 <div class="mt-5 space-y-3">
                     @foreach ($transactions as $transactionItem)
-                        <a class="block rounded-xl border-2 px-4 py-3 transition {{ $selectedTransaction?->id === $transactionItem->id ? 'border-rose-500 bg-rose-50' : 'border-slate-200 hover:border-slate-900 hover:bg-rose-50/40' }}" href="{{ route('receipts.index', ['transaction' => $transactionItem]) }}">
+                        <a class="block rounded-xl border-2 px-4 py-3 transition {{ $selectedTransaction?->id === $transactionItem->id ? 'border-rose-500 bg-rose-50' : 'border-slate-200 hover:border-rose-300 hover:bg-rose-50/40' }}" href="{{ route('receipts.index', ['transaction' => $transactionItem]) }}">
                             <div class="flex flex-wrap items-center justify-between gap-3">
                                 <div>
                                     <p class="text-sm font-bold">{{ $transactionItem->transaction_no }}</p>
-                                    <p class="mt-1 text-xs font-medium text-slate-500">{{ $transactionItem->transaction_date?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') }} · {{ $transactionItem->items->sum('quantity') }} item(s)</p>
+                                    <p class="mt-1 text-xs font-medium text-slate-500">{{ $transactionItem->transaction_date?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') }} · {{ $transactionItem->items->sum('quantity') }} {{ Str::plural('item', (int) $transactionItem->items->sum('quantity')) }}</p>
                                 </div>
-                                <div class="text-right">
+                                <div class="sm:text-right">
                                     <p class="text-sm font-bold">₱{{ number_format((float) $transactionItem->total_amount, 2) }}</p>
                                     <span class="text-xs font-bold text-rose-600">View receipt</span>
                                 </div>

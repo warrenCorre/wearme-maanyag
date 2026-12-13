@@ -30,7 +30,7 @@
             <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full font-display text-lg font-extrabold {{ $isActive ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-500' }}" aria-hidden="true">{{ $initials }}</span>
             <div class="min-w-0">
                 <h2 class="truncate text-xl font-bold text-slate-900">{{ $cashier->name }}</h2>
-                <span class="mt-1 inline-flex rounded-full px-2.5 py-1 text-xs font-bold {{ $isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600' }}">{{ $isActive ? 'Active' : 'Inactive' }}</span>
+                <x-status-badge class="mt-1" :status="$isActive ? 'active' : 'inactive'" />
             </div>
         </div>
 

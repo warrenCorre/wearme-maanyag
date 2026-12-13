@@ -42,7 +42,7 @@ class ProductControllerTest extends TestCase
         $response = $this->actingAs($owner)->get(route('products.index'));
 
         $response->assertSee('Collection date');
-        $response->assertSee('2026-10-15');
+        $response->assertSee('Oct 15, 2026');
         $response->assertSee('Not recorded');
     }
 
@@ -115,7 +115,7 @@ class ProductControllerTest extends TestCase
             ->assertDontSee('Denim Jacket')->assertDontSee('100% Wool_Coat');
 
         $all = $this->actingAs($owner)->get(route('products.index'));
-        $all->assertSeeInOrder(['2026-08-25', '1st Collection']);
+        $all->assertSeeInOrder(['Aug 25, 2026', '1st Collection']);
         $all->assertSee('2nd Collection');
         $all->assertSee('3rd Collection');
     }

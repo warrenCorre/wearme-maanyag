@@ -251,7 +251,7 @@ class ReportService
 
         return $rows->map(function ($row) use ($period, $start) {
             $label = match ($period) {
-                'daily' => sprintf('%02d:00', (int) $row->bucket),
+                'daily' => $start->setTime((int) $row->bucket, 0)->format('g:i A'),
                 'yearly' => $start->month($row->bucket)->format('M'),
                 default => CarbonImmutable::parse($row->bucket)->format($period === 'weekly' ? 'D, M j' : 'M j'),
             };
