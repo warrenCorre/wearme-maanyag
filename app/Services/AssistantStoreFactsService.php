@@ -1,0 +1,321 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Product;
+use App\Models\SalesTransaction;
+use App\Models\UnpaidPayment;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Read-only store figures for Maanyag's quick answers.
+ *
+ * Every period is a Philippine-time window with an exclusive end. Sales figures count all recorded
+ * sales that are not cancelled, the same way the Reports page does.
+ */
+class AssistantStoreFactsService
+{
+    private const SELLING_WINDOW_DAYS = 30;
+
+    /** A product collected this recently has not had a fair chance to sell yet. */
+    private const NEW_PRODUCT_DAYS = 14;
+
+    /**
+     * @return array{start: CarbonImmutable, end: CarbonImmutable, running: bool}
+     */
+    public function window(string $period, CarbonImmutable $now): array
+    {
+        $today = $now->setTimezone('Asia/Manila')->startOfDay();
+        $tomorrow = $today->addDay();
+        $week = $today->startOfWeek(CarbonImmutable::MONDAY);
+
+        if (str_starts_with($period, 'day:')) {
+            $day = CarbonImmutable::parse(substr($period, 4), 'Asia/Manila')->startOfDay();
+
+            return ['start' => $day, 'end' => $day->addDay(), 'running' => $day->equalTo($today)];
+        }
+
+        if (preg_match('/^month:(\d{1,2})(?::(\d{4}))?$/', $period, $month) === 1) {
+            $start = CarbonImmutable::create((int) ($month[2] ?? $today->year), (int) $month[1], 1, 0, 0, 0, 'Asia/Manila');
+
+            // A month without a year is its most recent occurrence.
+            if (! isset($month[2]) && $start->greaterThan($today)) {
+                $start = $start->subYear();
+            }
+
+            $running = $start->isSameMonth($today);
+
+            return ['start' => $start, 'end' => $running ? $tomorrow : $start->addMonth(), 'running' => $running];
+        }
+
+        [$start, $end, $running] = match ($period) {
+            'today' => [$today, $tomorrow, true],
+            'yesterday' => [$today->subDay(), $today, false],
+            'this_week' => [$week, $tomorrow, true],
+            'last_week' => [$week->subWeek(), $week, false],
+            'last_month' => [$today->startOfMonth()->subMonthNoOverflow(), $today->startOfMonth(), false],
+            'this_year' => [$today->startOfYear(), $tomorrow, true],
+            'last_year' => [$today->startOfYear()->subYear(), $today->startOfYear(), false],
+            'last_7_days' => [$tomorrow->subDays(7), $tomorrow, true],
+            'last_30_days' => [$tomorrow->subDays(30), $tomorrow, true],
+            default => [$today->startOfMonth(), $tomorrow, true],
+        };
+
+        return ['start' => $start, 'end' => $end, 'running' => $running];
+    }
+
+    /**
+     * The fair window to compare with: the period before, cut to the same number of days while
+     * the current one is still running.
+     *
+     * @return array{start: CarbonImmutable, end: CarbonImmutable, running: bool}
+     */
+    public function previousWindow(string $period, CarbonImmutable $now): array
+    {
+        $current = $this->window($period, $now);
+        $days = (int) round($current['start']->diffInDays($current['end']));
+        $start = match ($period) {
+            'this_month', 'last_month' => $current['start']->subMonthNoOverflow(),
+            str_starts_with($period, 'month:') ? $period : null => $current['start']->subMonthNoOverflow(),
+            'this_year', 'last_year' => $current['start']->subYear(),
+            default => $current['start']->subDays(in_array($period, ['this_week', 'last_week'], true) || str_starts_with($period, 'day:') ? 7 : $days),
+        };
+        $end = $current['running'] || str_starts_with($period, 'day:') ? $start->addDays($days) : $current['start'];
+
+        return ['start' => $start, 'end' => $end->min($current['start']), 'running' => false];
+    }
+
+    /**
+     * @param  array{start: CarbonImmutable, end: CarbonImmutable}  $window
+     * @return array{count: int, total: float, average: float}
+     */
+    public function sales(array $window, ?string $channel = null): array
+    {
+        $row = $this->salesWithin($window, $channel)
+            ->selectRaw('COUNT(*) as sale_count, COALESCE(SUM(total_amount), 0) as sale_total')
+            ->first();
+        $count = (int) $row->sale_count;
+        $total = (float) $row->sale_total;
+
+        return ['count' => $count, 'total' => $total, 'average' => $count > 0 ? round($total / $count, 2) : 0.0];
+    }
+
+    /**
+     * The day with the highest recorded sales, or null when nothing was sold.
+     *
+     * @param  array{start: CarbonImmutable, end: CarbonImmutable}  $window
+     * @return array{date: CarbonImmutable, count: int, total: float, days: int}|null
+     */
+    public function bestDay(array $window, ?string $channel = null): ?array
+    {
+        $day = DB::connection()->getDriverName() === 'sqlite'
+            ? "DATE(datetime(transaction_date, '+8 hours'))" : 'DATE(DATE_ADD(transaction_date, INTERVAL 8 HOUR))';
+        $days = $this->salesWithin($window, $channel)
+            ->selectRaw("{$day} as sale_day, COUNT(*) as sale_count, SUM(total_amount) as sale_total")
+            ->groupBy('sale_day')
+            ->orderByDesc('sale_total')
+            ->orderByDesc('sale_day')
+            ->get();
+
+        if ($days->isEmpty()) {
+            return null;
+        }
+
+        $best = $days->first();
+
+        return [
+            'date' => CarbonImmutable::parse($best->sale_day, 'Asia/Manila'),
+            'count' => (int) $best->sale_count,
+            'total' => (float) $best->sale_total,
+            'days' => $days->count(),
+        ];
+    }
+
+    /**
+     * Products ranked by units on paid sales, matching the existing best-seller rule.
+     *
+     * @param  array{start: CarbonImmutable, end: CarbonImmutable}|null  $window
+     * @return list<array{name: string, units: int}>
+     */
+    public function bestSellers(?array $window, int $limit = 5): array
+    {
+        return $this->soldItems($window)
+            ->where('transactions.payment_status', 'paid')
+            ->join('tbl_products as products', 'products.id', '=', 'items.product_id')
+            ->groupBy('products.id', 'products.product_name')
+            ->selectRaw('products.product_name as product_name, SUM(items.quantity) as units')
+            ->orderByDesc('units')
+            ->orderBy('products.product_name')
+            ->limit($limit)
+            ->get()
+            ->map(fn (object $row): array => ['name' => $row->product_name, 'units' => (int) $row->units])
+            ->all();
+    }
+
+    /**
+     * In-stock products with no recorded sale in the last 30 days, longest on the rack first.
+     *
+     * @return array{products: list<array{name: string, quantity: int, price: float}>, count: int, in_stock: int, days: int}
+     */
+    public function slowMovers(CarbonImmutable $now, int $limit = 5): array
+    {
+        $sold = array_keys($this->unitsSoldRecently($now));
+        $inStock = Product::query()->where('status', 'active')->where('quantity', '>', 0);
+        $newSince = $now->setTimezone('Asia/Manila')->subDays(self::NEW_PRODUCT_DAYS)->toDateString();
+        $slow = (clone $inStock)
+            ->whereNotIn('id', $sold)
+            ->where(fn (Builder $query): Builder => $query->whereNull('collection_date')->orWhere('collection_date', '<=', $newSince));
+
+        return [
+            'products' => (clone $slow)->orderBy('collection_date')->orderBy('product_name')->limit($limit)->get()
+                ->map(fn (Product $product): array => ['name' => $product->product_name, 'quantity' => $product->quantity, 'price' => (float) $product->price])
+                ->all(),
+            'count' => $slow->count(),
+            'in_stock' => $inStock->count(),
+            'days' => self::SELLING_WINDOW_DAYS,
+        ];
+    }
+
+    /**
+     * Low-stock products, most urgent first: the ones that are selling, by how soon they run out.
+     *
+     * @param  Collection<int, Product>|null  $only  Limit the list to these products.
+     * @return list<array{name: string, quantity: int, sold: int}>
+     */
+    public function lowStock(CarbonImmutable $now, ?Collection $only = null): array
+    {
+        $sold = $this->unitsSoldRecently($now);
+
+        return Product::query()
+            ->where('status', 'active')
+            ->whereColumn('quantity', '<=', 'low_stock_threshold')
+            ->when($only !== null, fn (Builder $query): Builder => $query->whereIn('id', $only->pluck('id')))
+            ->get()
+            ->map(fn (Product $product): array => [
+                'name' => $product->product_name, 'quantity' => $product->quantity, 'sold' => $sold[$product->id] ?? 0,
+            ])
+            ->sortBy(fn (array $product): array => [
+                $product['sold'] > 0 ? 0 : 1,
+                $product['sold'] > 0 ? $product['quantity'] / $product['sold'] : $product['quantity'],
+                -$product['sold'],
+                $product['name'],
+            ])
+            ->values()
+            ->all();
+    }
+
+    /** @return array{products: int, units: int, value: float} */
+    public function inventory(): array
+    {
+        $row = Product::query()->where('status', 'active')
+            ->selectRaw('COUNT(*) as products, COALESCE(SUM(quantity), 0) as units, COALESCE(SUM(quantity * price), 0) as stock_value')
+            ->first();
+
+        return ['products' => (int) $row->products, 'units' => (int) $row->units, 'value' => (float) $row->stock_value];
+    }
+
+    /** @return array{count: int, balance: float} */
+    public function unpaid(): array
+    {
+        $row = UnpaidPayment::query()->where('status', 'pending')
+            ->selectRaw('COUNT(*) as pending, COALESCE(SUM(balance), 0) as outstanding')
+            ->first();
+
+        return ['count' => (int) $row->pending, 'balance' => (float) $row->outstanding];
+    }
+
+    /**
+     * Active products whose name, code or category contains every given word.
+     *
+     * @param  list<string>  $words
+     * @return Collection<int, Product>
+     */
+    public function findProducts(array $words): Collection
+    {
+        if ($words === [] || count($words) > 5) {
+            return collect();
+        }
+
+        $query = Product::query()->with('category')->where('status', 'active');
+
+        foreach ($words as $word) {
+            $like = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $this->singular($word)).'%';
+
+            if (mb_strlen($word) < 3) {
+                return collect();
+            }
+
+            $query->where(fn (Builder $match): Builder => $match
+                ->whereRaw("LOWER(product_name) LIKE ? ESCAPE '!'", [$like])
+                ->orWhereHas('category', fn (Builder $category): Builder => $category->whereRaw("LOWER(category_name) LIKE ? ESCAPE '!'", [$like])));
+        }
+
+        return $query->orderBy('product_name')->limit(30)->get();
+    }
+
+    /**
+     * Units and amount sold for the given products, counting every sale that is not cancelled.
+     *
+     * @param  Collection<int, Product>  $products
+     * @param  array{start: CarbonImmutable, end: CarbonImmutable}  $window
+     * @return array{units: int, amount: float}
+     */
+    public function productSales(Collection $products, array $window): array
+    {
+        $row = $this->soldItems($window)
+            ->whereIn('items.product_id', $products->pluck('id'))
+            ->selectRaw('COALESCE(SUM(items.quantity), 0) as units, COALESCE(SUM(items.subtotal), 0) as amount')
+            ->first();
+
+        return ['units' => (int) $row->units, 'amount' => (float) $row->amount];
+    }
+
+    /** @return array<int, int> product id => units sold in the last 30 days */
+    private function unitsSoldRecently(CarbonImmutable $now): array
+    {
+        return $this->soldItems($this->window('last_30_days', $now))
+            ->groupBy('items.product_id')
+            ->selectRaw('items.product_id as product_id, SUM(items.quantity) as units')
+            ->pluck('units', 'product_id')
+            ->map(fn (mixed $units): int => (int) $units)
+            ->all();
+    }
+
+    /** @param array{start: CarbonImmutable, end: CarbonImmutable}|null $window */
+    private function soldItems(?array $window): \Illuminate\Database\Query\Builder
+    {
+        return DB::table('tbl_sales_transaction_items as items')
+            ->join('tbl_sales_transactions as transactions', 'transactions.id', '=', 'items.transaction_id')
+            ->where('transactions.payment_status', '!=', SalesTransaction::CANCELLED)
+            ->when($window !== null, fn ($query) => $query
+                ->where('transactions.transaction_date', '>=', $window['start']->utc()->format('Y-m-d H:i:s'))
+                ->where('transactions.transaction_date', '<', $window['end']->utc()->format('Y-m-d H:i:s')));
+    }
+
+    /**
+     * @param  array{start: CarbonImmutable, end: CarbonImmutable}  $window
+     * @param  string|null  $channel  "online", "walk_in", or one online platform.
+     * @return Builder<SalesTransaction>
+     */
+    private function salesWithin(array $window, ?string $channel = null): Builder
+    {
+        return SalesTransaction::query()
+            ->when(in_array($channel, ['online', 'walk_in'], true), fn (Builder $query): Builder => $query->where('sale_type', $channel))
+            ->when(in_array($channel, ['TikTok', 'Facebook', 'Messenger'], true), fn (Builder $query): Builder => $query->where('sale_type', 'online')->where('online_platform', $channel))
+            ->where('transaction_date', '>=', $window['start']->utc()->format('Y-m-d H:i:s'))
+            ->where('transaction_date', '<', $window['end']->utc()->format('Y-m-d H:i:s'));
+    }
+
+    private function singular(string $word): string
+    {
+        return match (true) {
+            str_ends_with($word, 'ves') && mb_strlen($word) > 4 => mb_substr($word, 0, -3),
+            preg_match('/(?:ss|sh|ch|x)es$/u', $word) === 1 => mb_substr($word, 0, -2),
+            str_ends_with($word, 's') && ! str_ends_with($word, 'ss') && mb_strlen($word) > 3 => mb_substr($word, 0, -1),
+            default => $word,
+        };
+    }
+}

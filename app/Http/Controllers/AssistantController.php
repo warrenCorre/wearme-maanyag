@@ -6,6 +6,7 @@ use App\Http\Requests\AssistantRequest;
 use App\Models\AssistantConversation;
 use App\Services\AssistantAnswerService;
 use App\Services\AssistantMoodService;
+use App\Services\AssistantQuickAnswerService;
 use App\Services\AssistantSalesCalendarDate;
 use App\Services\AssistantSavedChatService;
 use Illuminate\Http\JsonResponse;
@@ -42,7 +43,7 @@ class AssistantController extends Controller
         ]);
     }
 
-    public function ask(AssistantRequest $request, AssistantAnswerService $answerService, AssistantSalesCalendarDate $salesCalendarDate, AssistantMoodService $moodService, AssistantSavedChatService $savedChats): View|JsonResponse
+    public function ask(AssistantRequest $request, AssistantAnswerService $answerService, AssistantSalesCalendarDate $salesCalendarDate, AssistantMoodService $moodService, AssistantSavedChatService $savedChats, AssistantQuickAnswerService $quickAnswers): View|JsonResponse
     {
         /** @var array{question: string, conversation?: int|string|null} $validated */
         $validated = $request->validated();
@@ -129,6 +130,7 @@ class AssistantController extends Controller
             $historicalContext = $this->historicalContext($result['visit_context'] ?? [], $salesCalendarDate);
             $request->session()->cache()->put('assistant.visit_context', [
                 'owner_id' => $request->user()->id,
+                ...$this->quickContext($result['visit_context']),
                 ...($historicalContext !== [] ? $historicalContext : ['intent' => $result['visit_context']['intent']]),
                 ...(($result['visit_context']['intent'] === 'sales_summary'
                     && in_array($result['visit_context']['period'] ?? null, ['today', 'yesterday', 'this_week', 'last_week', 'this_month', 'last_month', 'this_year', 'last_year'], true))
@@ -158,13 +160,14 @@ class AssistantController extends Controller
                 ...$this->historicalContext($result['visit_context'] ?? [], $salesCalendarDate),
             ], now()->addMinutes(20));
         } elseif (($result['status'] === 'social' || ($result['visit_context']['social'] ?? false))
-            && in_array($trustedVisitContext['intent'] ?? null, [
+            && ($this->quickContext($trustedVisitContext) !== [] && isset($trustedVisitContext['intent']) || in_array($trustedVisitContext['intent'] ?? null, [
                 'sales_summary', 'inventory_summary', 'low_stock', 'best_sellers', 'collection_dates', 'unpaid_summary', 'damaged_adjustments', 'stock_adjustments', 'current_activity',
                 'historical_inventory_summary', 'historical_unpaid_summary',
-            ], true)) {
+            ], true))) {
             $historicalContext = $this->historicalContext($trustedVisitContext, $salesCalendarDate);
             $request->session()->cache()->put('assistant.visit_context', [
                 'owner_id' => $request->user()->id,
+                ...$this->quickContext($trustedVisitContext),
                 ...($historicalContext !== [] ? $historicalContext : ['intent' => $trustedVisitContext['intent']]),
             ], now()->addMinutes(20));
         } elseif (($result['status'] === 'social'
@@ -186,6 +189,17 @@ class AssistantController extends Controller
                 'owner_id' => $request->user()->id,
                 'chat_topic' => 'thrift',
             ], now()->addMinutes(20));
+        } elseif ($result['status'] === 'general_chat' && $this->quickContext($trustedVisitContext) !== []) {
+            // A friendly aside ("nice!") should not make Maanyag forget what "last month?" refers to.
+            $request->session()->cache()->put('assistant.visit_context', [
+                'owner_id' => $request->user()->id,
+                ...$this->quickContext($trustedVisitContext),
+            ], now()->addMinutes(20));
+        }
+
+        if (config('assistant.quick_answers', true) && ! isset($result['suggestions'])
+            && ($nextQuestions = $quickAnswers->nextQuestions($validated['question'], $result, $context)) !== []) {
+            $result['suggestions'] = $nextQuestions;
         }
 
         $isPrivateDetail = ($result['visit_context']['private_detail'] ?? false) === true;
@@ -275,6 +289,27 @@ class AssistantController extends Controller
         unset($memory['owner_id']);
 
         return $memory;
+    }
+
+    /**
+     * Keep only the topic, period and product IDs of the last quick answer, for short follow-ups.
+     *
+     * @param  array<string, mixed>|null  $context
+     * @return array{quick?: array{topic: string, period?: string, products?: list<int>}}
+     */
+    private function quickContext(?array $context): array
+    {
+        $quick = $context['quick'] ?? null;
+
+        if (! is_array($quick) || ! is_string($quick['topic'] ?? null)) {
+            return [];
+        }
+
+        return ['quick' => [
+            'topic' => $quick['topic'],
+            ...(is_string($quick['period'] ?? null) ? ['period' => $quick['period']] : []),
+            ...(is_array($quick['products'] ?? null) ? ['products' => array_values(array_filter($quick['products'], is_int(...)))] : []),
+        ]];
     }
 
     /**

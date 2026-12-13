@@ -8,9 +8,12 @@
 @section('content')
     @php
         $starterPrompts = [
-            ['label' => 'Check Inventory', 'question' => 'Summarize inventory status', 'icon' => 'box'],
-            ['label' => 'Sales Insights', 'question' => 'Show me sales for this month', 'icon' => 'peso'],
-            ['label' => 'Best Sellers', 'question' => 'List best-selling products', 'icon' => 'star'],
+            ['label' => 'How is the store doing?', 'hint' => 'Today, this month, unpaid and low stock', 'question' => 'How is the store doing?', 'icon' => 'activity'],
+            ['label' => 'Compare with last month', 'hint' => 'Same number of days, side by side', 'question' => 'Compare sales this month with last month', 'icon' => 'trend'],
+            ['label' => 'What should I restock first?', 'hint' => 'Low items that are still selling', 'question' => 'What should I restock first?', 'icon' => 'package'],
+            ['label' => "What isn't selling?", 'hint' => 'No sales in the last 30 days', 'question' => "What isn't selling?", 'icon' => 'tag'],
+            ['label' => 'Any tips to sell more?', 'hint' => 'Ideas based on your own records', 'question' => 'Any tips to sell more?', 'icon' => 'sales'],
+            ['label' => 'How do I record an unpaid sale?', 'hint' => 'Steps and a link to the page', 'question' => 'How do I record an unpaid sale?', 'icon' => 'receipt'],
         ];
         $conversation ??= null;
         $savedMessages ??= collect();
@@ -82,7 +85,7 @@
 
                 @isset($result)
                     <x-assistant.question>{{ $question }}</x-assistant.question>
-                    <x-assistant.reply :status="$result['status']" :message="$result['message']" :mood="$result['mood'] ?? 'happy'" :sources="$result['sources'] ?? []" :download="$result['download'] ?? null" />
+                    <x-assistant.reply :status="$result['status']" :message="$result['message']" :mood="$result['mood'] ?? 'happy'" :sources="$result['sources'] ?? []" :download="$result['download'] ?? null" :link="$result['link'] ?? null" :suggestions="$result['suggestions'] ?? []" :conversation="$activeConversationId" />
                 @endisset
 
                 @unless ($hasMessages)
@@ -90,29 +93,24 @@
                         <div class="flex flex-1 flex-col items-center justify-center text-center">
                             <x-maanyag-avatar mood="waving" size="80" framed aria-hidden="true" />
                             <h3 class="mt-4 text-2xl font-bold tracking-tight text-slate-900">Hi! How can I help you today?</h3>
-                            <p class="mt-2 max-w-md text-sm font-medium leading-relaxed text-slate-600">Ask me about today's sales, inventory, best sellers, unpaid balances, stock changes or damaged items. Or just say hi!</p>
+                            <p class="mt-2 max-w-md text-sm font-medium leading-relaxed text-slate-600">Ask in English, Cebuano or Taglish. I can check sales, stock, prices and unpaid balances, compare periods, or show you where to click.</p>
                             @if (! config('services.gemini.allow_store_data', false))
                                 <p class="mt-3 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">Store numbers are paused right now, but you can still chat with me.</p>
                             @endif
                         </div>
-                        <div class="mt-6 flex flex-wrap gap-2">
+                        <form class="mt-6 grid gap-2.5 sm:grid-cols-2 2xl:grid-cols-3" method="POST" action="{{ route('assistant.ask') }}" data-assistant-question-form>
+                            @csrf
+                            <input type="hidden" name="conversation" value="{{ $activeConversationId }}" data-assistant-conversation-input>
                             @foreach ($starterPrompts as $starterPrompt)
-                                <form method="POST" action="{{ route('assistant.ask') }}" data-assistant-question-form>
-                                    @csrf
-                                    <input type="hidden" name="conversation" value="{{ $activeConversationId }}" data-assistant-conversation-input>
-                                    <button class="inline-flex items-center gap-1.5 rounded-full border border-rose-300 bg-white px-4 py-2 text-xs font-bold text-rose-700 transition hover:border-rose-500 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" type="submit" name="question" value="{{ $starterPrompt['question'] }}">
-                                        @if ($starterPrompt['icon'] === 'peso')
-                                            <span class="text-sm font-extrabold leading-none text-rose-500" aria-hidden="true">₱</span>
-                                        @elseif ($starterPrompt['icon'] === 'box')
-                                            <svg class="h-3.5 w-3.5 text-rose-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5Z" /><path d="m3 8 9 5 9-5M12 13v8" /></svg>
-                                        @else
-                                            <svg class="h-3.5 w-3.5 text-rose-500" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 2.8 2.8 5.7 6.3.9-4.55 4.43 1.07 6.27L12 17.13 6.38 20.1l1.07-6.27L2.9 9.4l6.3-.9Z" /></svg>
-                                        @endif
-                                        {{ $starterPrompt['label'] }}
-                                    </button>
-                                </form>
+                                <button class="group/starter flex items-center gap-3 rounded-2xl border border-rose-200 bg-white px-4 py-3 text-left transition hover:border-rose-400 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" type="submit" name="question" value="{{ $starterPrompt['question'] }}">
+                                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 transition group-hover/starter:bg-white"><x-icon :name="$starterPrompt['icon']" class="h-[18px] w-[18px]" /></span>
+                                    <span class="min-w-0">
+                                        <span class="block text-sm font-bold text-slate-900">{{ $starterPrompt['label'] }}</span>
+                                        <span class="block text-xs font-medium text-slate-500">{{ $starterPrompt['hint'] }}</span>
+                                    </span>
+                                </button>
                             @endforeach
-                        </div>
+                        </form>
                     </div>
                 @endunless
             </div>
@@ -141,8 +139,9 @@
                         @endforeach
                         <div data-assistant-result class="min-w-0 max-w-3xl flex-1 pt-0.5">
                             <p class="text-sm font-bold text-slate-900">Maanyag<span data-assistant-label class="ml-1 text-xs font-semibold"></span></p>
-                            <p data-assistant-answer class="mt-1.5 wrap-break-word whitespace-pre-line text-[15px] font-medium leading-7 text-slate-800"></p>
+                            <div data-assistant-answer class="mt-1.5 space-y-2.5 wrap-break-word text-[15px] font-medium leading-7 text-slate-800"></div>
                             <div data-assistant-sources></div>
+                            <div class="mt-4 hidden flex-wrap gap-2" data-assistant-suggestions role="group" aria-label="Suggested questions"></div>
                         </div>
                     </div>
                 </div>
@@ -340,10 +339,63 @@
             exchange.querySelector('[data-assistant-question]').textContent = question;
 
             document.getElementById('assistant-welcome')?.remove();
+            // Suggestions belong to the latest reply only, so older ones never pile up.
+            document.querySelectorAll('#assistant-messages [data-assistant-suggestions]').forEach((suggestions) => suggestions.remove());
             document.querySelector('[data-assistant-header]')?.classList.replace('hidden', 'flex');
             assistantMessages.appendChild(exchange);
 
             return exchange;
+        };
+
+        const appendAssistantInline = (element, text) => {
+            text.split(/\*\*(.+?)\*\*/s).forEach((part, index) => {
+                if (index % 2 === 1) {
+                    const bold = document.createElement('strong');
+                    bold.className = 'font-bold text-slate-900';
+                    bold.textContent = part;
+                    element.append(bold);
+                } else {
+                    element.append(part);
+                }
+            });
+        };
+
+        /** Turn Maanyag's plain text into paragraphs, bullet lists and numbered steps, as the saved-chat view does. */
+        const renderAssistantText = (container, message) => {
+            container.textContent = '';
+            const listClasses = {
+                UL: 'list-disc space-y-1 pl-5 marker:text-rose-400',
+                OL: 'list-decimal space-y-1 pl-5 marker:font-bold marker:text-rose-500',
+            };
+
+            for (const line of message.split(/\r?\n/)) {
+                const bullet = line.match(/^- (.+)$/);
+                const step = line.match(/^\d+\. (.+)$/);
+
+                if (line.trim() === '') {
+                    continue;
+                }
+
+                if (!bullet && !step) {
+                    const paragraph = document.createElement('p');
+                    appendAssistantInline(paragraph, line.trim());
+                    container.append(paragraph);
+                    continue;
+                }
+
+                const tag = bullet ? 'UL' : 'OL';
+                let list = container.lastElementChild;
+
+                if (list?.tagName !== tag) {
+                    list = document.createElement(tag);
+                    list.className = listClasses[tag];
+                    container.append(list);
+                }
+
+                const item = document.createElement('li');
+                appendAssistantInline(item, (bullet ?? step)[1]);
+                list.append(item);
+            }
         };
 
         const fillAssistantReply = (exchange, result) => {
@@ -374,17 +426,7 @@
                 noteElement.classList.add(noteClass);
             }
             const answerElement = exchange.querySelector('[data-assistant-answer]');
-            answerElement.textContent = '';
-            String(result.message ?? '').split(/\*\*(.+?)\*\*/s).forEach((part, index) => {
-                if (index % 2 === 1) {
-                    const bold = document.createElement('strong');
-                    bold.className = 'font-bold text-slate-900';
-                    bold.textContent = part;
-                    answerElement.append(bold);
-                } else {
-                    answerElement.append(part);
-                }
-            });
+            renderAssistantText(answerElement, String(result.message ?? ''));
 
             if (result.status === 'answered' && Array.isArray(result.sources)) {
                 const sources = exchange.querySelector('[data-assistant-sources]');
@@ -410,6 +452,32 @@
                     ? 'Open Maanyag report' : (result.download.startsWith('/assistant/store-overview.pdf?')
                         ? 'Open store overview PDF' : 'Open sales PDF');
                 exchange.querySelector('[data-assistant-sources]').appendChild(link);
+            }
+
+            if (typeof result.link?.url === 'string' && /^\/(?!\/)/.test(result.link.url)) {
+                const pageLink = document.createElement('a');
+                pageLink.className = 'mt-3 inline-flex items-center gap-1.5 rounded-full border border-rose-300 bg-white px-4 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500';
+                pageLink.href = result.link.url;
+                pageLink.textContent = `${result.link.label ?? 'Open page'} →`;
+                exchange.querySelector('[data-assistant-sources]').appendChild(pageLink);
+            }
+
+            const suggestions = Array.isArray(result.suggestions) ? result.suggestions.filter((text) => typeof text === 'string' && text !== '') : [];
+            const choices = result.status === 'unavailable' ? ['Try again', ...suggestions] : suggestions;
+            const suggestionList = exchange.querySelector('[data-assistant-suggestions]');
+
+            for (const choice of choices.slice(0, 4)) {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'min-h-9 rounded-full border border-rose-200 bg-rose-50/60 px-3.5 py-1.5 text-left text-xs font-bold text-rose-700 transition hover:border-rose-400 hover:bg-rose-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500';
+                button.textContent = choice;
+                button.dataset.assistantSuggestion = result.status === 'unavailable' && choice === 'Try again'
+                    ? exchange.querySelector('[data-assistant-question]').textContent : choice;
+                suggestionList.append(button);
+            }
+
+            if (choices.length > 0) {
+                suggestionList.classList.replace('hidden', 'flex');
             }
 
             const reply = exchange.querySelector('[data-assistant-reply]');
@@ -622,6 +690,7 @@
 
                 playAssistantMoods([['thinking']]);
                 showTyping(true);
+                const askedAt = performance.now();
 
                 try {
                     const response = await fetch(form.action, {
@@ -636,6 +705,9 @@
                     }
 
                     const { result, conversation } = await response.json();
+
+                    // Instant answers still get a short beat, so the reply does not appear before the question settles.
+                    await new Promise((resolve) => setTimeout(resolve, Math.max(0, 450 - (performance.now() - askedAt))));
                     if (!result) {
                         throw new Error('Assistant reply missing');
                     }
@@ -664,6 +736,21 @@
                 }
             });
         }
+
+        /** A tapped suggestion is sent through the message box form, like a typed question. */
+        assistantMessages.addEventListener('click', (event) => {
+            const suggestion = event.target.closest('[data-assistant-suggestion]');
+
+            if (!suggestion || assistantBusy) {
+                return;
+            }
+
+            const draft = assistantQuestion.value;
+            assistantQuestion.value = suggestion.dataset.assistantSuggestion;
+            assistantQuestion.form.requestSubmit();
+            assistantQuestion.value = draft.trim() === suggestion.dataset.assistantSuggestion.trim() ? '' : draft;
+            growAssistantQuestion();
+        });
 
         window.addEventListener('pageshow', (event) => {
             if (event.persisted) {

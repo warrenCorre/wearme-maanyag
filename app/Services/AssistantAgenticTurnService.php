@@ -131,6 +131,7 @@ class AssistantAgenticTurnService
         private AssistantSalesCalendarDate $salesCalendarDate,
         private AssistantStructuredRetrievalService $structuredRetrieval,
         private AssistantLocalRefusalGuard $localRefusalGuard,
+        private AssistantQuickAnswerService $quickAnswers,
     ) {}
 
     /** @param array<string, mixed>|null $visitContext
@@ -160,6 +161,18 @@ class AssistantAgenticTurnService
 
         if (! config('services.gemini.allow_conversation', false)) {
             return ['status' => 'disabled', 'message' => 'Chatting is turned off right now. You can still ask me about your store.'];
+        }
+
+        // Everyday questions that are fully understood are answered from the database at once.
+        if (! $routingOnly && $screen['status'] === 'safe' && config('assistant.quick_answers', true)
+            && config('services.gemini.allow_store_data', false)) {
+            $quickAnswer = $this->quickAnswers->answer(
+                $screen['text'], $referenceDate === null ? null : CarbonImmutable::instance($referenceDate), $visitContext,
+            );
+
+            if ($quickAnswer !== null) {
+                return $quickAnswer;
+            }
         }
 
         $history = $this->screenedHistory($visitContext['chat_history'] ?? []);
