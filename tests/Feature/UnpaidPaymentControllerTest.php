@@ -46,6 +46,29 @@ class UnpaidPaymentControllerTest extends TestCase
             ->assertOk()->assertSee('Synthetic Customer')->assertSee('Synthetic Jacket');
     }
 
+    public function test_the_recording_page_uses_the_product_table_and_keeps_the_entry_after_an_error(): void
+    {
+        [$owner, $products] = $this->createOwnerAndProducts();
+        $product = $products[0];
+        $payload = [...$this->salePayload($products), 'customer_name' => '', 'products' => [$product->id => ['product_id' => $product->id, 'quantity' => 2]]];
+
+        $this->actingAs($owner)->get(route('unpaid.create'))
+            ->assertOk()
+            ->assertSeeInOrder(['Walk-In Sales', 'Customer details', 'Select products', 'Transaction summary', 'Paid now', 'Balance to collect'])
+            ->assertSee('name="products['.$product->id.'][quantity]"', false)
+            ->assertSee('Add one '.$product->product_name);
+
+        $this->actingAs($owner)->from(route('unpaid.create'))->followingRedirects()->post(route('unpaid.store'), $payload)
+            ->assertOk()
+            ->assertSee('The customer name field is required.')
+            ->assertSee('value="2" data-quantity-input', false);
+        $this->assertDatabaseCount('tbl_sales_transactions', 0);
+
+        $this->actingAs($owner)->post(route('unpaid.store'), [...$payload, 'customer_name' => 'Synthetic Customer'])
+            ->assertSessionHasNoErrors()->assertRedirect(route('unpaid.index'));
+        $this->assertSame(2, (int) SalesTransaction::query()->firstOrFail()->items()->sole()->quantity);
+    }
+
     public function test_unpaid_sale_date_displays_philippine_time_after_midnight(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-02 16:30:00', 'UTC'));

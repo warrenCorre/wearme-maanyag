@@ -159,7 +159,9 @@ class UnpaidPaymentController extends Controller
             ->orderBy('product_name')
             ->get();
 
-        return view('unpaid.create', compact('products'));
+        $categories = $products->pluck('category')->filter()->unique('id')->sortBy('category_name')->values();
+
+        return view('unpaid.create', compact('products', 'categories'));
     }
 
     public function store(Request $request, UnpaidPaymentService $unpaidPaymentService): RedirectResponse

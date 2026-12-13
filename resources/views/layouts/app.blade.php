@@ -217,9 +217,11 @@
                         @endif
                     </div>
 
-                    <div class="flex flex-col gap-3 sm:items-end">
-                        @yield('header_actions')
-                    </div>
+                    @hasSection('header_actions')
+                        <div class="flex flex-wrap gap-3 sm:shrink-0 sm:justify-end">
+                            @yield('header_actions')
+                        </div>
+                    @endif
                 </header>
 
                 @if (session('status'))
