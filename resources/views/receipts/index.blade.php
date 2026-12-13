@@ -34,7 +34,8 @@
             @endif
         </div>
 
-        <div class="rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
+        {{-- On small screens the preview comes first, so choosing a receipt shows it without a long scroll. --}}
+        <div class="{{ $selectedTransaction ? 'max-xl:order-first' : '' }} min-w-0 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6 xl:sticky xl:top-6 xl:self-start">
             <div class="border-b border-rose-100 pb-4">
                 <p class="text-sm font-bold text-rose-600">Receipt preview</p>
                 <h2 class="mt-1 text-xl font-bold">{{ $selectedTransaction?->transaction_no ?? 'No receipt selected' }}</h2>

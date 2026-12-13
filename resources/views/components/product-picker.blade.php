@@ -50,9 +50,16 @@
                     @php($quantity = (int) data_get($oldItems->get($product->id), 'quantity', 0))
                     <tr class="transition data-[selected]:bg-rose-50/60" data-sale-product data-product-id="{{ $product->id }}" data-price="{{ $product->price }}" data-stock="{{ $product->quantity }}" data-category="{{ $product->category_id }}" data-name="{{ mb_strtolower($product->product_name.' '.$product->product_code) }}" data-label="{{ $product->product_name }}">
                         <td class="px-4 py-3">
-                            <p class="font-bold text-slate-900">{{ $product->product_name }}</p>
-                            <p class="text-xs font-medium text-slate-500">{{ $product->category->category_name }} · {{ $product->product_code }}</p>
-                            <p class="mt-0.5 text-xs font-bold tabular-nums text-slate-700 sm:hidden">₱{{ number_format((float) $product->price, 2) }} · {{ $product->quantity }} in stock</p>
+                            <div class="flex items-center gap-3">
+                                @if ($product->image)
+                                    <img class="hidden h-10 w-10 shrink-0 rounded-lg border border-slate-200 object-cover sm:block" src="{{ asset('storage/'.$product->image) }}" alt="" width="40" height="40" loading="lazy">
+                                @endif
+                                <div class="min-w-0">
+                                    <p class="font-bold text-slate-900">{{ $product->product_name }}</p>
+                                    <p class="text-xs font-medium text-slate-500">{{ $product->category->category_name }} · {{ $product->product_code }}</p>
+                                    <p class="mt-0.5 text-xs font-bold tabular-nums text-slate-700 sm:hidden">₱{{ number_format((float) $product->price, 2) }} · {{ $product->quantity }} in stock</p>
+                                </div>
+                            </div>
                         </td>
                         <td class="hidden px-3 py-3 text-right font-semibold tabular-nums text-slate-700 sm:table-cell">₱{{ number_format((float) $product->price, 2) }}</td>
                         <td class="hidden px-3 py-3 text-right font-semibold tabular-nums text-slate-700 sm:table-cell">{{ $product->quantity }}</td>
