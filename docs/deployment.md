@@ -89,7 +89,8 @@ Then point a copy of the app at `wearme_restore_test` (set `DB_DATABASE` in a se
 
 | Restore test | Date | Backup file | Result | Checked by |
 |---|---|---|---|---|
-| 1 | | | | |
+| 1 | 2026-12-13 | `wearme_maanyag_db-2026-12-13.sql` and `photos-2026-12-13.tar.gz` (local XAMPP, MariaDB 10.4) | **Pass.** All 25 tables match the live database in row count and `CHECKSUM TABLE`; the 4 restored photo files are byte-identical; signed in as the Owner on a copy pointed at `wearme_restore_test` (check-only password set on that copy); the latest sale (`WM-DEMO2-SETTLED`, 2026-12-04) is listed; all 10 product photos load. Test database deleted afterwards. | Claude (agent), browser in the foreground at 1440×900; Owner sign-off pending |
+| 2 | | Repeat on the real host once it is set up | | |
 
 ## 5. Restoring service after an interruption
 
