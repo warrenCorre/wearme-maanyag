@@ -52,6 +52,7 @@ function initToasts() {
 function buildConfirmDialog() {
     const dialog = document.createElement('dialog');
 
+    dialog.setAttribute('role', 'alertdialog');
     dialog.setAttribute('aria-labelledby', 'confirm-dialog-title');
     dialog.setAttribute('aria-describedby', 'confirm-dialog-message');
     dialog.className = 'm-auto w-[min(26rem,calc(100vw-1.5rem))] rounded-3xl border border-rose-100 bg-white p-0 shadow-lift backdrop:bg-slate-950/60';
@@ -62,7 +63,7 @@ function buildConfirmDialog() {
             </span>
             <h2 id="confirm-dialog-title" class="mt-4 font-display text-lg font-extrabold text-slate-900"></h2>
             <p id="confirm-dialog-message" class="mt-2 text-sm font-medium leading-relaxed text-slate-600"></p>
-            <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-center">
+            <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-center">
                 <button type="button" data-confirm-cancel class="inline-flex min-h-11 items-center justify-center rounded-full border border-rose-200 bg-white px-6 text-sm font-bold text-slate-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700">Cancel</button>
                 <button type="button" data-confirm-accept class="inline-flex min-h-11 items-center justify-center rounded-full bg-rose-600 px-6 text-sm font-bold text-white shadow-card transition hover:bg-rose-700"></button>
             </div>
@@ -81,38 +82,61 @@ function buildConfirmDialog() {
     return dialog;
 }
 
-let confirmationsReady = false;
+let confirmDialog = null;
 
-/** After the page content is swapped in place, make new confirm forms use the styled dialog too. */
+/**
+ * Ask one question in the shared dialog. The answer is true only for the accept button: Cancel, Escape
+ * and a click outside all mean no. The browser keeps focus inside and returns it to where it was.
+ *
+ * @param {{title: string, message: string, accept?: string, cancel?: string}} question
+ * @returns {Promise<boolean>}
+ */
+function askToConfirm(question) {
+    confirmDialog ??= buildConfirmDialog();
+
+    const dialog = confirmDialog;
+    const accept = dialog.querySelector('[data-confirm-accept]');
+    const cancel = dialog.querySelector('[data-confirm-cancel]');
+
+    dialog.querySelector('#confirm-dialog-title').textContent = question.title;
+    dialog.querySelector('#confirm-dialog-message').textContent = question.message;
+    accept.textContent = question.accept ?? 'Confirm';
+    cancel.textContent = question.cancel ?? 'Cancel';
+
+    return new Promise((resolve) => {
+        let answer = false;
+
+        accept.onclick = () => {
+            answer = true;
+            dialog.close();
+        };
+        cancel.onclick = () => dialog.close();
+        dialog.onclick = (event) => {
+            if (event.target === dialog) {
+                dialog.close();
+            }
+        };
+        dialog.onclose = () => resolve(answer);
+        dialog.showModal();
+        cancel.focus();
+    });
+}
+
+/** The styled dialog replaces the plain browser confirm() that forms fall back to without this script. */
 function refreshConfirmations() {
-    if (confirmationsReady) {
+    if (typeof HTMLDialogElement !== 'undefined') {
         document.querySelectorAll('form[data-confirm]').forEach((form) => form.removeAttribute('onsubmit'));
-
-        return;
     }
-
-    initConfirmations();
 }
 
 function initConfirmations() {
-    const forms = document.querySelectorAll('form[data-confirm]');
-    // Pages that add confirm forms after load (e.g. Maanyag's chat list) opt in with [data-confirm-dynamic].
-    const expectsDynamicForms = document.querySelector('[data-confirm-dynamic]') !== null;
-
-    if ((forms.length === 0 && !expectsDynamicForms) || typeof HTMLDialogElement === 'undefined') {
+    if (typeof HTMLDialogElement === 'undefined') {
         return;
     }
 
-    forms.forEach((form) => form.removeAttribute('onsubmit'));
+    refreshConfirmations();
 
-    const dialog = buildConfirmDialog();
-    const title = dialog.querySelector('#confirm-dialog-title');
-    const message = dialog.querySelector('#confirm-dialog-message');
-    const accept = dialog.querySelector('[data-confirm-accept]');
-    const cancel = dialog.querySelector('[data-confirm-cancel]');
-    let pending = null;
-
-    document.addEventListener('submit', (event) => {
+    document.addEventListener('submit', async (event) => {
         const form = event.target;
 
         if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-confirm')) {
@@ -126,35 +150,84 @@ function initConfirmations() {
         }
 
         event.preventDefault();
-        pending = form;
-        title.textContent = form.dataset.confirmTitle ?? 'Are you sure?';
-        message.textContent = form.dataset.confirm;
-        accept.textContent = form.dataset.confirmLabel ?? 'Confirm';
-        dialog.showModal();
-        cancel.focus();
-    }, true);
 
-    cancel.addEventListener('click', () => dialog.close());
-    dialog.addEventListener('click', (event) => {
-        if (event.target === dialog) {
-            dialog.close();
-        }
-    });
-    dialog.addEventListener('close', () => {
-        pending = null;
-    });
-    accept.addEventListener('click', () => {
-        const form = pending;
+        const losesWork = form.hasAttribute('data-confirm-unsaved') && hasUnsavedWork();
+        const confirmed = await askToConfirm({
+            title: form.dataset.confirmTitle ?? 'Are you sure?',
+            message: losesWork ? form.dataset.confirmUnsaved : form.dataset.confirm,
+            accept: form.dataset.confirmLabel,
+        });
 
-        dialog.close();
-
-        if (form) {
+        if (confirmed) {
             form.dataset.confirmed = '1';
             form.requestSubmit();
         }
+    }, true);
+}
+
+let hasUnsavedWork = () => false;
+
+/**
+ * Data-entry forms marked with [data-guard-unsaved] ask before their typed work is lost: links get the
+ * styled dialog, while closing or reloading the tab gets the browser's own question.
+ */
+function initUnsavedGuard() {
+    const forms = Array.from(document.querySelectorAll('form[data-guard-unsaved]'));
+
+    if (forms.length === 0) {
+        return;
+    }
+
+    const contentOf = (form) => JSON.stringify(Array.from(new FormData(form))
+        .filter(([name]) => !['_token', '_method'].includes(name))
+        .map(([name, value]) => [name, value instanceof File ? value.name : value]));
+    const original = new Map();
+    let leaving = false;
+
+    // Taken once the page's own scripts have filled the form. After a rejected save, the typed values are still unsaved.
+    window.setTimeout(() => forms.forEach((form) => original.set(form, window.maanyagFormErrors ? null : contentOf(form))), 0);
+
+    hasUnsavedWork = () => !leaving && forms.some((form) => original.has(form) && contentOf(form) !== original.get(form));
+
+    document.addEventListener('click', async (event) => {
+        const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+
+        if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
+            || link.target === '_blank' || link.hasAttribute('download') || link.getAttribute('href').startsWith('#')
+            || typeof HTMLDialogElement === 'undefined' || !hasUnsavedWork()) {
+            return;
+        }
+
+        event.preventDefault();
+        event.stopImmediatePropagation();
+
+        if (await askToConfirm({
+            title: 'Leave without saving?',
+            message: 'What you entered on this page has not been saved and will be lost.',
+            accept: 'Leave page',
+            cancel: 'Stay here',
+        })) {
+            leaving = true;
+            window.location.assign(link.href);
+        }
+    }, true);
+
+    // Saving, or logging out after its own question, is a deliberate way to leave.
+    document.addEventListener('submit', (event) => {
+        if (!event.defaultPrevented) {
+            leaving = true;
+        }
     });
 
-    confirmationsReady = true;
+    window.addEventListener('beforeunload', (event) => {
+        if (hasUnsavedWork()) {
+            event.preventDefault();
+        }
+    });
+
+    window.addEventListener('pageshow', () => {
+        leaving = false;
+    });
 }
 
 /**
@@ -678,6 +751,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initSoftNavigation(initNavigationFeedback());
     initToasts();
     initConfirmations();
+    initUnsavedGuard();
     initCommandPalette();
     initCountUp();
     initMaanyagCard();

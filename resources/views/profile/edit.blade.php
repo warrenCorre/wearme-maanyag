@@ -9,7 +9,7 @@
 @endsection
 
 @section('content')
-    <form class="space-y-6" method="POST" action="{{ route('profile.update') }}">
+    <form class="space-y-6" method="POST" action="{{ route('profile.update') }}" data-guard-unsaved>
         @csrf
         @method('PATCH')
 

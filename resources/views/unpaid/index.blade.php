@@ -752,7 +752,8 @@
                     event.clientY >= rect.top &&
                     event.clientY <= rect.bottom;
 
-                if (!clickedInside) {
+                // A click just outside must not throw away a payment that was typed; Close and Cancel still do.
+                if (!clickedInside && paymentInput.value.trim() === '') {
                     closeTransactionModal();
                 }
             });

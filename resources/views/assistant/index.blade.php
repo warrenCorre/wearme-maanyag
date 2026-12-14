@@ -28,7 +28,7 @@
     @endphp
 
     <div class="grid grid-cols-1 overflow-hidden rounded-3xl border border-rose-200 bg-white shadow-card xl:h-[max(32rem,calc(100dvh-var(--assistant-panel-top,2rem)-1rem))] xl:grid-cols-[17rem_minmax(0,1fr)]" data-assistant-layout>
-        <aside class="order-2 flex min-h-0 flex-col border-t border-rose-100 bg-rose-50/50 xl:order-1 xl:border-r xl:border-t-0" aria-label="Maanyag chats" data-confirm-dynamic>
+        <aside class="order-2 flex min-h-0 flex-col border-t border-rose-100 bg-rose-50/50 xl:order-1 xl:border-r xl:border-t-0" aria-label="Maanyag chats">
             <div class="px-4 pb-2 pt-5">
                 <p class="text-center font-display text-lg font-extrabold uppercase tracking-[0.22em] text-slate-900">Maanyag</p>
                 <a class="group/new mt-4 flex items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-sm font-bold text-slate-800 transition-colors hover:border-rose-200 hover:bg-white hover:text-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" href="{{ route('assistant.index') }}" data-assistant-new-chat>

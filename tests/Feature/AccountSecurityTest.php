@@ -80,6 +80,34 @@ class AccountSecurityTest extends TestCase
         $this->assertDatabaseHas('sessions', ['id' => 'cashier-session']);
     }
 
+    public function test_logout_asks_first_for_both_roles_and_still_ends_the_session(): void
+    {
+        foreach (['store_owner' => 'owner@example.test', 'cashier' => 'cashier@example.test'] as $role => $email) {
+            $user = $this->createUser($role, $email);
+
+            $this->actingAs($user)->get(route('profile.show'))
+                ->assertOk()
+                ->assertSee('action="'.route('logout').'"', false)
+                ->assertSee('data-confirm-title="Log out of Wear Me Maanyag?"', false)
+                ->assertSee('data-confirm-label="Logout"', false);
+
+            $this->actingAs($user)->withSession(['kept' => 'until logout'])
+                ->post(route('logout'))
+                ->assertRedirect(route('login'))
+                ->assertSessionMissing('kept');
+            $this->assertGuest();
+        }
+    }
+
+    public function test_data_entry_pages_warn_before_unsaved_work_is_lost(): void
+    {
+        $owner = $this->createUser('store_owner', 'owner@example.test');
+
+        foreach (['sales.create', 'unpaid.create', 'products.create', 'cashiers.create', 'profile.edit'] as $page) {
+            $this->actingAs($owner)->get(route($page))->assertOk()->assertSee('data-guard-unsaved', false);
+        }
+    }
+
     public function test_login_does_not_reveal_an_inactive_account_without_the_right_password(): void
     {
         $this->createUser('cashier', 'cashier@example.test', 'inactive');

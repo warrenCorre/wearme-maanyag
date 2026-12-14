@@ -18,7 +18,7 @@
         <h2 class="text-xl font-bold text-slate-900">New adjustment</h2>
         <p class="mt-1 text-sm font-medium text-slate-600">Choose the direction, enter the number of units, and explain why the stock is changing.</p>
 
-        <form class="mt-6 grid gap-5 md:grid-cols-2" method="POST" action="{{ route('products.adjustments.store', $product) }}">
+        <form class="mt-6 grid gap-5 md:grid-cols-2" method="POST" action="{{ route('products.adjustments.store', $product) }}" data-guard-unsaved>
             @csrf
             <fieldset>
                 <legend class="text-sm font-bold text-slate-700">Direction</legend>

@@ -13,7 +13,7 @@
         <div class="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900" role="alert">No active product categories are available. Product creation is unavailable until categories are configured. <a class="underline" href="{{ route('categories.index') }}">Add a category</a>.</div>
     @endif
 
-    <form class="space-y-6" method="POST" action="{{ $product->exists ? route('products.update', $product) : route('products.store') }}" enctype="multipart/form-data">
+    <form class="space-y-6" method="POST" action="{{ $product->exists ? route('products.update', $product) : route('products.store') }}" enctype="multipart/form-data" data-guard-unsaved>
         @csrf
         @if ($product->exists)
             @method('PUT')

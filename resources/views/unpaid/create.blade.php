@@ -16,7 +16,7 @@
         <div class="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900" role="alert">There are no active products with available stock. Add or restore a product before recording an unpaid sale.</div>
     @endif
 
-    <form class="space-y-6" method="POST" action="{{ route('unpaid.store') }}">
+    <form class="space-y-6" method="POST" action="{{ route('unpaid.store') }}" data-guard-unsaved>
         @csrf
 
         <section class="rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">

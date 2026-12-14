@@ -9,7 +9,7 @@
 @endsection
 
 @section('content')
-    <form class="space-y-6" method="POST" action="{{ $cashier->exists ? route('cashiers.update', $cashier) : route('cashiers.store') }}">
+    <form class="space-y-6" method="POST" action="{{ $cashier->exists ? route('cashiers.update', $cashier) : route('cashiers.store') }}" data-guard-unsaved>
         @csrf
         @if ($cashier->exists)
             @method('PUT')

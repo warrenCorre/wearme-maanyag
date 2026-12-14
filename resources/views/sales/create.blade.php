@@ -19,7 +19,7 @@
         <div class="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900" role="alert">There are no active products with available stock. Add or restore a product before recording a sale.</div>
     @endif
 
-    <form class="space-y-6" method="POST" action="{{ route('sales.store') }}" id="sale-form">
+    <form class="space-y-6" method="POST" action="{{ route('sales.store') }}" id="sale-form" data-guard-unsaved>
         @csrf
         <input type="hidden" name="payment_status" value="paid">
 
