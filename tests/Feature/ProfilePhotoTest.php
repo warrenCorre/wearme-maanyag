@@ -18,6 +18,25 @@ class ProfilePhotoTest extends TestCase
         Storage::fake('public');
     }
 
+    public function test_edit_saves_the_photo_with_contact_details_only_after_validation(): void
+    {
+        foreach (['store_owner', 'cashier'] as $role) {
+            $user = $this->createUser($role);
+            $data = ['name' => $user->name, 'email' => $user->email];
+            $this->actingAs($user)->get(route('profile.edit'))->assertOk()->assertSee('Change photo');
+            $this->patch(route('profile.update'), $data + ['phone' => 'x', 'photo' => UploadedFile::fake()->image('me.jpg', 300, 300)])
+                ->assertSessionHasErrors('phone');
+            $this->assertNull($user->refresh()->photoPath());
+            $this->patch(route('profile.update'), $data + ['phone' => '09170000123', 'photo' => UploadedFile::fake()->image('me.jpg', 300, 300)])
+                ->assertSessionHasNoErrors();
+            $this->assertSame('09170000123', $user->refresh()->phone);
+            Storage::disk('public')->assertExists($user->photoPath());
+            $this->patch(route('profile.update'), $data + ['remove_photo' => '1'])->assertSessionHasNoErrors();
+            $this->assertNull($user->refresh()->photoPath());
+        }
+        $this->assertDatabaseCount('tbl_store_activity_events', 4);
+    }
+
     public function test_both_roles_can_set_a_photo_that_is_stored_as_a_fresh_square_webp(): void
     {
         foreach (['store_owner', 'cashier'] as $role) {

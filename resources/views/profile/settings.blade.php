@@ -64,7 +64,7 @@
             </div>
 
             @if ($devices !== [])
-                <div class="{{ $rowClass }}">
+                <div id="devices" class="scroll-mt-8 {{ $rowClass }}">
                     <div class="min-w-0">
                         <p class="text-sm font-bold text-slate-900">Logged-in devices</p>
                         <ul class="mt-1 space-y-1 text-xs font-medium text-slate-500">

@@ -10,6 +10,21 @@ class ProfileControllerTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_contact_edits_are_limited_to_the_signed_in_user_and_preserve_phone_format(): void
+    {
+        $user = $this->createCashier();
+        $data = ['name' => $user->name, 'email' => $user->email, 'role' => 'store_owner', 'address' => 'Unexpected'];
+        $this->actingAs($user)->patch(route('profile.update'), $data + ['phone' => 'not-a-number'])
+            ->assertSessionHasErrors('phone');
+        $this->assertDatabaseCount('tbl_store_activity_events', 0);
+        $this->patch(route('profile.update'), $data + ['phone' => '+63 917 000 0123'])
+            ->assertSessionHasNoErrors();
+        $this->assertSame('+63 917 000 0123', $user->refresh()->phone);
+        $this->assertSame('cashier', $user->role);
+        $this->assertSame('Synthetic address', $user->address);
+        $this->assertDatabaseCount('tbl_store_activity_events', 1);
+    }
+
     public function test_profile_change_records_an_event_but_an_unchanged_form_does_not(): void
     {
         $cashier = $this->createCashier();
