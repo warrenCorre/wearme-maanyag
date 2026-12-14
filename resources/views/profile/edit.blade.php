@@ -4,13 +4,14 @@
     $heading = isset($purpose) ? 'Change '.$purpose : 'Edit profile';
     $back = isset($purpose) ? route('profile.edit') : route('profile.show');
     $field = 'w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100';
-    $row = 'flex flex-col gap-2 py-5 sm:flex-row sm:items-center sm:justify-between sm:gap-6';
 @endphp
 
 @section('title', $heading.' - Wear Me Maanyag')
 @section('page_title', $heading)
 @if (isset($purpose))
     @section('page_description', 'Your other devices will be signed out afterwards.')
+@else
+    @section('page_description', 'Update your photo, name, phone and sign-in details.')
 @endif
 
 @section('header_actions')
@@ -88,31 +89,41 @@
             </div>
         </section>
     @else
-        <div class="mt-4 overflow-hidden rounded-3xl border border-rose-100 bg-white shadow-card">
-            @include('profile.identity', ['editing' => true])
+        <form method="POST" enctype="multipart/form-data" action="{{ route('profile.update') }}" data-guard-unsaved>
+            @csrf
+            @method('PATCH')
+            <input type="file" name="photo" hidden data-profile-photo>
+            <input type="hidden" name="remove_photo" value="0" data-remove-photo>
 
-            <form class="px-5 pb-5 sm:px-8 sm:pb-7" enctype="multipart/form-data" method="POST" action="{{ route('profile.update') }}" data-guard-unsaved>
-                @csrf
-                @method('PATCH')
-                <input type="file" name="photo" hidden data-profile-photo>
-                <input type="hidden" name="remove_photo" value="0" data-remove-photo>
-
-                <div class="divide-y divide-rose-100">
-                    <div class="{{ $row }}">
-                        <div>
-                            <label class="text-sm font-bold text-slate-900" for="name">Full name</label>
-                            <p class="mt-1 text-xs font-medium text-slate-500" id="name_hint">Shown on the receipts of sales you record.</p>
-                        </div>
-                        <div class="sm:w-96 sm:shrink-0"><input class="{{ $field }}" type="text" id="name" name="name" value="{{ old('name', $user->name) }}" maxlength="150" autocomplete="name" aria-describedby="name_hint" required></div>
+            <section class="rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
+                <div class="flex items-center gap-3 border-b border-rose-100 pb-4">
+                    <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600"><x-icon name="user-check" /></div>
+                    <div>
+                        <h2 class="text-lg font-bold">Account details</h2>
+                        <p class="text-xs font-medium text-slate-500" id="name_hint">Your name appears on the receipts of sales you record.</p>
                     </div>
-                    <div class="{{ $row }}">
-                        <label class="text-sm font-bold text-slate-900" for="phone">Phone</label>
-                        <div class="sm:w-96 sm:shrink-0"><input class="{{ $field }}" type="tel" autocomplete="tel" id="phone" name="phone" value="{{ old('phone', $user->phone) }}" maxlength="20" required></div>
+                </div>
+
+                <div class="mt-6 grid gap-5 md:grid-cols-2">
+                    <div class="flex items-center gap-4 md:col-span-2">
+                        <x-user-avatar class="h-16 w-16 bg-rose-600 font-display text-2xl font-extrabold text-white" :user="$user" data-me-avatar data-photo-preview />
+                        <div>
+                            <x-button variant="outline" icon="camera" size="sm" data-photo-open aria-haspopup="dialog">Change photo</x-button>
+                            <p class="mt-1 text-xs font-medium text-slate-600 empty:hidden" data-photo-status role="status"></p>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="text-sm font-bold text-slate-700" for="name">Full name</label>
+                        <input class="{{ $field }} mt-2" type="text" id="name" name="name" value="{{ old('name', $user->name) }}" maxlength="150" autocomplete="name" aria-describedby="name_hint" required>
+                    </div>
+                    <div>
+                        <label class="text-sm font-bold text-slate-700" for="phone">Phone</label>
+                        <input class="{{ $field }} mt-2" type="tel" id="phone" name="phone" value="{{ old('phone', $user->phone) }}" maxlength="20" autocomplete="tel" required>
                     </div>
                     @foreach (['email' => $user->email, 'password' => 'We send a code to your email first.'] as $signIn => $text)
-                        <div class="flex items-center justify-between gap-6 py-5">
+                        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-rose-100 pt-5">
                             <div class="min-w-0">
-                                <p class="text-sm font-bold text-slate-900">{{ ucfirst($signIn) }}</p>
+                                <h3 class="text-sm font-bold text-slate-900">{{ ucfirst($signIn) }}</h3>
                                 <p class="mt-1 text-sm font-medium wrap-anywhere text-slate-600">{{ $text }}</p>
                             </div>
                             <x-button variant="outline" size="sm" :href="route('profile.verification.show', $signIn)" aria-label="Change {{ $signIn }}">Change</x-button>
@@ -120,13 +131,16 @@
                     @endforeach
                 </div>
 
-                <x-form-actions>
+                <x-form-actions class="mt-6">
                     <x-button variant="outline" :href="route('profile.show')">Cancel</x-button>
                     <x-button type="submit" icon="check">Save</x-button>
                 </x-form-actions>
-            </form>
-        </div>
+            </section>
+        </form>
 
         @include('profile.photo-dialog', ['editing' => true])
+        @push('scripts')
+            @vite('resources/js/profile.js')
+        @endpush
     @endif
 @endsection
