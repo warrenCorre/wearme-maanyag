@@ -4,9 +4,11 @@
 @section('page_title', 'Settings')
 @section('page_description', 'Make the app work the way you like.')
 
-@section('content')
-    @include('profile.partials.tabs')
+@section('header_actions')
+    <x-button variant="outline" icon="arrow-left" :href="route('profile.show')" aria-label="Back to profile">Back</x-button>
+@endsection
 
+@section('content')
     @php
         $isOwner = $user->isStoreOwner();
         $otherDevices = collect($devices)->where('is_current', false);

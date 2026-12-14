@@ -20,7 +20,9 @@ class SettingsControllerTest extends TestCase
         $cashier = $this->createUser('cashier', 'cashier@example.test');
         $colleague = $this->createUser('cashier', 'colleague@example.test');
 
-        $this->actingAs($cashier)->get(route('profile.settings.edit'))->assertOk()
+        $this->actingAs($cashier)->get(route('profile.show'))->assertOk()
+            ->assertSee('href="'.route('profile.settings.edit').'" aria-label="Settings"', false);
+        $this->get(route('profile.settings.edit'))->assertOk()
             ->assertSee('Text size')->assertSee('Fewer animations')
             ->assertDontSee('Reports open on')->assertDontSee('Maanyag chats')->assertDontSee('Receipt message')->assertDontSee('Low-stock alert');
 

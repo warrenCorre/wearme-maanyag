@@ -5,14 +5,13 @@
 @section('page_description', 'View your account details.')
 
 @section('header_actions')
-    <div class="flex flex-wrap gap-3">
+    <div class="flex items-center gap-2">
         <x-button icon="pencil" :href="route('profile.edit')" aria-label="Edit profile">Edit</x-button>
+        <x-icon-button class="h-10! w-10! rounded-full! border border-rose-200 bg-white hover:border-rose-300" icon="settings" label="Settings" :href="route('profile.settings.edit')" />
     </div>
 @endsection
 
 @section('content')
-    @include('profile.partials.tabs')
-
     @php
         $roleLabel = str_replace('_', ' ', $user->role);
         $details = [
