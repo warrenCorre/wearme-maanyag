@@ -1402,7 +1402,7 @@ body:has(dialog[open]) {
 .profile-cloth {
     position: relative;
     display: flex;
-    min-height: 15rem;
+    min-height: 16rem;
     overflow: hidden;
     background-color: #a81f52;
     background-image:
@@ -1442,9 +1442,9 @@ body:has(dialog[open]) {
     display: flex;
     flex-direction: column;
     gap: 0.9rem;
-    align-self: flex-end;
+    align-self: center;
     width: 100%;
-    padding: 4.5rem 1.25rem 2rem;
+    padding: 4.5rem 1.25rem 2.5rem;
 }
 
 /* The running stitch along the hem. */
@@ -1593,29 +1593,30 @@ body:has(dialog[open]) {
 @media (min-width: 640px) {
     .profile-identity {
         flex-direction: row;
-        align-items: flex-end;
-        gap: 1.5rem;
-        padding: 3.5rem 13rem 2rem 2rem;
+        align-items: center;
+        gap: 1.75rem;
+        padding: 2.5rem 12rem 2.5rem 2rem;
     }
 
     .hang-tag {
-        right: 3rem;
-    }
-
-    .profile-details {
-        grid-template-columns: 1fr 1fr;
-        column-gap: 2.5rem;
-        padding-inline: 2rem;
-    }
-
-    .profile-row {
-        padding-block: 1.35rem;
+        right: 2rem;
     }
 }
 
-@media (min-width: 1280px) {
+/* Three even columns with a line between them, inset so the text lines up with the photo and the tag above. */
+@media (min-width: 768px) {
     .profile-details {
-        grid-template-columns: 1.25fr 0.8fr 1.25fr 1fr;
+        grid-template-columns: repeat(3, 1fr);
+        padding: 1.75rem 2rem;
+    }
+
+    .profile-row {
+        padding-block: 0.25rem;
+    }
+
+    .profile-row + .profile-row {
+        padding-left: 2rem;
+        border-left: 1px solid var(--color-rose-200);
     }
 
     .profile-details .profile-row::before {
@@ -1623,14 +1624,7 @@ body:has(dialog[open]) {
     }
 }
 
-/* Two columns: the first row sits right under the cloth, so only the second one needs a line. */
-@media (min-width: 640px) and (max-width: 1279.98px) {
-    .profile-details .profile-row:nth-child(-n + 2)::before {
-        display: none;
-    }
-}
-
-@media (max-width: 639.98px) {
+@media (max-width: 767.98px) {
     .profile-details .profile-row:first-child::before {
         display: none;
     }
@@ -1702,12 +1696,32 @@ body:has(dialog[open]) {
         border-radius: 9999px;
     }
 
+    /*
+     * The flying picture is painted above the page, so the camera button gets its own layer above that.
+     * It pops in as the picture lands, and leaves at once when the picture flies back to the menu.
+     */
+    [data-me-camera] {
+        view-transition-name: me-camera;
+    }
+
+    ::view-transition-group(me-camera) {
+        z-index: 11;
+    }
+
+    ::view-transition-new(me-camera):only-child {
+        animation: camera-in 260ms 300ms var(--ease-out-expo) both;
+    }
+
+    ::view-transition-old(me-camera):only-child {
+        display: none;
+    }
+
     .profile-cloth::after {
         animation: hem-sew 900ms 180ms var(--ease-standard) both;
     }
 
     .profile-photo::after {
-        animation: ring-sew 900ms 320ms var(--ease-standard) both;
+        animation: ring-sew 900ms 460ms var(--ease-standard) both;
     }
 
     .profile-name > span {
@@ -1735,6 +1749,10 @@ body:has(dialog[open]) {
 @keyframes ring-sew {
     from { --sewn: 0deg; }
     to { --sewn: 360deg; }
+}
+
+@keyframes camera-in {
+    from { opacity: 0; transform: scale(0.5); }
 }
 
 @keyframes name-rise {

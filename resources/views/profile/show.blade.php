@@ -15,16 +15,16 @@
         @include('profile.identity', ['editing' => false])
 
         <dl class="profile-details">
-            @foreach (['Email' => $user->email, 'Phone' => $user->phone, 'Address' => $user->address] as $label => $value)
+            @foreach (['Phone' => $user->phone, 'Address' => $user->address] as $label => $value)
                 <div class="profile-row" style="--i: {{ $loop->index }}">
                     <dt class="text-xs font-semibold text-slate-500">{{ $label }}</dt>
                     <dd class="mt-1.5 text-base font-bold wrap-anywhere text-slate-900">{{ $value ?: 'Not added' }}</dd>
                 </div>
             @endforeach
             @if ($deviceCount > 0)
-                <div class="profile-row" style="--i: 3">
+                <div class="profile-row" style="--i: 2">
                     <dt class="text-xs font-semibold text-slate-500">Signed in on</dt>
-                    <dd class="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-4 text-base font-bold text-slate-900">
+                    <dd class="mt-1.5 flex flex-wrap items-baseline gap-x-4 text-base font-bold text-slate-900">
                         {{ $deviceCount }} {{ Str::plural('device', $deviceCount) }}
                         <a class="rounded text-sm text-rose-700 underline decoration-rose-300 underline-offset-4 transition-colors hover:decoration-rose-700" href="{{ route('profile.settings.edit') }}#devices" aria-label="Manage signed-in devices">Manage</a>
                     </dd>
