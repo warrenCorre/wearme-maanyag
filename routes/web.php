@@ -58,7 +58,7 @@ Route::get('/profile/edit', [ProfileController::class, 'edit'])
     ->name('profile.edit');
 
 Route::patch('/profile', [ProfileController::class, 'update'])
-    ->middleware(['auth', 'role:store_owner,cashier'])
+    ->middleware(['auth', 'role:store_owner,cashier', 'throttle:10,1'])
     ->name('profile.update');
 
 Route::get('/categories', [CategoryController::class, 'index'])
