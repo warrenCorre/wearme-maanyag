@@ -15,34 +15,63 @@
     @php
         $roleLabel = $user->isStoreOwner() ? 'Store Owner' : 'Cashier';
         $joined = $user->created_at?->timezone('Asia/Manila');
-        $details = array_filter([
-            'Email' => $user->email,
-            'Phone' => $user->phone ?: 'Not added',
-            'Address' => $user->address ?: 'Not added',
-            'Logged in on' => $deviceCount > 0 ? $deviceCount.' '.Str::plural('device', $deviceCount) : null,
-        ]);
+        $details = [
+            ['label' => 'Full name', 'value' => $user->name, 'icon' => 'user-check'],
+            ['label' => 'Email', 'value' => $user->email, 'icon' => 'mail'],
+            ['label' => 'Phone', 'value' => $user->phone ?: 'â€”', 'icon' => 'phone'],
+            ['label' => 'Address', 'value' => $user->address ?: 'â€”', 'icon' => 'map-pin'],
+        ];
     @endphp
 
-    <section class="mt-4 overflow-hidden rounded-3xl border border-rose-100 bg-white shadow-card">
-        @include('profile.identity')
+    <div class="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <section class="reveal min-w-0 overflow-hidden rounded-3xl border border-rose-100 bg-white shadow-card">
+            @include('profile.identity')
 
-        <div class="px-5 pb-6 sm:px-8 sm:pb-8">
-            <dl class="mt-8 grid sm:grid-cols-2 sm:gap-x-8 xl:grid-cols-[1.35fr_0.8fr_1.25fr_0.6fr]">
-                @foreach ($details as $label => $value)
-                    <div class="profile-row min-w-0 py-4" style="--i: {{ $loop->index }}">
-                        <dt class="text-xs font-semibold text-slate-500">{{ $label }}</dt>
-                        <dd class="mt-1 wrap-anywhere text-sm font-bold sm:text-base text-slate-900">
-                            @if ($label === 'Logged in on')
-                                <a class="rounded underline decoration-rose-300 underline-offset-4 transition-colors hover:text-rose-700 hover:decoration-rose-600" href="{{ route('profile.settings.edit') }}#devices" aria-label="Manage signed-in devices">{{ $value }}</a>
-                            @else
-                                {{ $value }}
-                            @endif
-                        </dd>
+            <div class="px-5 pb-5 sm:px-6 sm:pb-6">
+                <dl class="mt-6 grid gap-3 border-t border-rose-100 pt-6 md:grid-cols-2">
+                    @foreach ($details as $detail)
+                        <div class="profile-row flex min-w-0 items-start gap-3 rounded-2xl border border-rose-100 bg-rose-50/40 p-4" style="--i: {{ $loop->index }}">
+                            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-rose-600 ring-1 ring-rose-100"><x-icon :name="$detail['icon']" /></span>
+                            <div class="min-w-0">
+                                <dt class="text-xs font-semibold text-slate-500">{{ $detail['label'] }}</dt>
+                                <dd class="mt-1 wrap-anywhere text-sm font-semibold text-slate-900">{{ $detail['value'] }}</dd>
+                            </div>
+                        </div>
+                    @endforeach
+                </dl>
+            </div>
+        </section>
+
+        <aside class="min-w-0 space-y-5">
+            <section class="reveal rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
+                <div class="flex items-center gap-3">
+                    <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-100 text-rose-600"><x-icon name="shield" /></span>
+                    <div>
+                        <h3 class="font-display text-base font-bold text-slate-900">Account security</h3>
+                        <p class="text-xs font-medium text-slate-500">Role: <span class="capitalize">{{ $roleLabel }}</span></p>
                     </div>
-                @endforeach
-            </dl>
-        </div>
-    </section>
+                </div>
+                <p class="mt-4 text-sm font-medium leading-relaxed text-slate-600">Keep your email current so you can reset a forgotten password.</p>
+                @if ($deviceCount > 0)
+                    <p class="mt-2 flex flex-wrap items-baseline justify-between gap-2 text-sm font-medium text-slate-600">
+                        <span>Signed in on {{ $deviceCount }} {{ Str::plural('device', $deviceCount) }}</span>
+                        <a class="rounded font-bold text-rose-700 underline decoration-rose-300 underline-offset-4 hover:decoration-rose-600" href="{{ route('profile.settings.edit') }}#devices" aria-label="Manage signed-in devices">Manage</a>
+                    </p>
+                @endif
+            </section>
+
+            @if ($user->isStoreOwner())
+                <a class="reveal group flex items-center gap-4 rounded-3xl border border-rose-100 bg-white p-5 shadow-card transition hover:border-rose-300" href="{{ route('assistant.index') }}">
+                    <x-maanyag-avatar class="group-hover:hidden" size="56" framed aria-hidden="true" />
+                    <x-maanyag-avatar class="hidden group-hover:block" mood="waving" size="56" framed aria-hidden="true" />
+                    <div class="min-w-0">
+                        <p class="font-display text-base font-bold text-slate-900">Need a quick summary?</p>
+                        <p class="mt-0.5 text-xs font-medium text-slate-500">Ask Maanyag about today's sales or low stock.</p>
+                    </div>
+                </a>
+            @endif
+        </aside>
+    </div>
 
     @include('profile.photo-dialog', ['editing' => false])
 @endsection
