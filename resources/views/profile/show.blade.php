@@ -11,26 +11,27 @@
 @endsection
 
 @section('content')
-    <div class="grid overflow-hidden rounded-3xl border border-rose-100 bg-white shadow-card sm:grid-cols-[minmax(14rem,35%)_minmax(0,1fr)]">
-        @include('profile.photo-dialog', ['editing' => false])
-        <div class="flex min-w-0 flex-col">
-            <dl class="flex flex-1 flex-col px-5 py-2 sm:px-8">
-                @foreach (['Email' => ['mail', $user->email], 'Phone' => ['phone', $user->phone], 'Address' => ['map-pin', $user->address]] as $label => [$icon, $value])
-                    <div class="profile-row flex flex-1 flex-col justify-center py-5 first:before:hidden" style="--i: {{ $loop->index }}">
-                        <dt class="relative pl-14 text-sm font-medium text-slate-600">
-                            <span class="absolute top-1 left-0 grid h-10 w-10 place-items-center rounded-xl bg-rose-50 text-rose-700"><x-icon :name="$icon" class="h-5 w-5" /></span>
-                            {{ $label }}
-                        </dt>
-                        <dd class="mt-1 pl-14 font-bold wrap-anywhere text-slate-900">{{ $value ?: 'Not added' }}</dd>
-                    </div>
-                @endforeach
-            </dl>
+    <div class="mt-4 overflow-hidden rounded-3xl border border-rose-100 bg-white shadow-card">
+        @include('profile.identity', ['editing' => false])
+
+        <dl class="profile-details">
+            @foreach (['Email' => $user->email, 'Phone' => $user->phone, 'Address' => $user->address] as $label => $value)
+                <div class="profile-row" style="--i: {{ $loop->index }}">
+                    <dt class="text-xs font-semibold text-slate-500">{{ $label }}</dt>
+                    <dd class="mt-1.5 text-base font-bold wrap-anywhere text-slate-900">{{ $value ?: 'Not added' }}</dd>
+                </div>
+            @endforeach
             @if ($deviceCount > 0)
-                <div class="flex flex-wrap items-center justify-between gap-2 border-t border-rose-100 bg-rose-50/50 px-5 py-3 text-sm sm:px-8">
-                    <span>Signed in on <strong>{{ $deviceCount }} {{ Str::plural('device', $deviceCount) }}</strong></span>
-                    <a class="py-2 font-bold text-rose-700 hover:underline" href="{{ route('profile.settings.edit') }}#devices" aria-label="Manage signed-in devices">Manage</a>
+                <div class="profile-row" style="--i: 3">
+                    <dt class="text-xs font-semibold text-slate-500">Signed in on</dt>
+                    <dd class="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-4 text-base font-bold text-slate-900">
+                        {{ $deviceCount }} {{ Str::plural('device', $deviceCount) }}
+                        <a class="rounded text-sm text-rose-700 underline decoration-rose-300 underline-offset-4 transition-colors hover:decoration-rose-700" href="{{ route('profile.settings.edit') }}#devices" aria-label="Manage signed-in devices">Manage</a>
+                    </dd>
                 </div>
             @endif
-        </div>
+        </dl>
     </div>
+
+    @include('profile.photo-dialog', ['editing' => false])
 @endsection

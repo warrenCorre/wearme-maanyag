@@ -82,8 +82,8 @@ What comparable shop systems and current guidelines offer, compared with what th
 
 ### G-05 Password reset email
 
-- **Today:** the forgot-password pages work, but a real mail account must be set on the host (earlier finding F-24).
-- **Why it matters:** an Owner who forgets the password cannot get back in without a developer.
+- **Today:** the forgot-password pages work, but a real mail account must be set on the host (earlier finding F-24). Changing your own email or password in My profile now also needs it, because a code is emailed first.
+- **Why it matters:** an Owner who forgets the password cannot get back in without a developer, and until mail works nobody can change their own email or password.
 - **Recommendation:** set up one mail account on the host and test one reset from a phone.
 - **Risk:** keep the mail password only in the host's `.env`.
 

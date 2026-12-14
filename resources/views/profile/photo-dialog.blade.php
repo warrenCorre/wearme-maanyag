@@ -1,28 +1,3 @@
-<div class="min-w-0 border-b border-rose-100 pb-7 text-center sm:border-r sm:border-b-0">
-    <div class="profile-cloth overflow-hidden" data-cloth>
-        <canvas aria-hidden="true"></canvas>
-        <div class="hang-tag" data-hang-tag>
-            <div class="hang-tag-card font-display text-sm font-extrabold">{{ $user->isStoreOwner() ? 'Store Owner' : 'Cashier' }}</div>
-        </div>
-    </div>
-    <div class="profile-photo mx-auto -mt-14">
-        <x-user-avatar class="h-full w-full border-4 border-white bg-rose-600 font-display text-4xl font-extrabold text-white" :user="$user" :data-me-avatar="! $editing" data-photo-preview />
-        @unless ($editing)
-            <button class="absolute right-0 bottom-0 z-10 flex h-11 w-11 items-center justify-center rounded-full border-4 border-white bg-slate-900 text-white hover:bg-rose-700 focus-visible:outline-2 focus-visible:outline-rose-500" type="button" data-photo-open aria-haspopup="dialog" aria-label="Change photo" title="Change photo">
-                <x-icon name="camera" class="h-[18px] w-[18px]" />
-            </button>
-        @endunless
-    </div>
-    <h2 class="profile-name mt-3 px-4 font-display text-2xl font-extrabold tracking-tight wrap-anywhere text-slate-900"><span>{{ $user->name }}</span></h2>
-    @if ($user->created_at)
-        <p class="mt-1 text-sm text-slate-600">Since {{ $user->created_at->timezone('Asia/Manila')->format('F Y') }}</p>
-    @endif
-    @if ($editing)
-        <x-button variant="outline" icon="camera" class="mt-5" data-photo-open aria-haspopup="dialog">Change photo</x-button>
-        <p data-photo-status role="status" class="mt-2 px-4 text-xs text-slate-600"></p>
-    @endif
-</div>
-
 <dialog class="photo-dialog m-auto w-[min(24rem,calc(100vw-1.5rem))] rounded-3xl border border-rose-100 bg-white p-5 shadow-lift backdrop:bg-slate-950/60 sm:p-6" data-photo-dialog aria-labelledby="photo-dialog-title">
     <div class="flex items-center justify-between gap-4">
         <h2 class="text-lg font-bold text-slate-900" id="photo-dialog-title">Profile photo</h2>

@@ -425,5 +425,15 @@ function initPhotoDialog(dialog) {
     }
 }
 
+/** In Edit, the name on the cloth follows what is typed. */
+function initNamePreview(field) {
+    const preview = document.querySelector('[data-name-preview]');
+
+    field.addEventListener('input', () => {
+        preview.textContent = field.value.trim() || field.defaultValue;
+    });
+}
+
 document.querySelectorAll('[data-cloth]').forEach(initCloth);
+document.querySelectorAll('form[data-guard-unsaved] #name').forEach(initNamePreview);
 document.querySelectorAll('[data-photo-dialog]').forEach(initPhotoDialog);

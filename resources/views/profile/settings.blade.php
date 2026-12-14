@@ -60,7 +60,7 @@
         <section class="reveal divide-y divide-rose-100 rounded-3xl border border-rose-100 bg-white px-5 shadow-card sm:px-6" aria-label="Account">
             <div class="flex items-center justify-between gap-6 py-5">
                 <p class="text-sm font-bold text-slate-900">Password</p>
-                <x-button variant="outline" size="sm" :href="route('profile.edit')" aria-label="Change password">Change</x-button>
+                <x-button variant="outline" size="sm" :href="route('profile.verification.show', 'password')" aria-label="Change password">Change</x-button>
             </div>
 
             @if ($devices !== [])
