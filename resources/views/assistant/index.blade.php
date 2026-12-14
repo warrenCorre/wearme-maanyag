@@ -242,7 +242,6 @@
         assistantQuestion.addEventListener('input', growAssistantQuestion);
         growAssistantQuestion();
 
-        const typesOutReplies = @js(auth()->user()->preference('maanyag_typing'));
         let finishTypingReply = () => {};
 
         /**
@@ -264,7 +263,7 @@
 
             const total = pieces.reduce((sum, piece) => sum + piece.characters.length, 0);
 
-            if (!typesOutReplies || window.prefersReducedMotion() || total === 0) {
+            if (window.prefersReducedMotion() || total === 0) {
                 return 0;
             }
 

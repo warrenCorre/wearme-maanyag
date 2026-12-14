@@ -62,7 +62,7 @@
             @if ($availableCount + $lowStockCount === 0)
                 <x-empty-state mood="waving" title="No products yet">
                     No active products have been created yet.
-                    <x-slot:actions><a class="rounded-full border border-rose-600 bg-rose-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-700" href="{{ route('products.create') }}">Add your first product</a></x-slot:actions>
+                    <x-slot:actions><a class="rounded-full border border-rose-600 bg-rose-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-700" href="{{ route('products.create') }}">Add product</a></x-slot:actions>
                 </x-empty-state>
             @else
                 <x-empty-state mood="thinking" title="Nothing found">
@@ -109,7 +109,7 @@
                                     <div class="flex flex-wrap items-center gap-2">
                                         <x-icon-button icon="pencil" label="Edit" :context="$product->product_name" :href="route('products.edit', $product)" />
                                         <x-icon-button icon="sliders" label="Adjust stock" :context="$product->product_name" :href="route('products.adjustments.create', $product)" />
-                                        <form method="POST" action="{{ route('products.archive', $product) }}" onsubmit="return confirm('Move this product to the Archive?');" data-confirm="It will be hidden from active inventory and can be restored from the Archive any time." data-confirm-title="Move to Archive?" data-confirm-label="Move to Archive">
+                                        <form method="POST" action="{{ route('products.archive', $product) }}" onsubmit="return confirm('Move this product to the Archive?');" data-confirm="It will be hidden from active inventory and can be restored from the Archive any time." data-confirm-title="Move to Archive?" data-confirm-label="Archive">
                                             @csrf
                                             @method('PATCH')
                                             <x-icon-button type="submit" icon="archive" label="Move to Archive" :context="$product->product_name" />

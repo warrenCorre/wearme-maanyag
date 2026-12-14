@@ -5,11 +5,11 @@
 @section('page_description', 'Update your own name, email, and password.')
 
 @section('header_actions')
-    <x-button variant="outline" icon="arrow-left" :href="route('profile.show')">Back to profile</x-button>
+    <x-button variant="outline" icon="arrow-left" :href="route('profile.show')" aria-label="Back to profile">Back</x-button>
 @endsection
 
 @section('content')
-    <form class="space-y-6" method="POST" action="{{ route('profile.update') }}" data-guard-unsaved>
+    <form method="POST" action="{{ route('profile.update') }}" data-guard-unsaved>
         @csrf
         @method('PATCH')
 
@@ -18,7 +18,7 @@
                 <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600"><x-icon name="user-check" /></div>
                 <div>
                     <h2 class="text-lg font-bold">Account details</h2>
-                    <p class="text-xs font-medium text-slate-500">Signed in as {{ str_replace('_', ' ', $user->role) }}. Changes apply to your account only.</p>
+                    <p class="text-xs font-medium text-slate-500">Your name appears on the receipts of sales you record.</p>
                 </div>
             </div>
 
@@ -33,28 +33,54 @@
                 </div>
                 <div class="md:col-span-2 border-t border-rose-100 pt-5">
                     <h3 class="text-sm font-bold text-slate-900">Password</h3>
-                    <p class="mt-1 text-xs font-medium text-slate-500">Leave the new password blank to keep the one you have. A new password needs at least 10 characters with letters and numbers.</p>
+                    <p class="mt-1 text-xs font-medium text-slate-500">Leave blank to keep your current one. Use at least 10 characters, with letters and numbers.</p>
                 </div>
                 <div>
-                    <label class="text-sm font-bold text-slate-700" for="password">New password (optional)</label>
+                    <label class="text-sm font-bold text-slate-700" for="password">New password</label>
                     <input class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="password" id="password" data-password-strength name="password" minlength="10" autocomplete="new-password">
                 </div>
                 <div>
                     <label class="text-sm font-bold text-slate-700" for="password_confirmation">Confirm new password</label>
                     <input class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="password" id="password_confirmation" data-password-match="password" name="password_confirmation" minlength="10" autocomplete="new-password">
                 </div>
-                <div class="md:col-span-2 border-t border-rose-100 pt-5">
+                <div class="rounded-2xl border border-rose-100 bg-rose-50/60 p-4 md:col-span-2" data-confirm-identity>
                     <label class="text-sm font-bold text-slate-700" for="current_password">Current password</label>
-                    <p class="mt-1 text-xs font-medium text-slate-500" id="current_password_hint">Needed only to change your email or password. Your other signed-in devices will be logged out.</p>
-                    <div class="md:w-[calc(50%-0.625rem)]">
+                    <p class="mt-1 text-xs font-medium text-slate-500" id="current_password_hint">Confirm it's you. Your other devices will be logged out.</p>
+                    <div class="max-w-md">
                         <input class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="password" id="current_password" name="current_password" autocomplete="current-password" aria-describedby="current_password_hint">
                     </div>
                 </div>
             </div>
-        </section>
 
-        <div class="flex flex-wrap items-center justify-end gap-3">
-            <x-button type="submit" icon="check">Save profile</x-button>
-        </div>
+            <x-form-actions class="mt-6">
+                <x-button variant="outline" :href="route('profile.show')">Cancel</x-button>
+                <x-button type="submit" icon="check">Save</x-button>
+            </x-form-actions>
+        </section>
     </form>
 @endsection
+
+@push('scripts')
+    <script>
+        {{-- The current password is asked for only once the email or password is being changed. Without this script the box simply stays visible. --}}
+        (() => {
+            const confirmation = document.querySelector('[data-confirm-identity]');
+            const email = document.getElementById('email');
+            const password = document.getElementById('password');
+            const currentPassword = document.getElementById('current_password');
+            const savedEmail = @js($user->email);
+
+            const update = () => {
+                const isNeeded = email.value.trim() !== savedEmail || password.value !== '';
+
+                confirmation.hidden = !isNeeded;
+                currentPassword.required = isNeeded;
+            };
+
+            email.addEventListener('input', update);
+            password.addEventListener('input', update);
+            window.addEventListener('pageshow', update);
+            update();
+        })();
+    </script>
+@endpush

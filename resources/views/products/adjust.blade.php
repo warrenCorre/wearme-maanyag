@@ -5,7 +5,7 @@
 @section('page_description', 'Record a non-sales stock change and keep its history.')
 
 @section('header_actions')
-    <x-button variant="outline" icon="arrow-left" :href="route('products.index')">Back to products</x-button>
+    <x-button variant="outline" icon="arrow-left" :href="route('products.index')" aria-label="Back to products">Back</x-button>
 @endsection
 
 @section('content')
@@ -54,10 +54,10 @@
                 <label class="text-sm font-bold text-slate-700" for="reason">Explanation</label>
                 <textarea class="mt-2 min-h-28 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="reason" name="reason" maxlength="240" required>{{ old('reason') }}</textarea>
             </div>
-            <div class="flex flex-wrap justify-end gap-3 md:col-span-2">
+            <x-form-actions class="md:col-span-2">
                 <x-button variant="outline" :href="route('products.index')">Cancel</x-button>
-                <x-button type="submit" icon="check">Record adjustment</x-button>
-            </div>
+                <x-button type="submit" icon="check">Save</x-button>
+            </x-form-actions>
         </form>
     </section>
 

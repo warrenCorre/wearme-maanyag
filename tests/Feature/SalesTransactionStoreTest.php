@@ -168,7 +168,7 @@ class SalesTransactionStoreTest extends TestCase
 
         $this->actingAs($cashier)->get(route('sales.create'))
             ->assertOk()
-            ->assertSeeInOrder(['Walk-in sales', 'Online sales', 'Select products', 'Transaction summary', 'Record transaction', 'After recording'])
+            ->assertSeeInOrder(['Walk-in sales', 'Online sales', 'Select products', 'Transaction summary', 'Record sale', 'After recording'])
             ->assertSee('Fictional Tee')
             ->assertSee('₱150.00')
             ->assertSee('name="items['.$tee->id.'][quantity]"', false)

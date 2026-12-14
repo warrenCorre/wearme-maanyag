@@ -30,7 +30,6 @@ class User extends Authenticatable
         'text_size' => 'normal',
         'reduce_motion' => false,
         'report_period' => 'daily',
-        'maanyag_typing' => true,
     ];
 
     protected $hidden = [
@@ -48,6 +47,17 @@ class User extends Authenticatable
     public function isStoreOwner(): bool
     {
         return $this->role === 'store_owner';
+    }
+
+    /** Where the photo is stored, or null when the account has none. New accounts start with a placeholder name. */
+    public function photoPath(): ?string
+    {
+        return in_array($this->profile_image, [null, '', 'default-profile.png'], true) ? null : $this->profile_image;
+    }
+
+    public function photoUrl(): ?string
+    {
+        return $this->photoPath() === null ? null : asset('storage/'.$this->photoPath());
     }
 
     public function preference(string $key): string|bool

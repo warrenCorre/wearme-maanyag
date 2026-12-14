@@ -8,3 +8,8 @@ Chart.defaults.color = '#66525f';
 Chart.defaults.borderColor = '#f7eff3';
 
 window.Chart = Chart;
+
+// The Profile page's cloth and photo window load only there.
+if (document.querySelector('[data-cloth]')) {
+    import('./profile');
+}

@@ -6,8 +6,8 @@
 
 @section('header_actions')
     <div class="flex flex-wrap items-center gap-2">
-        <x-button variant="outline" icon="arrow-left" :href="route('cashiers.index')">All cashiers</x-button>
-        <x-button icon="pencil" :href="route('cashiers.edit', $cashier)">Edit account</x-button>
+        <x-button variant="outline" icon="arrow-left" :href="route('cashiers.index')" aria-label="Back to cashiers">Back</x-button>
+        <x-button icon="pencil" :href="route('cashiers.edit', $cashier)" aria-label="Edit account">Edit</x-button>
     </div>
 @endsection
 
@@ -27,7 +27,7 @@
 
     <section class="rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6 sm:p-8">
         <div class="flex items-center gap-4">
-            <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full font-display text-lg font-extrabold {{ $isActive ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-500' }}" aria-hidden="true">{{ $initials }}</span>
+            <x-user-avatar class="h-14 w-14 font-display text-lg font-extrabold {{ $isActive ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-500' }}" :user="$cashier" :initials="$initials" />
             <div class="min-w-0">
                 <h2 class="truncate text-xl font-bold text-slate-900">{{ $cashier->name }}</h2>
                 <x-status-badge class="mt-1" :status="$isActive ? 'active' : 'inactive'" />

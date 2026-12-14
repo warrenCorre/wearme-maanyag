@@ -8,15 +8,16 @@ use App\Services\StoreActivityRecorder;
 use App\Services\StoreSettingsService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * The Settings tabs of the Profile page: personal choices for either role, and store-wide ones for the Owner.
+ * The Settings tab of the Profile page: personal choices for either role, plus store-wide ones for the Owner.
  */
 class SettingsController extends Controller
 {
-    public function edit(Request $request, AccountSessionService $sessions, AssistantSavedChatService $savedChats): View
+    public function edit(Request $request, AccountSessionService $sessions, AssistantSavedChatService $savedChats, StoreSettingsService $storeSettings): View
     {
         $user = $request->user();
 
@@ -24,58 +25,45 @@ class SettingsController extends Controller
             'user' => $user,
             'devices' => $sessions->activeFor($user, $request->session()->getId()),
             'savedChatCount' => $user->isStoreOwner() ? $savedChats->countFor($user) : 0,
+            'lowStockThreshold' => $storeSettings->defaultLowStockThreshold(),
+            'receiptMessage' => $storeSettings->receiptMessage(),
         ]);
     }
 
-    public function update(Request $request): RedirectResponse
+    /** Store-wide fields are validated and saved only for the Owner; anything extra a Cashier sends is ignored. */
+    public function update(Request $request, StoreSettingsService $storeSettings): RedirectResponse
     {
         $user = $request->user();
-        $rules = [
+        $personalRules = [
             'text_size' => ['required', Rule::in(['normal', 'large'])],
             'reduce_motion' => ['required', 'boolean'],
         ];
+        $storeRules = [];
 
         if ($user->isStoreOwner()) {
-            $rules += [
-                'report_period' => ['required', Rule::in(['daily', 'weekly', 'monthly', 'yearly'])],
-                'maanyag_typing' => ['required', 'boolean'],
+            $personalRules['report_period'] = ['required', Rule::in(['daily', 'weekly', 'monthly', 'yearly'])];
+            $storeRules = [
+                StoreSettingsService::LOW_STOCK_THRESHOLD => ['present', 'nullable', 'integer', 'min:0', 'max:100000'],
+                StoreSettingsService::RECEIPT_MESSAGE => ['present', 'nullable', 'string', 'max:100'],
             ];
         }
 
-        $validated = $request->validate($rules);
-
-        foreach (['reduce_motion', 'maanyag_typing'] as $switch) {
-            if (array_key_exists($switch, $validated)) {
-                $validated[$switch] = $request->boolean($switch);
-            }
-        }
-
-        $user->forceFill(['preferences' => $validated])->save();
-
-        return redirect()->route('profile.settings.edit')->with('status', 'Your settings were saved.');
-    }
-
-    public function editStore(StoreSettingsService $settings): View
-    {
-        return view('profile.store', [
-            'lowStockThreshold' => $settings->defaultLowStockThreshold(),
-            'receiptMessage' => $settings->receiptMessage(),
-        ]);
-    }
-
-    public function updateStore(Request $request, StoreSettingsService $settings): RedirectResponse
-    {
-        $validated = $request->validate([
-            StoreSettingsService::LOW_STOCK_THRESHOLD => ['present', 'nullable', 'integer', 'min:0', 'max:100000'],
-            StoreSettingsService::RECEIPT_MESSAGE => ['present', 'nullable', 'string', 'max:100'],
-        ], [], [
+        $validated = $request->validate([...$personalRules, ...$storeRules], [], [
             StoreSettingsService::LOW_STOCK_THRESHOLD => 'low-stock alert',
         ]);
 
-        $changed = $settings->update($validated, $request->user());
+        $preferences = array_intersect_key($validated, $personalRules);
+        $preferences['reduce_motion'] = $request->boolean('reduce_motion');
 
-        return redirect()->route('profile.store.edit')
-            ->with('status', $changed ? 'Store settings saved.' : 'Nothing changed in your store settings.');
+        DB::transaction(function () use ($user, $preferences, $validated, $storeRules, $storeSettings): void {
+            $user->forceFill(['preferences' => $preferences])->save();
+
+            if ($storeRules !== []) {
+                $storeSettings->update(array_intersect_key($validated, $storeRules), $user);
+            }
+        });
+
+        return redirect()->route('profile.settings.edit')->with('status', 'Settings saved.');
     }
 
     /** Sign out every other device, after checking that the person asking knows the password. */

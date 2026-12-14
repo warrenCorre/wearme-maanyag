@@ -6,7 +6,7 @@
 @section('page_description', 'Track outstanding customer balances and settle them when payment is completed.')
 
 @section('header_actions')
-    <x-button icon="plus" :href="route('unpaid.create')">Record unpaid sale</x-button>
+    <x-button icon="plus" :href="route('unpaid.create')" aria-label="New unpaid sale">New unpaid</x-button>
 @endsection
 
 @section('content')
@@ -51,17 +51,17 @@
                 class="{{ $mainTabBase }} {{ ! $isHistory && ! $isCancelled ? $mainTabOn : $mainTabOff }}"
                 href="{{ route('unpaid.index') }}"
                 @if (! $isHistory && ! $isCancelled) aria-current="page" @endif
-            >Transactions</a>
+            >Unpaid</a>
             <a
                 class="{{ $mainTabBase }} {{ $isHistory ? $mainTabOn : $mainTabOff }}"
                 href="{{ route('unpaid.index', ['tab' => 'history']) }}"
                 @if ($isHistory) aria-current="page" @endif
-            >Transaction history</a>
+            >History</a>
             <a
                 class="ml-auto inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 {{ $isCancelled ? 'bg-slate-200 text-slate-800' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800' }}"
                 href="{{ route('unpaid.index', ['tab' => 'cancelled']) }}"
                 @if ($isCancelled) aria-current="page" @endif
-            ><x-icon name="archive" class="h-4 w-4" />View cancelled sales</a>
+            ><x-icon name="archive" class="h-4 w-4" />Cancelled</a>
         </nav>
         @endif
 
@@ -107,7 +107,7 @@
             @elseif ($pendingCount === 0)
                 <x-empty-state mood="happy" title="All settled">
                     No unpaid transactions have been recorded yet.
-                    <x-slot:actions><a class="rounded-full border border-rose-600 bg-rose-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-700" href="{{ route('unpaid.create') }}">Record unpaid sale</a></x-slot:actions>
+                    <x-slot:actions><a class="rounded-full border border-rose-600 bg-rose-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-700" href="{{ route('unpaid.create') }}">New unpaid</a></x-slot:actions>
                 </x-empty-state>
             @else
                 <x-empty-state mood="thinking" title="Nothing found">
@@ -433,7 +433,7 @@
                                 >
                             </div>
 
-                            <x-button class="h-auto" variant="outline" size="sm" data-pay-full>Pay full balance</x-button>
+                            <x-button class="h-auto" variant="outline" size="sm" data-pay-full>Pay all</x-button>
                         </div>
 
                         <p class="mt-2 text-sm font-bold text-slate-700">
@@ -536,13 +536,13 @@
                                 hidden
                             >
                                 <x-icon name="trash" class="h-4 w-4" />
-                                Cancel this sale
+                                Cancel sale
                             </button>
                         @endif
 
                         <x-button variant="outline" data-transaction-cancel>Close</x-button>
 
-                        <x-button type="submit" icon="check">Save changes</x-button>
+                        <x-button type="submit" icon="check">Save</x-button>
                     </div>
                 </form>
             </div>
@@ -778,8 +778,8 @@
                 </div>
 
                 <div class="mt-5 flex flex-wrap gap-3">
-                    <x-button icon="printer" data-receipt-print>Print receipt</x-button>
-                    <x-button variant="outline" icon="download" href="#" data-receipt-pdf>Download PDF</x-button>
+                    <x-button icon="printer" data-receipt-print aria-label="Print receipt">Print</x-button>
+                    <x-button variant="outline" icon="download" href="#" data-receipt-pdf aria-label="Download PDF">Download</x-button>
                 </div>
             </div>
         </dialog>

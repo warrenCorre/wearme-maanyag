@@ -9,6 +9,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\InventoryAdjustmentController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ProfilePhotoController;
 use App\Http\Controllers\ReceiptController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SalesTransactionController;
@@ -62,6 +63,14 @@ Route::patch('/profile', [ProfileController::class, 'update'])
     ->middleware(['auth', 'role:store_owner,cashier', 'throttle:10,1'])
     ->name('profile.update');
 
+Route::post('/profile/photo', [ProfilePhotoController::class, 'update'])
+    ->middleware(['auth', 'role:store_owner,cashier', 'throttle:10,1'])
+    ->name('profile.photo.update');
+
+Route::delete('/profile/photo', [ProfilePhotoController::class, 'destroy'])
+    ->middleware(['auth', 'role:store_owner,cashier'])
+    ->name('profile.photo.destroy');
+
 Route::get('/profile/settings', [SettingsController::class, 'edit'])
     ->middleware(['auth', 'role:store_owner,cashier'])
     ->name('profile.settings.edit');
@@ -73,14 +82,6 @@ Route::patch('/profile/settings', [SettingsController::class, 'update'])
 Route::delete('/profile/sessions', [SettingsController::class, 'endOtherSessions'])
     ->middleware(['auth', 'role:store_owner,cashier', 'throttle:10,1'])
     ->name('profile.sessions.destroy');
-
-Route::get('/profile/store', [SettingsController::class, 'editStore'])
-    ->middleware(['auth', 'role:store_owner'])
-    ->name('profile.store.edit');
-
-Route::patch('/profile/store', [SettingsController::class, 'updateStore'])
-    ->middleware(['auth', 'role:store_owner'])
-    ->name('profile.store.update');
 
 Route::get('/categories', [CategoryController::class, 'index'])
     ->middleware(['auth', 'role:store_owner'])

@@ -14,9 +14,14 @@ use Illuminate\View\View;
 
 class ProfileController extends Controller
 {
-    public function show(): View
+    public function show(Request $request, AccountSessionService $sessions): View
     {
-        return view('profile.show', ['user' => Auth::user()]);
+        $user = Auth::user();
+
+        return view('profile.show', [
+            'user' => $user,
+            'deviceCount' => count($sessions->activeFor($user, $request->session()->getId())),
+        ]);
     }
 
     public function edit(): View

@@ -5,11 +5,11 @@
 @section('page_description', 'Set up the login details used by a cashier in the store system.')
 
 @section('header_actions')
-    <x-button variant="outline" icon="arrow-left" :href="route('cashiers.index')">Back to cashiers</x-button>
+    <x-button variant="outline" icon="arrow-left" :href="route('cashiers.index')" aria-label="Back to cashiers">Back</x-button>
 @endsection
 
 @section('content')
-    <form class="space-y-6" method="POST" action="{{ $cashier->exists ? route('cashiers.update', $cashier) : route('cashiers.store') }}" data-guard-unsaved>
+    <form method="POST" action="{{ $cashier->exists ? route('cashiers.update', $cashier) : route('cashiers.store') }}" data-guard-unsaved>
         @csrf
         @if ($cashier->exists)
             @method('PUT')
@@ -42,10 +42,11 @@
                     <input class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="text" id="address" name="address" value="{{ old('address', $cashier->address ?? 'Wear Me Maanyag Thrift Store') }}" maxlength="255" required>
                 </div>
                 <div class="md:col-span-2 border-t border-rose-100 pt-5">
-                    <p class="text-xs font-bold text-slate-500">{{ $cashier->exists ? 'Leave blank to keep the current password' : 'Login password' }}</p>
+                    <h3 class="text-sm font-bold text-slate-900">Password</h3>
+                    <p class="mt-1 text-xs font-medium text-slate-500">{{ $cashier->exists ? 'Leave blank to keep the current one.' : 'The cashier logs in with this.' }} Use at least 10 characters, with letters and numbers.</p>
                 </div>
                 <div>
-                    <label class="text-sm font-bold text-slate-700" for="password">Password {{ $cashier->exists ? '(optional)' : '' }}</label>
+                    <label class="text-sm font-bold text-slate-700" for="password">{{ $cashier->exists ? 'New password' : 'Password' }}</label>
                     <input class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="password" id="password" data-password-strength name="password" minlength="10" {{ $cashier->exists ? '' : 'required' }}>
                 </div>
                 <div>
@@ -53,11 +54,11 @@
                     <input class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="password" id="password_confirmation" data-password-match="password" name="password_confirmation" minlength="10" {{ $cashier->exists ? '' : 'required' }}>
                 </div>
             </div>
-        </section>
 
-        <div class="flex flex-wrap items-center justify-end gap-3">
-            <x-button variant="outline" :href="route('cashiers.index')">Cancel</x-button>
-            <x-button type="submit" icon="check">{{ $cashier->exists ? 'Save cashier' : 'Create cashier' }}</x-button>
-        </div>
+            <x-form-actions class="mt-6">
+                <x-button variant="outline" :href="route('cashiers.index')">Cancel</x-button>
+                <x-button type="submit" icon="check">Save</x-button>
+            </x-form-actions>
+        </section>
     </form>
 @endsection

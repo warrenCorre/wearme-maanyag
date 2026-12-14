@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
 use Mockery\MockInterface;
 use Tests\TestCase;
 
@@ -128,6 +129,20 @@ class AccountSecurityTest extends TestCase
 
         $this->assertSame('cashier@example.test', $cashier->fresh()->email);
         $this->assertTrue(Hash::check('synthetic-password-123', $cashier->fresh()->password));
+    }
+
+    public function test_every_form_keeps_its_buttons_inside_the_card_it_saves(): void
+    {
+        $owner = $this->createUser('store_owner', 'owner@example.test');
+
+        foreach (['profile.edit', 'profile.settings.edit', 'cashiers.create', 'products.create'] as $page) {
+            $html = $this->actingAs($owner)->get(route($page))->assertOk()->getContent();
+            $form = Str::of($html)->after('data-guard-unsaved')->before('</form>')->toString();
+            $afterSave = Str::afterLast($form, 'Save');
+
+            $this->assertStringContainsString('border-t border-rose-100 pt-5', $form, $page);
+            $this->assertSame(str_contains($form, '<section'), str_contains($afterSave, '</section>'), $page);
+        }
     }
 
     public function test_a_new_password_signs_out_the_accounts_other_devices_only(): void
