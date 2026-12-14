@@ -7,15 +7,18 @@ use App\Models\Product;
 use App\Models\SalesTransaction;
 use App\Models\User;
 use App\Services\AssistantAgenticTurnService;
+use App\Services\AssistantAnswerService;
 use App\Services\AssistantLocalRefusalGuard;
 use App\Services\AssistantPrivacyFilter;
 use App\Services\AssistantQuickAnswerService;
+use App\Services\AssistantSafeChatService;
 use App\Services\ReportService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -149,6 +152,127 @@ class AssistantQuickAnswerTest extends TestCase
         $this->assertStringContainsString('**Synthetic Costly Coat** at **₱900.00**', $this->ask("what's the most expensive item in the store?")['message']);
         $this->assertStringContainsString('**Synthetic Cheap Tee** at **₱50.00**', $this->ask('cheapest item?')['message']);
         $this->assertNull($this->quick('cheapest dress'));
+    }
+
+    public function test_selling_patterns_come_from_philippine_weekdays_and_hours(): void
+    {
+        $jacket = $this->product('Synthetic Denim Jacket', 100, 50);
+        $this->sale('2026-12-01 14:10', [[$jacket, 1]]);
+        $this->sale('2026-12-05 14:30', [[$jacket, 6]]);
+        $this->sale('2026-12-12 14:45', [[$jacket, 4]]);
+        // 12:30 AM on Sunday in the Philippines is still Saturday in UTC.
+        $this->sale('2026-12-13 00:30', [[$jacket, 1]]);
+        $this->sale('2026-12-12 09:00', [[$jacket, 9]], SalesTransaction::CANCELLED);
+
+        $days = $this->ask('Which day of the week do people usually buy the most?')['message'];
+        $this->assertStringContainsString('**Saturday** is usually your strongest day', $days);
+        $this->assertStringContainsString('**Saturday**: ₱500.00 on average (2 sales)', $days);
+        $this->assertStringContainsString('**Sunday**: ₱50.00 on average (1 sale)', $days);
+        $this->assertStringContainsString('only 4 sales', $days);
+
+        // Dec 1-14 has four weekend days and ten weekdays.
+        $weekends = $this->ask('Do we sell more on weekends?')['message'];
+        $this->assertStringContainsString('**Weekends are stronger**', $weekends);
+        $this->assertStringContainsString('₱275.00 a day', $weekends);
+        $this->assertStringContainsString('₱10.00 a day', $weekends);
+
+        $hours = $this->ask('What time do most people buy?')['message'];
+        $this->assertStringContainsString('**2 PM–3 PM** is your busiest time', $hours);
+        $this->assertStringContainsString('**12 AM–1 AM**: 1 sale', $hours);
+
+        $worst = $this->ask('What was our worst day this month?')['message'];
+        $this->assertStringContainsString('Sunday, December 13', $worst);
+        $this->assertStringContainsString('**10** other days had no sales', $worst);
+    }
+
+    public function test_a_price_limit_narrows_products_and_is_kept_for_the_follow_up(): void
+    {
+        $this->product('Synthetic Short Dress', 250, 3);
+        $this->product('Synthetic Long Dress', 450, 2);
+        $this->product('Synthetic Sold Dress', 200, 0);
+        $skirts = Category::query()->create(['category_name' => 'Synthetic Skirts', 'status' => 'active']);
+        $this->product('Synthetic Pleated One', 280, 4)->update(['category_id' => $skirts->id]);
+
+        $dresses = $this->ask('Are there any dresses left under 300 pesos?');
+        $this->assertStringContainsString('Synthetic Short Dress', $dresses['message']);
+        $this->assertStringNotContainsString('Synthetic Long Dress', $dresses['message']);
+        $this->assertStringNotContainsString('Synthetic Sold Dress', $dresses['message']);
+        $this->assertStringNotContainsString('Synthetic Pleated One', $dresses['message']);
+
+        $wider = $this->ask('how about under ₱500?', $dresses)['message'];
+        $this->assertStringContainsString('Synthetic Long Dress', $wider);
+        $this->assertStringNotContainsString('Synthetic Pleated One', $wider);
+
+        $this->assertStringContainsString('The cheapest is **Synthetic Short Dress**', $this->ask('dresses below 100')['message']);
+        $this->assertStringContainsString('Synthetic Pleated One', $this->ask('naa bay sayal nga ubos sa 400')['message']);
+        $this->assertStringContainsString('Nothing is in stock at ₱1,000.00 or more', $this->ask('products over 1,000')['message']);
+    }
+
+    public function test_sold_new_and_out_of_stock_products_are_listed(): void
+    {
+        $jacket = $this->product('Synthetic Denim Jacket', 100, 7);
+        $gone = $this->product('Synthetic Gone Tee', 80, 0);
+        $this->sale('2026-12-13 09:00', [[$jacket, 2], [$gone, 1]], 'unpaid');
+        DB::table('tbl_products')->where('id', $gone->id)->update(['created_at' => '2026-11-01 00:00:00']);
+
+        $sold = $this->ask('What did we sell yesterday?')['message'];
+        $this->assertStringContainsString('**Synthetic Denim Jacket**: 2 (₱200.00)', $sold);
+        $this->assertStringContainsString('**Synthetic Gone Tee**: 1 (₱80.00)', $sold);
+
+        $out = $this->ask('Which products are out of stock?')['message'];
+        $this->assertStringContainsString('Synthetic Gone Tee', $out);
+        $this->assertStringNotContainsString('Synthetic Denim Jacket', $out);
+
+        $added = $this->ask('Which products were added this month?')['message'];
+        $this->assertStringContainsString('**1** product was added', $added);
+        $this->assertStringContainsString('Synthetic Denim Jacket', $added);
+    }
+
+    public function test_a_comparison_also_shows_the_whole_earlier_period_when_it_was_cut_short(): void
+    {
+        $jacket = $this->product('Synthetic Denim Jacket', 100, 20);
+        $this->sale('2026-12-10 09:00', [[$jacket, 5]]);
+        $this->sale('2026-10-05 09:00', [[$jacket, 2]]);
+        $this->sale('2026-10-25 09:00', [[$jacket, 7]]);
+
+        $october = $this->ask("How's business compared to October?")['message'];
+        $this->assertStringContainsString('**Oct 1–14**: ₱200.00', $october);
+        $this->assertStringContainsString('The whole of Oct 1–31 had ₱900.00', $october);
+
+        // Today is Monday, so this week has one day.
+        $this->assertStringContainsString('The whole of Dec 7–13 had ₱500.00', $this->ask('Compare this week and last week')['message']);
+    }
+
+    public function test_the_future_is_not_predicted_and_unpaid_dates_stay_on_their_page(): void
+    {
+        $this->sale('2026-12-10 09:00', [[$this->product('Synthetic Denim Jacket', 100, 20), 14]]);
+
+        $forecast = $this->ask('If sales continue like this how much will we make by the end of the month?')['message'];
+        $this->assertStringContainsString("can't predict", $forecast);
+        $this->assertStringContainsString('₱100.00 a day', $forecast);
+
+        $unpaid = $this->ask('How much is still owed to us and since when?');
+        $this->assertStringContainsString('open **Unpaid sales**', $unpaid['message']);
+        $this->get($unpaid['link']['url'])->assertOk();
+    }
+
+    public function test_a_slow_online_chat_gets_a_clear_reply_with_questions_that_work(): void
+    {
+        $this->mock(AssistantAnswerService::class, fn (MockInterface $mock) => $mock->shouldReceive('answer')->andReturn([
+            'status' => 'unavailable', 'message' => AssistantSafeChatService::TEMPORARY_UNAVAILABLE_MESSAGE,
+        ]));
+
+        $reply = $this->postJson(route('assistant.ask'), ['question' => 'Best sellers by Ana this month'])->assertOk();
+
+        $reply->assertJsonPath('result.status', 'unavailable');
+        $this->assertStringContainsString('took too long', $reply->json('result.message'));
+        $this->assertContains('What sells best?', $reply->json('result.suggestions'));
+
+        foreach ($reply->json('result.suggestions') as $suggestion) {
+            $this->assertNotNull($this->quick($suggestion), $suggestion);
+        }
+
+        $this->assertStringContainsString('Pasensya', $this->postJson(route('assistant.ask'), ['question' => 'Unsa man ang giingon ni Ana gahapon?'])->json('result.message'));
     }
 
     public function test_staff_are_not_ranked_and_the_cashiers_page_is_linked(): void
@@ -286,7 +410,7 @@ class AssistantQuickAnswerTest extends TestCase
         foreach ([
             'Sales by Ana this month', 'Sales this month except jackets', 'Sales tomorrow', 'Sales every Monday', 'Lazada sales this month',
             'Sales on February 30', 'online best sellers', 'What did customer Juan buy?', 'I feel tired today', 'what day is it today?',
-            'How much should we sell this month?', 'Sales PDF for this month', 'What is the weather today?',
+            'How much should we sell this month?', 'What day of the week is it?', 'What time is it?', 'Sales this weekend', 'How many times did we sell today?', 'Sales over 500 pesos', 'Best time to post on TikTok', 'Less than 5 left', 'What should I post on weekends?', 'Sales PDF for this month', 'What is the weather today?',
         ] as $question) {
             yield $question => [$question];
         }

@@ -51,11 +51,43 @@ class AssistantQuickIntentParser
     /** Common misspellings are corrected only towards these words. */
     private const SPELLING = ['yesterday', 'inventory', 'sellers', 'selling', 'unpaid', 'balance', 'restock', 'products', 'average', 'compare', 'recently', 'lately', 'overview', 'summary'];
 
+    /** Questions about selling patterns, read before the periods because "of the week" is not "this week". */
+    private const PATTERN_TOPICS = [
+        'busy_days' => [
+            'phrases' => '(?:(?:which|what|whats|unsang|unsa nga|anong|is|are|was|were|our|my|the|best|busiest|strongest|slowest|quietest|top) )*(?:days?|adlaw(?:a)?|araw) (?:of|in|sa|ng) (?:the |a |usa ka |isang )?(?:week|semana|linggo)(?: (?:do|does|did|are|is|we|i|our|people|customers|buyers|they|most|usually|normally|often|typically|generally|sells?|sold|selling|buys?|bought|shop|makes?|the|best|more|sales?|busiest|strongest|busy|gets?|has|have|highest|money|ang|nga|na|og|ug|ng|mga|tawo|tao|kusog|mahalin|halin|benta|mabenta|malakas|bumibili|mamalit|pinaka\pL*))*'
+                .'|(?:(?:do|does|did|how|are|is|we|i|our|sales?|people|customers|more|most|sells?|buys?|shop|busier|better|higher|stronger|usually|mas|ba|ang|kusog|mahalin|halin|benta|mabenta|malakas) )*(?:(?:on|during|in|sa|kapag|tuwing|every|kada|inig) )?(?:the )?(?:weekends|weekdays|weekend (?:or|vs|versus|o|ug|at|and) weekdays?|weekday (?:or|vs|versus|o|ug|at|and) weekends?)(?: (?:(?:or|than|vs|versus|compared?|to|over|kaysa|kay|o|on|during|the|sa|and) )*(?:weekends?|weekdays?))?|busiest weekdays?',
+            'needs' => '/ (?:most|best|busiest|busier|strongest|slowest|quietest|sells?|sold|selling|buys?|bought|shop|sales?|pinaka\pL*|kusog|halin|mahalin|benta|mabenta|malakas|weekends?|weekdays?) /u',
+            'unless' => '/ (?:this|last|past|next|coming|karong|ngayong|miaging|nakaraang) weekend /u',
+        ],
+        'busy_hours' => [
+            'phrases' => '(?:(?:which|what|whats|unsang|unsa nga|anong|when|is|are|our|my|the|most) )*(?:(?:busiest|busy|peak|best|strongest|rush|slowest) )*(?:hours?|times?|oras(?:a)?)(?: of (?:the )?day)?(?: (?:do|does|did|are|is|we|i|our|people|customers|buyers|they|most|usually|normally|often|typically|generally|sells?|sold|selling|buys?|bought|buying|shop|shopping|come|the|best|more|sales?|busiest|strongest|busy|gets?|has|have|highest|in|ang|nga|na|og|ug|ng|mga|tawo|tao|kusog|mahalin|halin|benta|mabenta|malakas|bumibili|mamalit|palit|pinaka\pL*))*',
+            'needs' => '/ (?:most|best|busiest|busy|peak|rush|strongest|slowest|usually|sells?|selling|buys?|buying|shop|pinaka\pL*|kusog|mabenta|malakas) /u',
+            'unless' => '/ (?:many|every|last|first|next|this|same|some|any|long) times? /u',
+        ],
+    ];
+
+    /** A question about the future. The answer is the same whatever else it says: only the pace so far is known. */
+    private const FORECAST = '/ (?:forecast(?:ed|s)?|predict(?:ed|ion|ions)?|projected|projections?|at this (?:rate|pace)|(?:by|until|before) (?:the )?end of (?:the |this )?(?:month|week|year)|(?:continues?|keeps? (?:up|going)) like this) /u';
+
+    /** Garment names the Owner may use in place of the English word in the records. */
+    private const GARMENTS = ['sayal' => 'skirt', 'palda' => 'skirt', 'bestida' => 'dress', 'blusa' => 'blouse', 'pantalon' => 'pants', 'sapatos' => 'shoes'];
+
+    /** Topics that also need one of these words, because their phrases can mean something else. */
+    private const TOPIC_NEEDS = [
+        // "What day is it?" only becomes a sales question with a word like "best" or "sold".
+        'best_day' => '/ (?:most|best|highest|strongest|biggest|top|busiest|pinaka\pL*) /u',
+        'average_sale' => '/ (?:sales?|spends?|spending|pays?|per|kada|transactions?|orders?|basket|purchases?|benta|halin) /u',
+        'worst_day' => '/ (?:worst|slowest|weakest|lowest|quietest|poorest|least|pinaka\pL*) /u',
+        'new_products' => '/ (?:products?|items?|stocks?|clothes|arrivals?|produkto|butang|paninda|dating) /u',
+    ];
+
     /** Topics in matching order: specific phrases come before the general words they contain. */
     private const TOPICS = [
         'profit' => 'net (?:income|profit)|gross profit|profits?(?: margins?)?|margins?|ganansya|ginansya|tubo',
         'sales_reasons' => '(?:why|nganong|ngano|bakit)(?: (?:are|is|were|was|did|do|man|kaya|ba|ang|so|ra|gamay|mahina|mababa|matumal|hinay|low|slow|down|lower|lowest|weak|bad|poor|drop|dropped|dropping|go|going|ubos|our|my|the|kaayo|lang|sales?|benta|halin|baligya|natin|nato|akong|atong|today|this|week|month|lately))+',
-        'average_sale' => '(?:average|avg|mean) (?:sales?|order|transaction|basket|purchase|benta|halin)(?: (?:value|amount|size))?|(?:average|avg) (?:per|kada) (?:sale|transaction|order|customer)',
+        'sold_list' => 'what(?: (?:items?|products?|clothes|things|all))*(?: (?:did|have|has|were|was))?(?: (?:we|i))? (?:sell|sold)(?! (?:best|most|the|well|more|fastest))|(?:unsa(?:y|ng)?|ano(?:ng)?)(?: (?:ang|mga|nga|na|ba|produkto|items?|products?|butang|among|atong|akong))* (?:nahalin|nabaligya|nabenta|naibenta)(?: (?:nato|natin|namo|namin|nako))?',
+        'average_sale' => '(?:average|avg)(?: (?:amount|money|that|each|a|the|customers?|people|person|buyers?|do|does|they|usually|spends?|spending|spent|pays?|per|kada|sales?|transactions?|orders?|purchases?|visit))+|how much (?:do|does) (?:(?:each|a|an|the|our|my|average|typical) )*(?:people|customers?|buyers?|person) (?:(?:usually|normally|typically|generally) )*(?:spend|pay)(?: (?:per|each|every) (?:sale|order|visit|transaction|purchase|time))?(?: on average)?|(?:average|avg|mean) (?:sales?|order|transaction|basket|purchase|benta|halin)(?: (?:value|amount|size))?|(?:average|avg) (?:per|kada) (?:sale|transaction|order|customer)',
+        'worst_day' => '(?:(?:which|what|whats|unsang|unsa nga|anong|is|was|our|my|the|ang) )*(?:worst|slowest|weakest|lowest|quietest|poorest|pinakahinay|pinakagamay|pinakaubos|pinakamahina(?:ng)?|pinakamababa(?:ng)?|pinakamatumal)(?: (?:sales?|selling|benta|halin|nga|na))* (?:days?|adlaw(?:a)?|araw)(?: (?:for|in) sales)?|(?:which|what|unsang|unsa nga|anong) (?:day|adlaw(?:a)?|araw)(?: (?:did|had|has|was|were|is|we|the|ang|our|my|nga|na|og|ug|ng|sa|sell|sold|make|made|earn|earned|sales?|benta|halin|money|worst|slowest|weakest|lowest|least|pinakahinay|pinakagamay|pinakaubos|pinakamahina|pinakamababa|pinakamatumal))+',
         'best_day' => '(?:which|what|unsang|unsa nga|anong) (?:day|adlaw(?:a)?|araw)(?: of the (?:week|month|year))?(?: (?:did|do|had|has|was|were|is|i|we|our|the|ang|my|sell|sold|make|made|earn|earned|sales?|benta|halin|most|best|highest|strongest|biggest|top|busiest|pinaka|pinakadako|pinakamalaki|pinakamataas|pinakamalakas|nga|sa|ng|good|money|got|get))+|(?:best|strongest|highest|busiest|biggest|top)(?: sales?)?(?: selling)? days?',
         'slow_movers' => '(?:(?:what|which|unsa(?:y)?|ano(?:ng)?|alin)(?: (?:products?|items?|stocks?|things?|clothes|ang|ay|nga|na|mga|butang))* )?(?:hasnt|havent|isnt|arent|didnt|not|never|dont|doesnt|hindi(?: na)?|di|dili|wala(?: pa)?|walay) (?:been |being |gyud |masyadong |kaayo |gaano |ma)?(?:selling|sold|sell|moving|moved|move|bought|mabenta|nabebenta|nabenta|benta|bumebenta|mahalin|nahalin|mapalit|ginapalit|halin)(?: (?:well|at all|much|fast|kaayo|pa))?|slow[ -]?(?:moving|selling)?[ -]?(?:movers?|sellers?|stocks?|items?|products?|inventory)|slow[ -]?moving|(?:dead|stuck|stale|old|aging) (?:stocks?|inventory|items?)|(?:worst|least|lowest)[ -]?(?:sellers?|selling|sold)(?: (?:products?|items?))?|hinay(?: nga)? (?:mahalin|mohalin)',
         'staff_sales' => '(?:who|kinsa|kinsang|sino|sinong)(?: (?:has|had|have|the|ang|ba|most|highest|best|more|recorded|records?|sold|sells?|made|makes?|handled|encoded|naka halin|nakahalin|nakabenta|pinakadaghan|pinakamaraming|og|ug|ng|nga|na|sales?|benta|halin|transactions?|cashier|seller|staff))+|(?:best|top|which|what) (?:cashiers?|staff|employees?)(?: (?:has|had|have|the|most|best|recorded|sold|sells?|made|sales?))*|(?:sales )?(?:per|by|kada) (?:cashier|staff|employee)',
@@ -67,12 +99,14 @@ class AssistantQuickIntentParser
         'best_sellers' => '(?:list |show )?(?:top|best)(?: (?:3|5|three|five))?(?: (?:products?|items?))(?: by (?:sales|units(?: sold)?))?|(?:list |show )?(?:top|best)(?: (?:5|five))?(?: best)? ?-?(?:sellers?|selling)(?: (?:products?|items?|clothes|ones?))?|bestsellers?|(?:most|more) (?:sold|popular|bought)(?: (?:products?|items?))?|(?:sold|sells?|selling|moved|moves|moving|bought) (?:the )?(?:best|most|fastest|well)|(?:fast|hot|popular)[ -]?(?:moving|selling|sellers?|movers?|items?|products?)|whats selling|(?:what|whats) (?:is |are |has been |been )?(?:selling|popular)|popular|pinaka ?(?:mabenta|mabaligya|mahalin|kusog(?: (?:mahalin|nga mahalin|halin))?|mabili|halin)|(?:kusog|paspas|dali)(?: nga| ra| kaayo| ang)* (?:mahalin|halin|mabaligya|mapalit)|mabenta|mabili|nag ?una sa baligya',
         'damaged' => 'damaged(?: (?:items?|stocks?|products?|goods|adjustments?))?|(?:naguba|guba|sira|nasira)(?: nga| na)?(?: (?:items?|produkto|stocks?))?',
         'adjustments' => '(?:stock|inventory)? ?adjustments?(?: totals?)?',
-        'low_stock' => '(?:list |show )?(?:low|short|running low|running short|running out|run out|run low|close to running out|down)(?: (?:in|on|of|to))? ?(?:the )?(?:stocks?|inventory|(?:their |its )?last pieces?)(?: (?:products?|items?|list))?|lowstock|low[ -]stock(?: (?:products?|items?|list))?|(?:is |are |were |starting to |close to |about to )*(?:running|run|runs) (?:low|short|out)(?: (?:on|of))?|(?:out of|no more|zero) stocks?|(?:almost |nearly )?(?:sold out|out of stock|gone)|(?:should |need(?:s|ed)? |must |have )*(?:to )?(?:be )?(?:restock(?:ed|ing)?|reorder(?:ed|ing)?|replenish(?:ed|ing|ment)?|re-?stock)(?: (?:first|soon|next|now))?|(?:malapit na(?:ng)?|paubos|papaubos|ubos)(?: na(?:ng)?)?(?: (?:maubos|mawala))?|(?:hapit|hapit na|hapit nang)(?: na)? (?:mahurot|maubos|mahutdan)|(?:nahurot|hurot)(?: na)?|(?:konti|kaunti|gamay|diyutay) na ?lang(?: ang)?(?: (?:stocks?|nahabilin))?|konti na lang ang stocks?',
+        'out_of_stock' => '(?:(?:is|are|were|completely|totally|already|now|that|list|show) )*(?:out of stocks?|sold out|no more stocks?|zero stocks?|no stocks? left|(?:wala nay|walay|wala nang|walang) stocks?)(?: (?:products?|items?|list))?',
+        'new_products' => '(?:(?:products?|items?|stocks?|clothes|produkto|butang|paninda) )?(?:(?:was|were|did|we|i|have|has|been|that|just|nga|na) )*(?:newly |recently |just )?added(?: (?:products?|items?|stocks?))?(?: (?:to|in|into) (?:(?:the|our|my) )?(?:store|shop|inventory|system))?|(?:newest|latest|new|newly added|bag o(?:ng)?(?: nga)?|bagong|pinakabago(?:ng)?|pinakabag o(?: nga)?) (?:arrivals?|products?|items?|stocks?|clothes|produkto|butang|paninda|dating)',
+        'low_stock' => '(?:low|short) or (?:out of|no) stocks?(?: (?:products?|items?|list))?|(?:list |show )?(?:low|short|running low|running short|running out|run out|run low|close to running out|down)(?: (?:in|on|of|to))? ?(?:the )?(?:stocks?|inventory|(?:their |its )?last pieces?)(?: (?:products?|items?|list))?|lowstock|low[ -]stock(?: (?:products?|items?|list))?|(?:is |are |were |starting to |close to |about to )*(?:running|run|runs) (?:low|short|out)(?: (?:on|of))?|(?:out of|no more|zero) stocks?|(?:almost |nearly )?(?:sold out|out of stock|gone)|(?:should |need(?:s|ed)? |must |have )*(?:to )?(?:be )?(?:restock(?:ed|ing)?|reorder(?:ed|ing)?|replenish(?:ed|ing|ment)?|re-?stock)(?: (?:first|soon|next|now))?|(?:malapit na(?:ng)?|paubos|papaubos|ubos)(?: na(?:ng)?)?(?: (?:maubos|mawala))?|(?:hapit|hapit na|hapit nang)(?: na)? (?:mahurot|maubos|mahutdan)|(?:nahurot|hurot)(?: na)?|(?:konti|kaunti|gamay|diyutay) na ?lang(?: ang)?(?: (?:stocks?|nahabilin))?|konti na lang ang stocks?',
         'unpaid' => '(?:the |any |all |our |my |total )*(?:unpaid|outstanding|pending|uncollected|receivables?|collectibles?)(?: (?:sales?|balances?|transactions?|orders?|amounts?|payments?|ones|totals?))?(?: balances?)?|(?:still |yet )?(?:owed|owing)(?: to (?:us|me))?|(?:waiting|left|yet) (?:to be paid|to collect|on)|(?:mga )?utang(?: (?:nga|na))? (?:wala|hindi|di)(?: pa)? ?(?:nabayri|nabayran|mabayri|mabayran|nabayad|bayad|nababayaran|nabayaran)|(?:hindi|di)(?: pa)?(?: \w{1,2})? ?(?:bayad|nababayaran|nabayaran|nagbabayad)|wala(?: pa)? ?(?:nabayri|nabayran|mabayri|mabayran|nabayad)|(?:mga )?utang|balances?',
         'activity' => '(?:what|whats|unsa(?:y)?|ano(?:ng)?|any)(?: (?:ang|mga|is|are|has|been|the|latest|new|nga|na))* (?:happen(?:ed|ing)?|nahitabo|nangyari|new|changed|going on|updates?|actions|activity|activities)|(?:store|shop|latest|recent)? ?activit(?:y|ies)',
         'overview' => 'what (?:should|do) (?:i|we) (?:need to )?know(?: about (?:the |my |our )?(?:store|shop|business))?|(?:how|hows|kumusta|kamusta|musta)(?: (?:is|are|s|do|does|did|has|have|been|things?|everything|the|my|our|ang|atong|akong|with|in|at|na|man|din|ating|was))* (?:stores?|shop|business|tindahan|negosyo|we|things|everything)(?: (?:doing|going|been|look(?:ing)?|natin|nato|ko|today|now|run(?:ning)?|perform(?:ing)?|do|did|okay|ok|good|fine|all))*|(?:is|are) (?:the |my |our )?(?:store|shop|business|we) (?:doing )?(?:okay|ok|good|fine|well|alright)|(?:quick |daily |store |shop |business |overall |big )*(?:overview|snapshot|summary|recap|rundown|picture|update)(?: (?:of|on|for|about) (?:the |my |our )?(?:whole )?(?:store|shop|business|day))?',
         'compare' => '(?:mataas|mababa|malaki|maliit|maganda|dako|gamay|taas|ubos|higher|lower|better|worse|up|down)(?: (?:ba|ang|ra|lang|ng|og|is|are|was|were|than|benta|halin|sales?|baligya|kita|natin|nato|atong|akong|ko|mo|na|naman|ngayon|karon|now))* (?:kumpara|kaysa|kay|than|compared)(?: (?:sa|to|with))?|(?:compared?|comparison|comparing|versus|vs|kumpara|ikumpara|itandi|pagkumpara)(?: (?:to|with|sa|against|between))?|(?:better|worse|higher|lower|more|less)(?: (?:or|than|nor))(?: (?:better|worse|higher|lower|more|less|before|usual))?|(?:up|down) or (?:up|down)|(?:going|gone|went) (?:up|down)|(?:improv(?:e|ed|ing)|grow(?:n|ing)?|grew|drop(?:ped|ping)?)|(?:mas )(?:maayo|dako|gamay|taas|ubos|mataas|mababa|malaki|maliit|maganda)(?: (?:ba|o|or)(?: (?:mas )?(?:gamay|dako|mababa|mataas|maliit|malaki|daot|pangit))?)?|difference|doing better|same (?:days|time|period)',
-        'sales' => 'sales?|sals|benta|bentahan|kinita|halin|nahalin|baligya|gibaligya|nabaligya|nabenta|revenue|earnings?|income|money (?:came|come|coming|comes) in|(?:did|do|have|has)? ?(?:we|i) (?:just )?(?:made?|make|earn(?:ed)?|sell|sold|brought in|bring in|took in|take in|gross(?:ed)?)|(?:make|made|earned|sold|sell)(?: (?:much|any))?|(?:number of )?transactions|kita',
+        'sales' => '(?:making|make) (?:good |any |enough |more |some )?(?:money|income)|sales?|sals|benta|bentahan|kinita|halin|nahalin|baligya|gibaligya|nabaligya|nabenta|revenue|earnings?|income|money (?:came|come|coming|comes) in|(?:did|do|have|has)? ?(?:we|i) (?:just )?(?:made?|make|earn(?:ed)?|sell|sold|brought in|bring in|took in|take in|gross(?:ed)?)|(?:make|made|earned|sold|sell)(?: (?:much|any))?|(?:number of )?transactions|kita',
         'inventory' => 'in (?:the )?(?:stock|inventory)|(?:invntory|inventory|imbentaryo|stocks?|stok)(?: (?:value|worth|levels?|status|on hand|picture|totals?))*|(?:active )?(?:products?|produkto|items?|pieces?|units?|goods|paninda)(?: (?:in (?:the )?(?:store|shop)|on hand))?|on the shelves|stock value',
     ];
 
@@ -85,17 +119,17 @@ class AssistantQuickIntentParser
         'of', 'for', 'in', 'on', 'at', 'to', 'and', 'or', 'with', 'about', 'what', 'whats', 'which', 'how', 'hows', 'much', 'many', 'there', 'here', 'any', 'anything', 'some', 'all', 'everything', 'up', 'then', 'also', 'too', 'again', 'that', 'this', 'those', 'these', 'them', 'they', 'as',
         'ok', 'okay', 'hey', 'hi', 'hello', 'maanyag', 'um', 'uh', 'hmm', 'btw', 'curious', 'wondering', 'good', 'great', 'nice', 'fine', 'perfect', 'yes', 'yeah', 'yep', 'sure', 'from', 'fare', 'go', 'going', 'doing', 'soon', 'money', 'come', 'came', 'lang', 'store', 'shop', 'business', 'products', 'product', 'items', 'item', 'things', 'one', 'ones', 'out', 'actually', 'maybe', 'today', 'left', 'holding', 'lets', 'say', 'sorry', 'meant', 'mean',
         // Cebuano
-        'daghan', 'ang', 'sa', 'nga', 'og', 'ug', 'pay', 'ko', 'ako', 'akong', 'nako', 'ka', 'ta', 'tag', 'atong', 'ato', 'nato', 'natong', 'na', 'nang', 'pa', 'ba', 'bay', 'man', 'ra', 'gud', 'gyud', 'mga', 'si', 'imong', 'imo', 'ni', 'kini', 'kana', 'karon', 'karong', 'tanan', 'tanang', 'kinatibuk', 'kinatibukan', 'kinatibukang', 'pila', 'pilay', 'unsa', 'unsay', 'unsang', 'palihug', 'palihog', 'pwede', 'ipakita', 'pakita', 'naa', 'naay', 'aduna', 'butang', 'tindahan', 'negosyo', 'dayon', 'diay', 'nahabilin', 'kaayo', 'ingna', 'tagpila', 'giingon', 'oo', 'sige',
+        'kabuok', 'buok', 'nabilin', 'daghan', 'ang', 'sa', 'nga', 'og', 'ug', 'pay', 'ko', 'ako', 'akong', 'nako', 'ka', 'ta', 'tag', 'atong', 'ato', 'nato', 'natong', 'na', 'nang', 'pa', 'ba', 'bay', 'man', 'ra', 'gud', 'gyud', 'mga', 'si', 'imong', 'imo', 'ni', 'kini', 'kana', 'karon', 'karong', 'tanan', 'tanang', 'kinatibuk', 'kinatibukan', 'kinatibukang', 'pila', 'pilay', 'unsa', 'unsay', 'unsang', 'palihug', 'palihog', 'pwede', 'ipakita', 'pakita', 'naa', 'naay', 'aduna', 'butang', 'tindahan', 'negosyo', 'dayon', 'diay', 'nahabilin', 'kaayo', 'ingna', 'tagpila', 'giingon', 'oo', 'sige',
         // Tagalog
-        'marami', 'maraming', 'ng', 'po', 'opo', 'natin', 'namin', 'akin', 'ano', 'anong', 'ilan', 'ilang', 'magkano', 'yung', 'iyong', 'naman', 'paki', 'pakitingnan', 'tingnan', 'lahat', 'kabuuan', 'kabuuang', 'kumusta', 'kamusta', 'musta', 'mayroon', 'laman', 'meron', 'ngayon', 'o', 'eh', 'yan', 'ito', 'ating', 'din', 'rin', 'nga', 'at', 'para', 'ay', 'noong', 'nitong',
+        'marami', 'maraming', 'ng', 'po', 'opo', 'natin', 'namin', 'akin', 'ano', 'anong', 'ilan', 'ilang', 'magkano', 'yung', 'iyong', 'naman', 'paki', 'pakitingnan', 'tingnan', 'lahat', 'kabuuan', 'kabuuang', 'kumusta', 'kamusta', 'musta', 'mayroon', 'laman', 'meron', 'ngayon', 'o', 'eh', 'yan', 'ito', 'ating', 'din', 'rin', 'nga', 'at', 'para', 'ay', 'noong', 'nung', 'nitong',
     ];
 
     /** Words that name a wish for advice rather than a figure. */
     private const ADVICE = '(?:(?:any|some|more|a few|got any|have any|do you have) )*(?:tips?|ideas?|advice|suggestions?|recommendations?)(?: (?:to|for|on|how to|about|para sa))?(?: (?:move|sell|clear|push|increase|boost|improve|grow))?(?: more)?|(?:how|paano|unsaon)(?: (?:can|could|do|should|to|i|we|ko|natin|nato|pag|ba|nga))* (?:move|sell more|increase|boost|improve|grow|raise|push|clear|mapataas|mapadami|mapadaghan|mapausbaw|palakasin|pataasin|pagpadaghan|pagpataas|pagpadako|pagpausbaw|padaghanon|pataason)|(?:increase|boost|improve|grow|raise) (?:the |my |our )?|what should (?:i|we) (?:do|focus on)(?: (?:today|next|first|about))?|sell more|(?:unsa|ano)(?: (?:ang|ba|dapat))* (?:akong|kong|nakong|among|natin)? ?(?:buhaton|gawin)';
 
-    private const CEBUANO = ['gikapoy', 'kapoy', 'kadiyot', 'ugma', 'unya', 'nindot', 'nimo', 'imo', 'kang', 'ganahan', 'kinahanglan', 'kinsa', 'tawo', 'ngalan', 'barato', 'adlaw', 'adlawa', 'ako', 'akong', 'atong', 'aduna', 'baligya', 'bulan', 'bulana', 'butang', 'daghan', 'diay', 'gahapon', 'gamay', 'halin', 'hapit', 'hinay', 'hurot', 'imong', 'ipakita', 'kaayo', 'kagahapon', 'kanang', 'karon', 'karong', 'kinatibuk', 'kusog', 'mahalin', 'mahurot', 'miaging', 'naa', 'naay', 'nahabilin', 'nahalin', 'nahitabo', 'nahurot', 'nako', 'nato', 'ngano', 'nganong', 'niaging', 'og', 'palihug', 'palihog', 'pila', 'pilay', 'semana', 'semanaha', 'tagpila', 'tanan', 'tanang', 'tuig', 'tuiga', 'ug', 'unsa', 'unsang', 'unsaon', 'unsay', 'wala', 'walay', 'asa', 'giunsa', 'salamat kaayo', 'dili', 'gyud', 'buntag', 'maayong'];
+    private const CEBUANO = ['kabuok', 'nabilin', 'sayal', 'orasa', 'pinakakusog', 'pinakahinay', 'gikapoy', 'kapoy', 'kadiyot', 'ugma', 'unya', 'nindot', 'nimo', 'imo', 'kang', 'ganahan', 'kinahanglan', 'kinsa', 'tawo', 'ngalan', 'barato', 'adlaw', 'adlawa', 'ako', 'akong', 'atong', 'aduna', 'baligya', 'bulan', 'bulana', 'butang', 'daghan', 'diay', 'gahapon', 'gamay', 'halin', 'hapit', 'hinay', 'hurot', 'imong', 'ipakita', 'kaayo', 'kagahapon', 'kanang', 'karon', 'karong', 'kinatibuk', 'kusog', 'mahalin', 'mahurot', 'miaging', 'naa', 'naay', 'nahabilin', 'nahalin', 'nahitabo', 'nahurot', 'nako', 'nato', 'ngano', 'nganong', 'niaging', 'og', 'palihug', 'palihog', 'pila', 'pilay', 'semana', 'semanaha', 'tagpila', 'tanan', 'tanang', 'tuig', 'tuiga', 'ug', 'unsa', 'unsang', 'unsaon', 'unsay', 'wala', 'walay', 'asa', 'giunsa', 'salamat kaayo', 'dili', 'gyud', 'buntag', 'maayong'];
 
-    private const TAGALOG = ['pagod', 'kong', 'kami', 'tayo', 'sobra', 'sana', 'kasi', 'mong', 'ikaw', 'bukas', 'maganda', 'puwede', 'sino', 'tao', 'pangalan', 'mura', 'pinakamura', 'aling', 'akin', 'alin', 'ano', 'anong', 'araw', 'ating', 'bakit', 'benta', 'buwan', 'dapat', 'din', 'gawin', 'hindi', 'ilan', 'ilang', 'kabuuan', 'kahapon', 'kaunti', 'kinita', 'konti', 'lahat', 'linggo', 'mabenta', 'magkano', 'malapit', 'maubos', 'mayroon', 'meron', 'nabenta', 'nakaraang', 'naman', 'namin', 'nangyari', 'natin', 'ng', 'ngayon', 'ngayong', 'paano', 'paki', 'pakitingnan', 'paubos', 'pinakamabenta', 'po', 'saan', 'taon', 'ubos', 'yung', 'magandang', 'umaga', 'gabi'];
+    private const TAGALOG = ['nung', 'oras', 'bumibili', 'pinakamalakas', 'pinakamahina', 'palda', 'pagod', 'kong', 'kami', 'tayo', 'sobra', 'sana', 'kasi', 'mong', 'ikaw', 'bukas', 'maganda', 'puwede', 'sino', 'tao', 'pangalan', 'mura', 'pinakamura', 'aling', 'akin', 'alin', 'ano', 'anong', 'araw', 'ating', 'bakit', 'benta', 'buwan', 'dapat', 'din', 'gawin', 'hindi', 'ilan', 'ilang', 'kabuuan', 'kahapon', 'kaunti', 'kinita', 'konti', 'lahat', 'linggo', 'mabenta', 'magkano', 'malapit', 'maubos', 'mayroon', 'meron', 'nabenta', 'nakaraang', 'naman', 'namin', 'nangyari', 'natin', 'ng', 'ngayon', 'ngayong', 'paano', 'paki', 'pakitingnan', 'paubos', 'pinakamabenta', 'po', 'saan', 'taon', 'ubos', 'yung', 'magandang', 'umaga', 'gabi'];
 
     /** Product questions are recognized by one of these words, or by the product name standing alone. */
     private const PRICE_CUE = '/ (?:price|prices|cost|costs|presyo|tagpila|magkano|how much (?:is|are|for|does)) /u';
@@ -104,7 +138,7 @@ class AssistantQuickIntentParser
 
     /**
      * @param  array<string, mixed>|null  $context  The trusted visit context from the previous turn.
-     * @return array{topics: list<string>, periods: list<string>, language: 'en'|'ceb'|'tl', residue: list<string>, text: string, advice: bool, wants_price: bool, channel: ?string}
+     * @return array{topics: list<string>, periods: list<string>, language: 'en'|'ceb'|'tl', residue: list<string>, text: string, advice: bool, wants_price: bool, channel: ?string, price: array{min: ?int, max: ?int}|null}
      */
     public function parse(string $turn, ?array $context = null): array
     {
@@ -122,6 +156,20 @@ class AssistantQuickIntentParser
 
         if ($asksWhy) {
             $topics[] = 'sales_reasons';
+        }
+
+        if (preg_match(self::FORECAST, $text) === 1 && preg_match('/ (?:sales?|sell|make|earn|money|income|revenue|benta|halin|kita) /u', $text) === 1) {
+            $topics[] = 'forecast';
+        }
+
+        // "So, or not?" at the end of a question adds nothing to it.
+        $text = preg_replace('/ or (?:nah|not|no|what|naw)(?= $)/u', '', $text) ?? $text;
+        $price = $this->takePrice($text);
+
+        foreach (self::PATTERN_TOPICS as $topic => $rule) {
+            if (preg_match($rule['unless'], $text) !== 1 && $this->take('/ '.self::group($rule['phrases']).'(?= )/u', $text, $rule['needs'])) {
+                $topics[] = $topic;
+            }
         }
 
         foreach (self::PERIODS as $period => $phrases) {
@@ -145,10 +193,12 @@ class AssistantQuickIntentParser
         $advice = $this->take('/ '.self::group(self::ADVICE).' ?(?= |$)/u', $text);
 
         foreach (self::TOPICS as $topic => $phrases) {
-            // "What day is it?" only becomes a sales question with a word like "best" or "sold".
-            $mustContain = $topic === 'best_day' ? '/ (?:most|best|highest|strongest|biggest|top|busiest|pinaka\pL*) /u' : null;
+            // "Almost out of stock" and "low or out of stock" ask about what is running low.
+            if ($topic === 'sales_reasons' || ($topic === 'out_of_stock' && preg_match('/ (?:almost|nearly|soon|low|about|close|running|hapit|malapit) /u', $text) === 1)) {
+                continue;
+            }
 
-            if ($topic !== 'sales_reasons' && $this->take('/ '.self::group($phrases).'(?= )/u', $text, $mustContain)) {
+            if ($this->take('/ '.self::group($phrases).'(?= )/u', $text, self::TOPIC_NEEDS[$topic] ?? null)) {
                 $topics[] = $topic;
             }
         }
@@ -169,7 +219,50 @@ class AssistantQuickIntentParser
             'advice' => $advice,
             'wants_price' => preg_match(self::PRICE_CUE, $original) === 1,
             'channel' => $channel,
+            'price' => $price,
         ];
+    }
+
+    /**
+     * A price limit such as "under 300 pesos" or "between 200 and 500". A number of pieces is not a price.
+     *
+     * @return array{min: ?int, max: ?int}|null
+     */
+    private function takePrice(string &$text): ?array
+    {
+        $number = '(?:php )?p?(\d{1,3}(?: \d{3})+|\d{2,6})(?: (?:pesos?|php|piso))?(?! (?:pieces?|pcs|units?|stocks?|left|items?|products?|sales?|sold|days?|ka|na|buok|piraso) )';
+        $lead = '(?:(?:that|which|nga|na|is|are|costs?|priced?|selling|for|at|mas) )*';
+        $patterns = [
+            'range' => $lead.'(?:between|from) '.$number.' (?:and|to) '.$number,
+            'max' => $lead.'(?:under|below|less than|cheaper than|lower than|up to|at most|not more than|no more than|ubos sa|barato (?:pa )?sa|mura (?:pa )?sa|mababa sa|wala pang|hindi lalampas (?:sa|ng))(?: (?:than|sa))? '.$number,
+            'min' => $lead.'(?:over|above|more than|higher than|at least|labaw sa|sobra sa|mahal (?:pa )?sa|higit sa|lampas sa) '.$number,
+        ];
+
+        foreach ($patterns as $kind => $pattern) {
+            if (preg_match('/ '.$pattern.'(?= )/u', $text, $match) === 1) {
+                $this->take('/ '.$pattern.'(?= )/u', $text);
+                $first = (int) str_replace(' ', '', $match[1]);
+
+                return match ($kind) {
+                    'range' => ['min' => min($first, (int) str_replace(' ', '', $match[2])), 'max' => max($first, (int) str_replace(' ', '', $match[2]))],
+                    'max' => ['min' => null, 'max' => $first],
+                    default => ['min' => $first, 'max' => null],
+                };
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Local garment names in the words the product records use.
+     *
+     * @param  list<string>  $words
+     * @return list<string>
+     */
+    public function inRecordWords(array $words): array
+    {
+        return array_map(fn (string $word): string => self::GARMENTS[$word] ?? $word, $words);
     }
 
     /**

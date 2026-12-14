@@ -61,6 +61,7 @@ class AssistantStoreFactsService
             'last_year' => [$today->startOfYear()->subYear(), $today->startOfYear(), false],
             'last_7_days' => [$tomorrow->subDays(7), $tomorrow, true],
             'last_30_days' => [$tomorrow->subDays(30), $tomorrow, true],
+            'last_90_days' => [$tomorrow->subDays(90), $tomorrow, true],
             default => [$today->startOfMonth(), $tomorrow, true],
         };
 
@@ -104,21 +105,14 @@ class AssistantStoreFactsService
     }
 
     /**
-     * The day with the highest recorded sales, or null when nothing was sold.
+     * The day with the highest (or lowest) recorded sales, or null when nothing was sold.
      *
      * @param  array{start: CarbonImmutable, end: CarbonImmutable}  $window
      * @return array{date: CarbonImmutable, count: int, total: float, days: int}|null
      */
-    public function bestDay(array $window, ?string $channel = null): ?array
+    public function bestDay(array $window, ?string $channel = null, bool $lowest = false): ?array
     {
-        $day = DB::connection()->getDriverName() === 'sqlite'
-            ? "DATE(datetime(transaction_date, '+8 hours'))" : 'DATE(DATE_ADD(transaction_date, INTERVAL 8 HOUR))';
-        $days = $this->salesWithin($window, $channel)
-            ->selectRaw("{$day} as sale_day, COUNT(*) as sale_count, SUM(total_amount) as sale_total")
-            ->groupBy('sale_day')
-            ->orderByDesc('sale_total')
-            ->orderByDesc('sale_day')
-            ->get();
+        $days = $this->salesByDay($window, $channel)->sortBy([['sale_total', $lowest ? 'asc' : 'desc'], ['sale_day', 'desc']])->values();
 
         if ($days->isEmpty()) {
             return null;
@@ -132,6 +126,105 @@ class AssistantStoreFactsService
             'total' => (float) $best->sale_total,
             'days' => $days->count(),
         ];
+    }
+
+    /**
+     * Average sales per weekday, strongest first. Days without a sale count as zero, starting from
+     * the first sale in the window so an empty start does not pull every average down.
+     *
+     * @param  array{start: CarbonImmutable, end: CarbonImmutable, running: bool}  $window
+     * @return array{window: array{start: CarbonImmutable, end: CarbonImmutable, running: bool}, count: int, weekdays: list<array{weekday: int, count: int, average: float}>, weekend: float, weekday: float}|null
+     */
+    public function byWeekday(array $window, ?string $channel = null): ?array
+    {
+        $days = $this->salesByDay($window, $channel)->keyBy(fn (object $day): string => substr((string) $day->sale_day, 0, 10));
+
+        if ($days->isEmpty()) {
+            return null;
+        }
+
+        $window['start'] = CarbonImmutable::parse($days->keys()->min(), 'Asia/Manila')->startOfDay();
+        $totals = [];
+
+        for ($date = $window['start']; $date->lessThan($window['end']); $date = $date->addDay()) {
+            $day = $days->get($date->toDateString());
+            $totals[$date->dayOfWeekIso] ??= ['days' => 0, 'count' => 0, 'total' => 0.0];
+            $totals[$date->dayOfWeekIso]['days']++;
+            $totals[$date->dayOfWeekIso]['count'] += (int) ($day->sale_count ?? 0);
+            $totals[$date->dayOfWeekIso]['total'] += (float) ($day->sale_total ?? 0);
+        }
+
+        $average = function (bool $weekend) use ($totals): float {
+            $group = array_filter($totals, fn (int $weekday): bool => ($weekday >= 6) === $weekend, ARRAY_FILTER_USE_KEY);
+            $days = array_sum(array_column($group, 'days'));
+
+            return $days === 0 ? 0.0 : round(array_sum(array_column($group, 'total')) / $days, 2);
+        };
+
+        return [
+            'window' => $window,
+            'count' => (int) $days->sum('sale_count'),
+            'weekdays' => collect($totals)
+                ->map(fn (array $day, int $weekday): array => ['weekday' => $weekday, 'count' => $day['count'], 'average' => round($day['total'] / $day['days'], 2)])
+                ->sortBy([['average', 'desc'], ['weekday', 'asc']])->values()->all(),
+            'weekend' => $average(true),
+            'weekday' => $average(false),
+        ];
+    }
+
+    /**
+     * The Philippine-time hours with the most recorded sales.
+     *
+     * @param  array{start: CarbonImmutable, end: CarbonImmutable, running: bool}  $window
+     * @return array{count: int, hours: list<array{hour: int, count: int}>}
+     */
+    public function busyHours(array $window, ?string $channel = null): array
+    {
+        $hour = DB::connection()->getDriverName() === 'sqlite'
+            ? "CAST(strftime('%H', datetime(transaction_date, '+8 hours')) AS INTEGER)" : 'HOUR(DATE_ADD(transaction_date, INTERVAL 8 HOUR))';
+        $hours = $this->salesWithin($window, $channel)
+            ->selectRaw("{$hour} as sale_hour, COUNT(*) as sale_count")
+            ->groupBy('sale_hour')
+            ->orderByDesc('sale_count')
+            ->orderBy('sale_hour')
+            ->get();
+
+        return [
+            'count' => (int) $hours->sum('sale_count'),
+            'hours' => $hours->take(3)->map(fn (object $row): array => ['hour' => (int) $row->sale_hour, 'count' => (int) $row->sale_count])->values()->all(),
+        ];
+    }
+
+    /**
+     * Active products added in the window, newest first.
+     *
+     * @param  array{start: CarbonImmutable, end: CarbonImmutable}|null  $window
+     * @return array{count: int, products: Collection<int, Product>}
+     */
+    public function newProducts(?array $window): array
+    {
+        $added = Product::query()->where('status', 'active')
+            ->when($window !== null, fn (Builder $query): Builder => $query
+                ->where('created_at', '>=', $window['start']->utc()->format('Y-m-d H:i:s'))
+                ->where('created_at', '<', $window['end']->utc()->format('Y-m-d H:i:s')));
+
+        return ['count' => $added->count(), 'products' => $added->orderByDesc('created_at')->orderByDesc('id')->limit($window === null ? 5 : 8)->get()];
+    }
+
+    /**
+     * In-stock products within a price limit, cheapest first.
+     *
+     * @param  array{min: ?int, max: ?int}  $price
+     * @param  Collection<int, Product>|null  $only
+     * @return Collection<int, Product>
+     */
+    public function withinPrice(array $price, ?Collection $only = null): Collection
+    {
+        return Product::query()->where('status', 'active')->where('quantity', '>', 0)
+            ->when($price['min'] !== null, fn (Builder $query): Builder => $query->where('price', '>=', $price['min']))
+            ->when($price['max'] !== null, fn (Builder $query): Builder => $query->where('price', '<=', $price['max']))
+            ->when($only !== null, fn (Builder $query): Builder => $query->whereIn('id', $only->pluck('id')))
+            ->orderBy('price')->orderBy('product_name')->get();
     }
 
     /**
@@ -353,6 +446,21 @@ class AssistantStoreFactsService
             ->when(in_array($channel, ['TikTok', 'Facebook', 'Messenger'], true), fn (Builder $query): Builder => $query->where('sale_type', 'online')->where('online_platform', $channel))
             ->where('transaction_date', '>=', $window['start']->utc()->format('Y-m-d H:i:s'))
             ->where('transaction_date', '<', $window['end']->utc()->format('Y-m-d H:i:s'));
+    }
+
+    /**
+     * @param  array{start: CarbonImmutable, end: CarbonImmutable}  $window
+     * @return Collection<int, SalesTransaction>
+     */
+    private function salesByDay(array $window, ?string $channel = null): Collection
+    {
+        $day = DB::connection()->getDriverName() === 'sqlite'
+            ? "DATE(datetime(transaction_date, '+8 hours'))" : 'DATE(DATE_ADD(transaction_date, INTERVAL 8 HOUR))';
+
+        return $this->salesWithin($window, $channel)
+            ->selectRaw("{$day} as sale_day, COUNT(*) as sale_count, SUM(total_amount) as sale_total")
+            ->groupBy('sale_day')
+            ->get();
     }
 
     private function singular(string $word): string

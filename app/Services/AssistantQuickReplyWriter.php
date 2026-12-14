@@ -32,6 +32,15 @@ class AssistantQuickReplyWriter
         'last_year' => ['last year', 'miaging tuig', 'noong nakaraang taon'],
         'last_7_days' => ['in the last 7 days', 'sa miaging 7 ka adlaw', 'nitong huling 7 araw'],
         'last_30_days' => ['in the last 30 days', 'sa miaging 30 ka adlaw', 'nitong huling 30 araw'],
+        'last_90_days' => ['in the last 90 days', 'sa miaging 90 ka adlaw', 'nitong huling 90 araw'],
+    ];
+
+    /** Below this many sales, a pattern is only a first impression. */
+    private const ENOUGH_FOR_A_PATTERN = 20;
+
+    private const WEEKDAY_NAMES = [
+        1 => ['Monday', 'Lunes', 'Lunes'], 2 => ['Tuesday', 'Martes', 'Martes'], 3 => ['Wednesday', 'Miyerkules', 'Miyerkules'],
+        4 => ['Thursday', 'Huwebes', 'Huwebes'], 5 => ['Friday', 'Biyernes', 'Biyernes'], 6 => ['Saturday', 'Sabado', 'Sabado'], 7 => ['Sunday', 'Domingo', 'Linggo'],
     ];
 
     /** @param 'en'|'ceb'|'tl' $language */
@@ -174,8 +183,9 @@ class AssistantQuickReplyWriter
      * @param  array{count: int, total: float, average: float}  $sales
      * @param  array{start: CarbonImmutable, end: CarbonImmutable, running: bool}  $otherWindow
      * @param  array{count: int, total: float, average: float}  $other
+     * @param  array{window: array{start: CarbonImmutable, end: CarbonImmutable, running: bool}, sales: array{count: int, total: float, average: float}}|null  $whole  The whole earlier period, when only its first days were compared.
      */
-    public function comparison(string $period, array $window, array $sales, array $otherWindow, array $other): string
+    public function comparison(string $period, array $window, array $sales, array $otherWindow, array $other, ?array $whole = null): string
     {
         $lines = "\n- **".$this->range($window).'**: '.$this->amountAndCount($sales)."\n- **".$this->range($otherWindow).'**: '.$this->amountAndCount($other);
         $difference = round($sales['total'] - $other['total'], 2);
@@ -195,6 +205,12 @@ class AssistantQuickReplyWriter
             $lines .= "\n\n".$this->say("Today isn't over yet, so this can still change.", 'Wala pa mahuman ang adlaw, mausab pa ni.', 'Hindi pa tapos ang araw, kaya puwede pa itong magbago.');
         } elseif ($window['running']) {
             $lines .= "\n\n".$this->say('I compared the same number of days so it\'s fair.', 'Parehas nga gidaghanon sa adlaw ang akong gikumpara aron patas.', 'Parehong bilang ng araw ang kinumpara ko para patas.');
+        }
+
+        if ($whole !== null) {
+            $range = $this->range($whole['window']);
+            $total = $this->amountAndCount($whole['sales']);
+            $lines .= ' '.$this->say("The whole of {$range} had {$total}.", "Ang tibuok {$range} kay {$total}.", "Ang buong {$range} ay may {$total}.");
         }
 
         return $lead.$lines;
@@ -236,6 +252,233 @@ class AssistantQuickReplyWriter
             "Ang pinakadako nimo nga adlaw {$when} kay **{$date}**, nga naay **{$this->money($day['total'])}** gikan sa {$this->countSales($day['count'])}.",
             "Ang pinakamalakas mong araw {$when} ay **{$date}**, na may **{$this->money($day['total'])}** mula sa {$this->countSales($day['count'])}.",
         );
+    }
+
+    /**
+     * @param  array{start: CarbonImmutable, end: CarbonImmutable, running: bool}  $window
+     * @param  array{date: CarbonImmutable, count: int, total: float, days: int}|null  $day
+     */
+    public function worstDay(string $period, array $window, ?array $day): string
+    {
+        if ($day === null) {
+            return $this->say("There are no {$this->salesNoun} {$this->when($period, $window)}, so there's no slowest day to show.", "Walay sales {$this->when($period, $window)}, mao nga walay pinakahinay nga adlaw.", "Walang sales {$this->when($period, $window)}, kaya walang pinakamahinang araw.");
+        }
+
+        $when = $this->when($period, $window);
+        $date = $day['date']->format('l, F j');
+        $empty = $this->days($window) - $day['days'];
+        $message = $this->say(
+            "Your slowest day with a sale {$when} was **{$date}**, with **{$this->money($day['total'])}** from {$this->countSales($day['count'])}.",
+            "Ang pinakahinay nga adlaw nga naay sale {$when} kay **{$date}**, nga naay **{$this->money($day['total'])}** gikan sa {$this->countSales($day['count'])}.",
+            "Ang pinakamahinang araw na may sale {$when} ay **{$date}**, na may **{$this->money($day['total'])}** mula sa {$this->countSales($day['count'])}.",
+        );
+
+        return $empty <= 0 ? $message : $message.' '.$this->say(
+            "**{$empty}** other ".($empty === 1 ? 'day' : 'days')." had no {$this->salesNoun} at all.",
+            "**{$empty}** ka adlaw ang walay bisan usa ka sale.",
+            "**{$empty}** araw ang walang kahit isang sale.",
+        );
+    }
+
+    /** @param array{window: array{start: CarbonImmutable, end: CarbonImmutable, running: bool}, count: int, weekdays: list<array{weekday: int, count: int, average: float}>, weekend: float, weekday: float}|null $pattern */
+    public function busyDays(?array $pattern, bool $asksAboutWeekends): string
+    {
+        if ($pattern === null) {
+            return $this->noPatternYet();
+        }
+
+        $range = $this->range($pattern['window']);
+        $days = array_values(array_filter($pattern['weekdays'], fn (array $day): bool => $day['count'] > 0));
+        $name = fn (array $day): string => $this->say(...self::WEEKDAY_NAMES[$day['weekday']]);
+
+        if ($asksAboutWeekends) {
+            $perDay = $this->say('a day', 'kada adlaw', 'kada araw');
+            $lead = match (true) {
+                $pattern['weekend'] > $pattern['weekday'] => $this->say('**Weekends are stronger** on average:', '**Mas kusog ang weekend** kung i-average:', '**Mas malakas ang weekend** kung i-average:'),
+                $pattern['weekend'] < $pattern['weekday'] => $this->say('**Weekdays are stronger** on average:', '**Mas kusog ang weekdays** kung i-average:', '**Mas malakas ang weekdays** kung i-average:'),
+                default => $this->say('Weekends and weekdays are **about the same**:', '**Parehas** ra ang weekend ug weekdays:', '**Pareho** lang ang weekend at weekdays:'),
+            };
+            $lines = [
+                '**'.$this->say('Saturday and Sunday', 'Sabado ug Domingo', 'Sabado at Linggo')."**: {$this->money($pattern['weekend'])} {$perDay}",
+                '**'.$this->say('Monday to Friday', 'Lunes hangtod Biyernes', 'Lunes hanggang Biyernes')."**: {$this->money($pattern['weekday'])} {$perDay}",
+            ];
+        } else {
+            $lead = $this->say("**{$name($days[0])}** is usually your strongest day:", "**{$name($days[0])}** ang kasagarang pinakakusog nga adlaw:", "**{$name($days[0])}** ang karaniwang pinakamalakas na araw:");
+            $lines = array_map(fn (array $day): string => "**{$name($day)}**: {$this->money($day['average'])} ".$this->say('on average', 'ang average', 'ang average')." ({$this->countSales($day['count'])})", array_slice($days, 0, 3));
+            $quietest = $pattern['weekdays'][count($pattern['weekdays']) - 1];
+
+            if (count($pattern['weekdays']) === 7 && count($days) > 3) {
+                $lines[] = $this->say('Quietest', 'Pinakahinay', 'Pinakamahina').": **{$name($quietest)}**, {$this->money($quietest['average'])}";
+            }
+        }
+
+        return $lead."\n- ".implode("\n- ", $lines)."\n\n"
+            .$this->say("Based on {$this->salesNoun} from {$range}.", "Base sa sales gikan {$range}.", "Base sa sales noong {$range}.").$this->patternCaution($pattern['count']);
+    }
+
+    /**
+     * @param  array{start: CarbonImmutable, end: CarbonImmutable, running: bool}  $window
+     * @param  array{count: int, hours: list<array{hour: int, count: int}>}  $pattern
+     */
+    public function busyHours(array $window, array $pattern): string
+    {
+        if ($pattern['hours'] === []) {
+            return $this->noPatternYet();
+        }
+
+        $label = fn (int $hour): string => $this->now->setTime($hour, 0)->format('g A').'–'.$this->now->setTime(($hour + 1) % 24, 0)->format('g A');
+        $range = $this->range($window);
+        $best = $label($pattern['hours'][0]['hour']);
+        $lines = array_map(fn (array $hour): string => "- **{$label($hour['hour'])}**: {$this->countSales($hour['count'])}", $pattern['hours']);
+
+        return $this->say("**{$best}** is your busiest time:", "**{$best}** ang pinakadaghan og sales:", "**{$best}** ang may pinakamaraming sales:")
+            ."\n".implode("\n", $lines)."\n\n"
+            .$this->say("This uses the time each sale was recorded, {$range}.", "Base ni sa oras nga gi-record ang matag sale, {$range}.", "Base ito sa oras na ni-record ang bawat sale, {$range}.").$this->patternCaution($pattern['count']);
+    }
+
+    /**
+     * What was sold in a period, biggest amount first.
+     *
+     * @param  array{start: CarbonImmutable, end: CarbonImmutable, running: bool}  $window
+     * @param  array{units: int, sales: int}  $sold
+     * @param  list<array{name: string, units: int, amount: float}>  $products
+     */
+    public function soldList(string $period, array $window, array $sold, array $products): string
+    {
+        $message = $this->unitsSold($period, $window, $sold);
+        $lines = array_map(fn (array $product): string => "- **{$this->name($product['name'])}**: {$product['units']} ({$this->money($product['amount'])})", array_slice($products, 0, 8));
+
+        return $lines === [] ? $message : rtrim($message, '.').":\n".implode("\n", $lines).$this->more(count($products) - 8);
+    }
+
+    /**
+     * @param  array{start: CarbonImmutable, end: CarbonImmutable, running: bool}  $window
+     * @param  array{count: int, total: float, average: float}  $sales
+     */
+    public function forecast(array $window, array $sales): string
+    {
+        $lead = $this->say("I can't predict future sales, but I can show your pace so far.", 'Dili ko makatag-an sa umaabot nga sales, pero mapakita nako ang imong dagan karon.', 'Hindi ko mahuhulaan ang susunod na sales, pero maipapakita ko ang takbo mo ngayon.');
+
+        if ($sales['count'] === 0) {
+            return $lead.' '.$this->say('There are no sales this month yet.', 'Wala pay sales karong bulana.', 'Wala pang sales ngayong buwan.');
+        }
+
+        $total = $this->money($sales['total']);
+        $perDay = $this->money($sales['total'] / $this->days($window));
+
+        return $lead.' '.$this->say(
+            "This month ({$this->range($window)}) you have **{$total}**, about **{$perDay} a day**.",
+            "Karong bulana ({$this->range($window)}) naa nay **{$total}**, mga **{$perDay} kada adlaw**.",
+            "Ngayong buwan ({$this->range($window)}) may **{$total}** na, mga **{$perDay} kada araw**.",
+        );
+    }
+
+    /**
+     * @param  array{start: CarbonImmutable, end: CarbonImmutable, running: bool}|null  $window
+     * @param  array{count: int, products: Collection<int, Product>}  $added
+     */
+    public function newProducts(?string $period, ?array $window, array $added): string
+    {
+        $when = $window === null ? '' : ' '.$this->when($period, $window);
+
+        if ($added['count'] === 0) {
+            return $this->say("No products were added{$when}.", "Walay produkto nga gidugang{$when}.", "Walang produktong idinagdag{$when}.");
+        }
+
+        $lead = $window === null
+            ? $this->say('Your newest products:', 'Ang pinakabag-o nimo nga mga produkto:', 'Ang mga pinakabago mong produkto:')
+            : $this->say("**{$added['count']}** ".($added['count'] === 1 ? 'product was' : 'products were')." added{$when}:", "**{$added['count']}** ka produkto ang gidugang{$when}:", "**{$added['count']}** produkto ang idinagdag{$when}:");
+
+        return $lead."\n".$this->productLines($added['products']).($window === null ? '' : $this->more($added['count'] - $added['products']->count()));
+    }
+
+    /** @param list<array{name: string, quantity: int, sold: int}> $products */
+    public function outOfStock(array $products): string
+    {
+        if ($products === []) {
+            return $this->say('Good news: nothing is out of stock right now.', 'Maayong balita: walay hurot nga produkto karon.', 'Good news: walang ubos na produkto ngayon.');
+        }
+
+        $count = count($products);
+        $lines = array_map(fn (array $product): string => "- **{$this->name($product['name'])}**"
+            .($product['sold'] > 0 ? ': '.$this->say("{$product['sold']} sold in 30 days", "{$product['sold']} nahalin sa 30 ka adlaw", "{$product['sold']} nabenta sa 30 araw") : ''), array_slice($products, 0, 8));
+
+        return $this->say("**{$count}** ".($count === 1 ? 'product is' : 'products are').' out of stock:', "**{$count}** ka produkto ang hurot na:", "**{$count}** produkto ang ubos na:")
+            ."\n".implode("\n", $lines).$this->more($count - 8);
+    }
+
+    /**
+     * @param  Collection<int, Product>  $products
+     * @param  array{min: ?int, max: ?int}  $price
+     * @param  Product|null  $cheapest  The cheapest match in stock, shown when the limit is below every price.
+     */
+    public function withinPrice(Collection $products, array $price, ?string $name, ?Product $cheapest = null): string
+    {
+        $min = $this->money((float) $price['min']);
+        $max = $this->money((float) $price['max']);
+        $limit = match (true) {
+            $price['min'] === null => $this->say("at {$max} or less", "nga {$max} o ubos pa", "na {$max} pababa"),
+            $price['max'] === null => $this->say("at {$min} or more", "nga {$min} o labaw pa", "na {$min} pataas"),
+            default => $this->say("from {$min} to {$max}", "gikan {$min} hangtod {$max}", "mula {$min} hanggang {$max}"),
+        };
+        $matching = $name === null ? '' : $this->say(" matching \"{$name}\"", " nga \"{$name}\"", " na \"{$name}\"");
+        $count = $products->count();
+
+        if ($count === 0) {
+            return $this->say("Nothing{$matching} is in stock {$limit}.", "Walay produkto{$matching} nga naay stock {$limit}.", "Walang produkto{$matching} na may stock {$limit}.").($cheapest === null ? '' : ' '.$this->say(
+                "The cheapest is **{$this->name($cheapest->product_name)}** at **{$this->money((float) $cheapest->price)}**.",
+                "Ang pinakabarato kay ang **{$this->name($cheapest->product_name)}**, **{$this->money((float) $cheapest->price)}**.",
+                "Ang pinakamura ay ang **{$this->name($cheapest->product_name)}**, **{$this->money((float) $cheapest->price)}**.",
+            ));
+        }
+
+        return $this->say(
+            "**{$count}** ".($count === 1 ? 'product' : 'products')."{$matching} in stock {$limit}:",
+            "**{$count}** ka produkto{$matching} nga naay stock {$limit}:",
+            "**{$count}** produkto{$matching} na may stock {$limit}:",
+        )."\n".$this->productLines($products->take(8)).$this->more($count - 8);
+    }
+
+    /** Maanyag gives the total only; the date and customer of each balance stay on the Unpaid sales page. */
+    public function unpaidDates(): string
+    {
+        return $this->say('To see the date of each one, open **Unpaid sales**.', 'Aron makita ang petsa sa matag usa, ablihi ang **Unpaid sales**.', 'Para makita ang petsa ng bawat isa, buksan ang **Unpaid sales**.');
+    }
+
+    /** Shown when the online chat did not answer in time; the suggestions under it are answered at once. */
+    public function unavailable(): string
+    {
+        return $this->say(
+            'Sorry, that took too long and I have no answer yet. Please try again in a moment. I can answer the questions below right away.',
+            'Pasensya, dugay kaayo ug wala pa koy tubag. Palihog sulayi pag-usab unya. Ang mga pangutana sa ubos matubag nako dayon.',
+            'Pasensya, masyadong natagalan at wala pa akong sagot. Pakisubukan ulit mamaya. Masasagot ko agad ang mga tanong sa ibaba.',
+        );
+    }
+
+    public function askWhatToCheck(): string
+    {
+        return $this->say('Sure! What would you like me to check?', 'Sige! Unsa ang gusto nimong akong tan-awon?', 'Sige! Ano ang gusto mong tingnan ko?');
+    }
+
+    private function noPatternYet(): string
+    {
+        return $this->say("There are no {$this->salesNoun} in that period yet, so I can't see a pattern.", "Wala pay {$this->salesNoun} niana nga panahon, mao nga wala pa koy makita nga pattern.", "Wala pang {$this->salesNoun} sa panahong iyon, kaya wala pa akong makitang pattern.");
+    }
+
+    private function patternCaution(int $sales): string
+    {
+        return $sales >= self::ENOUGH_FOR_A_PATTERN ? '' : ' '.$this->say(
+            "That's only {$this->countSales($sales)}, so treat it as an early hint.",
+            "{$this->countSales($sales)} pa lang ni, mao nga sayo pa nga timailhan.",
+            "{$this->countSales($sales)} pa lang ito, kaya maagang palatandaan pa lang.",
+        );
+    }
+
+    /** @param Collection<int, Product> $products */
+    private function productLines(Collection $products): string
+    {
+        return $products->map(fn (Product $product): string => "- **{$this->name($product->product_name)}**: {$this->money((float) $product->price)}, "
+            .($product->quantity <= 0 ? $this->say('out of stock', 'hurot na', 'ubos na') : $product->quantity.' '.$this->say('left', 'nabilin', 'natitira')))->implode("\n");
     }
 
     /**
@@ -439,14 +682,12 @@ class AssistantQuickReplyWriter
         }
 
         $units = (int) $products->sum('quantity');
-        $lines = $products->take(8)->map(fn (Product $product): string => '- **'.$this->name($product->product_name).'**: '
-            .$this->money((float) $product->price).', '.($product->quantity <= 0 ? $this->say('out of stock', 'hurot na', 'ubos na') : $product->quantity.' '.$this->say('left', 'nabilin', 'natitira')));
 
         return $this->say(
             "I found **{$products->count()} matching products** with {$units} pieces in stock:",
             "Nakakita ko og **{$products->count()} ka produkto** nga naay {$units} ka buok nga stock:",
             "May nakita akong **{$products->count()} produkto** na may {$units} piraso sa stock:",
-        )."\n".$lines->implode("\n").$this->more($products->count() - 8);
+        )."\n".$this->productLines($products->take(8)).$this->more($products->count() - 8);
     }
 
     /**
@@ -606,30 +847,19 @@ class AssistantQuickReplyWriter
      */
     public function suggestions(string $topic, ?string $period): array
     {
-        $ask = [
-            'overview' => ['How is the store doing?', 'Kumusta ang tindahan?', 'Kumusta ang store natin?'],
-            'today' => ['Sales today', 'Pila ang halin karong adlawa?', 'Magkano ang benta ngayong araw?'],
-            'week' => ['Sales this week', 'Pila ang halin karong semanaha?', 'Magkano ang benta ngayong linggo?'],
-            'month' => ['Sales this month', 'Pila ang halin karong bulana?', 'Magkano ang benta ngayong buwan?'],
-            'compare_month' => ['Compare with last month', 'Ikumpara sa miaging bulan', 'Ikumpara sa nakaraang buwan'],
-            'compare_week' => ['Compare this week and last week', 'Ikumpara ang halin karong semanaha ug miaging semana', 'Ikumpara ang benta ngayong linggo at nakaraang linggo'],
-            'best' => ['What sells best?', 'Unsa ang kusog mahalin?', 'Ano ang pinakamabenta?'],
-            'slow' => ["What isn't selling?", 'Unsa ang wala mahalin?', 'Ano ang hindi mabenta?'],
-            'low' => ['What should I restock first?', 'Unsa ang hapit na mahurot?', 'Ano ang paubos na?'],
-            'unpaid' => ['How much is still unpaid?', 'Pila pa ang wala mabayri?', 'Magkano pa ang hindi bayad?'],
-            'best_day' => ['What was my best day this month?', 'Unsang adlawa ang pinakadako nga halin karong bulana?', 'Anong araw ang pinakamalakas na benta ngayong buwan?'],
-            'average' => ["What's my average sale this month?", 'Average sale karong bulana', 'Average sale ngayong buwan'],
-            'tips' => ['Any tips to sell more?', 'Unsaon pagpadaghan sa halin?', 'Paano mapataas ang benta?'],
-            'move' => ['Any ideas to move slow stock?', 'Naa bay tips para sa slow stock?', 'May tips ba para sa slow stock?'],
-            'earners' => ['Which products earn the most?', 'Unsang produkto ang pinakadako og kita?', 'Anong produkto ang pinakamalaki ang kita?'],
-            'categories' => ['Which category sells best?', 'Unsang category ang kusog mahalin?', 'Anong category ang mabenta?'],
-            'inventory' => ['How much stock do we have?', 'Pila tanan ang stock?', 'Ilan lahat ng stock natin?'],
-        ];
         $keys = match ($topic) {
             'sales' => in_array($period, [null, 'this_month'], true) ? ['compare_month', 'best_day', 'best'] : ($period === 'this_week' ? ['compare_week', 'month', 'best'] : ['month', 'best', 'tips']),
             'compare' => ['best_day', 'best', 'tips'],
             'average_sale' => ['compare_month', 'best_day', 'best'],
-            'best_day' => ['average', 'compare_month', 'best'],
+            'best_day' => ['busy_days', 'compare_month', 'best'],
+            'worst_day' => ['busy_days', 'best_day', 'tips'],
+            'busy_days' => ['busy_hours', 'best_day', 'best'],
+            'busy_hours' => ['busy_days', 'best', 'month'],
+            'sold_list' => ['best', 'month', 'low'],
+            'forecast' => ['compare_month', 'best_day', 'tips'],
+            'new_products' => ['best', 'slow', 'inventory'],
+            'price_range' => ['best', 'inventory', 'low'],
+            'out_of_stock' => ['low', 'best', 'inventory'],
             'best_sellers' => ['earners', 'slow', 'low'],
             'top_earners' => ['categories', 'best', 'slow'],
             'top_categories' => ['earners', 'slow', 'month'],
@@ -651,6 +881,57 @@ class AssistantQuickReplyWriter
             'profit' => ['month', 'average', 'best'],
             default => ['overview', 'low', 'month'],
         };
+
+        return $this->questions($keys);
+    }
+
+    /**
+     * Questions close to what the Owner asked, for when that question itself got no answer.
+     *
+     * @param  list<string>  $topics
+     * @return list<string>
+     */
+    public function relatedQuestions(array $topics): array
+    {
+        $close = [
+            'sales' => 'month', 'units_sold' => 'month', 'forecast' => 'month', 'compare' => 'compare_month', 'best_day' => 'best_day', 'worst_day' => 'best_day',
+            'busy_days' => 'busy_days', 'busy_hours' => 'busy_hours', 'average_sale' => 'average', 'sales_reasons' => 'tips',
+            'best_sellers' => 'best', 'sold_list' => 'best', 'top_earners' => 'earners', 'top_categories' => 'categories', 'slow_movers' => 'slow', 'discount_ideas' => 'move',
+            'low_stock' => 'low', 'out_of_stock' => 'low', 'inventory' => 'inventory', 'new_products' => 'newest', 'unpaid' => 'unpaid',
+        ];
+        $keys = array_filter(array_map(fn (string $topic): ?string => $close[$topic] ?? null, $topics));
+
+        return $this->questions(array_slice(array_values(array_unique([...$keys, 'overview', 'low', 'month'])), 0, 3));
+    }
+
+    /**
+     * @param  list<string>  $keys
+     * @return list<string>
+     */
+    private function questions(array $keys): array
+    {
+        $ask = [
+            'overview' => ['How is the store doing?', 'Kumusta ang tindahan?', 'Kumusta ang store natin?'],
+            'today' => ['Sales today', 'Pila ang halin karong adlawa?', 'Magkano ang benta ngayong araw?'],
+            'week' => ['Sales this week', 'Pila ang halin karong semanaha?', 'Magkano ang benta ngayong linggo?'],
+            'month' => ['Sales this month', 'Pila ang halin karong bulana?', 'Magkano ang benta ngayong buwan?'],
+            'compare_month' => ['Compare with last month', 'Ikumpara sa miaging bulan', 'Ikumpara sa nakaraang buwan'],
+            'compare_week' => ['Compare this week and last week', 'Ikumpara ang halin karong semanaha ug miaging semana', 'Ikumpara ang benta ngayong linggo at nakaraang linggo'],
+            'best' => ['What sells best?', 'Unsa ang kusog mahalin?', 'Ano ang pinakamabenta?'],
+            'slow' => ["What isn't selling?", 'Unsa ang wala mahalin?', 'Ano ang hindi mabenta?'],
+            'low' => ['What should I restock first?', 'Unsa ang hapit na mahurot?', 'Ano ang paubos na?'],
+            'unpaid' => ['How much is still unpaid?', 'Pila pa ang wala mabayri?', 'Magkano pa ang hindi bayad?'],
+            'best_day' => ['What was my best day this month?', 'Unsang adlawa ang pinakadako nga halin karong bulana?', 'Anong araw ang pinakamalakas na benta ngayong buwan?'],
+            'busy_days' => ['Which day of the week sells best?', 'Unsang adlaw sa semana ang pinakakusog ang halin?', 'Anong araw ng linggo ang pinakamalakas ang benta?'],
+            'busy_hours' => ['What time do people buy the most?', 'Unsang orasa ang pinakakusog ang halin?', 'Anong oras ang pinakamalakas ang benta?'],
+            'newest' => ['Show the newest products', 'Unsa ang pinakabag-o nga produkto?', 'Ano ang pinakabagong produkto?'],
+            'average' => ["What's my average sale this month?", 'Average sale karong bulana', 'Average sale ngayong buwan'],
+            'tips' => ['Any tips to sell more?', 'Unsaon pagpadaghan sa halin?', 'Paano mapataas ang benta?'],
+            'move' => ['Any ideas to move slow stock?', 'Naa bay tips para sa slow stock?', 'May tips ba para sa slow stock?'],
+            'earners' => ['Which products earn the most?', 'Unsang produkto ang pinakadako og kita?', 'Anong produkto ang pinakamalaki ang kita?'],
+            'categories' => ['Which category sells best?', 'Unsang category ang kusog mahalin?', 'Anong category ang mabenta?'],
+            'inventory' => ['How much stock do we have?', 'Pila tanan ang stock?', 'Ilan lahat ng stock natin?'],
+        ];
 
         return array_map(fn (string $key): string => $this->say(...$ask[$key]), $keys);
     }

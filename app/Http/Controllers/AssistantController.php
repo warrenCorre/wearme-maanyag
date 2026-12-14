@@ -7,6 +7,7 @@ use App\Models\AssistantConversation;
 use App\Services\AssistantAnswerService;
 use App\Services\AssistantMoodService;
 use App\Services\AssistantQuickAnswerService;
+use App\Services\AssistantSafeChatService;
 use App\Services\AssistantSalesCalendarDate;
 use App\Services\AssistantSavedChatService;
 use Illuminate\Http\JsonResponse;
@@ -192,6 +193,11 @@ class AssistantController extends Controller
                 ...$this->chatOffer($quickAnswers, $result['message']),
                 'chat_topic' => 'thrift',
             ], now()->addMinutes(20));
+        }
+
+        if ($result['status'] === 'unavailable' && config('assistant.quick_answers', true) && config('services.gemini.allow_store_data', false)
+            && $result['message'] === AssistantSafeChatService::TEMPORARY_UNAVAILABLE_MESSAGE) {
+            $result['message'] = $quickAnswers->unavailableMessage($validated['question'], $context);
         }
 
         if (config('assistant.quick_answers', true) && ! isset($result['suggestions'])
