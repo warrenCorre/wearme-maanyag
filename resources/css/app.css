@@ -1492,11 +1492,11 @@ body:has(dialog[open]) {
     content: '';
     position: absolute;
     inset: 7px;
-    border: 3px solid rgb(255 255 255 / 0.85);
+    border: 2px solid rgb(255 231 239 / 0.75);
     border-radius: 9999px;
     pointer-events: none;
-    /* Twenty even stitches, uncovered one after another as the ring is sewn. */
-    mask: repeating-conic-gradient(#000 0 11deg, transparent 0 18deg), conic-gradient(#000 var(--sewn), transparent 0);
+    /* The same stitch as the hem, 6px long with a 4px gap: 25 of them fit this ring exactly. */
+    mask: repeating-conic-gradient(#000 0 8.64deg, transparent 0 14.4deg), conic-gradient(#000 var(--sewn), transparent 0);
     mask-composite: intersect;
 }
 
