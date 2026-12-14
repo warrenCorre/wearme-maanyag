@@ -1390,15 +1390,9 @@ body:has(dialog[open]) {
 }
 
 /*
- * Profile page. The header is a piece of woven cloth (drawn in profile.js) with a hang tag, and the photo
- * is sewn on. The still weave below is what shows before the script runs, or without WebGL.
+ * Profile page. The header is a piece of woven cloth (drawn in profile.js) with a hang tag.
+ * The still weave below is what shows before the script runs, or without WebGL.
  */
-@property --sewn {
-    syntax: '<angle>';
-    inherits: false;
-    initial-value: 360deg;
-}
-
 .profile-cloth {
     position: relative;
     overflow: hidden;
@@ -1485,19 +1479,6 @@ body:has(dialog[open]) {
     position: relative;
     z-index: 1;
     width: fit-content;
-}
-
-/* A sewn ring, just inside the edge of the photo. */
-.profile-photo::after {
-    content: '';
-    position: absolute;
-    inset: 7px;
-    border: 2px solid rgb(255 231 239 / 0.75);
-    border-radius: 9999px;
-    pointer-events: none;
-    /* The same stitch as the hem, 6px long with a 4px gap: 25 of them fit this ring exactly. */
-    mask: repeating-conic-gradient(#000 0 8.64deg, transparent 0 14.4deg), conic-gradient(#000 var(--sewn), transparent 0);
-    mask-composite: intersect;
 }
 
 .profile-name {
@@ -1615,10 +1596,6 @@ body:has(dialog[open]) {
         animation: hem-sew 900ms 180ms var(--ease-standard) both;
     }
 
-    .profile-photo::after {
-        animation: ring-sew 900ms 320ms var(--ease-standard) both;
-    }
-
     .profile-name > span {
         animation: name-rise 620ms 120ms var(--ease-out-expo) both;
     }
@@ -1635,11 +1612,6 @@ body:has(dialog[open]) {
 @keyframes hem-sew {
     from { clip-path: inset(0 100% 0 0); }
     to { clip-path: inset(0 0 0 0); }
-}
-
-@keyframes ring-sew {
-    from { --sewn: 0deg; }
-    to { --sewn: 360deg; }
 }
 
 @keyframes name-rise {
