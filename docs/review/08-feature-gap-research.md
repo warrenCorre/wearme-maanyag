@@ -136,7 +136,7 @@ Loyalty points, several branches, online checkout, payroll, supplier orders and 
 
 ## Maanyag
 
-**What is good:** Gemini chooses from a closed list of read-only tools, Laravel checks the request and computes every figure, customer details are screened before anything leaves the computer, and 273 fictional test questions exist.
+**What is good:** Gemini chooses from a closed list of read-only tools, Laravel checks the request and computes every figure, customer details are screened before anything leaves the computer, and 259 fictional test questions exist.
 
 **An honest problem.** To get fast answers when Gemini was slow or failing, a local path was added (`AssistantQuickIntentParser`, `AssistantQuickAnswerService`, `AssistantQuickReplyWriter`: about 2,200 lines). It recognizes questions with long lists of English, Cebuano and Taglish phrases. It is safe, because any unknown word sends the question to Gemini. It is still a phrase list, and the SRS says understanding should not depend on exact phrases. It will keep growing if nothing changes.
 
