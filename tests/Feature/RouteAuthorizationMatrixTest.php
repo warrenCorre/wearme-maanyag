@@ -38,6 +38,8 @@ class RouteAuthorizationMatrixTest extends TestCase
         'profile.show' => self::BOTH,
         'profile.edit' => self::BOTH,
         'profile.update' => self::BOTH,
+        'profile.photo.update' => self::BOTH,
+        'profile.photo.destroy' => self::BOTH,
         'profile.settings.edit' => self::BOTH,
         'profile.settings.update' => self::BOTH,
         'profile.sessions.destroy' => self::BOTH,

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\SalesTransaction;
 use App\Models\User;
 use App\Services\AccountSessionService;
+use App\Services\ProfilePhotoService;
 use App\Services\StoreActivityRecorder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -163,7 +164,7 @@ class CashierController extends Controller
             ->with('status', "Cashier account {$newStatus}.");
     }
 
-    public function destroy(User $cashier): RedirectResponse
+    public function destroy(User $cashier, ProfilePhotoService $photos): RedirectResponse
     {
         if ($cashier->role !== 'cashier') {
             return back()->withErrors([
@@ -177,7 +178,8 @@ class CashierController extends Controller
             ]);
         }
 
-        DB::transaction(function () use ($cashier): void {
+        DB::transaction(function () use ($cashier, $photos): void {
+            $photos->discard($cashier);
             $cashier->delete();
             $this->activities->record('cashier_deleted', 'cashier', $cashier->id, (int) Auth::id());
             $this->sessions->end($cashier);

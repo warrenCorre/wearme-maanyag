@@ -49,6 +49,17 @@ class User extends Authenticatable
         return $this->role === 'store_owner';
     }
 
+    /** Where the photo is stored, or null when the account has none. New accounts start with a placeholder name. */
+    public function photoPath(): ?string
+    {
+        return in_array($this->profile_image, [null, '', 'default-profile.png'], true) ? null : $this->profile_image;
+    }
+
+    public function photoUrl(): ?string
+    {
+        return $this->photoPath() === null ? null : asset('storage/'.$this->photoPath());
+    }
+
     public function preference(string $key): string|bool
     {
         return $this->preferences[$key] ?? self::PREFERENCE_DEFAULTS[$key];
