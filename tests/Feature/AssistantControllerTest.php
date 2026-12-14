@@ -2549,7 +2549,7 @@ class AssistantControllerTest extends TestCase
         $response->assertSee('Store numbers are paused right now, but you can still chat with me.');
         $response->assertSee('Your chats will show up here.');
         $response->assertSee('name="conversation" value=""', false);
-        $response->assertSee('I can check sales, stock, prices and unpaid balances, compare periods, or show you where to click.');
+        $response->assertSee('Just ask the way you normally talk. I can check your sales, stock, prices and unpaid balances, or show you where things are.');
         $response->assertSee('value="How is the store doing?"', false);
         $response->assertSee('value="Compare sales this month with last month"', false);
         $response->assertSee('value="What should I restock first?"', false);

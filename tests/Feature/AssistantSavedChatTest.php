@@ -11,6 +11,7 @@ use App\Services\AssistantContextService;
 use App\Services\AssistantSavedChatService;
 use App\Services\GeminiClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Mockery\MockInterface;
 use Tests\TestCase;
 
@@ -83,6 +84,25 @@ class AssistantSavedChatTest extends TestCase
         );
 
         $this->assertNotNull($newer);
+    }
+
+    public function test_saved_chats_are_grouped_into_today_and_recents_by_manila_date(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-14 09:00', 'Asia/Manila'));
+        $owner = $this->createUser('store_owner');
+
+        foreach (['This morning' => '2026-12-14 00:05', 'Late last night' => '2026-12-13 23:55', 'Two weeks ago' => '2026-11-30 10:00'] as $title => $manilaTime) {
+            AssistantConversation::factory()->for($owner, 'user')->create([
+                'title' => $title,
+                'last_message_at' => Carbon::parse($manilaTime, 'Asia/Manila')->utc(),
+            ]);
+        }
+
+        $this->actingAs($owner)->get(route('assistant.index'))
+            ->assertOk()
+            ->assertSeeInOrder(['data-chat-group="Today"', 'This morning', 'data-chat-group="Recents"', 'Late last night', 'Two weeks ago'], false)
+            ->assertDontSee('data-chat-group="Yesterday"', false)
+            ->assertDontSee('data-chat-group="Previous', false);
     }
 
     public function test_reopening_a_chat_restores_its_screened_public_memory_for_the_next_turn(): void

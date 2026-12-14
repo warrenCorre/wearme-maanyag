@@ -21,16 +21,9 @@
         $activeConversationId = $conversation?->id;
         $hasMessages = isset($result) || $savedMessages->isNotEmpty();
         $todayInManila = now('Asia/Manila')->startOfDay();
-        $chatGroups = $conversations->groupBy(function ($chat) use ($todayInManila): string {
-            $day = $chat->last_message_at->copy()->setTimezone('Asia/Manila')->startOfDay();
-
-            return match (true) {
-                $day->gte($todayInManila) => 'Today',
-                $day->gte($todayInManila->copy()->subDay()) => 'Yesterday',
-                $day->gte($todayInManila->copy()->subDays(7)) => 'Previous 7 days',
-                default => 'Previous 30 days',
-            };
-        });
+        $chatGroups = $conversations->groupBy(
+            fn ($chat): string => $chat->last_message_at->gte($todayInManila) ? 'Today' : 'Recents'
+        );
         $retentionDays = \App\Models\AssistantConversation::retentionDays();
     @endphp
 
@@ -93,7 +86,7 @@
                         <div class="flex flex-1 flex-col items-center justify-center text-center">
                             <x-maanyag-avatar mood="waving" size="80" framed aria-hidden="true" />
                             <h3 class="mt-4 text-2xl font-bold tracking-tight text-slate-900">Hi! How can I help you today?</h3>
-                            <p class="mt-2 max-w-md text-sm font-medium leading-relaxed text-slate-600">Ask in English, Cebuano or Taglish. I can check sales, stock, prices and unpaid balances, compare periods, or show you where to click.</p>
+                            <p class="mt-2 max-w-md text-sm font-medium leading-relaxed text-slate-600">Just ask the way you normally talk. I can check your sales, stock, prices and unpaid balances, or show you where things are.</p>
                             @if (! config('services.gemini.allow_store_data', false))
                                 <p class="mt-3 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">Store numbers are paused right now, but you can still chat with me.</p>
                             @endif
