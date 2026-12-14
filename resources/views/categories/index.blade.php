@@ -17,7 +17,7 @@
             <form class="mt-6 space-y-4" method="POST" action="{{ route('categories.store') }}">
                 @csrf
                 <div>
-                    <label class="text-sm font-bold text-slate-700" for="category_name">Category Name</label>
+                    <label class="text-sm font-bold text-slate-700" for="category_name">Category name</label>
                     <input class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="text" id="category_name" name="category_name" value="{{ old('category_name') }}" maxlength="100" required>
                 </div>
                 <x-button class="w-full" type="submit" icon="plus">Add category</x-button>
@@ -52,7 +52,7 @@
                                         <form class="flex flex-wrap items-center gap-2" method="POST" action="{{ route('categories.update', $category) }}" data-rename-form>
                                             @csrf
                                             @method('PUT')
-                                            <label class="sr-only" for="category_name_{{ $category->id }}">Category Name</label>
+                                            <label class="sr-only" for="category_name_{{ $category->id }}">Category name</label>
                                             <input class="w-44 rounded-xl border border-rose-200 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-2 focus:ring-rose-100" type="text" id="category_name_{{ $category->id }}" name="category_name" value="{{ $category->category_name }}" maxlength="100" required>
                                             <input type="hidden" name="status" value="{{ $category->status }}">
                                             <x-button type="submit" size="sm" variant="outline" icon="check">Save</x-button>

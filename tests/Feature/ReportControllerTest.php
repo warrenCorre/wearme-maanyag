@@ -567,7 +567,7 @@ class ReportControllerTest extends TestCase
         ]));
 
         $response->assertOk()
-            ->assertSee('Stock Adjustment History')
+            ->assertSee('Stock adjustment history')
             ->assertSee('Synthetic restock')
             ->assertSee('&lt;script&gt;', false)
             ->assertDontSee('<script>alert("demo")</script>', false);

@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', ($cashier->exists ? 'Edit Cashier' : 'Add Cashier') . ' - Wear Me Maanyag')
-@section('page_title', $cashier->exists ? 'Edit Cashier Account' : 'Add Cashier Account')
+@section('page_title', $cashier->exists ? 'Edit cashier account' : 'Add cashier account')
 @section('page_description', 'Set up the login details used by a cashier in the store system.')
 
 @section('header_actions')
@@ -26,7 +26,7 @@
 
             <div class="mt-6 grid gap-5 md:grid-cols-2">
                 <div>
-                    <label class="text-sm font-bold text-slate-700" for="name">Full Name</label>
+                    <label class="text-sm font-bold text-slate-700" for="name">Full name</label>
                     <input class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="text" id="name" name="name" value="{{ old('name', $cashier->name) }}" maxlength="150" required>
                 </div>
                 <div>
@@ -49,7 +49,7 @@
                     <input class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="password" id="password" data-password-strength name="password" minlength="10" {{ $cashier->exists ? '' : 'required' }}>
                 </div>
                 <div>
-                    <label class="text-sm font-bold text-slate-700" for="password_confirmation">Confirm Password</label>
+                    <label class="text-sm font-bold text-slate-700" for="password_confirmation">Confirm password</label>
                     <input class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="password" id="password_confirmation" data-password-match="password" name="password_confirmation" minlength="10" {{ $cashier->exists ? '' : 'required' }}>
                 </div>
             </div>

@@ -4,8 +4,8 @@
 @php($isOnline = old('sale_type') === 'online')
 @php($fieldClass = 'w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100')
 
-@section('title', ($isOwner ? 'New Sale' : 'Sales Transaction').' - Wear Me Maanyag')
-@section('page_title', $isOwner ? 'New Sale' : 'Sales Transaction')
+@section('title', ($isOwner ? 'New sale' : 'Sales Transaction').' - Wear Me Maanyag')
+@section('page_title', $isOwner ? 'New sale' : 'Sales Transaction')
 @section('page_description', 'Record a paid sale. Stock is checked and deducted automatically.')
 
 @section('header_actions')
@@ -27,7 +27,7 @@
             <fieldset class="flex flex-wrap items-center gap-3">
                 <legend class="sr-only">Sales type</legend>
                 <span class="text-xs font-bold uppercase tracking-wide text-slate-500" aria-hidden="true">Sales type:</span>
-                @foreach (['walk_in' => 'Walk-In Sales', 'online' => 'Online Sales'] as $value => $label)
+                @foreach (['walk_in' => 'Walk-in sales', 'online' => 'Online sales'] as $value => $label)
                     <label class="inline-flex h-10 cursor-pointer items-center rounded-full border border-rose-200 bg-white px-5 text-sm font-bold text-slate-700 transition hover:border-rose-300 has-[:checked]:border-rose-600 has-[:checked]:bg-rose-600 has-[:checked]:text-white has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-rose-100">
                         <input class="sr-only" type="radio" name="sale_type" value="{{ $value }}" @checked($value === 'online' ? $isOnline : ! $isOnline)>
                         {{ $label }}

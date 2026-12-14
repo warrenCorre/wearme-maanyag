@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Store Settings - Wear Me Maanyag')
-@section('page_title', 'Store Settings')
+@section('page_title', 'Store settings')
 @section('page_description', 'These choices apply to the whole store. Only the Store Owner can change them.')
 
 @section('content')

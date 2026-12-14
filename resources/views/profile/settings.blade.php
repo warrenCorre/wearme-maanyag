@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'My Settings - Wear Me Maanyag')
-@section('page_title', 'My Settings')
+@section('page_title', 'My settings')
 @section('page_description', 'These choices apply to your account only, on every device you use.')
 
 @section('content')

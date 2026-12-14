@@ -296,7 +296,7 @@
 
     @if ($isOwner && ! $isHistory && ! $isCancelled && $transactions->isNotEmpty())
         <dialog
-            class="m-auto w-full max-w-md rounded-2xl border border-rose-200 bg-white p-0 shadow-lift backdrop:bg-slate-950/70"
+            class="m-auto w-full max-w-md rounded-3xl border border-rose-100 bg-white p-0 shadow-lift backdrop:bg-slate-950/70"
             data-cancel-modal
             aria-labelledby="cancel-modal-title"
         >
@@ -343,7 +343,7 @@
 
     @if (! $isHistory && ! $isCancelled && $transactions->isNotEmpty())
         <dialog
-            class="m-auto max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-rose-200 bg-white p-0 shadow-lift backdrop:bg-slate-950/70"
+            class="m-auto max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-rose-100 bg-white p-0 shadow-lift backdrop:bg-slate-950/70"
             data-transaction-modal
             aria-labelledby="transaction-modal-title"
         >
@@ -360,13 +360,7 @@
                         </h2>
                     </div>
 
-                    <button
-                        type="button"
-                        class="rounded-full border border-rose-200 px-3 py-1.5 text-sm font-bold transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
-                        data-transaction-close
-                    >
-                        Close
-                    </button>
+                    <x-button variant="outline" size="sm" data-transaction-close>Close</x-button>
                 </div>
 
                 <div class="mt-5 rounded-xl bg-slate-50 p-4">
@@ -418,7 +412,7 @@
                             class="text-sm font-bold text-slate-700"
                             for="transaction_payment_amount"
                         >
-                            Record New Payment
+                            Record new payment
                         </label>
 
                         <div class="mt-2 flex gap-2">
@@ -439,13 +433,7 @@
                                 >
                             </div>
 
-                            <button
-                                type="button"
-                                class="rounded-full border border-rose-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
-                                data-pay-full
-                            >
-                                Pay Full Balance
-                            </button>
+                            <x-button class="h-auto" variant="outline" size="sm" data-pay-full>Pay full balance</x-button>
                         </div>
 
                         <p class="mt-2 text-sm font-bold text-slate-700">
@@ -552,20 +540,9 @@
                             </button>
                         @endif
 
-                        <button
-                            type="button"
-                            class="rounded-xl border border-rose-200 px-4 py-2.5 text-sm font-bold text-slate-800 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
-                            data-transaction-cancel
-                        >
-                            Close
-                        </button>
+                        <x-button variant="outline" data-transaction-cancel>Close</x-button>
 
-                        <button
-                            type="submit"
-                            class="rounded-full border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
-                        >
-                            Save Changes
-                        </button>
+                        <x-button type="submit" icon="check">Save changes</x-button>
                     </div>
                 </form>
             </div>
@@ -776,7 +753,7 @@
         </style>
 
         <dialog
-            class="m-auto w-full max-w-md rounded-2xl border border-rose-200 bg-white p-0 shadow-lift backdrop:bg-slate-950/70"
+            class="m-auto w-full max-w-md rounded-3xl border border-rose-100 bg-white p-0 shadow-lift backdrop:bg-slate-950/70"
             data-receipt-modal
             aria-labelledby="receipt-modal-title"
         >
@@ -786,13 +763,7 @@
                         <p class="text-sm font-bold text-rose-600">Receipt</p>
                         <h2 class="mt-1 text-xl font-bold" id="receipt-modal-title" data-receipt-title>Receipt</h2>
                     </div>
-                    <button
-                        type="button"
-                        class="rounded-full border border-rose-200 px-3 py-1.5 text-sm font-bold transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
-                        data-receipt-close
-                    >
-                        Close
-                    </button>
+                    <x-button variant="outline" size="sm" data-receipt-close>Close</x-button>
                 </div>
 
                 <fieldset class="mt-4 flex items-center gap-4 text-sm font-bold text-slate-700">
@@ -807,20 +778,8 @@
                 </div>
 
                 <div class="mt-5 flex flex-wrap gap-3">
-                    <button
-                        type="button"
-                        class="rounded-full border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
-                        data-receipt-print
-                    >
-                        Print Receipt
-                    </button>
-                    <a
-                        class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
-                        href="#"
-                        data-receipt-pdf
-                    >
-                        Download PDF
-                    </a>
+                    <x-button icon="printer" data-receipt-print>Print receipt</x-button>
+                    <x-button variant="outline" icon="download" href="#" data-receipt-pdf>Download PDF</x-button>
                 </div>
             </div>
         </dialog>

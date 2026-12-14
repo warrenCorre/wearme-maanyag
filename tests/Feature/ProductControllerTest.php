@@ -160,7 +160,7 @@ class ProductControllerTest extends TestCase
 
         $response = $this->actingAs($owner)->get(route('products.create'));
 
-        $response->assertSee('Collection Date');
+        $response->assertSee('Collection date');
         $response->assertSee('name="collection_date"', false);
     }
 

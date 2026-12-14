@@ -54,7 +54,7 @@ class UnpaidPaymentControllerTest extends TestCase
 
         $this->actingAs($owner)->get(route('unpaid.create'))
             ->assertOk()
-            ->assertSeeInOrder(['Walk-In Sales', 'Customer details', 'Select products', 'Transaction summary', 'Paid now', 'Balance to collect'])
+            ->assertSeeInOrder(['Walk-in sales', 'Customer details', 'Select products', 'Transaction summary', 'Paid now', 'Balance to collect'])
             ->assertSee('name="products['.$product->id.'][quantity]"', false)
             ->assertSee('Add one '.$product->product_name);
 
@@ -368,7 +368,7 @@ class UnpaidPaymentControllerTest extends TestCase
         $this->recordSale($owner, $products[0], ['customer_name' => 'Pending Buyer']);
 
         $this->actingAs($owner)->get(route('unpaid.index'))->assertOk()
-            ->assertSee('Items in this sale')->assertSee('Record New Payment')->assertSee('Pay Full Balance')
+            ->assertSee('Items in this sale')->assertSee('Record new payment')->assertSee('Pay full balance')
             ->assertSee('Payment history')->assertSee('Remaining balance after this payment')
             ->assertSee('SYN-0')->assertSee('Synthetic Shirt')->assertSee('Paid at recording')
             ->assertDontSee('Total Amount Paid So Far');

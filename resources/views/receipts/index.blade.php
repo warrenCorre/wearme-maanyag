@@ -9,7 +9,7 @@
         <div class="rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
             <div class="border-b border-rose-100 pb-4">
                 <p class="text-sm font-bold text-rose-600">Receipt history</p>
-                <h2 class="mt-1 text-xl font-bold">Recent Transactions</h2>
+                <h2 class="mt-1 text-xl font-bold">Recent transactions</h2>
             </div>
 
             @if ($transactions->isEmpty())
@@ -46,8 +46,8 @@
                     @include('receipts.partials.document', ['transaction' => $selectedTransaction])
                 </div>
                 <div class="mt-5 flex flex-wrap gap-3">
-                    <button class="rounded-full border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-rose-700" data-print-receipt type="button">Print Receipt</button>
-                    <a class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" href="{{ route('receipts.download', $selectedTransaction) }}">Download Receipt</a>
+                    <x-button icon="printer" data-print-receipt>Print receipt</x-button>
+                    <x-button variant="outline" icon="download" :href="route('receipts.download', $selectedTransaction)">Download receipt</x-button>
                 </div>
             @else
                 <x-empty-state>Choose a transaction to preview its receipt.</x-empty-state>

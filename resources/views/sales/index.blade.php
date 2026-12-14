@@ -128,18 +128,18 @@
 
     @if ($isOwner && $transactions->isNotEmpty())
         <dialog class="m-auto w-full max-w-xl overflow-visible border-0 bg-transparent p-0 backdrop:bg-slate-950/70" data-receipt-modal aria-labelledby="receipt-modal-title">
-            <div class="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-rose-200 bg-white p-5 shadow-lift sm:p-6">
+            <div class="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-rose-100 bg-white p-5 shadow-lift sm:p-6">
                 <div class="flex items-start justify-between gap-4 border-b border-rose-100 pb-4">
                     <div>
                         <p class="text-sm font-bold text-rose-600">Receipt preview</p>
-                        <h2 class="mt-1 text-xl font-bold" id="receipt-modal-title">Sales Receipt</h2>
+                        <h2 class="mt-1 text-xl font-bold" id="receipt-modal-title">Sales receipt</h2>
                     </div>
-                    <button class="rounded-full border border-rose-200 px-3 py-1.5 text-sm font-bold transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" data-receipt-close type="button" aria-label="Close receipt preview">Close</button>
+                    <x-button variant="outline" size="sm" data-receipt-close aria-label="Close receipt preview" autofocus>Close</x-button>
                 </div>
                 <div class="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:p-5" data-receipt-modal-content></div>
                 <div class="mt-5 flex flex-wrap justify-end gap-3">
-                    <button class="rounded-full border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-rose-700" data-receipt-print type="button">Print Receipt</button>
-                    <a class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" data-receipt-download href="#">Download Receipt</a>
+                    <x-button icon="printer" data-receipt-print>Print receipt</x-button>
+                    <x-button variant="outline" icon="download" href="#" data-receipt-download>Download receipt</x-button>
                 </div>
             </div>
         </dialog>

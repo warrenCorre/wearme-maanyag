@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'My Profile - Wear Me Maanyag')
-@section('page_title', 'My Profile')
+@section('page_title', 'My profile')
 @section('page_description', 'View your account details.')
 
 @section('header_actions')
