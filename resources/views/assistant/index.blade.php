@@ -108,12 +108,15 @@
                 @endunless
             </div>
 
+            {{-- Screen readers hear what the dots show. It sits outside the message list, which stays quiet while a reply is on its way. --}}
+            <p class="sr-only" role="status" data-assistant-progress></p>
+
             <template id="assistant-typing-template">
                 <div data-assistant-typing class="chat-enter flex items-start gap-3">
                     <x-maanyag-avatar mood="thinking" size="36" aria-hidden="true" />
                     <div class="pt-0.5">
                         <p class="text-sm font-bold text-slate-900">Maanyag</p>
-                        <p class="mt-1.5 text-[15px] font-medium leading-7 text-slate-500"><span data-assistant-typing-text>Thinking</span><span class="maanyag-chatting maanyag-chatting--reply text-rose-500" aria-hidden="true"><i></i><i></i><i></i></span></p>
+                        <span class="reply-dots mt-1.5 text-rose-500" aria-hidden="true"><i></i><i></i><i></i></span>
                     </div>
                 </div>
             </template>
@@ -367,24 +370,21 @@
             });
         };
 
+        const assistantProgress = document.querySelector('[data-assistant-progress]');
         let assistantSlowTimer = null;
 
         const showTyping = (visible) => {
             clearTimeout(assistantSlowTimer);
+            assistantProgress.textContent = visible ? 'Maanyag is preparing a reply.' : '';
             document.querySelector('[data-assistant-typing]')?.remove();
 
             if (visible && typingTemplate) {
                 assistantMessages.appendChild(typingTemplate.content.firstElementChild.cloneNode(true));
                 scrollAssistantToEnd();
 
-                // Most replies take a few seconds. After that, say that the question is still being worked on.
                 assistantSlowTimer = setTimeout(() => {
-                    const text = document.querySelector('[data-assistant-typing-text]');
-
-                    if (text) {
-                        text.textContent = 'Still thinking, this one is taking a little longer';
-                    }
-                }, 6000);
+                    assistantProgress.textContent = 'Maanyag is still working on it.';
+                }, 8000);
             }
         };
 

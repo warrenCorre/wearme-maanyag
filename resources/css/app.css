@@ -447,6 +447,40 @@ body:has(dialog[open]) {
     30% { transform: translateY(-4px); opacity: 1; }
 }
 
+/*
+ * Maanyag is preparing a reply: three dots on the line where the reply's first words will appear.
+ * The row is one text line high, so nothing moves when the words replace it.
+ */
+.reply-dots {
+    display: flex;
+    align-items: center;
+    gap: 0.3125rem;
+    height: 1.75rem;
+}
+
+.reply-dots i {
+    display: block;
+    width: 0.4375rem;
+    height: 0.4375rem;
+    border-radius: 9999px;
+    background: currentColor;
+    opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .reply-dots i {
+        animation: reply-dot 1.3s ease-in-out infinite;
+    }
+
+    .reply-dots i:nth-child(2) { animation-delay: 0.16s; }
+    .reply-dots i:nth-child(3) { animation-delay: 0.32s; }
+}
+
+@keyframes reply-dot {
+    0%, 55%, 100% { transform: translateY(0); opacity: 0.35; }
+    27% { transform: translateY(-0.3125rem); opacity: 1; }
+}
+
 /* The text cursor at the end of a reply that is still being typed. */
 .typing-caret::after {
     content: '';
@@ -725,8 +759,7 @@ body:has(dialog[open]) {
     display: none;
 }
 
-.maanyag-card--active .maanyag-chatting,
-.maanyag-chatting--reply {
+.maanyag-card--active .maanyag-chatting {
     display: inline-flex;
     gap: 0.1875rem;
     margin-left: 0.375rem;
