@@ -20,12 +20,19 @@
 
             button.type = 'button';
             button.className = 'absolute right-1.5 top-0 flex w-10 items-center justify-center rounded-xl text-slate-500 transition hover:text-rose-700';
-            button.style.height = input.offsetHeight + 'px';
             button.innerHTML = eye;
             button.setAttribute('aria-label', 'Show password');
             button.setAttribute('aria-pressed', 'false');
             wrapper.appendChild(button);
-            button.style.top = input.offsetTop + 'px';
+
+            // Follow the field, because it can start hidden or change size later.
+            const place = () => {
+                button.style.top = input.offsetTop + 'px';
+                button.style.height = input.offsetHeight + 'px';
+            };
+
+            place();
+            new ResizeObserver(place).observe(input);
 
             button.addEventListener('click', () => {
                 const show = input.type === 'password';

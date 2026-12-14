@@ -13,7 +13,7 @@
         <div class="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900" role="alert">No active product categories are available. Product creation is unavailable until categories are configured. <a class="underline" href="{{ route('categories.index') }}">Add a category</a>.</div>
     @endif
 
-    <form class="space-y-6" method="POST" action="{{ $product->exists ? route('products.update', $product) : route('products.store') }}" enctype="multipart/form-data" data-guard-unsaved>
+    <form method="POST" action="{{ $product->exists ? route('products.update', $product) : route('products.store') }}" enctype="multipart/form-data" data-guard-unsaved>
         @csrf
         @if ($product->exists)
             @method('PUT')
@@ -96,15 +96,16 @@
                     </label>
                 </div>
             </div>
-        </section>
 
-        <div class="flex flex-wrap items-center justify-end gap-3">
-            <x-button variant="outline" :href="route('products.index')">Cancel</x-button>
-            <x-button type="submit" icon="check" :disabled="$categories->isEmpty()">Save</x-button>
-            @unless ($product->exists)
-                <x-button type="submit" variant="outline" icon="plus" name="add_another" value="1" :disabled="$categories->isEmpty()" aria-label="Save and add another">Add another</x-button>
-            @endunless
-        </div>
+            <x-form-actions class="mt-6">
+                <x-button variant="outline" :href="route('products.index')">Cancel</x-button>
+                {{-- Save comes first in the markup so that pressing Enter saves; it is only shown last. --}}
+                <x-button class="order-last" type="submit" icon="check" :disabled="$categories->isEmpty()">Save</x-button>
+                @unless ($product->exists)
+                    <x-button type="submit" variant="outline" icon="plus" name="add_another" value="1" :disabled="$categories->isEmpty()" aria-label="Save and add another">Add another</x-button>
+                @endunless
+            </x-form-actions>
+        </section>
     </form>
 @endsection
 

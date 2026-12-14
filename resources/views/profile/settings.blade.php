@@ -52,9 +52,9 @@
                 @endif
             </div>
 
-            <div class="flex justify-end border-t border-rose-100 pt-5">
+            <x-form-actions>
                 <x-button type="submit" icon="check">Save</x-button>
-            </div>
+            </x-form-actions>
         </form>
 
         <section class="reveal divide-y divide-rose-100 rounded-3xl border border-rose-100 bg-white px-5 shadow-card sm:px-6" aria-label="Account">
