@@ -11,7 +11,7 @@
 @if (isset($purpose))
     @section('page_description', 'Your other devices will be signed out afterwards.')
 @else
-    @section('page_description', 'Update your photo, name, phone and sign-in details.')
+    @section('page_description', 'Update your photo, details and sign-in.')
 @endif
 
 @section('header_actions')
@@ -119,6 +119,10 @@
                     <div>
                         <label class="text-sm font-bold text-slate-700" for="phone">Phone</label>
                         <input class="{{ $field }} mt-2" type="tel" id="phone" name="phone" value="{{ old('phone', $user->phone) }}" maxlength="20" autocomplete="tel" required>
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="text-sm font-bold text-slate-700" for="address">Address</label>
+                        <input class="{{ $field }} mt-2" type="text" id="address" name="address" value="{{ old('address', $user->address) }}" maxlength="255" autocomplete="street-address" required>
                     </div>
                     @foreach (['email' => $user->email, 'password' => 'We send a code to your email first.'] as $signIn => $text)
                         <div class="flex flex-wrap items-center justify-between gap-3 border-t border-rose-100 pt-5">

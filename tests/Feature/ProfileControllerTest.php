@@ -13,7 +13,10 @@ class ProfileControllerTest extends TestCase
     public function test_contact_edits_are_limited_to_the_signed_in_user_and_preserve_phone_format(): void
     {
         $user = $this->createCashier();
-        $data = ['name' => $user->name, 'email' => $user->email, 'role' => 'store_owner', 'address' => 'Unexpected'];
+        $coworker = User::query()->create([...$user->only(['name', 'phone', 'address', 'role', 'profile_image']),
+            'email' => 'coworker@example.test', 'password' => 'synthetic-password', 'status' => 'active']);
+        $data = ['id' => $coworker->id, 'name' => $user->name, 'email' => $user->email, 'role' => 'store_owner',
+            'status' => 'inactive', 'address' => 'New synthetic address'];
         $this->actingAs($user)->patch(route('profile.update'), $data + ['phone' => 'not-a-number'])
             ->assertSessionHasErrors('phone');
         $this->assertDatabaseCount('tbl_store_activity_events', 0);
@@ -21,7 +24,26 @@ class ProfileControllerTest extends TestCase
             ->assertSessionHasNoErrors();
         $this->assertSame('+63 917 000 0123', $user->refresh()->phone);
         $this->assertSame('cashier', $user->role);
-        $this->assertSame('Synthetic address', $user->address);
+        $this->assertSame('active', $user->status);
+        $this->assertSame('New synthetic address', $user->address);
+        $this->assertSame('Synthetic address', $coworker->fresh()->address);
+        $this->assertDatabaseCount('tbl_store_activity_events', 1);
+    }
+
+    public function test_a_cashier_can_change_only_their_address_and_cannot_empty_it(): void
+    {
+        $cashier = $this->createCashier();
+        $this->actingAs($cashier)->get(route('profile.edit'))->assertOk()->assertSee('name="address"', false);
+
+        foreach (['', str_repeat('a', 256)] as $address) {
+            $this->patch(route('profile.update'), ['name' => $cashier->name, 'address' => $address])
+                ->assertSessionHasErrors('address');
+        }
+        $this->patch(route('profile.update'), ['name' => $cashier->name, 'address' => 'Moved synthetic address'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('Moved synthetic address', $cashier->fresh()->address);
+        $this->assertDatabaseHas('tbl_store_activity_events', ['event_type' => 'profile_updated', 'actor_id' => $cashier->id]);
         $this->assertDatabaseCount('tbl_store_activity_events', 1);
     }
 

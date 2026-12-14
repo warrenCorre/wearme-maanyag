@@ -30,6 +30,7 @@ class ProfileController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'phone' => ['sometimes', 'required', 'string', 'max:20', 'regex:/^\+?(?:[ ()-]*[0-9]){7,15}$/D'],
+            'address' => ['sometimes', 'required', 'string', 'max:255'],
             'photo' => ['nullable', 'prohibited_if:remove_photo,1', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:min_width=100,min_height=100,max_width=4096,max_height=4096'],
             'remove_photo' => ['sometimes', 'boolean'],
             'email' => ['sometimes', 'required', 'string', Rule::in([$user->email])],
@@ -39,7 +40,7 @@ class ProfileController extends Controller
             'email.in' => 'Use Change email to verify your new address.',
             'password.prohibited' => 'Use Change password to verify your identity.',
         ]);
-        $details = array_intersect_key($validated, array_flip(['name', 'phone']));
+        $details = array_intersect_key($validated, array_flip(['name', 'phone', 'address']));
 
         DB::transaction(function () use ($request, $user, $details, $activities, $photos): void {
             $user->update($details);
@@ -47,7 +48,7 @@ class ProfileController extends Controller
                 $photos->replace($user, $request->file('photo'));
             } elseif ($request->boolean('remove_photo') && $user->photoPath()) {
                 $photos->remove($user);
-            } elseif ($user->wasChanged(['name', 'phone'])) {
+            } elseif ($user->wasChanged(['name', 'phone', 'address'])) {
                 $activities->record('profile_updated', 'user', $user->id, $user->id);
             }
         });
