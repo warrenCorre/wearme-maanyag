@@ -7,7 +7,7 @@
 
 {{-- One saved chat in Maanyag's chat list: open it, rename it inline, or delete it. --}}
 <li class="group/chat relative" data-chat-item="{{ $id }}" data-chat-url="{{ $url }}">
-    <a class="flex min-h-10 items-center rounded-lg py-2 pl-3 pr-16 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-rose-500 {{ $active ? 'bg-rose-100 text-rose-800' : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700' }}" href="{{ $url }}" data-chat-link @if ($active) aria-current="page" @endif>
+    <a class="flex min-h-10 items-center rounded-lg py-2 px-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-rose-500 group-focus-within/chat:pr-16 group-hover/chat:pr-16 aria-[current=page]:pr-16 [@media(hover:none)]:pr-16 {{ $active ? 'bg-rose-100 text-rose-800' : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700' }}" href="{{ $url }}" data-chat-link @if ($active) aria-current="page" @endif title="{{ $title }}">
         <span class="truncate" data-chat-title>{{ $title }}</span>
     </a>
     <div class="absolute inset-y-0 right-1 flex items-center gap-0.5 transition-opacity group-focus-within/chat:opacity-100 group-hover/chat:opacity-100 [@media(hover:none)]:opacity-100 {{ $active ? 'opacity-100' : 'opacity-0' }}" data-chat-actions>

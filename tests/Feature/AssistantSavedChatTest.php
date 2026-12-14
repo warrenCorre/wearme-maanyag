@@ -101,6 +101,8 @@ class AssistantSavedChatTest extends TestCase
         $this->actingAs($owner)->get(route('assistant.index'))
             ->assertOk()
             ->assertSeeInOrder(['data-chat-group="Today"', 'This morning', 'data-chat-group="Recents"', 'Late last night', 'Two weeks ago'], false)
+            ->assertSee('title="Two weeks ago"', false)
+            ->assertSee('data-assistant-slow-note', false)
             ->assertDontSee('data-chat-group="Yesterday"', false)
             ->assertDontSee('data-chat-group="Previous', false);
     }

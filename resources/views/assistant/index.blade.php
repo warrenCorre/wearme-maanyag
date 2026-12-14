@@ -109,13 +109,14 @@
             </div>
 
             <template id="assistant-typing-template">
-                <div data-assistant-typing class="chat-enter flex items-end gap-3" aria-hidden="true">
-                    <x-maanyag-avatar mood="thinking" size="40" />
-                    <div class="flex items-center gap-1.5 rounded-2xl rounded-bl-sm border border-rose-200 bg-white px-4 py-3 shadow-sm">
+                <div data-assistant-typing class="chat-enter flex items-end gap-3">
+                    <x-maanyag-avatar mood="thinking" size="40" aria-hidden="true" />
+                    <div class="flex items-center gap-1.5 rounded-2xl rounded-bl-sm border border-rose-200 bg-white px-4 py-3 shadow-sm" aria-hidden="true">
                         <span class="typing-dot h-2 w-2 rounded-full bg-rose-400"></span>
                         <span class="typing-dot h-2 w-2 rounded-full bg-rose-400 [animation-delay:150ms]"></span>
                         <span class="typing-dot h-2 w-2 rounded-full bg-rose-400 [animation-delay:300ms]"></span>
                     </div>
+                    <p class="self-center text-xs font-medium text-slate-500" data-assistant-slow-note></p>
                 </div>
             </template>
 
@@ -259,12 +260,24 @@
             });
         };
 
+        let assistantSlowTimer = null;
+
         const showTyping = (visible) => {
+            clearTimeout(assistantSlowTimer);
             document.querySelector('[data-assistant-typing]')?.remove();
 
             if (visible && typingTemplate) {
                 assistantMessages.appendChild(typingTemplate.content.firstElementChild.cloneNode(true));
                 scrollAssistantToEnd();
+
+                // Most replies take a few seconds. After that, say that the question is still being worked on.
+                assistantSlowTimer = setTimeout(() => {
+                    const note = document.querySelector('[data-assistant-typing] [data-assistant-slow-note]');
+
+                    if (note) {
+                        note.textContent = 'Still thinking. This one is taking a little longer.';
+                    }
+                }, 6000);
             }
         };
 
@@ -527,6 +540,7 @@
                 item.querySelector('[data-chat-link]').href = conversation.url;
                 item.querySelector('[data-chat-delete]').action = conversation.url;
                 item.querySelector('[data-chat-title]').textContent = conversation.title;
+                item.querySelector('[data-chat-link]').title = conversation.title;
                 item.classList.add('chat-enter');
             }
 
@@ -574,6 +588,7 @@
 
             const showTitle = (title) => {
                 titleText.textContent = title;
+                link.title = title;
                 if (Number(item.dataset.chatItem) === assistantConversationId) {
                     assistantTitle.textContent = title;
                 }
