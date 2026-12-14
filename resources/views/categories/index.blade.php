@@ -10,8 +10,8 @@
 @endsection
 
 @section('content')
-    <div class="grid gap-6 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.6fr)]">
-        <section class="min-w-0 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
+    <div class="grid gap-6 lg:grid-cols-[minmax(0,0.6fr)_minmax(0,1.6fr)]">
+        <section class="min-w-0 self-start rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
             <h2 class="mt-1 text-xl font-bold">New category</h2>
 
             <form class="mt-6 space-y-4" method="POST" action="{{ route('categories.store') }}">
@@ -49,7 +49,7 @@
                             @foreach ($categories as $category)
                                 <tr>
                                     <td data-label="Name" class="px-3 py-3">
-                                        <form class="flex flex-wrap items-center gap-2" method="POST" action="{{ route('categories.update', $category) }}">
+                                        <form class="flex flex-wrap items-center gap-2" method="POST" action="{{ route('categories.update', $category) }}" data-rename-form>
                                             @csrf
                                             @method('PUT')
                                             <label class="sr-only" for="category_name_{{ $category->id }}">Category Name</label>
@@ -76,3 +76,19 @@
         </section>
     </div>
 @endsection
+
+@push('scripts')
+    <script>
+        // Save wakes up only when the name is different, so it is clear which row has a change to keep.
+        document.querySelectorAll('[data-rename-form]').forEach((form) => {
+            const name = form.elements.category_name;
+            const save = form.querySelector('button[type="submit"]');
+            const refresh = () => {
+                save.disabled = name.value.trim() === '' || name.value.trim() === name.defaultValue.trim();
+            };
+
+            name.addEventListener('input', refresh);
+            refresh();
+        });
+    </script>
+@endpush

@@ -138,6 +138,7 @@ class DashboardControllerTest extends TestCase
             ->assertOk()
             ->assertSee("Today's Sales · Philippine time", false)
             ->assertSee('Sales - Last 7 Days · Philippine time', false)
+            ->assertSee('Yesterday ₱10.00')
             ->assertViewHas('salesStats', fn (array $stats): bool => $stats === [
                 'today_total' => 50.0,
                 'today_count' => 2,

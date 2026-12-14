@@ -39,18 +39,18 @@
         <table class="w-full text-left text-sm">
             <thead class="sticky top-0 z-10 bg-rose-50 text-xs font-bold uppercase tracking-wide text-slate-500">
                 <tr>
-                    <th class="px-4 py-3" scope="col">Product</th>
-                    <th class="hidden px-3 py-3 text-right sm:table-cell" scope="col">Price</th>
-                    <th class="hidden px-3 py-3 text-right sm:table-cell" scope="col">Stock</th>
-                    <th class="px-4 py-3 text-center" scope="col">Quantity</th>
+                    <th class="px-4 py-3 xl:max-2xl:px-3" scope="col">Product</th>
+                    <th class="hidden px-3 py-3 text-right sm:table-cell xl:max-2xl:px-1.5" scope="col">Price</th>
+                    <th class="hidden px-3 py-3 text-right sm:table-cell xl:max-2xl:px-1.5" scope="col">Stock</th>
+                    <th class="px-4 py-3 text-center xl:max-2xl:px-2" scope="col">Quantity</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-rose-100" id="sale-products">
                 @foreach ($products as $product)
                     @php($quantity = (int) data_get($oldItems->get($product->id), 'quantity', 0))
                     <tr class="transition data-[selected]:bg-rose-50/60" data-sale-product data-product-id="{{ $product->id }}" data-price="{{ $product->price }}" data-stock="{{ $product->quantity }}" data-category="{{ $product->category_id }}" data-name="{{ mb_strtolower($product->product_name.' '.$product->product_code) }}" data-label="{{ $product->product_name }}">
-                        <td class="px-4 py-3">
-                            <div class="flex items-center gap-3">
+                        <td class="px-4 py-3 xl:max-2xl:px-3">
+                            <div class="flex items-center gap-3 xl:max-2xl:gap-2">
                                 @if ($product->image)
                                     <img class="hidden h-10 w-10 shrink-0 rounded-lg border border-slate-200 object-cover sm:block" src="{{ asset('storage/'.$product->image) }}" alt="" width="40" height="40" loading="lazy">
                                 @endif
@@ -61,14 +61,14 @@
                                 </div>
                             </div>
                         </td>
-                        <td class="hidden px-3 py-3 text-right font-semibold tabular-nums text-slate-700 sm:table-cell">₱{{ number_format((float) $product->price, 2) }}</td>
-                        <td class="hidden px-3 py-3 text-right font-semibold tabular-nums text-slate-700 sm:table-cell">{{ $product->quantity }}</td>
-                        <td class="px-3 py-3 sm:px-4">
+                        <td class="hidden px-3 py-3 text-right font-semibold tabular-nums text-slate-700 sm:table-cell xl:max-2xl:px-1.5">₱{{ number_format((float) $product->price, 2) }}</td>
+                        <td class="hidden px-3 py-3 text-right font-semibold tabular-nums text-slate-700 sm:table-cell xl:max-2xl:px-1.5">{{ $product->quantity }}</td>
+                        <td class="px-3 py-3 sm:px-4 xl:max-2xl:px-2">
                             <input type="hidden" name="{{ $name }}[{{ $product->id }}][product_id]" value="{{ $product->id }}" data-product-input @disabled($quantity < 1)>
                             <div class="flex items-center justify-center gap-1.5">
                                 <button class="flex h-8 w-8 items-center justify-center rounded-full border border-rose-200 bg-white text-base font-bold text-rose-700 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40" type="button" data-step="-1" aria-label="Remove one {{ $product->product_name }}">−</button>
                                 <label class="sr-only" for="quantity_{{ $product->id }}">Quantity of {{ $product->product_name }}</label>
-                                <input class="h-8 w-14 rounded-lg border border-rose-200 bg-white px-1 text-center text-sm font-bold tabular-nums text-slate-900 outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" id="quantity_{{ $product->id }}" name="{{ $name }}[{{ $product->id }}][quantity]" type="number" inputmode="numeric" min="0" max="{{ $product->quantity }}" value="{{ $quantity }}" data-quantity-input>
+                                <input class="h-8 w-14 rounded-lg xl:max-2xl:w-11 border border-rose-200 bg-white px-1 text-center text-sm font-bold tabular-nums text-slate-900 outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" id="quantity_{{ $product->id }}" name="{{ $name }}[{{ $product->id }}][quantity]" type="number" inputmode="numeric" min="0" max="{{ $product->quantity }}" value="{{ $quantity }}" data-quantity-input>
                                 <button class="flex h-8 w-8 items-center justify-center rounded-full border border-rose-600 bg-rose-600 text-base font-bold text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-40" type="button" data-step="1" aria-label="Add one {{ $product->product_name }}">+</button>
                             </div>
                         </td>

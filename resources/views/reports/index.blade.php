@@ -63,10 +63,10 @@
     </div>
 
     <div class="mt-5" id="sales-report-panel" role="tabpanel" aria-labelledby="sales-tab-button">
-        <section class="grid gap-5 sm:grid-cols-3">
-            <x-stat-card label="Total Sales" :value="Number::currency($report['summary']['total_sales'], 'PHP')" hint="for the selected period" icon="trend" tone="alert" :index="0" />
-            <x-stat-card label="Transactions" :value="$report['summary']['transaction_count']" :hint="'recorded sale'.($report['summary']['transaction_count'] === 1 ? '' : 's')" icon="receipt" :index="1" />
-            <x-stat-card label="Average Sale" :value="Number::currency($report['summary']['average_sale'], 'PHP')" hint="per transaction" icon="activity" :index="2" />
+        <section class="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5">
+            <x-stat-card class="max-sm:col-span-2" label="Total Sales" :value="Number::currency($report['summary']['total_sales'], 'PHP')" hint="for the selected period" icon="trend" tone="alert" :index="0" />
+            <x-stat-card label="Transactions" compact :value="$report['summary']['transaction_count']" :hint="'recorded sale'.($report['summary']['transaction_count'] === 1 ? '' : 's')" icon="receipt" :index="1" />
+            <x-stat-card label="Average Sale" compact :value="Number::currency($report['summary']['average_sale'], 'PHP')" hint="per transaction" icon="activity" :index="2" />
         </section>
 
         <div class="mt-5 grid gap-5 lg:grid-cols-3">

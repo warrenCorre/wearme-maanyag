@@ -89,7 +89,7 @@
                         @foreach ($transactions as $transaction)
                             <tr class="transition hover:bg-rose-50/40">
                                 <td data-label="Transaction no." class="px-3 py-4 font-bold text-slate-900">{{ $transaction->transaction_no }}</td>
-                                <td data-label="Date and time" class="whitespace-nowrap px-3 py-4 text-slate-600">{{ $transaction->transaction_date?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') }}</td>
+                                <td data-label="Date and time" class="whitespace-nowrap xl:max-2xl:whitespace-normal px-3 py-4 text-slate-600">{{ $transaction->transaction_date?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') }}</td>
                                 <td data-label="Items" class="px-3 py-4 font-bold text-slate-700">{{ $transaction->items->sum('quantity') }}</td>
                                 <td data-label="Recorded by" class="px-3 py-4 text-slate-600">{{ $transaction->user->name }}</td>
                                 <td data-label="Total" class="px-3 py-4 font-bold text-slate-700">₱{{ number_format((float) $transaction->total_amount, 2) }}</td>
@@ -105,7 +105,7 @@
                                 @if ($isOwner)
                                     <td data-label="Receipt" class="px-3 py-4">
                                         @if ($transaction->payment_status === 'paid')
-                                            <div class="flex flex-wrap items-center gap-1">
+                                            <div class="flex items-center gap-1">
                                                 <x-icon-button icon="printer" label="Print" :context="$transaction->transaction_no" :data-receipt-open="$transaction->id" />
                                                 <x-icon-button icon="download" label="Download" :context="$transaction->transaction_no" :href="route('receipts.download', $transaction)" />
                                             </div>
@@ -113,7 +113,7 @@
                                                 @include('receipts.partials.document', ['transaction' => $transaction])
                                             </template>
                                         @else
-                                            <span class="whitespace-nowrap text-xs font-semibold text-slate-500">Ready once paid</span>
+                                            <span class="text-xs font-semibold text-slate-500">Ready once paid</span>
                                         @endif
                                     </td>
                                 @endif

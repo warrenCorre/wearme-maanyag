@@ -10,9 +10,9 @@
 @endsection
 
 @section('content')
-    <section class="grid gap-4 sm:grid-cols-2">
-        <x-stat-card label="Total cashiers" :value="$totalCount" hint="All cashier accounts" icon="cashiers" :index="0" />
-        <x-stat-card label="Active" :value="$activeCount" hint="Cashiers able to log in" icon="user-check" tone="good" :index="1" />
+    <section class="grid grid-cols-2 gap-3 sm:gap-4">
+        <x-stat-card label="Total cashiers" compact :value="$totalCount" hint="All cashier accounts" icon="cashiers" :index="0" />
+        <x-stat-card label="Active" compact :value="$activeCount" hint="Cashiers able to log in" icon="user-check" tone="good" :index="1" />
     </section>
 
     <section class="mt-6 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">

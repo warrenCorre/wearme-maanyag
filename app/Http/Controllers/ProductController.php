@@ -23,7 +23,7 @@ class ProductController extends Controller
     public function index(Request $request): View
     {
         $validator = Validator::make($request->query(), [
-            'status' => ['nullable', Rule::in(['all', 'available', 'low_stock', 'out_of_stock'])],
+            'status' => ['nullable', Rule::in(['all', 'available', 'low_stock', 'out_of_stock', 'needs_restock'])],
             'range' => ['nullable', Rule::in(['custom'])],
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
@@ -44,6 +44,8 @@ class ProductController extends Controller
         $availableCount = (clone $activeProducts)->whereColumn('quantity', '>', 'low_stock_threshold')->count();
         $lowStockCount = (clone $activeProducts)->whereColumn('quantity', '<=', 'low_stock_threshold')->count();
 
+        $outOfStockCount = (clone $activeProducts)->where('quantity', '<=', 0)->count();
+
         $collectionLabels = Product::where('status', 'active')
             ->whereNotNull('collection_date')
             ->distinct()
@@ -57,7 +59,7 @@ class ProductController extends Controller
         $baseQuery = array_filter(['q' => $filters['q'] ?? null], fn ($value) => $value !== null && $value !== '');
 
         return view('products.index', compact(
-            'products', 'availableCount', 'lowStockCount', 'filters', 'filterErrors',
+            'products', 'availableCount', 'lowStockCount', 'outOfStockCount', 'filters', 'filterErrors',
             'activeStatus', 'isCustomRange', 'collectionLabels', 'baseQuery'
         ));
     }
@@ -72,6 +74,7 @@ class ProductController extends Controller
             'available' => $query->whereColumn('quantity', '>', 'low_stock_threshold'),
             'low_stock' => $query->where('quantity', '>', 0)->whereColumn('quantity', '<=', 'low_stock_threshold'),
             'out_of_stock' => $query->where('quantity', '<=', 0),
+            'needs_restock' => $query->whereColumn('quantity', '<=', 'low_stock_threshold'),
             default => null,
         };
 

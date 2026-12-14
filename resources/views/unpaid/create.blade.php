@@ -66,10 +66,10 @@
             </div>
         </section>
 
-        <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem] 2xl:grid-cols-[minmax(0,1fr)_22rem]">
             <x-product-picker :products="$products" :categories="$categories" name="products" />
 
-            <aside class="min-w-0 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6 lg:sticky lg:top-6" aria-labelledby="summary-heading">
+            <aside class="min-w-0 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6 xl:sticky xl:top-6" aria-labelledby="summary-heading">
                 <h2 class="text-lg font-bold" id="summary-heading">Transaction summary</h2>
 
                 <ul class="mt-4 space-y-2 text-sm" data-summary-lines aria-live="polite"></ul>

@@ -13,9 +13,10 @@
 @endsection
 
 @section('content')
-    <section class="grid gap-4 sm:grid-cols-2">
-        <x-stat-card label="Available" :value="$availableCount" hint="Products above their low-stock alert" icon="check" tone="good" :index="0" />
-        <x-stat-card label="Low-stock" :value="$lowStockCount" hint="Products needing attention" icon="alert" tone="alert" :index="1" />
+    <section class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+        <x-stat-card class="max-lg:col-span-2" label="Available" :value="$availableCount" hint="Products above their low-stock alert" icon="check" tone="good" :index="0" />
+        <x-stat-card label="Low stock" compact :value="$lowStockCount - $outOfStockCount" hint="At or below the alert level" icon="alert" tone="warn" :index="1" />
+        <x-stat-card label="Out of stock" compact :value="$outOfStockCount" hint="Nothing left to sell" icon="package" tone="alert" :index="2" />
     </section>
 
     <section class="mt-6 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
@@ -38,8 +39,8 @@
             <div class="flex flex-wrap items-center gap-2">
                 <a class="{{ $pillBase }} {{ $activeStatus === 'all' && ! $isCustomRange ? $pillOn : $pillOff }}" href="{{ route('products.index', $baseQuery) }}">All</a>
                 <a class="{{ $pillBase }} {{ $activeStatus === 'available' ? $pillOn : $pillOff }}" href="{{ route('products.index', $baseQuery + ['status' => 'available']) }}">Available</a>
-                <a class="{{ $pillBase }} {{ $activeStatus === 'low_stock' ? $pillOn : $pillOff }}" href="{{ route('products.index', $baseQuery + ['status' => 'low_stock']) }}">Low stock</a>
-                <a class="{{ $pillBase }} {{ $activeStatus === 'out_of_stock' ? $pillOn : $pillOff }}" href="{{ route('products.index', $baseQuery + ['status' => 'out_of_stock']) }}">Out of stock</a>
+                <a class="{{ $pillBase }} {{ in_array($activeStatus, ['low_stock', 'needs_restock'], true) ? $pillOn : $pillOff }}" href="{{ route('products.index', $baseQuery + ['status' => 'low_stock']) }}">Low stock</a>
+                <a class="{{ $pillBase }} {{ in_array($activeStatus, ['out_of_stock', 'needs_restock'], true) ? $pillOn : $pillOff }}" href="{{ route('products.index', $baseQuery + ['status' => 'out_of_stock']) }}">Out of stock</a>
                 <a class="{{ $pillBase }} {{ $isCustomRange ? $pillOn : $pillOff }}" href="{{ route('products.index', $baseQuery + ['status' => $activeStatus, 'range' => 'custom']) }}">Date range</a>
                 <x-search-field :value="$filters['q'] ?? ''" placeholder="Search products..." label="Search products" />
             </div>

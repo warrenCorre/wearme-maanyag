@@ -178,12 +178,23 @@
     }
 }
 
+/* On laptops the sidebar leaves less room, so data tables use tighter cells instead of scrolling sideways. */
+@media (min-width: 1280px) and (max-width: 1535.98px) {
+    table.stack-table {
+        min-width: 0;
+    }
+
+    table.stack-table :is(th, td) {
+        padding-inline: 0.5rem;
+    }
+}
+
 /*
- * Below the desktop layout, wide data tables turn into stacked cards: the header
+ * Where the columns cannot fit beside the sidebar, wide data tables turn into stacked cards: the header
  * row is hidden visually and each cell shows its column name from data-label.
  * Unlayered on purpose so it wins over the utility classes on the table markup.
  */
-@media (max-width: 1023.98px) {
+@media (max-width: 1279.98px) {
     table.stack-table,
     table.stack-table tbody {
         display: block;

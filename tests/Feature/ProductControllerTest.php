@@ -88,6 +88,10 @@ class ProductControllerTest extends TestCase
             ->assertSee('Graphic Tee')->assertDontSee('Leather Belt')->assertDontSee('Denim Jacket');
         $this->actingAs($owner)->get(route('products.index', ['status' => 'out_of_stock']))
             ->assertSee('Leather Belt')->assertSee('Out of stock')->assertDontSee('Graphic Tee');
+
+        // The Dashboard's restocking list opens both kinds together.
+        $this->actingAs($owner)->get(route('products.index', ['status' => 'needs_restock']))
+            ->assertSee('Leather Belt')->assertSee('Graphic Tee')->assertDontSee('Denim Jacket');
     }
 
     public function test_search_matches_name_code_and_category_and_treats_wildcards_literally(): void
@@ -143,7 +147,7 @@ class ProductControllerTest extends TestCase
         }
 
         $response = $this->actingAs($owner)->get(route('products.index', ['status' => 'out_of_stock']));
-        $response->assertViewHas('availableCount', 16)->assertViewHas('lowStockCount', 2);
+        $response->assertViewHas('availableCount', 16)->assertViewHas('lowStockCount', 2)->assertViewHas('outOfStockCount', 1);
 
         $page = $this->actingAs($owner)->get(route('products.index'));
         $this->assertSame(15, $page->viewData('products')->count());

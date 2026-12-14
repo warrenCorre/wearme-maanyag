@@ -23,18 +23,18 @@
         $activeType = $filters['type'] ?? 'all';
         $isCustomRange = ($filters['range'] ?? null) === 'custom' || ! empty($filters['from']) || ! empty($filters['to']);
         $baseQuery = ['tab' => $isCancelled ? 'cancelled' : ($isHistory ? 'history' : 'transactions')];
-        $pillBase = 'rounded-full border border-rose-200 px-4 py-1.5 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2';
+        $pillBase = 'rounded-full border border-rose-200 px-4 py-1.5 text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2';
         $pillOn = 'bg-rose-600 text-white';
         $pillOff = 'bg-white text-slate-800 hover:bg-slate-100';
-        $mainTabBase = 'inline-flex h-11 items-center rounded-full border px-6 text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2';
+        $mainTabBase = 'inline-flex h-11 items-center rounded-full border px-3.5 text-sm sm:px-6 font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2';
         $mainTabOn = 'border-rose-600 bg-rose-600 text-white';
         $mainTabOff = 'border-rose-200 bg-white text-slate-800 hover:border-rose-300 hover:bg-rose-50';
     @endphp
 
     @if ($isOwner)
-        <section class="mb-6 grid gap-4 sm:grid-cols-2">
-            <x-stat-card label="Unpaid sales" :value="$pendingCount" icon="clock" :index="0" />
-            <x-stat-card label="Outstanding balance" :value="'₱'.number_format($pendingBalance, 2)" icon="unpaid" tone="alert" :index="1" />
+        <section class="mb-6 grid grid-cols-2 gap-3 sm:gap-4">
+            <x-stat-card label="Unpaid sales" compact :value="$pendingCount" icon="clock" :index="0" />
+            <x-stat-card label="Outstanding balance" compact :value="'₱'.number_format($pendingBalance, 2)" icon="unpaid" tone="alert" :index="1" />
         </section>
     @endif
 
@@ -46,7 +46,7 @@
         </div>
 
         @if ($isOwner)
-        <nav class="mt-5 flex flex-wrap items-center gap-3" aria-label="Unpaid transaction views">
+        <nav class="mt-5 flex flex-wrap items-center gap-2 sm:gap-3" aria-label="Unpaid transaction views">
             <a
                 class="{{ $mainTabBase }} {{ ! $isHistory && ! $isCancelled ? $mainTabOn : $mainTabOff }}"
                 href="{{ route('unpaid.index') }}"
@@ -58,7 +58,7 @@
                 @if ($isHistory) aria-current="page" @endif
             >Transaction history</a>
             <a
-                class="ml-auto inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 {{ $isCancelled ? 'bg-slate-200 text-slate-800' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800' }}"
+                class="ml-auto inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 {{ $isCancelled ? 'bg-slate-200 text-slate-800' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800' }}"
                 href="{{ route('unpaid.index', ['tab' => 'cancelled']) }}"
                 @if ($isCancelled) aria-current="page" @endif
             ><x-icon name="archive" class="h-4 w-4" />View cancelled sales</a>
@@ -224,7 +224,7 @@
                                     <x-status-badge :status="$transaction->payment_status" />
                                 </td>
 
-                                <td data-label="{{ $isCancelled ? 'Cancelled and recorded' : ($isHistory ? 'Settled and recorded' : 'Date and time') }}" class="whitespace-nowrap px-3 py-4 text-slate-600">
+                                <td data-label="{{ $isCancelled ? 'Cancelled and recorded' : ($isHistory ? 'Settled and recorded' : 'Date and time') }}" class="px-3 py-4 text-slate-600 xl:whitespace-nowrap"><div class="min-w-0">
                                     @if ($isCancelled)
                                         <p class="font-bold text-slate-700">
                                             Cancelled {{ $payment?->cancelled_at?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') ?? '—' }}
@@ -246,7 +246,7 @@
                                     @else
                                         {{ $date?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') ?? '—' }}
                                     @endif
-                                </td>
+                                </div></td>
 
                                 <td data-label="Actions" class="px-3 py-4">
                                     @if ($isCancelled)

@@ -6,7 +6,7 @@
     </div>
 
     <div class="mt-5 space-y-1 border-y-2 border-slate-900 py-3 text-xs" style="border-bottom: 2px solid #0f172a; border-top: 2px solid #0f172a; font-size: 0.75rem; padding: 0.75rem 0;">
-        <div class="flex justify-between gap-4" style="display: flex; justify-content: space-between; gap: 1rem;"><span class="font-bold text-slate-500" style="color: #64748b; font-weight: 700;">Receipt No.</span><span class="font-black" style="font-weight: 900;">{{ $transaction->transaction_no }}</span></div>
+        <div class="flex justify-between gap-4" style="display: flex; justify-content: space-between; gap: 1rem;"><span class="font-bold text-slate-500" style="color: #64748b; font-weight: 700; white-space: nowrap;">Receipt No.</span><span class="font-black" style="font-weight: 900;">{{ $transaction->transaction_no }}</span></div>
         <div class="flex justify-between gap-4" style="display: flex; justify-content: space-between; gap: 1rem;"><span class="font-bold text-slate-500" style="color: #64748b; font-weight: 700;">Date / Time</span><span class="font-bold" style="font-weight: 700;">{{ $transaction->transaction_date?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') }}</span></div>
         <div class="flex justify-between gap-4" style="display: flex; justify-content: space-between; gap: 1rem;"><span class="font-bold text-slate-500" style="color: #64748b; font-weight: 700;">Recorded By</span><span class="font-bold" style="font-weight: 700;">{{ $transaction->user?->name }}</span></div>
         <div class="flex justify-between gap-4" style="display: flex; justify-content: space-between; gap: 1rem;"><span class="font-bold text-slate-500" style="color: #64748b; font-weight: 700;">Sale Type</span><span class="font-bold" style="font-weight: 700;">{{ $transaction->sale_type === 'walk_in' ? 'Walk-In' : 'Online' }}{{ $transaction->online_platform ? ' / ' . $transaction->online_platform : '' }}</span></div>
@@ -23,7 +23,7 @@
         <tbody>
             @foreach ($transaction->items as $item)
                 <tr class="border-b border-slate-100" style="border-bottom: 1px solid #f1f5f9;">
-                    <td class="py-2 pr-2 font-bold" style="font-weight: 700; padding: 0.5rem 0.5rem 0.5rem 0;">{{ $item->product?->product_name ?? 'Product unavailable' }}<span class="block text-[10px] font-medium text-slate-400" style="color: #94a3b8; display: block; font-size: 0.625rem; font-weight: 500;">₱{{ number_format((float) $item->unit_price, 2) }} each</span></td>
+                    <td class="py-2 pr-2 font-bold" style="font-weight: 700; padding: 0.5rem 0.5rem 0.5rem 0;">{{ $item->product?->product_name ?? 'Product unavailable' }}<span class="block text-[11px] font-medium text-slate-500" style="color: #64748b; display: block; font-size: 0.6875rem; font-weight: 500;">₱{{ number_format((float) $item->unit_price, 2) }} each</span></td>
                     <td class="py-2 text-center font-bold" style="font-weight: 700; padding: 0.5rem 0; text-align: center;">{{ $item->quantity }}</td>
                     <td class="py-2 text-right font-black" style="font-weight: 900; padding: 0.5rem 0; text-align: right;">₱{{ number_format((float) $item->subtotal, 2) }}</td>
                 </tr>
