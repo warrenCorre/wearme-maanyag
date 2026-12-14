@@ -56,32 +56,27 @@
 
             {{-- The second card fills the column, so both sides of the page end on the same line. --}}
             @if ($user->isStoreOwner())
-                <a class="reveal group flex items-center gap-4 rounded-3xl border border-rose-100 bg-white p-5 shadow-card transition hover:border-rose-300 xl:flex-1 xl:flex-col xl:justify-center xl:p-6 xl:text-center" href="{{ route('assistant.index') }}">
-                    <x-maanyag-avatar class="group-hover:hidden xl:h-32 xl:w-32" size="56" aria-hidden="true" />
-                    <x-maanyag-avatar class="hidden group-hover:block xl:h-32 xl:w-32" mood="waving" size="56" aria-hidden="true" />
-                    <div class="min-w-0">
-                        <p class="font-display text-base font-bold text-slate-900 xl:text-lg">Need a quick summary?</p>
-                        <p class="mt-0.5 text-xs font-medium text-balance text-slate-500 xl:mt-1.5 xl:text-sm">Ask Maanyag about today's sales or low stock.</p>
+                <a class="reveal group flex-1 rounded-3xl border border-rose-100 bg-white p-5 shadow-card transition hover:border-rose-300 sm:p-6" href="{{ route('assistant.index') }}">
+                    <div class="flex items-center gap-2.5">
+                        <x-maanyag-avatar class="group-hover:hidden" size="56" aria-hidden="true" />
+                        <x-maanyag-avatar class="hidden group-hover:block" mood="waving" size="56" aria-hidden="true" />
+                        <div class="min-w-0">
+                            <h3 class="font-display text-base font-bold text-slate-900">Need a quick summary?</h3>
+                            <p class="text-xs font-medium text-slate-500">Ask Maanyag</p>
+                        </div>
                     </div>
+                    <p class="mt-4 text-sm font-medium leading-relaxed text-slate-600">Busy day? Ask how sales are going, what is running low or what is still unpaid, in your own words. Maanyag checks your store records and only reads them, so nothing in your store changes.</p>
                 </a>
             @else
-                <section class="reveal flex flex-1 flex-col rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
-                    <h3 class="font-display text-base font-bold text-slate-900">Where to change things</h3>
-                    <dl class="mt-3 flex flex-1 flex-col justify-between gap-2.5">
-                        @foreach ([
-                            ['icon' => 'pencil', 'label' => 'Edit', 'text' => 'Your photo, name, phone, email and password.'],
-                            ['icon' => 'settings', 'label' => 'Settings', 'text' => 'Text size, animations and where you are logged in.'],
-                            ['icon' => 'map-pin', 'label' => 'Address', 'text' => 'Ask the Store Owner to change this for you.'],
-                        ] as $guide)
-                            <div class="flex items-start gap-3">
-                                <span class="mt-0.5 text-rose-600"><x-icon :name="$guide['icon']" /></span>
-                                <div class="min-w-0">
-                                    <dt class="text-sm font-bold text-slate-900">{{ $guide['label'] }}</dt>
-                                    <dd class="mt-0.5 text-xs font-medium text-pretty text-slate-600">{{ $guide['text'] }}</dd>
-                                </div>
-                            </div>
-                        @endforeach
-                    </dl>
+                <section class="reveal flex-1 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
+                    <div class="flex items-center gap-3">
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-600"><x-icon name="user-check" /></span>
+                        <div>
+                            <h3 class="font-display text-base font-bold text-slate-900">About your profile</h3>
+                            <p class="text-xs font-medium text-slate-500">Who you are in the store</p>
+                        </div>
+                    </div>
+                    <p class="mt-4 text-sm font-medium leading-relaxed text-slate-600">This is how the store knows you. Your name goes on the receipts of the sales you record, and the Store Owner can use these details to reach you, so it helps to keep them up to date.</p>
                 </section>
             @endif
         </aside>
