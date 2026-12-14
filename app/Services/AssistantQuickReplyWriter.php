@@ -449,9 +449,9 @@ class AssistantQuickReplyWriter
     public function unavailable(): string
     {
         return $this->say(
-            'Sorry, that took too long and I have no answer yet. Please try again in a moment. I can answer the questions below right away.',
-            'Pasensya, dugay kaayo ug wala pa koy tubag. Palihog sulayi pag-usab unya. Ang mga pangutana sa ubos matubag nako dayon.',
-            'Pasensya, masyadong natagalan at wala pa akong sagot. Pakisubukan ulit mamaya. Masasagot ko agad ang mga tanong sa ibaba.',
+            "Sorry, I couldn't get an answer for that one just now. Please try again in a moment. I can answer the questions below right away.",
+            'Pasensya, wala pa koy tubag niana karon. Palihog sulayi pag-usab unya. Ang mga pangutana sa ubos matubag nako dayon.',
+            'Pasensya, wala pa akong sagot diyan ngayon. Pakisubukan ulit mamaya. Masasagot ko agad ang mga tanong sa ibaba.',
         );
     }
 
@@ -818,6 +818,15 @@ class AssistantQuickReplyWriter
         );
     }
 
+    public function notRecorded(): string
+    {
+        return $this->say(
+            "I can't rank that: colors, sizes, brands and fabrics have no field of their own in your product records. I can rank your products or categories instead.",
+            'Dili nako na ma-rank: ang kolor, size, brand ug tela walay kaugalingong field sa product records. Ang mga produkto o category ra ang akong ma-rank.',
+            'Hindi ko iyan mai-rank: walang sariling field ang kulay, size, brand at tela sa product records. Mga produkto o category lang ang kaya kong i-rank.',
+        );
+    }
+
     public function sourceLabel(string $source): string
     {
         return match ($source) {
@@ -879,6 +888,7 @@ class AssistantQuickReplyWriter
             'adjustments', 'damaged' => ['inventory', 'low', 'overview'],
             'sales_choices' => ['today', 'week', 'month'],
             'profit' => ['month', 'average', 'best'],
+            'not_recorded' => ['best', 'categories', 'slow'],
             default => ['overview', 'low', 'month'],
         };
 

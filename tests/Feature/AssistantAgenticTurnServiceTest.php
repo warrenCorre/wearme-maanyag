@@ -995,6 +995,37 @@ class AssistantAgenticTurnServiceTest extends TestCase
         Http::assertSentCount(2);
     }
 
+    public function test_a_clarifying_question_is_kept_when_its_review_is_not_available(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"clarification","reply":"Which part of the store would you like to check?","pending":"store_goal","turn_language":"en"}',
+            ]]]]])
+            ->whenEmpty(Http::response([], 400));
+
+        $answer = app(AssistantAgenticTurnService::class)->answer('Can you look at the store for me?');
+
+        $this->assertSame('clarification', $answer['status']);
+        $this->assertSame('Which part of the store would you like to check?', $answer['message']);
+        $this->assertSame('store_goal', $answer['visit_context']['pending']);
+    }
+
+    public function test_a_tagalog_reply_to_a_cebuano_turn_is_rewritten_in_cebuano(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"chat","reply":"Oo naman! Maaga kang dumating at magdala ng sukli.","turn_language":"ceb"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"turn_language":"ceb","reply":"Oo, pwede kaayo! Sayo og abot ug pagdala og sinsilyo."}',
+            ]]]]]);
+
+        $answer = app(AssistantAgenticTurnService::class)->answer('pwede ba ko mangayo og tips para sa bazaar ugma?');
+
+        $this->assertSame('Oo, pwede kaayo! Sayo og abot ug pagdala og sinsilyo.', $answer['message']);
+        $this->assertStringContainsString('"expected_language":"ceb"', Http::recorded()[1][0]['input']);
+    }
+
     public function test_language_repair_uses_the_current_sentence_then_the_latest_store_language_for_a_short_reply(): void
     {
         Http::fakeSequence()

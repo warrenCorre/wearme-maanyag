@@ -69,6 +69,11 @@ class AssistantQuickIntentParser
     /** A question about the future. The answer is the same whatever else it says: only the pace so far is known. */
     private const FORECAST = '/ (?:forecast(?:ed|s)?|predict(?:ed|ion|ions)?|projected|projections?|at this (?:rate|pace)|(?:by|until|before) (?:the )?end of (?:the |this )?(?:month|week|year)|(?:continues?|keeps? (?:up|going)) like this) /u';
 
+    /** Details the records have no field for, asked about as a ranking: "what color sells best?". */
+    private const NOT_RECORDED = '/ (?:colou?rs?|kulay|kolor|sizes?|brands?|fabrics?|materials?|age groups?|genders?) /u';
+
+    private const RANKING_CUE = '/ (?:(?:sells?|selling|sold) (?:the )?(?:best|most|fastest)|best ?sell(?:er|ers|ing)|most (?:sold|popular|bought)|popular|mabenta|pinakamabenta|kusog|mahalin|pinakakusog) /u';
+
     /** Garment names the Owner may use in place of the English word in the records. */
     private const GARMENTS = ['sayal' => 'skirt', 'palda' => 'skirt', 'bestida' => 'dress', 'blusa' => 'blouse', 'pantalon' => 'pants', 'sapatos' => 'shoes'];
 
@@ -160,6 +165,10 @@ class AssistantQuickIntentParser
 
         if (preg_match(self::FORECAST, $text) === 1 && preg_match('/ (?:sales?|sell|make|earn|money|income|revenue|benta|halin|kita) /u', $text) === 1) {
             $topics[] = 'forecast';
+        }
+
+        if (preg_match(self::NOT_RECORDED, $text) === 1 && preg_match(self::RANKING_CUE, $text) === 1) {
+            $topics[] = 'not_recorded';
         }
 
         // "So, or not?" at the end of a question adds nothing to it.

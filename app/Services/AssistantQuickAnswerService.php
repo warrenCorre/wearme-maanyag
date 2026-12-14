@@ -130,6 +130,10 @@ class AssistantQuickAnswerService
             return ['topic' => 'staff_sales', 'period' => null, 'other_period' => null];
         }
 
+        if (in_array('not_recorded', $topics, true)) {
+            return ['topic' => 'not_recorded', 'period' => null, 'other_period' => null];
+        }
+
         if (in_array('forecast', $topics, true)) {
             return ['topic' => 'forecast', 'period' => null, 'other_period' => null];
         }
@@ -405,6 +409,7 @@ class AssistantQuickAnswerService
                 $this->facts->lowStock($now), $this->facts->slowMovers($now),
             ), 'overview'],
             'profit' => [$this->writer->profit(), null],
+            'not_recorded' => [$this->writer->notRecorded(), null],
             'combined' => [$this->combinedMessage($intent['topics'], $period, $now), 'overview'],
             default => [null, null],
         };
@@ -414,7 +419,7 @@ class AssistantQuickAnswerService
         }
 
         return $this->result(
-            in_array($topic, ['profit', 'staff_sales'], true) ? 'declined' : 'answered', $message, $language,
+            in_array($topic, ['profit', 'staff_sales', 'not_recorded'], true) ? 'declined' : 'answered', $message, $language,
             topic: $topic, period: $period, source: $source, asOf: $now->toDateString(),
             products: $intent['products'] ?? null,
             suggestions: $this->writer->suggestions(['discount_ideas' => 'slow_advice', 'unpaid_dates' => 'unpaid'][$topic] ?? $topic, $period),
@@ -467,7 +472,9 @@ class AssistantQuickAnswerService
      */
     public function offeredTopic(string $reply): ?array
     {
-        $question = preg_match('/([^.!?\n]+)\?\s*$/u', trim($reply), $match) === 1 ? $match[1] : '';
+        // Either a closing question or a closing "If you want, I can check your best sellers."
+        $question = preg_match('/([^.!?\n]+)\?\s*$/u', trim($reply), $match) === 1
+            || preg_match('/(?:^|[.!?\n])\s*((?:if you(?: want|\'d like| like)|kung gusto|i can also)[^.!?\n]+)[.!]\s*$/iu', str_replace('’', "'", trim($reply)), $match) === 1 ? $match[1] : '';
 
         if (preg_match('/(?<!\pL)(?:check|look|see|show|pull|find|i-?check|tan-?aw|tan-?awon|susihon|tingnan|ipakita)/iu', $question) !== 1) {
             return null;

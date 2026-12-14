@@ -256,6 +256,17 @@ class AssistantQuickAnswerTest extends TestCase
         $this->get($unpaid['link']['url'])->assertOk();
     }
 
+    public function test_details_without_a_field_are_not_ranked(): void
+    {
+        $this->product('Synthetic Denim Jacket', 100, 20);
+
+        foreach (['What color of clothes sells best for us?', 'anong size ang pinakamabenta?'] as $question) {
+            $answer = $this->ask($question);
+            $this->assertSame('declined', $answer['status']);
+            $this->assertNotEmpty($answer['suggestions']);
+        }
+    }
+
     public function test_a_slow_online_chat_gets_a_clear_reply_with_questions_that_work(): void
     {
         $this->mock(AssistantAnswerService::class, fn (MockInterface $mock) => $mock->shouldReceive('answer')->andReturn([
@@ -265,7 +276,7 @@ class AssistantQuickAnswerTest extends TestCase
         $reply = $this->postJson(route('assistant.ask'), ['question' => 'Best sellers by Ana this month'])->assertOk();
 
         $reply->assertJsonPath('result.status', 'unavailable');
-        $this->assertStringContainsString('took too long', $reply->json('result.message'));
+        $this->assertStringContainsString("couldn't get an answer", $reply->json('result.message'));
         $this->assertContains('What sells best?', $reply->json('result.suggestions'));
 
         foreach ($reply->json('result.suggestions') as $suggestion) {
@@ -330,6 +341,15 @@ class AssistantQuickAnswerTest extends TestCase
         $this->assertNull($service->answer('yes please'));
         $this->assertNull($service->offeredTopic('Would you like to tell me more about your day?'));
         $this->assertNull($service->offeredTopic('I can check your best sellers. How was your day?'));
+    }
+
+    public function test_an_offer_worded_as_a_statement_can_also_be_accepted(): void
+    {
+        $service = app(AssistantQuickAnswerService::class);
+
+        $this->assertSame('best_sellers', $service->offeredTopic('Post your newest skirts. If you want, I can check your best sellers to see what moves fastest.')['topic'] ?? null);
+        $this->assertNull($service->offeredTopic('Post your best sellers this weekend.'));
+        $this->assertNull($service->offeredTopic('If you want, take a short break first.'));
     }
 
     public function test_why_after_a_sales_answer_gives_the_possible_reasons(): void
