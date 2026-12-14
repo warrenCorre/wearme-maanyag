@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use GuzzleHttp\Promise\PromiseInterface;
+use GuzzleHttp\Utils;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
@@ -9,6 +11,7 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
 use LogicException;
+use Psr\Http\Message\RequestInterface;
 use RuntimeException;
 
 class GeminiClient
@@ -21,6 +24,12 @@ class GeminiClient
      * the earlier nested embedContentConfig.taskType was silently ignored.
      */
     private const EMBEDDING_REQUEST_VERSION = 'task-v2';
+
+    /** A healthy connection opens well within a second; a stuck one is better started again. */
+    private const CONNECT_TIMEOUT_SECONDS = 4;
+
+    /** @var (callable(RequestInterface, array<string, mixed>): PromiseInterface)|null */
+    private static $handler = null;
 
     /**
      * @param  array<string, mixed>|null  $responseSchema
@@ -149,37 +158,49 @@ class GeminiClient
     }
 
     /**
+     * Send one interaction. With $retryTransient, a failure is tried once more inside the time
+     * allowance, and a connection that never opened may be tried twice more.
+     *
      * @param  array<string, mixed>  $payload
      */
     private function postInteraction(array $payload, ?int $timeoutSeconds, bool $retryTransient): Response
     {
         $deadline = $timeoutSeconds !== null ? hrtime(true) + $timeoutSeconds * 1_000_000_000 : null;
+        $remainingSeconds = $timeoutSeconds;
+        $retriesLeft = $retryTransient ? 1 : 0;
+        $reconnectsLeft = $retryTransient ? 1 : 0;
 
-        // One slow call must not use up the whole allowance, or the retry below could never start.
-        $firstAttemptSeconds = $retryTransient && $timeoutSeconds !== null && $timeoutSeconds >= 8
-            ? (int) ceil($timeoutSeconds * 0.55) : $timeoutSeconds;
+        while (true) {
+            // One slow call must not use up the whole allowance, or the retry below could never start.
+            $attemptSeconds = $retriesLeft > 0 && $remainingSeconds !== null && $remainingSeconds >= 8
+                ? (int) ceil($remainingSeconds * 0.55) : $remainingSeconds;
 
-        try {
-            return $this->request($firstAttemptSeconds)->post('interactions', $payload)->throw();
-        } catch (RequestException|ConnectionException $exception) {
-            $delayMilliseconds = $retryTransient
-                ? ($exception instanceof ConnectionException ? 250 : $this->retryDelayMilliseconds($exception))
-                : null;
+            try {
+                return $this->request($attemptSeconds, $retryTransient)->post('interactions', $payload)->throw();
+            } catch (RequestException|ConnectionException $exception) {
+                $delayMilliseconds = $exception instanceof ConnectionException ? 250 : $this->retryDelayMilliseconds($exception);
+                $neverConnected = $exception instanceof ConnectionException && $this->neverConnected($exception);
 
-            if ($delayMilliseconds === null || $deadline === null
-                || $deadline - hrtime(true) < ($delayMilliseconds + 2000) * 1_000_000) {
-                throw $exception;
+                if ($deadline === null || $delayMilliseconds === null || ($retriesLeft === 0 && ! ($neverConnected && $reconnectsLeft > 0))
+                    || $deadline - hrtime(true) < ($delayMilliseconds + 2000) * 1_000_000) {
+                    throw $exception;
+                }
+
+                $neverConnected && $reconnectsLeft > 0 ? $reconnectsLeft-- : $retriesLeft--;
+                Sleep::for($delayMilliseconds)->milliseconds();
+                $remainingSeconds = intdiv($deadline - hrtime(true), 1_000_000_000);
+
+                if ($remainingSeconds < 2) {
+                    throw $exception;
+                }
             }
-
-            Sleep::for($delayMilliseconds)->milliseconds();
-            $remainingSeconds = intdiv($deadline - hrtime(true), 1_000_000_000);
-
-            if ($remainingSeconds < 2) {
-                throw $exception;
-            }
-
-            return $this->request($remainingSeconds)->post('interactions', $payload)->throw();
         }
+    }
+
+    /** cURL reports a stalled connection as a "connection" timeout and a slow reply as an "operation" timeout. */
+    private function neverConnected(ConnectionException $exception): bool
+    {
+        return preg_match('/connection timed out|connection timeout|failed to connect|could not connect/i', $exception->getMessage()) === 1;
     }
 
     private function retryDelayMilliseconds(RequestException $exception): ?int
@@ -203,7 +224,7 @@ class GeminiClient
         return max(250, (int) $retryAfter * 1000);
     }
 
-    private function request(?int $timeoutSeconds = null): PendingRequest
+    private function request(?int $timeoutSeconds = null, bool $retriesConnection = false): PendingRequest
     {
         $apiKey = config('services.gemini.api_key');
 
@@ -211,7 +232,14 @@ class GeminiClient
             throw new LogicException('The Gemini API key is not configured.');
         }
 
+        // The same handler keeps the connection open, so the second call of a turn skips the handshake.
+        self::$handler ??= Utils::chooseHandler();
+        $ipVersion = config('services.gemini.ip_version');
+
         return Http::baseUrl(self::BASE_URL)
+            ->setHandler(self::$handler)
+            ->when(in_array($ipVersion, ['v4', 'v6'], true), fn (PendingRequest $request): PendingRequest => $request->withOptions(['force_ip_resolve' => $ipVersion]))
+            ->when($retriesConnection, fn (PendingRequest $request): PendingRequest => $request->connectTimeout(self::CONNECT_TIMEOUT_SECONDS))
             ->acceptJson()
             ->withHeader('x-goog-api-key', $apiKey)
             ->timeout($timeoutSeconds ?? 30);
