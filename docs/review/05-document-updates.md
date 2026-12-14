@@ -47,3 +47,18 @@ These are drafts for the team to paste into `WearMe_Maanyag_Final_SRS.docx`, `�
 | P2 | "Assistant evaluation: `php artisan assistant:eval` replays a reviewed set of fictional questions (259 cases in English, Cebuano and Taglish, including 20 prompt-injection cases and 21 privacy canaries). Results are reported per category with Wilson 95% confidence intervals (see `docs/review/06-assistant-eval-results.md`)." |
 | P3 | "Concurrency: SQLite test runs cannot prove row locking. A run against MySQL 8.4 (or MariaDB 10.11+) is required before acceptance." |
 | P4 | "Deployment acceptance: follow `docs/deployment.md`, including one recorded restore test." |
+
+## Added 2026-12-14: Settings, sign-in changes and logout
+
+Not yet in the Word files. Drafts for the team to paste in.
+
+| # | Where | Suggested text |
+|---|---|---|
+| S13 | SRS §2.2, Profile (both roles), Fig. 9 | "Each user may change personal settings: text size, fewer animations, and the list of devices where the account is logged in, with an option to log out the other devices after entering the current password. The Store Owner may also choose the period Reports opens on, whether Maanyag's replies are typed out, and may delete all saved chats." |
+| S14 | SRS §2.2, Store Owner functions | "The Store Owner may set store-wide choices: the low-stock alert number filled in on new products, and the closing message on receipts. Cashiers cannot open or change them." |
+| S15 | SRS §3.5.3 Security | "Changing one's own email or password requires the current password and logs out the account's other devices. Resetting a forgotten password logs the account out everywhere." |
+| S16 | SRS §3.4.2 GUI | "Logging out and leaving a form with unsaved entries ask for confirmation first." |
+| D11 | SDD data design, `tbl_users` | New nullable JSON field `preferences`: personal settings; null means the defaults. |
+| D12 | SDD data design, new table `tbl_store_settings` | `id` (int, PK), `setting_key` (varchar 60, unique), `setting_value` (varchar 255, nullable), `updated_by` (int, FK `tbl_users.id`), `created_at`, `updated_at`. |
+| D13 | SDD class diagram, Profile | Add `SettingsController`, `StoreSettingsService`, `AccountSessionService` and the `StoreSetting` model. Screens: My settings (both roles) and Store settings (Owner). |
+| P5 | SPMP testing | Update the automated test total to the latest run (1,015 on 2026-12-14). |
