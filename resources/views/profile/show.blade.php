@@ -51,7 +51,7 @@
                         <p class="text-xs font-medium text-slate-500">Role: <span class="capitalize">{{ $roleLabel }}</span></p>
                     </div>
                 </div>
-                <p class="mt-4 text-sm font-medium leading-relaxed text-slate-600">Keep your email current so you can reset a forgotten password.</p>
+                <p class="mt-4 text-sm font-medium leading-relaxed text-slate-600">{{ $user->isStoreOwner() ? 'Keep your email current so you can reset a forgotten password.' : 'Tell the Store Owner if your email changes, so you can still reset your password.' }}</p>
             </section>
 
             {{-- The second card fills the column, so both sides of the page end on the same line. --}}
@@ -76,7 +76,7 @@
                             <p class="text-xs font-medium text-slate-500">Who you are in the store</p>
                         </div>
                     </div>
-                    <p class="mt-4 text-sm font-medium leading-relaxed text-slate-600">This is how the store knows you. Your name goes on the receipts of the sales you record, and the Store Owner can use these details to reach you, so it helps to keep them up to date.</p>
+                    <p class="mt-4 text-sm font-medium leading-relaxed text-slate-600">This is how the store knows you. Your name goes on the receipts of the sales you record. Keep your phone and address up to date so the Store Owner can reach you.</p>
                 </section>
             @endif
         </aside>

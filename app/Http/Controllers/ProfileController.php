@@ -26,9 +26,10 @@ class ProfileController extends Controller
     public function update(Request $request, StoreActivityRecorder $activities, ProfilePhotoService $photos): RedirectResponse
     {
         $user = $request->user();
+        $nameRules = $user->isStoreOwner() ? ['required', 'string', 'max:150'] : ['sometimes', 'required', 'string', Rule::in([$user->name])];
 
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:150'],
+            'name' => $nameRules,
             'phone' => ['sometimes', 'required', 'string', 'max:20', 'regex:/^\+?(?:[ ()-]*[0-9]){7,15}$/D'],
             'address' => ['sometimes', 'required', 'string', 'max:255'],
             'photo' => ['nullable', 'prohibited_if:remove_photo,1', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:min_width=100,min_height=100,max_width=4096,max_height=4096'],
@@ -36,8 +37,9 @@ class ProfileController extends Controller
             'email' => ['sometimes', 'required', 'string', Rule::in([$user->email])],
             'password' => ['prohibited'],
         ], [
+            'name.in' => 'Ask the Store Owner to change your name.',
             'phone.regex' => 'Enter 7 to 15 digits. You can include spaces, parentheses, hyphens and a leading +.',
-            'email.in' => 'Use Change email to verify your new address.',
+            'email.in' => $user->isStoreOwner() ? 'Use Change email to verify your new address.' : 'Ask the Store Owner to change your email.',
             'password.prohibited' => 'Use Change password to verify your identity.',
         ]);
         $details = array_intersect_key($validated, array_flip(['name', 'phone', 'address']));

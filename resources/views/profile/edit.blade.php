@@ -2,6 +2,7 @@
 
 @php
     $heading = isset($purpose) ? 'Change '.$purpose : 'Edit profile';
+    $isOwner = $user->isStoreOwner();
     $back = isset($purpose) ? route('profile.edit') : route('profile.show');
     $field = 'w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100';
 @endphp
@@ -11,7 +12,7 @@
 @if (isset($purpose))
     @section('page_description', 'Your other devices will be signed out afterwards.')
 @else
-    @section('page_description', 'Update your photo, details and sign-in.')
+    @section('page_description', $isOwner ? 'Update your photo, details and sign-in.' : 'Update your photo, phone, address and password.')
 @endif
 
 @section('header_actions')
@@ -100,32 +101,38 @@
                     <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600"><x-icon name="user-check" /></div>
                     <div>
                         <h2 class="text-lg font-bold">Account details</h2>
-                        <p class="text-xs font-medium text-slate-500" id="name_hint">Your name appears on the receipts of sales you record.</p>
+                        <p class="text-xs font-medium text-slate-500" id="name_hint">{{ $isOwner ? 'Your name appears on the receipts of sales you record.' : 'Ask the Store Owner if your name or email needs to change.' }}</p>
                     </div>
                 </div>
 
                 <div class="mt-6 grid gap-5 md:grid-cols-2">
                     <div class="flex items-center gap-4 md:col-span-2">
                         <x-user-avatar class="h-16 w-16 bg-rose-600 font-display text-2xl font-extrabold text-white" :user="$user" data-photo-preview />
-                        <div>
+                        <div class="min-w-0">
+                            @unless ($isOwner)
+                                <p class="font-display text-lg leading-tight font-extrabold wrap-anywhere text-slate-900" id="name">{{ $user->name }}</p>
+                                <p class="mt-0.5 mb-3 text-sm font-medium wrap-anywhere text-slate-600">{{ $user->email }}</p>
+                            @endunless
                             <x-button variant="outline" icon="camera" size="sm" data-photo-open aria-haspopup="dialog">Change photo</x-button>
                             <p class="mt-1 text-xs font-medium text-slate-600 empty:hidden" data-photo-status role="status"></p>
                         </div>
                     </div>
-                    <div>
-                        <label class="text-sm font-bold text-slate-700" for="name">Full name</label>
-                        <input class="{{ $field }} mt-2" type="text" id="name" name="name" value="{{ old('name', $user->name) }}" maxlength="150" autocomplete="name" aria-describedby="name_hint" required>
-                    </div>
+                    @if ($isOwner)
+                        <div>
+                            <label class="text-sm font-bold text-slate-700" for="name">Full name</label>
+                            <input class="{{ $field }} mt-2" type="text" id="name" name="name" value="{{ old('name', $user->name) }}" maxlength="150" autocomplete="name" aria-describedby="name_hint" required>
+                        </div>
+                    @endif
                     <div>
                         <label class="text-sm font-bold text-slate-700" for="phone">Phone</label>
                         <input class="{{ $field }} mt-2" type="tel" id="phone" name="phone" value="{{ old('phone', $user->phone) }}" maxlength="20" autocomplete="tel" required>
                     </div>
-                    <div class="md:col-span-2">
+                    <div @class(['md:col-span-2' => $isOwner])>
                         <label class="text-sm font-bold text-slate-700" for="address">Address</label>
                         <input class="{{ $field }} mt-2" type="text" id="address" name="address" value="{{ old('address', $user->address) }}" maxlength="255" autocomplete="street-address" required>
                     </div>
-                    @foreach (['email' => $user->email, 'password' => 'We send a code to your email first.'] as $signIn => $text)
-                        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-rose-100 pt-5">
+                    @foreach (array_filter(['email' => $isOwner ? $user->email : null, 'password' => 'We send a code to your email first.']) as $signIn => $text)
+                        <div @class(['flex flex-wrap items-center justify-between gap-3 border-t border-rose-100 pt-5', 'md:col-span-2' => ! $isOwner])>
                             <div class="min-w-0">
                                 <h3 class="text-sm font-bold text-slate-900">{{ ucfirst($signIn) }}</h3>
                                 <p class="mt-1 text-sm font-medium wrap-anywhere text-slate-600">{{ $text }}</p>

@@ -320,7 +320,10 @@ function initPhotoDialog(dialog) {
             img.className = 'h-full w-full object-cover';
             preview.replaceChildren(img);
         } else {
-            preview.textContent = Array.from(document.getElementById('name').value.trim())[0]?.toUpperCase() ?? '';
+            const name = document.getElementById('name');
+
+            // Cashiers see their name as plain text, because only the Store Owner can change it.
+            preview.textContent = Array.from((name.value ?? name.textContent).trim())[0]?.toUpperCase() ?? '';
         }
         pending.files = transfer.files;
         document.querySelector('[data-remove-photo]').value = file ? '0' : '1';

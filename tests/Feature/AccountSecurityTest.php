@@ -116,17 +116,17 @@ class AccountSecurityTest extends TestCase
 
     public function test_changing_email_or_password_needs_the_current_password(): void
     {
-        $cashier = $this->createUser('cashier', 'cashier@example.test');
+        $owner = $this->createUser('store_owner', 'owner@example.test');
         foreach (['email', 'password'] as $purpose) {
             foreach (['' => 'Enter your current password to change your email or password.', 'wrong-password-1' => 'This is not your current password.'] as $given => $message) {
-                $this->actingAs($cashier)->post(route('profile.verification.send', $purpose), [
+                $this->actingAs($owner)->post(route('profile.verification.send', $purpose), [
                     'new_email' => 'new@example.test', 'current_password' => $given,
                 ])->assertSessionHasErrors(['current_password' => $message]);
             }
         }
 
-        $this->assertSame('cashier@example.test', $cashier->fresh()->email);
-        $this->assertTrue(Hash::check('synthetic-password-123', $cashier->fresh()->password));
+        $this->assertSame('owner@example.test', $owner->fresh()->email);
+        $this->assertTrue(Hash::check('synthetic-password-123', $owner->fresh()->password));
     }
 
     public function test_every_form_keeps_its_buttons_inside_the_card_it_saves(): void

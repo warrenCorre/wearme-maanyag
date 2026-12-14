@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use App\Services\AccountSessionService;
 use App\Services\ProfileVerificationService;
 use Illuminate\Http\RedirectResponse;
@@ -18,6 +19,7 @@ class ProfileVerificationController extends Controller
     public function show(Request $request, string $purpose): View
     {
         $user = $request->user();
+        $this->authorizePurpose($user, $purpose);
 
         return view('profile.edit', [
             'user' => $user,
@@ -30,6 +32,7 @@ class ProfileVerificationController extends Controller
     public function send(Request $request, string $purpose): RedirectResponse
     {
         $user = $request->user();
+        $this->authorizePurpose($user, $purpose);
         $rules = ['current_password' => ['required', 'string', 'current_password']];
         if ($purpose === 'email') {
             $rules['new_email'] = ['required', 'string', 'email', 'max:150', Rule::notIn([$user->email]), Rule::unique('tbl_users', 'email')];
@@ -55,6 +58,8 @@ class ProfileVerificationController extends Controller
 
     public function confirm(Request $request, string $purpose, AccountSessionService $sessions): RedirectResponse
     {
+        $user = $request->user();
+        $this->authorizePurpose($user, $purpose);
         $rules = ['code' => ['required', 'string', 'digits:6']];
         if ($purpose === 'email') {
             $rules['new_code'] = ['required', 'string', 'digits:6'];
@@ -68,7 +73,6 @@ class ProfileVerificationController extends Controller
             return $retry->withErrors($validator);
         }
 
-        $user = $request->user();
         $error = $this->verification->confirm($user, $request->session()->getId(), $purpose, $validator->validated());
         if ($error !== null) {
             return $retry->withErrors(['code' => $error]);
@@ -81,5 +85,11 @@ class ProfileVerificationController extends Controller
         return redirect()->route('profile.show')->with('status', $ended > 0
             ? 'Profile updated. Your other signed-in devices were logged out.'
             : ucfirst($purpose).' updated successfully.');
+    }
+
+    /** Cashiers may change their own password, but only the Store Owner changes a Cashier's email. */
+    private function authorizePurpose(User $user, string $purpose): void
+    {
+        abort_if($purpose === 'email' && ! $user->isStoreOwner(), 403);
     }
 }

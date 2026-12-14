@@ -37,7 +37,7 @@ class ProfileVerificationTest extends TestCase
         $this->post(route('profile.verification.send', 'email'))->assertRedirect(route('login'));
         $this->patch(route('profile.verification.confirm', 'password'))->assertRedirect(route('login'));
         $this->actingAs($this->cashier)->get(route('profile.verification.show', 'role'))->assertNotFound();
-        $this->get(route('profile.edit'))->assertSee('Change password')->assertSee('Change email')
+        $this->get(route('profile.edit'))->assertSee('Change password')
             ->assertDontSee('name="password"', false);
 
         $this->patch(route('profile.update'), [
@@ -48,6 +48,24 @@ class ProfileVerificationTest extends TestCase
         $this->assertSame('cashier@example.test', $this->cashier->email);
         $this->assertTrue(Hash::check('old-password-123', $this->cashier->password));
         Notification::assertNothingSent();
+    }
+
+    public function test_a_cashier_cannot_start_or_finish_an_email_change(): void
+    {
+        $this->cashier->update(['role' => 'store_owner']);
+        $code = $this->start('email');
+        $newCode = $this->codeFor('new@example.test');
+        $this->cashier->update(['role' => 'cashier']);
+
+        $this->get(route('profile.verification.show', 'email'))->assertForbidden();
+        $this->post(route('profile.verification.send', 'email'), [
+            'current_password' => 'old-password-123', 'new_email' => 'new@example.test',
+        ])->assertForbidden();
+        $this->patch(route('profile.verification.confirm', 'email'), ['code' => $code, 'new_code' => $newCode])->assertForbidden();
+
+        $this->assertSame('cashier@example.test', $this->cashier->refresh()->email);
+        $this->get(route('profile.verification.show', 'password'))->assertOk();
+        Notification::assertCount(2);
     }
 
     public function test_password_codes_are_sent_to_the_saved_address_and_work_only_once(): void
@@ -69,6 +87,7 @@ class ProfileVerificationTest extends TestCase
 
     public function test_email_requires_both_inboxes_and_uses_only_the_original_destination(): void
     {
+        $this->cashier->update(['role' => 'store_owner']);
         $code = $this->start('email');
         $newCode = $this->codeFor('new@example.test');
         $this->assertNotSame($code, $newCode);
@@ -88,6 +107,7 @@ class ProfileVerificationTest extends TestCase
 
     public function test_another_session_or_purpose_cannot_use_the_code(): void
     {
+        $this->cashier->update(['role' => 'store_owner']);
         $code = $this->start();
         $this->patch(route('profile.verification.confirm', 'email'), ['code' => $code, 'new_code' => $code])
             ->assertSessionHasErrors('code');
@@ -98,6 +118,7 @@ class ProfileVerificationTest extends TestCase
 
     public function test_resend_is_limited_and_replaces_the_previous_request(): void
     {
+        $this->cashier->update(['role' => 'store_owner']);
         $code = $this->start();
         $this->post(route('profile.verification.send', 'password'), ['current_password' => 'old-password-123'])
             ->assertSessionHasErrors('verification');
