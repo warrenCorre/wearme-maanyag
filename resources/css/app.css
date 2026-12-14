@@ -153,6 +153,33 @@
     }
 }
 
+/* The same quiet motion when the person asks for it in their own settings instead of on their device. */
+html[data-motion='reduce'] {
+    scroll-behavior: auto;
+
+    &,
+    & *,
+    & *::before,
+    & *::after,
+    &::view-transition-group(*),
+    &::view-transition-old(*),
+    &::view-transition-new(*) {
+        animation-delay: 0s !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+
+    & [data-toast-progress] {
+        display: none;
+    }
+}
+
+/* Larger text from the person's settings. Sizes across the app are in rem, so spacing grows with the letters. */
+html[data-text-size='large'] {
+    font-size: 112.5%;
+}
+
 @source "../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php";
 @source "../../storage/framework/views/*.php";
 @source "../**/*.blade.php";
@@ -178,12 +205,23 @@
     }
 }
 
+/* On laptops the sidebar leaves less room, so data tables use tighter cells instead of scrolling sideways. */
+@media (min-width: 1280px) and (max-width: 1535.98px) {
+    table.stack-table {
+        min-width: 0;
+    }
+
+    table.stack-table :is(th, td) {
+        padding-inline: 0.5rem;
+    }
+}
+
 /*
- * Below the desktop layout, wide data tables turn into stacked cards: the header
+ * Where the columns cannot fit beside the sidebar, wide data tables turn into stacked cards: the header
  * row is hidden visually and each cell shows its column name from data-label.
  * Unlayered on purpose so it wins over the utility classes on the table markup.
  */
-@media (max-width: 1023.98px) {
+@media (max-width: 1279.98px) {
     table.stack-table,
     table.stack-table tbody {
         display: block;
@@ -430,18 +468,56 @@ body:has(dialog[open]) {
 @keyframes mya-heart { 0% { opacity: 0; transform: translateY(4px) scale(0.7); } 30% { opacity: 1; transform: translateY(0) scale(1.08); } 55% { transform: translateY(-2px) scale(0.96); } 100% { opacity: 0; transform: translateY(-9px) scale(1); } }
 @keyframes mya-sweat { 0% { opacity: 0; transform: translateY(-3px); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(6px); } }
 
-/* Maanyag typing indicator in the Assistant chat. */
-.typing-dot {
-    animation: typing-dot 1s ease-in-out infinite;
-}
-
+/* Maanyag's three dots, in the sidebar card and while she prepares a reply. */
 @keyframes typing-dot {
     0%, 60%, 100% { transform: translateY(0); opacity: 0.5; }
     30% { transform: translateY(-4px); opacity: 1; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .typing-dot { animation: none; }
+/*
+ * Maanyag is preparing a reply: three dots on the line where the reply's first words will appear.
+ * The row is one text line high, so nothing moves when the words replace it.
+ */
+.reply-dots {
+    display: flex;
+    align-items: center;
+    gap: 0.3125rem;
+    height: 1.75rem;
+}
+
+.reply-dots i {
+    display: block;
+    width: 0.4375rem;
+    height: 0.4375rem;
+    border-radius: 9999px;
+    background: currentColor;
+    opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .reply-dots i {
+        animation: reply-dot 1.3s ease-in-out infinite;
+    }
+
+    .reply-dots i:nth-child(2) { animation-delay: 0.16s; }
+    .reply-dots i:nth-child(3) { animation-delay: 0.32s; }
+}
+
+@keyframes reply-dot {
+    0%, 55%, 100% { transform: translateY(0); opacity: 0.35; }
+    27% { transform: translateY(-0.3125rem); opacity: 1; }
+}
+
+/* The text cursor at the end of a reply that is still being typed. */
+.typing-caret::after {
+    content: '';
+    display: inline-block;
+    width: 2px;
+    height: 1.05em;
+    margin-left: 2px;
+    border-radius: 1px;
+    background: var(--color-rose-500);
+    vertical-align: -0.15em;
 }
 
 /* Assistant chat: new bubbles rise in from where they belong; reduced motion only fades. */

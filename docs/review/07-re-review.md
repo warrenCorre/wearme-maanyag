@@ -22,7 +22,7 @@ Status: **Closed** (fixed and tested) · **Partly closed** · **Open** (unchange
 | F-01 | No cancel/void/return | **Partly closed** | Owner cancels unpaid zero-paid sales (`UnpaidPaymentService::cancel`, `CancelUnpaidSaleTest`). Paid-sale voids/returns and partially-paid cancellations remain out of scope (now stated in README; SRS wording S4 drafted). |
 | F-02 | Deactivated cashier keeps session | **Closed** | `RoleMiddleware` status check; session rows deleted; `AccountSecurityTest`; browser-verified. |
 | F-03 | 58 Composer + 5 npm advisories | **Closed** | framework 13.46.0; `composer audit` and `npm audit` clean on 2026-12-11. Repeat before the defense. |
-| F-04 | No backup | **Partly closed / Owner action** | Runbook and script in `docs/deployment.md`; local dumps were taken before each migration. **The recorded restore test (SRS §3.5.1) has not been done.** |
+| F-04 | No backup | **Partly closed / Owner action** | Runbook and script in `docs/deployment.md`; local dumps were taken before each migration. A local restore test passed on 2026-12-13 and is recorded in `docs/deployment.md` §4. Repeat it on the real host, and install the cron there. |
 | F-05 | Scheduler not provisioned | **Partly closed / Owner action** | Cron documented; must be installed on the host. |
 | F-06 | Unsafe deployment defaults | **Closed** | `.env.production.example` (debug off, secure+encrypted cookies, warning logs), checklist in `docs/deployment.md`. `.env.example` stays a local-dev file and says so. |
 | F-07 | Assistant not rate limited | **Closed** | `throttle:assistant` 10/min, 200/day per Owner; friendly 429 reply; test. |
@@ -33,8 +33,8 @@ Status: **Closed** (fixed and tested) · **Partly closed** · **Open** (unchange
 | F-12 | Default password policy | **Closed** | `Password::defaults()` min 10, letters+numbers, breached-password check in production. |
 | F-13 | Revisions lack "who" | **Closed** | `product_inventory_revisions.changed_by`; test. |
 | F-14 | Cashier sees store totals | **Closed** | Cashier has no access to the sales list (403); recording page only. |
-| F-15 | Lock order / no deadlock retry | **Closed in code** | Sorted locking in both services, 3 attempts. Still unproven on MySQL (F-16). |
-| F-16 | Concurrency unprovable; three engines | **Open / Owner action** | Needs one test run on MySQL 8.4 or MariaDB 10.11+; dev DB still MariaDB 10.4 (EOL). |
+| F-15 | Lock order / no deadlock retry | **Closed** | Sorted locking in both services, 3 attempts. Proven on MySQL 8.0.46 on 2026-12-13: parallel last-unit sales never oversold (`docs/deployment.md` §4). |
+| F-16 | Concurrency unprovable; three engines | **Partly closed** | 2026-12-13: full suite 929/929 on MySQL 8.0.46 (strict mode, `ONLY_FULL_GROUP_BY`) after fixing 3 test-only issues; the real data imported cleanly, all 14 Owner pages returned 200, and every report gave identical results on MySQL and MariaDB. Last-unit concurrency proven on MySQL: parallel sales never oversold (2→1, 10 on 3 units→3, paid+unpaid→1), and the two-tab browser check refused the second tab. Only a run on 8.4 itself remains. The dev DB is still MariaDB 10.4 (EOL). |
 | F-17 | No paid-sale integrity tests | **Closed** | `SalesTransactionStoreTest` (9). |
 | F-18 | No route × role matrix | **Closed** | `RouteAuthorizationMatrixTest` lists all 59 routes. |
 | F-19 | Receipt disclaimer | **Closed (wording to confirm)** | "Sales Record" + "This is not an invoice and is not valid for claiming input tax." on every receipt. Confirm with the RDO. |
@@ -64,9 +64,9 @@ Status: **Closed** (fixed and tested) · **Partly closed** · **Open** (unchange
 - 6 partly closed.
 - 1 needing an Owner action only (F-24).
 - 14 open:
-  - F-16 needs a MySQL run.
+  - F-16: the suite passes on MySQL 8.0.46, and last-unit concurrency is proven there; only an 8.4 run remains.
   - F-36 and F-38 are open by decision.
-  - The rest are post-defense cleanup. Of the 6 baseline P1s, 4 are closed (F-02, F-03, F-06, and F-01 for its realistic case). The other 2 (F-04 backup, F-05 scheduler) are documented but need the restore test and the cron install on the real host.
+  - The rest are post-defense cleanup. Of the 6 baseline P1s, 4 are closed (F-02, F-03, F-06, and F-01 for its realistic case). The other 2 (F-04 backup, F-05 scheduler) are documented; a local restore test passed on 2026-12-13, and they still need a repeat restore test and the cron install on the real host.
 
 ## 3. New findings from the re-review
 
@@ -178,8 +178,8 @@ Same format as `01-findings.md`. Each is marked CONFIRMED (traced in code or obs
 5. ~~Commit slice 5 after a foreground browser check~~ (done, `9d36d8a`).
 
 ### Before the defense (Owner/ops, no code)
-6. **F-04:** do and record one restore test on a scratch database (`docs/deployment.md` §5).
-7. **F-16:** run the suite once on MySQL 8.4 (or MariaDB 10.11+), with a two-tab sale on the last unit of stock.
+6. ~~**F-04:** do and record one restore test on a scratch database~~. Passed locally on 2026-12-13 (`docs/deployment.md` §4): all 25 tables matched, photos identical, Owner sign-in and the latest sale checked. Repeat it once on the real host.
+7. **F-16:** ~~run the suite once on MySQL~~. Passed on MySQL 8.0.46 on 2026-12-13 (929/929; see `docs/deployment.md` §4). The last-unit concurrency check also passed (parallel sales and two tabs; see `docs/deployment.md` §4). Still to do: a run on 8.4 once the host's version is known.
 8. **F-19:** confirm the receipt wording with the RDO. **F-20:** choose a retention period for customer contacts.
 9. Apply the SRS/SDD/SPMP wording in `05-document-updates.md`. Quote the eval results as "k of n, 95% interval" (`06-assistant-eval-results.md`).
 10. Re-run `composer audit` and `npm audit` the week of the defense.
@@ -199,4 +199,4 @@ Same format as `01-findings.md`. Each is marked CONFIRMED (traced in code or obs
 - **Remaining weak spots for a panel:**
   - The individual-detail refusal (N-01) and two injection phrasings (N-02). Both are cheap to fix.
   - Honest framing of the "RAG" layer (F-08).
-  - The unrecorded restore test (F-04).
+  - ~~The unrecorded restore test (F-04)~~. Recorded locally on 2026-12-13; repeat on the real host.

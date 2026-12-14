@@ -158,13 +158,8 @@ class SalesTransactionController extends Controller
 
         $transaction = $salesTransactionService->createPaidSale($validated, Auth::user());
 
-        if (Auth::user()->role !== 'store_owner') {
-            return redirect()->route('sales.create')
-                ->with('recorded_sale', $transaction->id)
-                ->with('status', "Sale {$transaction->transaction_no} recorded successfully.");
-        }
-
-        return redirect()->route('sales')
+        return redirect()->route('sales.create')
+            ->with('recorded_sale', $transaction->id)
             ->with('status', "Sale {$transaction->transaction_no} recorded successfully.");
     }
 }

@@ -54,7 +54,7 @@
 @endphp
 
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" @if (auth()->user()->preference('text_size') === 'large') data-text-size="large" @endif @if (auth()->user()->preference('reduce_motion')) data-motion="reduce" @endif>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -72,9 +72,11 @@
     <script type="speculationrules">
         {"prefetch": [{"where": {"and": [{"selector_matches": "#app-sidebar nav a[href]"}, {"not": {"href_matches": "/dashboard"}}]}, "eagerness": "moderate"}]}
     </script>
+    {{-- One answer for every script: the person's own setting, or their device's. --}}
+    <script>window.prefersReducedMotion = () => document.documentElement.dataset.motion === 'reduce' || matchMedia('(prefers-reduced-motion: reduce)').matches;</script>
     @if ($maanyagNudge)
         {{-- Before first paint: if Maanyag's sidebar line is new since the last page, hold it back so ui.js can "speak" it word by word. --}}
-        <script>try { if (!matchMedia('(prefers-reduced-motion: reduce)').matches && sessionStorage.getItem('maanyag.sidebar.line') !== {!! Js::from($maanyagGreeting.'! '.$maanyagNudge) !!}) { document.documentElement.classList.add('maanyag-speaking'); } } catch (error) {}</script>
+        <script>try { if (!prefersReducedMotion() && sessionStorage.getItem('maanyag.sidebar.line') !== {!! Js::from($maanyagGreeting.'! '.$maanyagNudge) !!}) { document.documentElement.classList.add('maanyag-speaking'); } } catch (error) {}</script>
     @endif
 </head>
 
@@ -196,7 +198,7 @@
                 </div>
 
                 <div class="px-4 pb-4 pt-2">
-                    <form method="POST" action="{{ route('logout') }}">
+                    <form method="POST" action="{{ route('logout') }}" data-confirm="You'll need your email and password to sign in again." data-confirm-unsaved="What you entered on this page has not been saved and will be lost. You'll need your email and password to sign in again." data-confirm-title="Log out of Wear Me Maanyag?" data-confirm-label="Logout">
                         @csrf
                         <button class="group flex h-11 w-full items-center justify-center gap-2 rounded-full border border-rose-200 bg-rose-50 [--r:1.375rem] px-[calc(var(--r)*0.8)] text-sm font-bold text-rose-700 shadow-card transition hover:border-rose-300 hover:bg-rose-100 hover:text-rose-800 focus-visible:ring-2 focus-visible:ring-rose-400" type="submit">
                             <span>{!! $icon('logout', 'h-[18px] w-[18px]') !!}</span>
@@ -217,9 +219,11 @@
                         @endif
                     </div>
 
-                    <div class="flex flex-col gap-3 sm:items-end">
-                        @yield('header_actions')
-                    </div>
+                    @hasSection('header_actions')
+                        <div class="flex flex-wrap gap-3 sm:shrink-0 sm:justify-end">
+                            @yield('header_actions')
+                        </div>
+                    @endif
                 </header>
 
                 @if (session('status'))

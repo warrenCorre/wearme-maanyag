@@ -150,13 +150,13 @@ class AssistantSnapshotDailyCommandTest extends TestCase
     public function test_backfill_repairs_a_stale_snapshot_and_preserves_unpaid(): void
     {
         $this->travelToManila('2026-12-04 00:06:00');
-        $this->createSale('2026-12-03 09:00:00', '580.00', 'command-repair-base');
-        $sale = SalesTransaction::query()->where('transaction_no', 'SYN-command-repair-base')->firstOrFail();
+        $this->createSale('2026-12-03 09:00:00', '580.00', 'cmd-repair-base');
+        $sale = SalesTransaction::query()->where('transaction_no', 'SYN-cmd-repair-base')->firstOrFail();
         $this->createUnpaid($sale, '180.00');
         $service = app(AssistantDailySnapshotService::class);
         $service->captureDay('2026-12-03');
 
-        $this->createSale('2026-12-03 23:00:00', '420.00', 'command-repair-late');
+        $this->createSale('2026-12-03 23:00:00', '420.00', 'cmd-repair-late');
         $service->captureDay('2026-12-03');
         $this->assertSame('stale', AssistantDailySnapshot::query()->firstOrFail()->status);
 

@@ -23,43 +23,46 @@
         $activeType = $filters['type'] ?? 'all';
         $isCustomRange = ($filters['range'] ?? null) === 'custom' || ! empty($filters['from']) || ! empty($filters['to']);
         $baseQuery = ['tab' => $isCancelled ? 'cancelled' : ($isHistory ? 'history' : 'transactions')];
-        $pillBase = 'rounded-full border border-rose-200 px-4 py-1.5 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2';
+        $pillBase = 'rounded-full border border-rose-200 px-4 py-1.5 text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2';
         $pillOn = 'bg-rose-600 text-white';
         $pillOff = 'bg-white text-slate-800 hover:bg-slate-100';
+        $mainTabBase = 'inline-flex h-11 items-center rounded-full border px-3.5 text-sm sm:px-6 font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2';
+        $mainTabOn = 'border-rose-600 bg-rose-600 text-white';
+        $mainTabOff = 'border-rose-200 bg-white text-slate-800 hover:border-rose-300 hover:bg-rose-50';
     @endphp
 
     @if ($isOwner)
-        <section class="mb-6 grid gap-4 sm:grid-cols-2">
-            <x-stat-card label="Unpaid sales" :value="$pendingCount" icon="clock" :index="0" />
-            <x-stat-card label="Outstanding balance" :value="'₱'.number_format($pendingBalance, 2)" icon="unpaid" tone="alert" :index="1" />
+        <section class="mb-6 grid grid-cols-2 gap-3 sm:gap-4">
+            <x-stat-card label="Unpaid sales" compact :value="$pendingCount" icon="clock" :index="0" />
+            <x-stat-card label="Outstanding balance" compact :value="'₱'.number_format($pendingBalance, 2)" icon="unpaid" tone="alert" :index="1" />
         </section>
     @endif
 
     <section class="rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
         <div class="border-b border-rose-100 pb-4">
-            <h2 text-xl font-bold">
+            <h2 class="text-xl font-bold">
                 {{ $isCancelled ? 'Cancelled sales' : ($isHistory ? 'Settled transactions' : 'Customer balances') }}
             </h2>
         </div>
 
         @if ($isOwner)
-        <div class="mt-4 flex flex-wrap gap-2" aria-label="Unpaid transaction views">
+        <nav class="mt-5 flex flex-wrap items-center gap-2 sm:gap-3" aria-label="Unpaid transaction views">
             <a
-                class="{{ $pillBase }} {{ ! $isHistory && ! $isCancelled ? $pillOn : $pillOff }}"
+                class="{{ $mainTabBase }} {{ ! $isHistory && ! $isCancelled ? $mainTabOn : $mainTabOff }}"
                 href="{{ route('unpaid.index') }}"
                 @if (! $isHistory && ! $isCancelled) aria-current="page" @endif
             >Transactions</a>
             <a
-                class="{{ $pillBase }} {{ $isHistory ? $pillOn : $pillOff }}"
+                class="{{ $mainTabBase }} {{ $isHistory ? $mainTabOn : $mainTabOff }}"
                 href="{{ route('unpaid.index', ['tab' => 'history']) }}"
                 @if ($isHistory) aria-current="page" @endif
             >Transaction history</a>
             <a
-                class="{{ $pillBase }} {{ $isCancelled ? $pillOn : $pillOff }}"
+                class="ml-auto inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 {{ $isCancelled ? 'bg-slate-200 text-slate-800' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800' }}"
                 href="{{ route('unpaid.index', ['tab' => 'cancelled']) }}"
                 @if ($isCancelled) aria-current="page" @endif
-            >Cancelled</a>
-        </div>
+            ><x-icon name="archive" class="h-4 w-4" />View cancelled sales</a>
+        </nav>
         @endif
 
         <form method="GET" action="{{ route('unpaid.index') }}" class="mt-3 space-y-3">
@@ -158,19 +161,13 @@
                                     'by' => $entry->recordedBy?->name,
                                 ])->values();
 
-                                $paymentStatus = match ($transaction->payment_status) {
-                                    'paid' => 'Paid',
-                                    'partially_paid' => 'Partially paid',
-                                    'cancelled' => 'Cancelled',
-                                    default => 'Unpaid',
-                                };
                                 $canCancel = $isOwner && ! $isHistory && ! $isCancelled
                                     && $transaction->payment_status === 'unpaid' && (float) ($payment?->amount_paid ?? 0) === 0.0;
                             @endphp
 
                             <tr class="transition hover:bg-rose-50/40">
                                 <td data-label="Customer" class="px-3 py-4"><div>
-                                    <p class="font-bold text-slate-900">
+                                    <p class="font-bold text-slate-900" data-customer-label>
                                         {{ $customerName }}
                                     </p>
 
@@ -186,9 +183,7 @@
                                             @foreach ($transaction->items as $item)
                                                 <p class="font-bold text-slate-700">
                                                     {{ $item->product?->product_name ?? 'Product unavailable' }}
-                                                    <span class="text-xs font-medium text-slate-400">
-                                                        × {{ $item->quantity }}
-                                                    </span>
+                                                    <span class="whitespace-nowrap text-xs font-medium text-slate-500">× {{ $item->quantity }}</span>
                                                 </p>
                                             @endforeach
                                         </div>
@@ -204,7 +199,7 @@
                                     {{ $transaction->sale_type === 'online' ? 'Online' : 'Walk-in' }}
 
                                     @if ($transaction->online_platform)
-                                        <span class="block text-xs font-medium text-slate-400">
+                                        <span class="block text-xs font-medium text-slate-500">
                                             {{ $transaction->online_platform }}
                                         </span>
                                     @endif</div></td>
@@ -226,20 +221,10 @@
                                     @endunless</div></td>
 
                                 <td data-label="Status" class="px-3 py-4">
-                                    <span
-                                        class="inline-flex rounded-full px-2.5 py-1 text-xs font-bold
-                                        {{ match ($transaction->payment_status) {
-                                            'paid' => 'bg-emerald-100 text-emerald-700',
-                                            'partially_paid' => 'bg-blue-100 text-blue-700',
-                                            'cancelled' => 'bg-slate-200 text-slate-700',
-                                            default => 'bg-amber-100 text-amber-800',
-                                        } }}"
-                                    >
-                                        {{ $paymentStatus }}
-                                    </span>
+                                    <x-status-badge :status="$transaction->payment_status" />
                                 </td>
 
-                                <td data-label="{{ $isCancelled ? 'Cancelled and recorded' : ($isHistory ? 'Settled and recorded' : 'Date and time') }}" class="px-3 py-4 text-slate-600">
+                                <td data-label="{{ $isCancelled ? 'Cancelled and recorded' : ($isHistory ? 'Settled and recorded' : 'Date and time') }}" class="px-3 py-4 text-slate-600 xl:whitespace-nowrap"><div class="min-w-0">
                                     @if ($isCancelled)
                                         <p class="font-bold text-slate-700">
                                             Cancelled {{ $payment?->cancelled_at?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') ?? '—' }}
@@ -247,7 +232,7 @@
                                         <p class="mt-1 text-xs font-medium text-slate-500">
                                             {{ \App\Models\SalesTransaction::CANCEL_REASONS[$payment?->cancel_reason] ?? 'No reason' }} · {{ $payment?->cancelledBy?->name ?? 'Unknown' }}
                                         </p>
-                                        <p class="mt-1 text-xs font-medium text-slate-400">
+                                        <p class="mt-1 text-xs font-medium text-slate-500">
                                             Recorded {{ $date?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') ?? '—' }}
                                         </p>
                                     @elseif ($isHistory)
@@ -255,17 +240,17 @@
                                         <p class="font-bold text-slate-700">
                                             {{ $settledAt?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') ?? '—' }}
                                         </p>
-                                        <p class="mt-1 text-xs font-medium text-slate-400">
+                                        <p class="mt-1 text-xs font-medium text-slate-500">
                                             Recorded {{ $date?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') ?? '—' }}
                                         </p>
                                     @else
                                         {{ $date?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') ?? '—' }}
                                     @endif
-                                </td>
+                                </div></td>
 
                                 <td data-label="Actions" class="px-3 py-4">
                                     @if ($isCancelled)
-                                        <span class="text-xs font-medium text-slate-400">Stock returned</span>
+                                        <span class="text-xs font-medium text-slate-500">Stock returned</span>
                                     @elseif ($isHistory)
                                         <x-icon-button
                                             icon="eye"
@@ -292,18 +277,9 @@
                                         :data-balance="number_format($totalBalance, 2, '.', '')"
                                         :data-items="$itemRows->toJson()"
                                         :data-history="$isOwner ? $historyRows->toJson() : '[]'"
+                                        :data-cancel-url="$canCancel ? route('unpaid.cancel', $transaction) : ''"
+                                        :data-cancel-label="$transaction->transaction_no.' · ₱'.number_format((float) $transaction->total_amount, 2)"
                                     >Update</x-button>
-                                    @if ($canCancel)
-                                        <x-icon-button
-                                            icon="trash"
-                                            tone="danger"
-                                            label="Cancel sale"
-                                            :context="$transaction->transaction_no"
-                                            data-cancel-open
-                                            :data-cancel-url="route('unpaid.cancel', $transaction)"
-                                            :data-cancel-label="$transaction->transaction_no.' · ₱'.number_format((float) $transaction->total_amount, 2)"
-                                        />
-                                    @endif
                                     @endif
                                 </td>
                             </tr>
@@ -320,7 +296,7 @@
 
     @if ($isOwner && ! $isHistory && ! $isCancelled && $transactions->isNotEmpty())
         <dialog
-            class="m-auto w-full max-w-md rounded-2xl border border-rose-200 bg-white p-0 shadow-lift backdrop:bg-slate-950/70"
+            class="m-auto w-full max-w-md rounded-3xl border border-rose-100 bg-white p-0 shadow-lift backdrop:bg-slate-950/70"
             data-cancel-modal
             aria-labelledby="cancel-modal-title"
         >
@@ -349,13 +325,16 @@
             (() => {
                 const cancelModal = document.querySelector('[data-cancel-modal]');
                 const cancelForm = cancelModal?.querySelector('[data-cancel-form]');
-                document.querySelectorAll('[data-cancel-open]').forEach((button) => {
-                    button.addEventListener('click', () => {
-                        cancelForm.action = button.dataset.cancelUrl;
-                        cancelForm.reset();
-                        cancelModal.querySelector('[data-cancel-label]').textContent = button.dataset.cancelLabel ?? '';
-                        cancelModal.showModal();
-                    });
+                // Delegated, because the opener lives in the update window further down the page.
+                document.addEventListener('click', (event) => {
+                    const button = event.target.closest('[data-cancel-open]');
+                    if (!button || !button.dataset.cancelUrl) {
+                        return;
+                    }
+                    cancelForm.action = button.dataset.cancelUrl;
+                    cancelForm.reset();
+                    cancelModal.querySelector('[data-cancel-label]').textContent = button.dataset.cancelLabel ?? '';
+                    cancelModal.showModal();
                 });
                 cancelModal?.querySelector('[data-cancel-close]')?.addEventListener('click', () => cancelModal.close());
             })();
@@ -364,16 +343,14 @@
 
     @if (! $isHistory && ! $isCancelled && $transactions->isNotEmpty())
         <dialog
-            class="m-auto max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-rose-200 bg-white p-0 shadow-lift backdrop:bg-slate-950/70"
+            class="m-auto max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-rose-100 bg-white p-0 shadow-lift backdrop:bg-slate-950/70"
             data-transaction-modal
             aria-labelledby="transaction-modal-title"
         >
             <div class="p-5 sm:p-6">
-                <div class="flex items-start justify-between gap-4 border-b border-rose-100 pb-4">
+                <div class="sticky top-0 z-10 -mx-5 -mt-5 flex items-center justify-between gap-4 border-b border-rose-100 bg-white px-5 py-4 sm:-mx-6 sm:-mt-6 sm:px-6">
                     <div>
-                        <p class="text-sm font-bold text-rose-600">
-                            Transaction update
-                        </p>
+                        <p class="text-sm font-bold text-rose-600" data-transaction-customer></p>
 
                         <h2
                             class="mt-1 text-xl font-bold"
@@ -383,19 +360,13 @@
                         </h2>
                     </div>
 
-                    <button
-                        type="button"
-                        class="rounded-full border border-rose-200 px-3 py-1.5 text-sm font-bold transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
-                        data-transaction-close
-                    >
-                        Close
-                    </button>
+                    <x-button variant="outline" size="sm" data-transaction-close>Close</x-button>
                 </div>
 
                 <div class="mt-5 rounded-xl bg-slate-50 p-4">
-                    <div class="grid gap-3 sm:grid-cols-3">
+                    <div class="grid grid-cols-3 gap-3">
                         <div>
-                            <p class="text-xs font-bold text-slate-400">
+                            <p class="text-xs font-bold text-slate-500">
                                 Total
                             </p>
 
@@ -405,7 +376,7 @@
                         </div>
 
                         <div>
-                            <p class="text-xs font-bold text-slate-400">
+                            <p class="text-xs font-bold text-slate-500">
                                 Paid
                             </p>
 
@@ -415,7 +386,7 @@
                         </div>
 
                         <div>
-                            <p class="text-xs font-bold text-slate-400">
+                            <p class="text-xs font-bold text-slate-500">
                                 Balance
                             </p>
 
@@ -426,75 +397,13 @@
                     </div>
                 </div>
 
-                <div class="mt-5">
-                    <p class="text-xs font-bold text-slate-400">
-                        Items in this sale
-                    </p>
-
-                    <ul class="mt-2 space-y-2" data-transaction-items></ul>
-                </div>
-
                 <form
-                    class="mt-5 space-y-4"
+                    class="mt-5 space-y-5"
                     method="POST"
                     data-transaction-form
                 >
                     @csrf
                     @method('PATCH')
-
-                    @if ($isOwner)
-                    <div>
-                        <label
-                            class="text-sm font-bold text-slate-700"
-                            for="transaction_customer_name"
-                        >
-                            Customer Name
-                        </label>
-
-                        <input
-                            class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100"
-                            id="transaction_customer_name"
-                            name="customer_name"
-                            type="text"
-                            maxlength="150"
-                            required
-                        >
-                    </div>
-
-                    <div>
-                        <label
-                            class="text-sm font-bold text-slate-700"
-                            for="transaction_customer_contact"
-                        >
-                            Customer Contact
-                        </label>
-
-                        <input
-                            class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100"
-                            id="transaction_customer_contact"
-                            name="customer_contact"
-                            type="text"
-                            maxlength="20"
-                            required
-                        >
-                    </div>
-
-                    <div>
-                        <label
-                            class="text-sm font-bold text-slate-700"
-                            for="transaction_delivery_address"
-                        >
-                            Delivery Address (optional)
-                        </label>
-
-                        <textarea
-                            class="mt-2 min-h-24 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100"
-                            id="transaction_delivery_address"
-                            name="delivery_address"
-                            maxlength="255"
-                        ></textarea>
-                    </div>
-                    @endif
 
                     <div>
                         <input type="hidden" name="expected_amount_paid" data-expected-paid>
@@ -503,7 +412,7 @@
                             class="text-sm font-bold text-slate-700"
                             for="transaction_payment_amount"
                         >
-                            Record New Payment (optional)
+                            Record new payment
                         </label>
 
                         <div class="mt-2 flex gap-2">
@@ -524,13 +433,7 @@
                                 >
                             </div>
 
-                            <button
-                                type="button"
-                                class="rounded-full border border-rose-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
-                                data-pay-full
-                            >
-                                Pay Full Balance
-                            </button>
+                            <x-button class="h-auto" variant="outline" size="sm" data-pay-full>Pay full balance</x-button>
                         </div>
 
                         <p class="mt-2 text-sm font-bold text-slate-700">
@@ -545,9 +448,17 @@
                         </p>
                     </div>
 
+                    <div>
+                        <p class="text-xs font-bold text-slate-500">
+                            Items in this sale
+                        </p>
+
+                        <ul class="mt-2 space-y-2" data-transaction-items></ul>
+                    </div>
+
                     @if ($isOwner)
                     <div>
-                        <p class="text-xs font-bold text-slate-400">
+                        <p class="text-xs font-bold text-slate-500">
                             Payment history
                         </p>
 
@@ -555,21 +466,83 @@
                     </div>
                     @endif
 
-                    <div class="flex justify-end gap-3 pt-2">
-                        <button
-                            type="button"
-                            class="rounded-xl border border-rose-200 px-4 py-2.5 text-sm font-bold text-slate-800 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
-                            data-transaction-cancel
-                        >
-                            Cancel
-                        </button>
+                    @if ($isOwner)
+                        <fieldset class="border-t border-rose-100 pt-4">
+                            <legend class="float-left w-full text-xs font-bold text-slate-500">Customer details</legend>
+                            <div class="clear-both grid gap-4 pt-3 sm:grid-cols-2">
+                            <div>
+                                <label
+                                    class="text-sm font-bold text-slate-700"
+                                    for="transaction_customer_name"
+                                >
+                                    Customer Name
+                                </label>
 
-                        <button
-                            type="submit"
-                            class="rounded-full border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
-                        >
-                            Save Changes
-                        </button>
+                                <input
+                                    class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100"
+                                    id="transaction_customer_name"
+                                    name="customer_name"
+                                    type="text"
+                                    maxlength="150"
+                                    required
+                                >
+                            </div>
+
+                            <div>
+                                <label
+                                    class="text-sm font-bold text-slate-700"
+                                    for="transaction_customer_contact"
+                                >
+                                    Customer Contact
+                                </label>
+
+                                <input
+                                    class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100"
+                                    id="transaction_customer_contact"
+                                    name="customer_contact"
+                                    type="text"
+                                    maxlength="20"
+                                    required
+                                >
+                            </div>
+
+                            <div class="sm:col-span-2">
+                                <label
+                                    class="text-sm font-bold text-slate-700"
+                                    for="transaction_delivery_address"
+                                >
+                                    Delivery Address (optional)
+                                </label>
+
+                                <textarea
+                                    rows="2"
+                                    class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100"
+                                    id="transaction_delivery_address"
+                                    name="delivery_address"
+                                    maxlength="255"
+                                ></textarea>
+                            </div>
+                            </div>
+                        </fieldset>
+                    @endif
+
+                    <div class="sticky bottom-0 z-10 -mx-5 -mb-5 flex flex-wrap items-center justify-end gap-3 border-t border-rose-100 bg-white px-5 py-4 sm:-mx-6 sm:-mb-6 sm:px-6">
+                        @if ($isOwner)
+                            <button
+                                type="button"
+                                class="mr-auto inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
+                                data-cancel-open
+                                data-cancel-from-update
+                                hidden
+                            >
+                                <x-icon name="trash" class="h-4 w-4" />
+                                Cancel this sale
+                            </button>
+                        @endif
+
+                        <x-button variant="outline" data-transaction-cancel>Close</x-button>
+
+                        <x-button type="submit" icon="check">Save changes</x-button>
                     </div>
                 </form>
             </div>
@@ -610,7 +583,7 @@
                         image.alt = item.name;
                         row.append(image);
                     } else {
-                        row.append(textElement('div', 'flex h-12 w-12 items-center justify-center rounded-lg bg-slate-100 text-[10px] font-bold text-slate-400', 'No image'));
+                        row.append(textElement('div', 'flex h-12 w-12 items-center justify-center rounded-lg bg-slate-100 text-[10px] font-bold text-slate-500', 'No image'));
                     }
 
                     const details = document.createElement('div');
@@ -712,14 +685,22 @@
                     renderHistory(JSON.parse(button.dataset.history ?? '[]'));
                     updateRemaining();
 
+                    transactionModal.querySelector('[data-transaction-customer]').textContent = button.closest('tr')?.querySelector('[data-customer-label]')?.textContent.trim() ?? '';
                     transactionTotal.textContent = button.dataset.totalAmount ?? '0.00';
                     transactionPaid.textContent = button.dataset.amountPaid ?? '0.00';
                     transactionBalance.textContent = button.dataset.balance ?? '0.00';
 
+                    const cancelFromUpdate = transactionModal.querySelector('[data-cancel-from-update]');
+                    if (cancelFromUpdate) {
+                        cancelFromUpdate.dataset.cancelUrl = button.dataset.cancelUrl ?? '';
+                        cancelFromUpdate.dataset.cancelLabel = button.dataset.cancelLabel ?? '';
+                        cancelFromUpdate.hidden = !button.dataset.cancelUrl;
+                    }
+
                     transactionModal.showModal();
                     document.body.classList.add('overflow-hidden');
 
-                    (customerNameInput ?? paymentInput).focus();
+                    paymentInput.focus();
                 });
             });
 
@@ -733,6 +714,12 @@
                 closeTransactionModal
             );
 
+            // The cancel link hands over to the confirmation window, so close the update window first.
+            transactionModal?.querySelector('[data-cancel-from-update]')?.addEventListener(
+                'click',
+                closeTransactionModal
+            );
+
             transactionModal?.addEventListener('click', (event) => {
                 const rect = transactionModal.getBoundingClientRect();
 
@@ -742,7 +729,8 @@
                     event.clientY >= rect.top &&
                     event.clientY <= rect.bottom;
 
-                if (!clickedInside) {
+                // A click just outside must not throw away a payment that was typed; Close and Cancel still do.
+                if (!clickedInside && paymentInput.value.trim() === '') {
                     closeTransactionModal();
                 }
             });
@@ -765,7 +753,7 @@
         </style>
 
         <dialog
-            class="m-auto w-full max-w-md rounded-2xl border border-rose-200 bg-white p-0 shadow-lift backdrop:bg-slate-950/70"
+            class="m-auto w-full max-w-md rounded-3xl border border-rose-100 bg-white p-0 shadow-lift backdrop:bg-slate-950/70"
             data-receipt-modal
             aria-labelledby="receipt-modal-title"
         >
@@ -775,13 +763,7 @@
                         <p class="text-sm font-bold text-rose-600">Receipt</p>
                         <h2 class="mt-1 text-xl font-bold" id="receipt-modal-title" data-receipt-title>Receipt</h2>
                     </div>
-                    <button
-                        type="button"
-                        class="rounded-full border border-rose-200 px-3 py-1.5 text-sm font-bold transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
-                        data-receipt-close
-                    >
-                        Close
-                    </button>
+                    <x-button variant="outline" size="sm" data-receipt-close>Close</x-button>
                 </div>
 
                 <fieldset class="mt-4 flex items-center gap-4 text-sm font-bold text-slate-700">
@@ -796,20 +778,8 @@
                 </div>
 
                 <div class="mt-5 flex flex-wrap gap-3">
-                    <button
-                        type="button"
-                        class="rounded-full border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
-                        data-receipt-print
-                    >
-                        Print Receipt
-                    </button>
-                    <a
-                        class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
-                        href="#"
-                        data-receipt-pdf
-                    >
-                        Download PDF
-                    </a>
+                    <x-button icon="printer" data-receipt-print>Print receipt</x-button>
+                    <x-button variant="outline" icon="download" href="#" data-receipt-pdf>Download PDF</x-button>
                 </div>
             </div>
         </dialog>

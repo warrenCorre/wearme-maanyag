@@ -10,14 +10,14 @@
 @endsection
 
 @section('content')
-    <div class="grid gap-6 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.6fr)]">
-        <section class="min-w-0 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
+    <div class="grid gap-6 lg:grid-cols-[minmax(0,0.6fr)_minmax(0,1.6fr)]">
+        <section class="min-w-0 self-start rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
             <h2 class="mt-1 text-xl font-bold">New category</h2>
 
             <form class="mt-6 space-y-4" method="POST" action="{{ route('categories.store') }}">
                 @csrf
                 <div>
-                    <label class="text-sm font-bold text-slate-700" for="category_name">Category Name</label>
+                    <label class="text-sm font-bold text-slate-700" for="category_name">Category name</label>
                     <input class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="text" id="category_name" name="category_name" value="{{ old('category_name') }}" maxlength="100" required>
                 </div>
                 <x-button class="w-full" type="submit" icon="plus">Add category</x-button>
@@ -48,19 +48,19 @@
                         <tbody class="divide-y divide-rose-200/80">
                             @foreach ($categories as $category)
                                 <tr>
-                                    <td data-label="Name" class="px-3 py-4 align-top">
-                                        <form class="flex flex-wrap items-center gap-2" method="POST" action="{{ route('categories.update', $category) }}">
+                                    <td data-label="Name" class="px-3 py-3">
+                                        <form class="flex flex-wrap items-center gap-2" method="POST" action="{{ route('categories.update', $category) }}" data-rename-form>
                                             @csrf
                                             @method('PUT')
-                                            <label class="sr-only" for="category_name_{{ $category->id }}">Category Name</label>
+                                            <label class="sr-only" for="category_name_{{ $category->id }}">Category name</label>
                                             <input class="w-44 rounded-xl border border-rose-200 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-2 focus:ring-rose-100" type="text" id="category_name_{{ $category->id }}" name="category_name" value="{{ $category->category_name }}" maxlength="100" required>
                                             <input type="hidden" name="status" value="{{ $category->status }}">
                                             <x-button type="submit" size="sm" variant="outline" icon="check">Save</x-button>
                                         </form>
                                     </td>
-                                    <td data-label="Status" class="px-3 py-4 align-top"><span class="inline-flex rounded-full px-2.5 py-1 text-xs font-bold {{ $category->status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600' }}">{{ ucfirst($category->status) }}</span></td>
-                                    <td data-label="Products" class="px-3 py-4 align-top font-bold text-slate-700">{{ $category->products_count }}</td>
-                                    <td data-label="Actions" class="px-3 py-4 align-top">
+                                    <td data-label="Status" class="px-3 py-3"><x-status-badge :status="$category->status" /></td>
+                                    <td data-label="Products" class="px-3 py-3 font-bold text-slate-700">{{ $category->products_count }}</td>
+                                    <td data-label="Actions" class="px-3 py-3">
                                         <form method="POST" action="{{ route('categories.status', $category) }}" @if ($category->status === 'active') onsubmit="return confirm('Deactivate this category?');" data-confirm="It will no longer appear in the Category list when adding or editing products. Existing products keep it, and you can activate it again any time." data-confirm-title="Deactivate {{ $category->category_name }}?" data-confirm-label="Deactivate" @endif>
                                             @csrf
                                             @method('PATCH')
@@ -76,3 +76,19 @@
         </section>
     </div>
 @endsection
+
+@push('scripts')
+    <script>
+        // Save wakes up only when the name is different, so it is clear which row has a change to keep.
+        document.querySelectorAll('[data-rename-form]').forEach((form) => {
+            const name = form.elements.category_name;
+            const save = form.querySelector('button[type="submit"]');
+            const refresh = () => {
+                save.disabled = name.value.trim() === '' || name.value.trim() === name.defaultValue.trim();
+            };
+
+            name.addEventListener('input', refresh);
+            refresh();
+        });
+    </script>
+@endpush

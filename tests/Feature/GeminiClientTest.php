@@ -141,6 +141,55 @@ class GeminiClientTest extends TestCase
         }
     }
 
+    public function test_a_retrying_request_keeps_time_for_its_second_attempt(): void
+    {
+        Sleep::fake();
+        $timeouts = [];
+        Http::fake(['generativelanguage.googleapis.com/*' => function ($request, array $options) use (&$timeouts) {
+            $timeouts[] = $options['timeout'];
+
+            return count($timeouts) === 1
+                ? Http::failedConnection()
+                : Http::response(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => 'Synthetic reply.']]]]]);
+        }]);
+
+        $this->assertSame('Synthetic reply.', app(GeminiClient::class)->generateText('Fictional question', timeoutSeconds: 11, retryTransient: true));
+        $this->assertSame(7, $timeouts[0]);
+        $this->assertCount(2, $timeouts);
+    }
+
+    public function test_a_connection_that_never_opened_is_given_up_early_and_may_be_tried_twice_more(): void
+    {
+        Sleep::fake();
+        $options = [];
+        Http::fake(['generativelanguage.googleapis.com/*' => function ($request, array $sent) use (&$options) {
+            $options[] = $sent;
+
+            return count($options) < 3
+                ? Http::failedConnection('cURL error 28: Connection timed out after 4001 milliseconds')
+                : Http::response(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => 'Synthetic reply.']]]]]);
+        }]);
+
+        $this->assertSame('Synthetic reply.', app(GeminiClient::class)->generateText('Fictional question', timeoutSeconds: 18, retryTransient: true));
+        $this->assertCount(3, $options);
+        $this->assertSame(4, $options[0]['connect_timeout']);
+        $this->assertSame('v4', $options[0]['force_ip_resolve']);
+    }
+
+    public function test_a_slow_reply_is_still_tried_only_once_more(): void
+    {
+        Sleep::fake();
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::failedConnection('cURL error 28: Operation timed out after 10001 milliseconds with 0 bytes received')]);
+
+        $this->expectException(ConnectionException::class);
+
+        try {
+            app(GeminiClient::class)->generateText('Fictional question', timeoutSeconds: 18, retryTransient: true);
+        } finally {
+            Http::assertSentCount(2);
+        }
+    }
+
     public function test_agentic_text_request_retries_a_429_only_with_a_short_explicit_delay(): void
     {
         Sleep::fake();

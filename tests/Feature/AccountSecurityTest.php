@@ -7,6 +7,8 @@ use App\Providers\AppServiceProvider;
 use App\Services\AssistantAnswerService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
 use Mockery\MockInterface;
 use Tests\TestCase;
 
@@ -78,6 +80,101 @@ class AccountSecurityTest extends TestCase
         ])->assertRedirect(route('cashiers.index'));
 
         $this->assertDatabaseHas('sessions', ['id' => 'cashier-session']);
+    }
+
+    public function test_logout_asks_first_for_both_roles_and_still_ends_the_session(): void
+    {
+        foreach (['store_owner' => 'owner@example.test', 'cashier' => 'cashier@example.test'] as $role => $email) {
+            $user = $this->createUser($role, $email);
+
+            $this->actingAs($user)->get(route('profile.show'))
+                ->assertOk()
+                ->assertSee('action="'.route('logout').'"', false)
+                ->assertSee('data-confirm-title="Log out of Wear Me Maanyag?"', false)
+                ->assertSee('data-confirm-label="Logout"', false);
+
+            $this->actingAs($user)->withSession(['kept' => 'until logout'])
+                ->post(route('logout'))
+                ->assertRedirect(route('login'))
+                ->assertSessionMissing('kept');
+            $this->assertGuest();
+        }
+    }
+
+    public function test_data_entry_pages_warn_before_unsaved_work_is_lost(): void
+    {
+        $owner = $this->createUser('store_owner', 'owner@example.test');
+
+        foreach (['sales.create', 'unpaid.create', 'products.create', 'cashiers.create', 'profile.edit'] as $page) {
+            $this->actingAs($owner)->get(route($page))->assertOk()->assertSee('data-guard-unsaved', false);
+        }
+    }
+
+    public function test_changing_email_or_password_needs_the_current_password(): void
+    {
+        $cashier = $this->createUser('cashier', 'cashier@example.test');
+        $changes = [
+            ['email' => 'taken-over@example.test'],
+            ['email' => $cashier->email, 'password' => 'Fresh-password-2026', 'password_confirmation' => 'Fresh-password-2026'],
+        ];
+
+        foreach ($changes as $change) {
+            foreach (['' => 'Enter your current password to change your email or password.', 'wrong-password-1' => 'This is not your current password.'] as $given => $message) {
+                $this->actingAs($cashier)->from(route('profile.edit'))->patch(route('profile.update'), [
+                    'name' => $cashier->name, ...$change, 'current_password' => $given,
+                ])->assertRedirect(route('profile.edit'))->assertSessionHasErrors(['current_password' => $message]);
+            }
+        }
+
+        $this->assertSame('cashier@example.test', $cashier->fresh()->email);
+        $this->assertTrue(Hash::check('synthetic-password-123', $cashier->fresh()->password));
+    }
+
+    public function test_a_new_password_signs_out_the_accounts_other_devices_only(): void
+    {
+        config(['session.driver' => 'database']);
+        $owner = $this->createUser('store_owner', 'owner@example.test');
+        $cashier = $this->createUser('cashier', 'cashier@example.test');
+        $this->storeSessionFor($owner, 'owner-other-device');
+        $this->storeSessionFor($cashier, 'cashier-session');
+
+        $this->actingAs($owner)->patch(route('profile.update'), [
+            'name' => $owner->name, 'email' => $owner->email, 'current_password' => 'synthetic-password-123',
+            'password' => 'Fresh-password-2026', 'password_confirmation' => 'Fresh-password-2026',
+        ])->assertRedirect(route('profile.show'))
+            ->assertSessionHas('status', 'Profile updated. Your other signed-in devices were logged out.');
+
+        $this->assertDatabaseMissing('sessions', ['id' => 'owner-other-device']);
+        $this->assertDatabaseHas('sessions', ['id' => 'cashier-session']);
+        $this->get(route('profile.show'))->assertOk();
+    }
+
+    public function test_correcting_a_name_needs_no_password_and_keeps_other_devices(): void
+    {
+        config(['session.driver' => 'database']);
+        $owner = $this->createUser('store_owner', 'owner@example.test');
+        $this->storeSessionFor($owner, 'owner-other-device');
+
+        $this->actingAs($owner)->patch(route('profile.update'), [
+            'name' => 'Renamed Owner', 'email' => $owner->email,
+        ])->assertRedirect(route('profile.show'))->assertSessionHasNoErrors();
+
+        $this->assertSame('Renamed Owner', $owner->fresh()->name);
+        $this->assertDatabaseHas('sessions', ['id' => 'owner-other-device']);
+    }
+
+    public function test_resetting_a_forgotten_password_signs_the_account_out_everywhere(): void
+    {
+        config(['session.driver' => 'database']);
+        $owner = $this->createUser('store_owner', 'owner@example.test');
+        $this->storeSessionFor($owner, 'owner-session');
+
+        $this->post(route('password.update'), [
+            'token' => Password::createToken($owner), 'email' => $owner->email,
+            'password' => 'Fresh-password-2026', 'password_confirmation' => 'Fresh-password-2026',
+        ])->assertRedirect(route('login'));
+
+        $this->assertDatabaseMissing('sessions', ['id' => 'owner-session']);
     }
 
     public function test_login_does_not_reveal_an_inactive_account_without_the_right_password(): void

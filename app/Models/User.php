@@ -25,6 +25,14 @@ class User extends Authenticatable
         'status',
     ];
 
+    /** Personal settings and what they are until the person changes them. */
+    public const PREFERENCE_DEFAULTS = [
+        'text_size' => 'normal',
+        'reduce_motion' => false,
+        'report_period' => 'daily',
+        'maanyag_typing' => true,
+    ];
+
     protected $hidden = [
         'password',
     ];
@@ -33,7 +41,18 @@ class User extends Authenticatable
     {
         return [
             'password' => 'hashed',
+            'preferences' => 'array',
         ];
+    }
+
+    public function isStoreOwner(): bool
+    {
+        return $this->role === 'store_owner';
+    }
+
+    public function preference(string $key): string|bool
+    {
+        return $this->preferences[$key] ?? self::PREFERENCE_DEFAULTS[$key];
     }
 
     public function createdProducts(): HasMany

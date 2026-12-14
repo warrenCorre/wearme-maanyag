@@ -56,7 +56,7 @@
     </table>
     <div class="center strong" style="margin-top: 6pt;">PAID IN FULL</div>
     <div class="center muted">{{ $manila($payment?->payment_date) }}</div>
-    <div class="center muted" style="margin-top: 8pt;">Thank you for shopping with us!</div>
+    <div class="center muted" style="margin-top: 8pt;">{{ app(\App\Services\StoreSettingsService::class)->receiptMessage() }}</div>
     @include('receipts.partials.legal-note')
 </body>
 </html>

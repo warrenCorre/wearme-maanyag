@@ -16,6 +16,7 @@
         $lowOnly = max(0, $lowStockCount - $outOfStock);
         $healthy = max(0, $inventoryStats['product_count'] - $lowStockCount);
         $sevenDayTotal = array_sum($salesStats['last_seven_days']['totals']);
+        $yesterdayTotal = (float) ($salesStats['last_seven_days']['totals'][5] ?? 0);
     @endphp
 
     <script>
@@ -204,7 +205,7 @@
             (function () {
                 var buddy = document.querySelector('[data-ask-buddy]');
 
-                if (!buddy || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                if (!buddy || window.prefersReducedMotion()) {
                     return;
                 }
 
@@ -242,7 +243,7 @@
 
                 <p class="mt-6 text-sm font-medium text-rose-100">Today's Sales · Philippine time</p>
                 <p class="mt-1 font-display text-4xl font-extrabold tabular-nums tracking-tight sm:text-5xl">{{ Number::currency($salesStats['today_total'], 'PHP') }}</p>
-                <p class="mt-2 text-sm text-rose-100">{{ $salesStats['today_count'] }} {{ $salesStats['today_count'] === 1 ? 'transaction' : 'transactions' }} today</p>
+                <p class="mt-2 text-sm text-rose-100">{{ $salesStats['today_count'] }} {{ $salesStats['today_count'] === 1 ? 'transaction' : 'transactions' }} today · Yesterday {{ Number::currency($yesterdayTotal, 'PHP') }}</p>
 
                 <dl class="mt-auto grid grid-cols-2 gap-3 pt-8">
                     <div class="rounded-2xl bg-white/15 p-4">
@@ -332,7 +333,7 @@
                     <dd class="font-display text-2xl font-extrabold tabular-nums text-rose-700">{{ $productStats['new_arrivals'] }}</dd>
                 </div>
                 <div class="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 px-4 py-3">
-                    <dt class="text-sm font-medium text-slate-600">Available</dt>
+                    <dt class="text-sm font-medium text-slate-600">In stock</dt>
                     <dd class="font-display text-2xl font-extrabold tabular-nums">{{ $productStats['available'] }}</dd>
                 </div>
                 <div class="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 px-4 py-3">
@@ -349,7 +350,7 @@
                 <h2 class="font-display text-base font-bold">Unpaid Transactions</h2>
             </div>
 
-            <div class="mt-5 flex items-end justify-between gap-3">
+            <div class="mt-5 flex flex-wrap items-end justify-between gap-3">
                 <div>
                     <p class="text-xs font-medium text-slate-500">Total Unpaid</p>
                     <p class="font-display text-3xl font-extrabold tabular-nums tracking-tight {{ $unpaidSummary['pending_count'] > 0 ? 'text-rose-700' : '' }}">{{ Number::currency($unpaidSummary['outstanding_balance'], 'PHP') }}</p>
@@ -380,7 +381,7 @@
                     <h2 class="font-display text-base font-bold">Low Stock Products</h2>
                     <p class="mt-1 text-sm text-slate-500">Review these products for restocking.</p>
                 </div>
-                <a class="group inline-flex shrink-0 items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-3.5 py-1.5 text-sm font-semibold text-rose-700 transition hover:border-rose-300 hover:bg-rose-100" href="{{ route('products.index', ['status' => 'low_stock']) }}">View all</a>
+                <a class="group inline-flex shrink-0 items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-3.5 py-1.5 text-sm font-semibold text-rose-700 transition hover:border-rose-300 hover:bg-rose-100" href="{{ route('products.index', ['status' => 'needs_restock']) }}">View all</a>
             </div>
 
             @if ($lowStockProducts->isEmpty())
@@ -394,7 +395,7 @@
                                     <p class="truncate text-sm font-semibold text-slate-900">{{ $product->product_name }}</p>
                                     <p class="text-xs text-slate-500">{{ $product->category?->category_name ?? 'Uncategorized' }}<span class="ml-1.5 hidden font-semibold text-rose-600 group-hover:inline group-focus-visible:inline">· Restock →</span></p>
                                 </div>
-                                <span class="shrink-0 rounded-full {{ $product->quantity <= 0 ? 'bg-slate-800 text-white' : 'bg-rose-100 text-rose-700' }} px-3 py-1 text-xs font-semibold">{{ $product->quantity <= 0 ? 'Out of stock' : $product->quantity.' left' }}</span>
+                                <span class="shrink-0 rounded-full {{ $product->quantity <= 0 ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800' }} px-3 py-1 text-xs font-bold">{{ $product->quantity <= 0 ? 'Out of stock' : $product->quantity.' left' }}</span>
                             </a>
                         </li>
                     @endforeach
@@ -531,7 +532,7 @@
                     trigger.setAttribute('aria-expanded', 'false');
                     buddy.classList.remove('is-open');
 
-                    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                    if (window.prefersReducedMotion()) {
                         menu.hidden = true;
                     } else {
                         menu.classList.add('is-closing');
@@ -614,7 +615,7 @@
                 return;
             }
 
-            const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const reduceMotion = window.prefersReducedMotion();
             window.Chart.defaults.font.family = 'Inter, ui-sans-serif, system-ui, sans-serif';
             window.Chart.defaults.color = '#86707e';
             if (reduceMotion) {

@@ -239,7 +239,7 @@ class ReportControllerTest extends TestCase
         ]));
 
         $response->assertSee('Collection date');
-        $response->assertSee('2026-10-15');
+        $response->assertSee('Oct 15, 2026');
         $response->assertSee('Not recorded');
     }
 
@@ -276,15 +276,15 @@ class ReportControllerTest extends TestCase
             'period' => 'daily', 'date' => '2026-11-14',
         ]));
 
-        $response->assertOk()->assertSee('09:00')->assertSee('14:00');
+        $response->assertOk()->assertSee('9:00 AM')->assertSee('2:00 PM')->assertSee('Hour');
         $this->assertSame([
             'transaction_count' => 2, 'total_sales' => 200.0, 'average_sale' => 100.0,
         ], $response['report']['summary']);
         $this->assertSame(120.0, $response['report']['chart']['totals'][9]);
         $this->assertSame(80.0, $response['report']['chart']['totals'][14]);
         $this->assertSame([
-            ['label' => '09:00', 'transactions' => 1, 'total' => 120.0],
-            ['label' => '14:00', 'transactions' => 1, 'total' => 80.0],
+            ['label' => '9:00 AM', 'transactions' => 1, 'total' => 120.0],
+            ['label' => '2:00 PM', 'transactions' => 1, 'total' => 80.0],
         ], $response['report']['rows']);
     }
 
@@ -567,7 +567,7 @@ class ReportControllerTest extends TestCase
         ]));
 
         $response->assertOk()
-            ->assertSee('Stock Adjustment History')
+            ->assertSee('Stock adjustment history')
             ->assertSee('Synthetic restock')
             ->assertSee('&lt;script&gt;', false)
             ->assertDontSee('<script>alert("demo")</script>', false);

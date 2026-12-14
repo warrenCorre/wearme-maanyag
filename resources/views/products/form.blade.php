@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', ($product->exists ? 'Edit Product' : 'Add Product') . ' - Wear Me Maanyag')
-@section('page_title', $product->exists ? 'Edit Product' : 'Add Product')
+@section('page_title', $product->exists ? 'Edit product' : 'Add product')
 @section('page_description', $product->exists ? 'Update the details of this product. Stock changes go through Adjust Stock so history is kept.' : 'Add a new item to the store inventory.')
 
 @section('header_actions')
@@ -13,7 +13,7 @@
         <div class="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900" role="alert">No active product categories are available. Product creation is unavailable until categories are configured. <a class="underline" href="{{ route('categories.index') }}">Add a category</a>.</div>
     @endif
 
-    <form class="space-y-6" method="POST" action="{{ $product->exists ? route('products.update', $product) : route('products.store') }}" enctype="multipart/form-data">
+    <form class="space-y-6" method="POST" action="{{ $product->exists ? route('products.update', $product) : route('products.store') }}" enctype="multipart/form-data" data-guard-unsaved>
         @csrf
         @if ($product->exists)
             @method('PUT')
@@ -30,11 +30,11 @@
 
             <div class="mt-6 grid gap-5 md:grid-cols-2">
                 <div>
-                    <label class="text-sm font-bold text-slate-700" for="product_code">Product Code / SKU</label>
+                    <label class="text-sm font-bold text-slate-700" for="product_code">Product code / SKU</label>
                     <input class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="text" id="product_code" name="product_code" value="{{ old('product_code', $product->product_code) }}" maxlength="50" required>
                 </div>
                 <div>
-                    <label class="text-sm font-bold text-slate-700" for="product_name">Product Name</label>
+                    <label class="text-sm font-bold text-slate-700" for="product_name">Product name</label>
                     <input class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="text" id="product_name" name="product_name" value="{{ old('product_name', $product->product_name) }}" maxlength="150" required>
                 </div>
                 <div>
@@ -48,36 +48,39 @@
                     <a class="mt-2 inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-white px-3.5 py-1.5 text-xs font-bold text-rose-700 transition hover:border-rose-300 hover:bg-rose-50" href="{{ route('categories.index') }}"><x-icon name="plus" class="h-3.5 w-3.5" /> Add or manage categories</a>
                 </div>
                 <div>
-                    <label class="text-sm font-bold text-slate-700" for="collection_date">Collection Date</label>
+                    <label class="text-sm font-bold text-slate-700" for="collection_date">Collection date</label>
                     <input class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="date" id="collection_date" name="collection_date" value="{{ old('collection_date', $product->collection_date?->toDateString()) }}" max="{{ today('Asia/Manila')->toDateString() }}" required>
                     <p class="mt-2 text-xs font-medium text-slate-500">Enter the actual date the store received this product.</p>
                 </div>
-                <div>
-                    <label class="text-sm font-bold text-slate-700" for="price">Price</label>
-                    <div class="mt-2 flex rounded-xl border border-rose-200 bg-white shadow-sm transition hover:border-rose-300 focus-within:border-rose-500 focus-within:ring-4 focus-within:ring-rose-100">
-                        <span class="flex items-center pl-4 text-sm font-bold text-rose-600">₱</span>
-                        <input class="w-full rounded-r-xl border-0 bg-transparent px-2 py-3 text-sm text-slate-900 outline-none" type="number" id="price" name="price" value="{{ old('price', $product->price) }}" min="0" step="0.01" required>
+                <div class="grid gap-5 md:col-span-2 md:grid-cols-3">
+                    <div>
+                        <label class="text-sm font-bold text-slate-700" for="price">Price</label>
+                        <div class="mt-2 flex rounded-xl border border-rose-200 bg-white shadow-sm transition hover:border-rose-300 focus-within:border-rose-500 focus-within:ring-4 focus-within:ring-rose-100">
+                            <span class="flex items-center pl-4 text-sm font-bold text-rose-600">₱</span>
+                            <input class="w-full rounded-r-xl border-0 bg-transparent px-2 py-3 text-sm text-slate-900 outline-none" type="number" id="price" name="price" value="{{ old('price', $product->price) }}" min="0" step="0.01" required>
+                        </div>
                     </div>
-                </div>
-                <div>
-                    <label class="text-sm font-bold text-slate-700" for="quantity">Current Quantity</label>
-                    @if ($product->exists)
-                        <div class="mt-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-bold text-slate-700" id="quantity">{{ $product->quantity }}</div>
-                        <p class="mt-2 text-xs font-medium text-slate-500">Use <a class="font-bold text-rose-700 underline" href="{{ route('products.adjustments.create', $product) }}">Adjust Stock</a> to record a change and its reason.</p>
-                    @else
-                        <input class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="number" id="quantity" name="quantity" value="{{ old('quantity', $product->quantity) }}" min="0" required>
-                    @endif
-                </div>
-                <div>
-                    <label class="text-sm font-bold text-slate-700" for="low_stock_threshold">Low-stock Threshold</label>
-                    <input class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="number" id="low_stock_threshold" name="low_stock_threshold" value="{{ old('low_stock_threshold', $product->low_stock_threshold) }}" min="0" required>
+                    <div>
+                        <label class="text-sm font-bold text-slate-700" for="quantity">Current quantity</label>
+                        @if ($product->exists)
+                            <div class="mt-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-bold text-slate-700" id="quantity">{{ $product->quantity }}</div>
+                            <p class="mt-2 text-xs font-medium text-slate-500">Use <a class="font-bold text-rose-700 underline" href="{{ route('products.adjustments.create', $product) }}">Adjust stock</a> to record a change and its reason.</p>
+                        @else
+                            <input class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="number" id="quantity" name="quantity" value="{{ old('quantity', $product->quantity) }}" min="0" required>
+                        @endif
+                    </div>
+                    <div>
+                        <label class="text-sm font-bold text-slate-700" for="low_stock_threshold">Low-stock alert</label>
+                        <input class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="number" id="low_stock_threshold" name="low_stock_threshold" value="{{ old('low_stock_threshold', $product->low_stock_threshold) }}" min="0" aria-describedby="low_stock_hint" required>
+                        <p class="mt-2 text-xs font-medium text-slate-500" id="low_stock_hint">You'll get a low-stock alert when the quantity reaches this number. Use 0 to be alerted only when it sells out.</p>
+                    </div>
                 </div>
                 <div class="md:col-span-2">
                     <label class="text-sm font-bold text-slate-700" for="description">Description</label>
                     <textarea class="mt-2 min-h-28 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="description" name="description" required>{{ old('description', $product->description) }}</textarea>
                 </div>
                 <div class="md:col-span-2">
-                    <span class="text-sm font-bold text-slate-700">Product Image {{ $product->exists ? '(optional)' : '' }}</span>
+                    <span class="text-sm font-bold text-slate-700">Product image {{ $product->exists ? '(optional)' : '' }}</span>
                     <label class="group relative mt-2 flex cursor-pointer flex-col items-center gap-4 rounded-2xl border-2 border-dashed border-rose-200 bg-rose-50/40 p-5 text-center transition hover:border-rose-400 hover:bg-rose-50 focus-within:border-rose-500 focus-within:ring-4 focus-within:ring-rose-100 data-[dragging]:border-rose-500 data-[dragging]:bg-rose-100/60 sm:flex-row sm:text-left" for="image" data-image-drop>
                         <span class="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-rose-200 bg-white text-rose-400 shadow-sm">
                             <img class="{{ $product->image ? '' : 'hidden' }} h-full w-full object-cover" src="{{ $product->image ? asset('storage/'.$product->image) : '' }}" alt="" data-image-preview>
@@ -98,6 +101,9 @@
         <div class="flex flex-wrap items-center justify-end gap-3">
             <x-button variant="outline" :href="route('products.index')">Cancel</x-button>
             <x-button type="submit" icon="check" :disabled="$categories->isEmpty()">{{ $product->exists ? 'Save product' : 'Create product' }}</x-button>
+            @unless ($product->exists)
+                <x-button type="submit" variant="outline" icon="plus" name="add_another" value="1" :disabled="$categories->isEmpty()">Save and add another</x-button>
+            @endunless
         </div>
     </form>
 @endsection

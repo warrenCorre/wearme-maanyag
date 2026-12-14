@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Category;
 use App\Models\Product;
 use App\Services\StoreActivityRecorder;
+use App\Services\StoreSettingsService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,7 +24,7 @@ class ProductController extends Controller
     public function index(Request $request): View
     {
         $validator = Validator::make($request->query(), [
-            'status' => ['nullable', Rule::in(['all', 'available', 'low_stock', 'out_of_stock'])],
+            'status' => ['nullable', Rule::in(['all', 'available', 'low_stock', 'out_of_stock', 'needs_restock'])],
             'range' => ['nullable', Rule::in(['custom'])],
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
@@ -44,6 +45,8 @@ class ProductController extends Controller
         $availableCount = (clone $activeProducts)->whereColumn('quantity', '>', 'low_stock_threshold')->count();
         $lowStockCount = (clone $activeProducts)->whereColumn('quantity', '<=', 'low_stock_threshold')->count();
 
+        $outOfStockCount = (clone $activeProducts)->where('quantity', '<=', 0)->count();
+
         $collectionLabels = Product::where('status', 'active')
             ->whereNotNull('collection_date')
             ->distinct()
@@ -57,7 +60,7 @@ class ProductController extends Controller
         $baseQuery = array_filter(['q' => $filters['q'] ?? null], fn ($value) => $value !== null && $value !== '');
 
         return view('products.index', compact(
-            'products', 'availableCount', 'lowStockCount', 'filters', 'filterErrors',
+            'products', 'availableCount', 'lowStockCount', 'outOfStockCount', 'filters', 'filterErrors',
             'activeStatus', 'isCustomRange', 'collectionLabels', 'baseQuery'
         ));
     }
@@ -72,6 +75,7 @@ class ProductController extends Controller
             'available' => $query->whereColumn('quantity', '>', 'low_stock_threshold'),
             'low_stock' => $query->where('quantity', '>', 0)->whereColumn('quantity', '<=', 'low_stock_threshold'),
             'out_of_stock' => $query->where('quantity', '<=', 0),
+            'needs_restock' => $query->whereColumn('quantity', '<=', 'low_stock_threshold'),
             default => null,
         };
 
@@ -105,10 +109,10 @@ class ProductController extends Controller
         return view('products.archive', compact('products'));
     }
 
-    public function create(): View
+    public function create(StoreSettingsService $settings): View
     {
         return view('products.form', [
-            'product' => new Product,
+            'product' => new Product(['low_stock_threshold' => $settings->defaultLowStockThreshold()]),
             'categories' => $this->activeCategories(),
         ]);
     }
@@ -125,6 +129,13 @@ class ProductController extends Controller
             $product = Product::create($validated);
             $this->activities->record('product_created', 'product', $product->id, (int) Auth::id());
         });
+
+        // Items from one collection usually share these, so the next form starts with them filled in.
+        if ($request->boolean('add_another')) {
+            return redirect()->route('products.create')
+                ->withInput($request->only(['category_id', 'collection_date', 'low_stock_threshold']))
+                ->with('status', "{$validated['product_name']} was added. You can add the next one now.");
+        }
 
         return redirect()->route('products.index')
             ->with('status', 'Product created successfully.');

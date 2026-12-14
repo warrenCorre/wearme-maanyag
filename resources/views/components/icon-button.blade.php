@@ -8,7 +8,10 @@
 ])
 
 @php
-    /** A quiet icon-only action for table rows. The label is the tooltip and the accessible name. */
+    /**
+     * A quiet icon-only action for table rows. The label is the tooltip and the accessible name.
+     * In a table's last column the tooltip opens to the left, so it never widens the table.
+     */
     $tones = [
         'neutral' => 'hover:bg-slate-100 hover:text-slate-900',
         'danger' => 'hover:bg-red-50 hover:text-red-600',
@@ -23,7 +26,7 @@
     <button type="{{ $type }}" aria-label="{{ $accessibleName }}" {{ $attributes->class([$classes]) }}>
 @endif
     <x-icon :name="$icon" class="h-[18px] w-[18px]" />
-    <span aria-hidden="true" class="pointer-events-none absolute bottom-full left-1/2 z-30 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[11px] font-semibold text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover/tip:opacity-100 group-focus-visible/tip:opacity-100">{{ $label }}</span>
+    <span aria-hidden="true" class="pointer-events-none absolute bottom-full left-1/2 z-30 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[11px] font-semibold text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover/tip:opacity-100 group-focus-visible/tip:opacity-100 [td:last-child_&]:left-auto [td:last-child_&]:right-0 [td:last-child_&]:translate-x-0">{{ $label }}</span>
 @if ($href)
     </a>
 @else

@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Adjust Stock - Wear Me Maanyag')
-@section('page_title', 'Adjust Stock')
+@section('page_title', 'Adjust stock')
 @section('page_description', 'Record a non-sales stock change and keep its history.')
 
 @section('header_actions')
@@ -18,7 +18,7 @@
         <h2 class="text-xl font-bold text-slate-900">New adjustment</h2>
         <p class="mt-1 text-sm font-medium text-slate-600">Choose the direction, enter the number of units, and explain why the stock is changing.</p>
 
-        <form class="mt-6 grid gap-5 md:grid-cols-2" method="POST" action="{{ route('products.adjustments.store', $product) }}">
+        <form class="mt-6 grid gap-5 md:grid-cols-2" method="POST" action="{{ route('products.adjustments.store', $product) }}" data-guard-unsaved>
             @csrf
             <fieldset>
                 <legend class="text-sm font-bold text-slate-700">Direction</legend>
@@ -83,7 +83,7 @@
                     <tbody class="divide-y divide-rose-200/80">
                         @foreach ($adjustments as $adjustment)
                             <tr>
-                                <td data-label="Recorded" class="px-3 py-4 text-slate-600">{{ $adjustment->created_at->copy()->setTimezone('Asia/Manila')->format('M d, Y g:i A') }}</td>
+                                <td data-label="Recorded" class="whitespace-nowrap px-3 py-4 text-slate-600">{{ $adjustment->created_at->copy()->setTimezone('Asia/Manila')->format('M d, Y g:i A') }}</td>
                                 <td data-label="Change" class="px-3 py-4 font-bold {{ $adjustment->direction === 'increase' ? 'text-emerald-700' : 'text-rose-700' }}">{{ $adjustment->direction === 'increase' ? '+' : '-' }}{{ $adjustment->quantity }}</td>
                                 <td data-label="Before" class="px-3 py-4 text-slate-600">{{ $adjustment->quantity_before }}</td>
                                 <td data-label="After" class="px-3 py-4 text-slate-600">{{ $adjustment->quantity_after }}</td>

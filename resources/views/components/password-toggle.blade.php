@@ -25,6 +25,7 @@
             button.setAttribute('aria-label', 'Show password');
             button.setAttribute('aria-pressed', 'false');
             wrapper.appendChild(button);
+            button.style.top = input.offsetTop + 'px';
 
             button.addEventListener('click', () => {
                 const show = input.type === 'password';
@@ -49,7 +50,7 @@
         document.querySelectorAll('input[data-password-strength]').forEach((input) => {
             const note = addNote(input);
             const levels = [
-                ['Too short', 'bg-rose-500', 'text-rose-700', 'Use at least 8 characters.'],
+                ['Too short', 'bg-rose-500', 'text-rose-700', 'Use at least 10 characters.'],
                 ['Weak', 'bg-rose-500', 'text-rose-700', 'Add numbers, capitals or symbols.'],
                 ['Fair', 'bg-amber-400', 'text-amber-800', 'Mix in another kind of character.'],
                 ['Good', 'bg-emerald-400', 'text-emerald-700', 'Longer passwords are even safer.'],
@@ -67,10 +68,10 @@
 
                 let level = 0;
 
-                if (value.length >= 8) {
+                if (value.length >= 10) {
                     const kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((pattern) => pattern.test(value)).length;
 
-                    level = Math.min(4, Math.max(1, kinds - 1 + (value.length >= 12 ? 1 : 0)));
+                    level = Math.min(4, Math.max(1, kinds - 1 + (value.length >= 14 ? 1 : 0)));
                 }
 
                 const [label, bar, text, hint] = levels[level];

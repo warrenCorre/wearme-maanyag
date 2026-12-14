@@ -89,23 +89,23 @@
                         @foreach ($transactions as $transaction)
                             <tr class="transition hover:bg-rose-50/40">
                                 <td data-label="Transaction no." class="px-3 py-4 font-bold text-slate-900">{{ $transaction->transaction_no }}</td>
-                                <td data-label="Date and time" class="px-3 py-4 text-slate-600">{{ $transaction->transaction_date?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') }}</td>
+                                <td data-label="Date and time" class="whitespace-nowrap xl:max-2xl:whitespace-normal px-3 py-4 text-slate-600">{{ $transaction->transaction_date?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') }}</td>
                                 <td data-label="Items" class="px-3 py-4 font-bold text-slate-700">{{ $transaction->items->sum('quantity') }}</td>
                                 <td data-label="Recorded by" class="px-3 py-4 text-slate-600">{{ $transaction->user->name }}</td>
                                 <td data-label="Total" class="px-3 py-4 font-bold text-slate-700">₱{{ number_format((float) $transaction->total_amount, 2) }}</td>
                                 <td data-label="Sale type" class="px-3 py-4 text-slate-600">
                                     {{ $transaction->sale_type === 'walk_in' ? 'Walk-in' : 'Online' }}
                                     @if ($transaction->online_platform)
-                                        <span class="block text-xs font-medium text-slate-400">{{ $transaction->online_platform }}</span>
+                                        <span class="block text-xs font-medium text-slate-500">{{ $transaction->online_platform }}</span>
                                     @endif
                                 </td>
                                 <td data-label="Status" class="px-3 py-4">
-                                    <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-bold {{ $transaction->payment_status === 'paid' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800' }}">{{ ucfirst(str_replace('_', ' ', $transaction->payment_status)) }}</span>
+                                    <x-status-badge :status="$transaction->payment_status" />
                                 </td>
                                 @if ($isOwner)
                                     <td data-label="Receipt" class="px-3 py-4">
                                         @if ($transaction->payment_status === 'paid')
-                                            <div class="flex flex-wrap items-center gap-1">
+                                            <div class="flex items-center gap-1">
                                                 <x-icon-button icon="printer" label="Print" :context="$transaction->transaction_no" :data-receipt-open="$transaction->id" />
                                                 <x-icon-button icon="download" label="Download" :context="$transaction->transaction_no" :href="route('receipts.download', $transaction)" />
                                             </div>
@@ -113,7 +113,7 @@
                                                 @include('receipts.partials.document', ['transaction' => $transaction])
                                             </template>
                                         @else
-                                            <span class="text-xs font-bold text-slate-400">Ready once paid</span>
+                                            <span class="text-xs font-semibold text-slate-500">Ready once paid</span>
                                         @endif
                                     </td>
                                 @endif
@@ -128,18 +128,18 @@
 
     @if ($isOwner && $transactions->isNotEmpty())
         <dialog class="m-auto w-full max-w-xl overflow-visible border-0 bg-transparent p-0 backdrop:bg-slate-950/70" data-receipt-modal aria-labelledby="receipt-modal-title">
-            <div class="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-rose-200 bg-white p-5 shadow-lift sm:p-6">
+            <div class="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-rose-100 bg-white p-5 shadow-lift sm:p-6">
                 <div class="flex items-start justify-between gap-4 border-b border-rose-100 pb-4">
                     <div>
                         <p class="text-sm font-bold text-rose-600">Receipt preview</p>
-                        <h2 class="mt-1 text-xl font-bold" id="receipt-modal-title">Sales Receipt</h2>
+                        <h2 class="mt-1 text-xl font-bold" id="receipt-modal-title">Sales receipt</h2>
                     </div>
-                    <button class="rounded-full border border-rose-200 px-3 py-1.5 text-sm font-bold transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" data-receipt-close type="button" aria-label="Close receipt preview">Close</button>
+                    <x-button variant="outline" size="sm" data-receipt-close aria-label="Close receipt preview" autofocus>Close</x-button>
                 </div>
                 <div class="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:p-5" data-receipt-modal-content></div>
                 <div class="mt-5 flex flex-wrap justify-end gap-3">
-                    <button class="rounded-full border border-rose-600 bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-rose-700" data-receipt-print type="button">Print Receipt</button>
-                    <a class="rounded-full border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" data-receipt-download href="#">Download Receipt</a>
+                    <x-button icon="printer" data-receipt-print>Print receipt</x-button>
+                    <x-button variant="outline" icon="download" href="#" data-receipt-download>Download receipt</x-button>
                 </div>
             </div>
         </dialog>

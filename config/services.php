@@ -38,6 +38,8 @@ return [
     'gemini' => [
         'api_key' => env('GEMINI_API_KEY'),
         'model' => env('GEMINI_MODEL', 'gemini-3.5-flash-lite'),
+        // Google answers on both; IPv4 avoids slow IPv6 routes on some home connections. Use "v6" or "any" to change it.
+        'ip_version' => env('GEMINI_IP_VERSION', 'v4'),
         'embedding_model' => env('GEMINI_EMBEDDING_MODEL', 'gemini-embedding-001'),
         'allow_store_data' => env('GEMINI_ALLOW_STORE_DATA', false),
         'allow_conversation' => env('GEMINI_ALLOW_CONVERSATION', false),

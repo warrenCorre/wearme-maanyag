@@ -308,11 +308,11 @@ class AssistantDailySnapshotServiceTest extends TestCase
     public function test_revalidation_keeps_stale_when_values_still_differ(): void
     {
         $this->travelToManila('2026-12-04 00:06:00');
-        $this->createSale('2026-12-03 09:00:00', '580.00', 'revalidate-stale-base');
+        $this->createSale('2026-12-03 09:00:00', '580.00', 'reval-stale-base');
         $service = app(AssistantDailySnapshotService::class);
         $service->captureDay('2026-12-03');
 
-        $this->createSale('2026-12-03 23:00:00', '420.00', 'revalidate-stale-late');
+        $this->createSale('2026-12-03 23:00:00', '420.00', 'reval-stale-late');
         $service->captureDay('2026-12-03');
         $stale = $service->find('2026-12-03');
         $staleHash = $stale->content_hash;

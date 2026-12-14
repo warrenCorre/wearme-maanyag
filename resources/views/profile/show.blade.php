@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'My Profile - Wear Me Maanyag')
-@section('page_title', 'My Profile')
+@section('page_title', 'My profile')
 @section('page_description', 'View your account details.')
 
 @section('header_actions')
@@ -11,6 +11,8 @@
 @endsection
 
 @section('content')
+    @include('profile.partials.tabs')
+
     @php
         $roleLabel = str_replace('_', ' ', $user->role);
         $details = [
@@ -68,7 +70,7 @@
                         <p class="text-xs font-medium text-slate-500">Role: <span class="capitalize">{{ $roleLabel }}</span></p>
                     </div>
                 </div>
-                <p class="mt-4 text-sm font-medium leading-relaxed text-slate-600">Keep your email current and change your password from time to time. Use Edit profile at the top to update your details or password.</p>
+                <p class="mt-4 text-sm font-medium leading-relaxed text-slate-600">Keep your email current so you can reset a forgotten password. Use Edit profile to change your details or password, and My settings to see where you're logged in.</p>
             </section>
 
             @if ($user->role === 'store_owner')

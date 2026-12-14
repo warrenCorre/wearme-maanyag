@@ -10,9 +10,9 @@
 @endsection
 
 @section('content')
-    <section class="grid gap-4 sm:grid-cols-2">
-        <x-stat-card label="Total cashiers" :value="$totalCount" hint="All cashier accounts" icon="cashiers" :index="0" />
-        <x-stat-card label="Active" :value="$activeCount" hint="Cashiers able to log in" icon="user-check" tone="good" :index="1" />
+    <section class="grid grid-cols-2 gap-3 sm:gap-4">
+        <x-stat-card label="Total cashiers" compact :value="$totalCount" hint="All cashier accounts" icon="cashiers" :index="0" />
+        <x-stat-card label="Active" compact :value="$activeCount" hint="Cashiers able to log in" icon="user-check" tone="good" :index="1" />
     </section>
 
     <section class="mt-6 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
@@ -75,7 +75,7 @@
                                 <td data-label="Email" class="px-3 py-4 font-semibold text-slate-600">{{ $cashier->email }}</td>
                                 <td data-label="Phone" class="px-3 py-4 font-semibold text-slate-600">{{ $cashier->phone ?: '—' }}</td>
                                 <td data-label="Status" class="px-3 py-4">
-                                    <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-bold {{ $cashier->status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600' }}">{{ $cashier->status === 'active' ? 'Active' : 'Inactive' }}</span>
+                                    <x-status-badge :status="$cashier->status" />
                                 </td>
                                 <td data-label="Actions" class="px-3 py-4">
                                     <div class="flex flex-wrap items-center gap-2">

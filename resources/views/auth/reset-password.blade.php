@@ -37,7 +37,7 @@
         </div>
 
         <div class="mt-5">
-            <label class="block text-sm font-bold" for="password">New Password</label>
+            <label class="block text-sm font-bold" for="password">New password</label>
             <input
                 class="mt-2 w-full rounded-xl border border-rose-200 bg-canvas px-4 py-3 text-sm font-medium outline-none transition focus:bg-white focus:ring-4 focus:ring-rose-200"
                 type="password"
@@ -50,7 +50,7 @@
         </div>
 
         <div class="mt-5">
-            <label class="block text-sm font-bold" for="password_confirmation">Confirm New Password</label>
+            <label class="block text-sm font-bold" for="password_confirmation">Confirm new password</label>
             <input
                 class="mt-2 w-full rounded-xl border border-rose-200 bg-canvas px-4 py-3 text-sm font-medium outline-none transition focus:bg-white focus:ring-4 focus:ring-rose-200"
                 type="password"

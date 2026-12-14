@@ -933,6 +933,51 @@ class AssistantAgenticTurnServiceTest extends TestCase
         Http::assertSentCount(5);
     }
 
+    public function test_a_multi_line_chat_reply_in_the_right_language_is_kept_without_another_call(): void
+    {
+        $reply = "- Post a quick try-on video.\n- Show your newest arrivals.";
+        Http::fakeSequence()->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+            'type' => 'text', 'text' => json_encode(['kind' => 'chat', 'reply' => $reply, 'turn_language' => 'en', 'pending' => 'none']),
+        ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('what should I post today?', visitContext: ['recent_language' => 'en']);
+
+        $this->assertSame('general_chat', $result['status']);
+        $this->assertSame($reply, $result['message']);
+        Http::assertSentCount(1);
+    }
+
+    public function test_a_taglish_label_is_accepted_and_the_turn_asks_for_a_taglish_reply(): void
+    {
+        Http::fakeSequence()->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+            'type' => 'text', 'text' => '{"kind":"chat","reply":"Magpahinga ka muna kahit sandali.","turn_language":"taglish"}',
+        ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('pagod na ko, ano dapat kong i-post sa facebook?');
+
+        $this->assertSame('Magpahinga ka muna kahit sandali.', $result['message']);
+        $this->assertSame('mixed', $result['visit_context']['recent_language']);
+        Http::assertSent(fn (Request $request): bool => str_contains($request['system_instruction'], 'Reply in natural, everyday Taglish')
+            && str_contains($request['system_instruction'], 'say plainly that you are an AI assistant'));
+        Http::assertSentCount(1);
+    }
+
+    public function test_a_second_attempt_still_knows_what_the_chat_was_about(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [['type' => 'text', 'text' => 'not json']]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"chat","reply":"Bring change and extra hangers.","pending":"none"}',
+            ]]]]]);
+
+        $result = app(AssistantAgenticTurnService::class)->answer('what should i bring?', visitContext: [
+            'chat_history' => [['turn' => 'We have a bazaar this weekend.', 'reply' => 'Good luck!']],
+        ]);
+
+        $this->assertSame('Bring change and extra hangers.', $result['message']);
+        $this->assertStringContainsString('We have a bazaar this weekend.', Http::recorded()[1][0]['input']);
+    }
+
     public function test_invalid_model_language_label_is_not_kept_in_visit_context(): void
     {
         Http::fakeSequence()
@@ -948,6 +993,37 @@ class AssistantAgenticTurnServiceTest extends TestCase
         $this->assertSame('general_chat', $result['status']);
         $this->assertSame('en', $result['visit_context']['recent_language']);
         Http::assertSentCount(2);
+    }
+
+    public function test_a_clarifying_question_is_kept_when_its_review_is_not_available(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"clarification","reply":"Which part of the store would you like to check?","pending":"store_goal","turn_language":"en"}',
+            ]]]]])
+            ->whenEmpty(Http::response([], 400));
+
+        $answer = app(AssistantAgenticTurnService::class)->answer('Can you look at the store for me?');
+
+        $this->assertSame('clarification', $answer['status']);
+        $this->assertSame('Which part of the store would you like to check?', $answer['message']);
+        $this->assertSame('store_goal', $answer['visit_context']['pending']);
+    }
+
+    public function test_a_tagalog_reply_to_a_cebuano_turn_is_rewritten_in_cebuano(): void
+    {
+        Http::fakeSequence()
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"kind":"chat","reply":"Oo naman! Maaga kang dumating at magdala ng sukli.","turn_language":"ceb"}',
+            ]]]]])
+            ->push(['status' => 'completed', 'steps' => [['type' => 'model_output', 'content' => [[
+                'type' => 'text', 'text' => '{"turn_language":"ceb","reply":"Oo, pwede kaayo! Sayo og abot ug pagdala og sinsilyo."}',
+            ]]]]]);
+
+        $answer = app(AssistantAgenticTurnService::class)->answer('pwede ba ko mangayo og tips para sa bazaar ugma?');
+
+        $this->assertSame('Oo, pwede kaayo! Sayo og abot ug pagdala og sinsilyo.', $answer['message']);
+        $this->assertStringContainsString('"expected_language":"ceb"', Http::recorded()[1][0]['input']);
     }
 
     public function test_language_repair_uses_the_current_sentence_then_the_latest_store_language_for_a_short_reply(): void
@@ -1397,7 +1473,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
         $result = app(AssistantAgenticTurnService::class)->answer('Show sales this month', routingOnly: true);
 
         $this->assertSame(['tool' => 'sales_summary', 'args' => ['period' => 'this_month']], $result['evaluation']);
-        $this->assertSame([18, 7], $timeouts);
+        $this->assertSame([10, 7], $timeouts);
         Http::assertSentCount(2);
     }
 
@@ -2121,7 +2197,7 @@ class AssistantAgenticTurnServiceTest extends TestCase
         $this->assertSame('auto', $requests[1]['generation_config']['tool_choice']);
         $this->assertStringContainsString('missing_format_evidence', json_encode($requests[1]['input'], JSON_THROW_ON_ERROR));
         $this->assertStringNotContainsString('stock_value', json_encode($requests[1]['input'], JSON_THROW_ON_ERROR));
-        $this->assertSame([18, 4, 7], $timeouts);
+        $this->assertSame([10, 4, 7], $timeouts);
         Http::assertSentCount(3);
     }
 

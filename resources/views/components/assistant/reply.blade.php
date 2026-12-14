@@ -4,11 +4,33 @@
     'mood' => null,
     'sources' => [],
     'download' => null,
+    'link' => null,
+    'suggestions' => [],
+    'conversation' => null,
 ])
 
 @php
     /** Maanyag's reply bubble, styled by the reply status. */
-    $messageHtml = preg_replace('/\*\*(.+?)\*\*/su', '<strong class="font-bold text-slate-900">$1</strong>', e($message));
+    $bold = fn (string $text): string => preg_replace('/\*\*(.+?)\*\*/su', '<strong class="font-bold text-slate-900">$1</strong>', e($text));
+
+    /** Paragraphs, bullet lists and numbered steps, in the order Maanyag wrote them. The chat script builds the same blocks. */
+    $blocks = [];
+    foreach (preg_split('/\R/u', (string) $message) as $line) {
+        [$type, $text] = match (true) {
+            preg_match('/^- (.+)$/u', $line, $match) === 1 => ['ul', $match[1]],
+            preg_match('/^\d+\. (.+)$/u', $line, $match) === 1 => ['ol', $match[1]],
+            default => ['p', trim($line)],
+        };
+        if ($text === '') {
+            continue;
+        }
+        if ($type !== 'p' && $blocks !== [] && end($blocks)['type'] === $type) {
+            $blocks[array_key_last($blocks)]['items'][] = $text;
+        } else {
+            $blocks[] = ['type' => $type, 'items' => [$text]];
+        }
+    }
+    $linkIsSafe = is_array($link) && is_string($link['url'] ?? null) && preg_match('#^/(?!/)#', $link['url']) === 1;
     [$note, $noteClasses] = match ($status) {
         'answered', 'social', 'clarification' => [null, ''],
         'general_chat' => ['Just chatting · not from your records', 'text-slate-500'],
@@ -27,7 +49,25 @@
     <x-maanyag-avatar :mood="$mood" size="36" :animated="false" />
     <div class="min-w-0 max-w-3xl flex-1 pt-0.5">
         <p class="text-sm font-bold text-slate-900">Maanyag<span class="ml-1 text-xs font-semibold {{ $noteClasses }}">{{ $note === null ? '' : '· '.$note }}</span></p>
-        <p class="mt-1.5 wrap-break-word whitespace-pre-line text-[15px] font-medium leading-7 text-slate-800">{!! $messageHtml !!}</p>
+        <div class="mt-1.5 space-y-2.5 wrap-break-word text-[15px] font-medium leading-7 text-slate-800">
+            @foreach ($blocks as $block)
+                @if ($block['type'] === 'p')
+                    <p>{!! $bold($block['items'][0]) !!}</p>
+                @elseif ($block['type'] === 'ul')
+                    <ul class="list-disc space-y-1 pl-5 marker:text-rose-400">
+                        @foreach ($block['items'] as $item)
+                            <li>{!! $bold($item) !!}</li>
+                        @endforeach
+                    </ul>
+                @else
+                    <ol class="list-decimal space-y-1 pl-5 marker:font-bold marker:text-rose-500">
+                        @foreach ($block['items'] as $item)
+                            <li>{!! $bold($item) !!}</li>
+                        @endforeach
+                    </ol>
+                @endif
+            @endforeach
+        </div>
         @if ($status === 'answered' && is_array($sources))
             @foreach ($sources as $source)
                 <p class="mt-3 text-xs font-medium text-slate-500">Source: {{ $source['label'] ?? '' }} · As of {{ $source['as_of'] ?? '' }}</p>
@@ -35,6 +75,18 @@
         @endif
         @if ($downloadIsSafe)
             <a class="mt-3 inline-flex rounded-full border border-rose-300 bg-white px-4 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" href="{{ $download }}" target="_blank" rel="noopener noreferrer">{{ str_starts_with($download, '/assistant/report?') ? 'Open Maanyag report' : (str_starts_with($download, '/assistant/store-overview.pdf?') ? 'Open store overview PDF' : 'Open sales PDF') }}</a>
+        @endif
+        @if ($linkIsSafe)
+            <a class="mt-3 inline-flex items-center gap-1.5 rounded-full border border-rose-300 bg-white px-4 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" href="{{ $link['url'] }}">{{ $link['label'] ?? 'Open page' }} <span aria-hidden="true">→</span></a>
+        @endif
+        @if ($suggestions !== [])
+            <form class="mt-4 flex flex-wrap gap-2" method="POST" action="{{ route('assistant.ask') }}" data-assistant-question-form data-assistant-suggestions aria-label="Suggested questions">
+                @csrf
+                <input type="hidden" name="conversation" value="{{ $conversation }}" data-assistant-conversation-input>
+                @foreach ($suggestions as $suggestion)
+                    <button class="min-h-9 rounded-full border border-rose-200 bg-rose-50/60 px-3.5 py-1.5 text-left text-xs font-bold text-rose-700 transition hover:border-rose-400 hover:bg-rose-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" type="submit" name="question" value="{{ $suggestion }}">{{ $suggestion }}</button>
+                @endforeach
+            </form>
         @endif
     </div>
 </div>

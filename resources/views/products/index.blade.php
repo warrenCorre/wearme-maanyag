@@ -13,9 +13,10 @@
 @endsection
 
 @section('content')
-    <section class="grid gap-4 sm:grid-cols-2">
-        <x-stat-card label="Available" :value="$availableCount" hint="Products above their low-stock alert" icon="check" tone="good" :index="0" />
-        <x-stat-card label="Low-stock" :value="$lowStockCount" hint="Products needing attention" icon="alert" tone="alert" :index="1" />
+    <section class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+        <x-stat-card class="max-lg:col-span-2" label="Available" :value="$availableCount" hint="Products above their low-stock alert" icon="check" tone="good" :index="0" />
+        <x-stat-card label="Low stock" compact :value="$lowStockCount - $outOfStockCount" hint="At or below the alert level" icon="alert" tone="warn" :index="1" />
+        <x-stat-card label="Out of stock" compact :value="$outOfStockCount" hint="Nothing left to sell" icon="package" tone="alert" :index="2" />
     </section>
 
     <section class="mt-6 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
@@ -38,8 +39,8 @@
             <div class="flex flex-wrap items-center gap-2">
                 <a class="{{ $pillBase }} {{ $activeStatus === 'all' && ! $isCustomRange ? $pillOn : $pillOff }}" href="{{ route('products.index', $baseQuery) }}">All</a>
                 <a class="{{ $pillBase }} {{ $activeStatus === 'available' ? $pillOn : $pillOff }}" href="{{ route('products.index', $baseQuery + ['status' => 'available']) }}">Available</a>
-                <a class="{{ $pillBase }} {{ $activeStatus === 'low_stock' ? $pillOn : $pillOff }}" href="{{ route('products.index', $baseQuery + ['status' => 'low_stock']) }}">Low stock</a>
-                <a class="{{ $pillBase }} {{ $activeStatus === 'out_of_stock' ? $pillOn : $pillOff }}" href="{{ route('products.index', $baseQuery + ['status' => 'out_of_stock']) }}">Out of stock</a>
+                <a class="{{ $pillBase }} {{ in_array($activeStatus, ['low_stock', 'needs_restock'], true) ? $pillOn : $pillOff }}" href="{{ route('products.index', $baseQuery + ['status' => 'low_stock']) }}">Low stock</a>
+                <a class="{{ $pillBase }} {{ in_array($activeStatus, ['out_of_stock', 'needs_restock'], true) ? $pillOn : $pillOff }}" href="{{ route('products.index', $baseQuery + ['status' => 'out_of_stock']) }}">Out of stock</a>
                 <a class="{{ $pillBase }} {{ $isCustomRange ? $pillOn : $pillOff }}" href="{{ route('products.index', $baseQuery + ['status' => $activeStatus, 'range' => 'custom']) }}">Date range</a>
                 <x-search-field :value="$filters['q'] ?? ''" placeholder="Search products..." label="Search products" />
             </div>
@@ -93,17 +94,17 @@
                                     @if ($product->image)
                                         <img class="h-11 w-11 rounded-xl border border-slate-200 object-cover" src="{{ asset('storage/' . $product->image) }}" alt="{{ $product->product_name }}">
                                     @else
-                                        <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-xs font-bold text-slate-400">N/A</div>
+                                        <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-xs font-bold text-slate-500">N/A</div>
                                     @endif
                                 </td>
                                 <td data-label="Product name" class="px-3 py-4"><div>
                                     <p class="font-bold text-slate-900">{{ $product->product_name }}</p>
                                     <p class="text-xs font-medium text-slate-500">{{ $product->product_code }}</p></div></td>
                                 <td data-label="Category" class="px-3 py-4 font-semibold text-slate-600">{{ $product->category->category_name }}</td>
-                                <td data-label="Collection date" class="px-3 py-4 font-semibold text-slate-600"><div>{{ $product->collection_date?->toDateString() ?? 'Not recorded' }}@if ($product->collection_date && isset($collectionLabels[$product->collection_date->toDateString()]))<span class="block text-xs font-medium text-slate-500">{{ $collectionLabels[$product->collection_date->toDateString()] }}</span>@endif</div></td>
+                                <td data-label="Collection date" class="whitespace-nowrap px-3 py-4 font-semibold text-slate-600"><div>{{ $product->collection_date?->format('M d, Y') ?? 'Not recorded' }}@if ($product->collection_date && isset($collectionLabels[$product->collection_date->toDateString()]))<span class="block text-xs font-medium text-slate-500">{{ $collectionLabels[$product->collection_date->toDateString()] }}</span>@endif</div></td>
                                 <td data-label="Price" class="px-3 py-4 font-bold text-slate-700">₱{{ number_format((float) $product->price, 2) }}</td>
                                 <td data-label="Stock" class="px-3 py-4"><div><span class="font-bold {{ $isLowStock ? 'text-rose-600' : 'text-slate-700' }}">{{ $product->quantity }}</span><span class="block text-xs font-medium text-slate-500">Alert at {{ $product->low_stock_threshold }}</span></div></td>
-                                <td data-label="Status" class="px-3 py-4"><span class="inline-flex rounded-full px-2.5 py-1 text-xs font-bold {{ $isOut ? 'bg-rose-100 text-rose-700' : ($isLowStock ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700') }}">{{ $isOut ? 'Out of stock' : ($isLowStock ? 'Low stock' : 'Available') }}</span></td>
+                                <td data-label="Status" class="px-3 py-4"><x-status-badge :status="$isOut ? 'out_of_stock' : ($isLowStock ? 'low_stock' : 'available')" /></td>
                                 <td data-label="Actions" class="px-3 py-4">
                                     <div class="flex flex-wrap items-center gap-2">
                                         <x-icon-button icon="pencil" label="Edit" :context="$product->product_name" :href="route('products.edit', $product)" />

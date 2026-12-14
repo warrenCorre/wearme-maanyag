@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\AccountSessionService;
 use App\Services\StoreActivityRecorder;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\Request;
@@ -59,7 +60,7 @@ class AuthController extends Controller
         ]);
     }
 
-    public function resetPassword(Request $request, StoreActivityRecorder $activities)
+    public function resetPassword(Request $request, StoreActivityRecorder $activities, AccountSessionService $sessions)
     {
         $validated = $request->validate([
             'token' => ['required'],
@@ -69,11 +70,12 @@ class AuthController extends Controller
 
         $status = Password::reset(
             $validated,
-            function (User $user, string $password) use ($activities): void {
-                DB::transaction(function () use ($user, $password, $activities): void {
+            function (User $user, string $password) use ($activities, $sessions): void {
+                DB::transaction(function () use ($user, $password, $activities, $sessions): void {
                     $user->forceFill([
                         'password' => Hash::make($password),
                     ])->save();
+                    $sessions->end($user);
                     $activities->record('password_reset', 'user', $user->id, $user->id);
                 });
 

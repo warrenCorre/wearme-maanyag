@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\SalesTransaction;
 use App\Models\User;
+use App\Services\AccountSessionService;
 use App\Services\StoreActivityRecorder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -16,7 +17,7 @@ use Illuminate\View\View;
 
 class CashierController extends Controller
 {
-    public function __construct(private StoreActivityRecorder $activities) {}
+    public function __construct(private StoreActivityRecorder $activities, private AccountSessionService $sessions) {}
 
     public function index(Request $request): View
     {
@@ -126,7 +127,7 @@ class CashierController extends Controller
                 $this->activities->record('cashier_updated', 'cashier', $cashier->id, (int) Auth::id());
             }
             if ($cashier->wasChanged('password')) {
-                $this->endSessionsOf($cashier);
+                $this->sessions->end($cashier);
             }
         });
 
@@ -154,7 +155,7 @@ class CashierController extends Controller
             $cashier->update(['status' => $newStatus]);
             $this->activities->record('cashier_status_changed', 'cashier', $cashier->id, (int) Auth::id());
             if ($newStatus === 'inactive') {
-                $this->endSessionsOf($cashier);
+                $this->sessions->end($cashier);
             }
         });
 
@@ -179,26 +180,11 @@ class CashierController extends Controller
         DB::transaction(function () use ($cashier): void {
             $cashier->delete();
             $this->activities->record('cashier_deleted', 'cashier', $cashier->id, (int) Auth::id());
-            $this->endSessionsOf($cashier);
+            $this->sessions->end($cashier);
         });
 
         return redirect()->route('cashiers.index')
             ->with('status', 'Cashier account deleted.');
-    }
-
-    /**
-     * Sign the cashier out everywhere by removing their stored sessions.
-     *
-     * Only the database session driver keeps sessions in a table; the role
-     * middleware still rejects an inactive account on any driver.
-     */
-    private function endSessionsOf(User $cashier): void
-    {
-        if (config('session.driver') !== 'database') {
-            return;
-        }
-
-        DB::table(config('session.table', 'sessions'))->where('user_id', $cashier->id)->delete();
     }
 
     private function validateCashier(Request $request, ?User $cashier = null): array

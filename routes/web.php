@@ -12,6 +12,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReceiptController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SalesTransactionController;
+use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\UnpaidPaymentController;
 use Illuminate\Support\Facades\Route;
 
@@ -58,8 +59,28 @@ Route::get('/profile/edit', [ProfileController::class, 'edit'])
     ->name('profile.edit');
 
 Route::patch('/profile', [ProfileController::class, 'update'])
-    ->middleware(['auth', 'role:store_owner,cashier'])
+    ->middleware(['auth', 'role:store_owner,cashier', 'throttle:10,1'])
     ->name('profile.update');
+
+Route::get('/profile/settings', [SettingsController::class, 'edit'])
+    ->middleware(['auth', 'role:store_owner,cashier'])
+    ->name('profile.settings.edit');
+
+Route::patch('/profile/settings', [SettingsController::class, 'update'])
+    ->middleware(['auth', 'role:store_owner,cashier'])
+    ->name('profile.settings.update');
+
+Route::delete('/profile/sessions', [SettingsController::class, 'endOtherSessions'])
+    ->middleware(['auth', 'role:store_owner,cashier', 'throttle:10,1'])
+    ->name('profile.sessions.destroy');
+
+Route::get('/profile/store', [SettingsController::class, 'editStore'])
+    ->middleware(['auth', 'role:store_owner'])
+    ->name('profile.store.edit');
+
+Route::patch('/profile/store', [SettingsController::class, 'updateStore'])
+    ->middleware(['auth', 'role:store_owner'])
+    ->name('profile.store.update');
 
 Route::get('/categories', [CategoryController::class, 'index'])
     ->middleware(['auth', 'role:store_owner'])
@@ -159,6 +180,10 @@ Route::delete('/assistant/chats/{conversation}', [AssistantConversationControlle
     ->middleware(['auth', 'role:store_owner'])
     ->whereNumber('conversation')
     ->name('assistant.chats.destroy');
+
+Route::delete('/assistant/chats', [AssistantConversationController::class, 'clear'])
+    ->middleware(['auth', 'role:store_owner'])
+    ->name('assistant.chats.clear');
 
 Route::get('/assistant/sales-report.pdf', [ReportController::class, 'assistantSalesPdf'])
     ->middleware(['auth', 'role:store_owner', 'signed:relative'])

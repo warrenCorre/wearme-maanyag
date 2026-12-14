@@ -1,8 +1,11 @@
 @extends('layouts.app')
 
+@php($isOnline = old('sale_type') === 'online')
+@php($fieldClass = 'mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100')
+
 @section('title', 'Record Unpaid Sale - Wear Me Maanyag')
-@section('page_title', 'Record Unpaid Sale')
-@section('page_description', 'Record a sale the customer will finish paying later.')
+@section('page_title', 'Record unpaid sale')
+@section('page_description', 'Record a sale the customer will finish paying later. Stock is deducted right away.')
 
 @section('header_actions')
     <x-button variant="outline" icon="arrow-left" :href="route('unpaid.index')">Back to unpaid sales</x-button>
@@ -10,326 +13,132 @@
 
 @section('content')
     @if ($products->isEmpty())
-        <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900" role="alert">There are no active products with available stock. Add or restore a product before recording an unpaid item.</div>
+        <div class="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900" role="alert">There are no active products with available stock. Add or restore a product before recording an unpaid sale.</div>
     @endif
 
-    <form class="space-y-6" method="POST" action="{{ route('unpaid.store') }}">
+    <form class="space-y-6" method="POST" action="{{ route('unpaid.store') }}" data-guard-unsaved>
         @csrf
 
         <section class="rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
-            <div class="border-b border-rose-100 pb-4">
-                <h2 class="mt-1 text-xl font-bold">Sale and items</h2>
-            </div>
+            <fieldset class="flex flex-wrap items-center gap-3">
+                <legend class="sr-only">Sales type</legend>
+                <span class="text-xs font-bold uppercase tracking-wide text-slate-500" aria-hidden="true">Sales type:</span>
+                @foreach (['walk_in' => 'Walk-in sales', 'online' => 'Online sales'] as $value => $label)
+                    <label class="inline-flex h-10 cursor-pointer items-center rounded-full border border-rose-200 bg-white px-5 text-sm font-bold text-slate-700 transition hover:border-rose-300 has-[:checked]:border-rose-600 has-[:checked]:bg-rose-600 has-[:checked]:text-white has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-rose-100">
+                        <input class="sr-only" type="radio" name="sale_type" value="{{ $value }}" @checked($value === 'online' ? $isOnline : ! $isOnline)>
+                        {{ $label }}
+                    </label>
+                @endforeach
+            </fieldset>
 
-            <div class="mt-6 grid gap-5 md:grid-cols-2">
-                <fieldset>
-                    <legend class="text-sm font-bold text-slate-700">Sales Type</legend>
-                    <div class="mt-2 flex gap-3">
-                        @foreach (['walk_in' => 'Walk-in', 'online' => 'Online'] as $value => $label)
-                            <label class="flex min-h-12 flex-1 cursor-pointer items-center gap-2 rounded-xl border border-rose-200 bg-white px-4 text-sm font-bold text-slate-700 transition hover:border-rose-300 has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50 has-[:checked]:text-rose-700 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-rose-100">
-                                <input class="accent-rose-600" type="radio" name="sale_type" value="{{ $value }}" @checked(old('sale_type', 'walk_in') === $value) required>
-                                {{ $label }}
-                            </label>
-                        @endforeach
-                    </div>
-                </fieldset>
-
-                <div id="online-platform-field" class="{{ old('sale_type') === 'online' ? '' : 'hidden' }}">
-                    <label class="text-sm font-bold text-slate-700" for="online_platform">Online Platform</label>
-                    <select class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="online_platform" name="online_platform">
-                        <option value="">Select a platform</option>
-                        @foreach (['TikTok', 'Facebook', 'Messenger'] as $platform)
-                            <option value="{{ $platform }}" @selected(old('online_platform') === $platform)>{{ $platform }}</option>
-                        @endforeach
-                    </select>
+            <fieldset id="online-platform-field" class="mt-6 border-t border-rose-100 pt-6 {{ $isOnline ? '' : 'hidden' }}">
+                <legend class="float-left w-full text-sm font-bold text-slate-700">Source of transaction</legend>
+                <div class="clear-both grid gap-3 pt-3 sm:grid-cols-3">
+                    @foreach (['Facebook', 'TikTok', 'Messenger'] as $platform)
+                        <label class="flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-xl border border-rose-200 bg-white px-4 text-sm font-bold text-slate-700 transition hover:border-rose-300 has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50 has-[:checked]:text-rose-700 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-rose-100">
+                            {{ $platform }}
+                            <input class="h-4 w-4 accent-rose-600" type="radio" name="online_platform" value="{{ $platform }}" data-online-input @checked(old('online_platform') === $platform) @required($isOnline) @disabled(! $isOnline)>
+                        </label>
+                    @endforeach
                 </div>
+                @error('online_platform')
+                    <p class="mt-2 text-xs font-semibold text-rose-700">{{ $message }}</p>
+                @enderror
+            </fieldset>
 
-                <div class="md:col-span-2">
-                    <div class="flex items-end justify-between gap-4">
-                        <div>
-                            <label class="text-sm font-bold text-slate-700">Items</label>
-                            <p class="mt-1 text-xs font-medium text-slate-500">
-                                Select one or more products included in this unpaid transaction.
-                            </p>
-                        </div>
-
-                        <x-button id="add-product" variant="outline" size="sm" icon="plus" :disabled="$products->isEmpty()">Add product</x-button>
+            <div class="mt-6 border-t border-rose-100 pt-6">
+                <h2 class="text-lg font-bold">Customer details</h2>
+                <p class="mt-1 max-w-3xl text-xs font-medium text-slate-500" data-privacy-notice>Tell the customer: we keep their name and contact number only to follow up this balance. Only the store owner sees their contact details, and we clear them after the balance is settled and no longer needed.</p>
+                <div class="mt-4 grid gap-4 md:grid-cols-2">
+                    <div>
+                        <label class="text-sm font-bold text-slate-700" for="customer_name">Customer name</label>
+                        <input class="{{ $fieldClass }}" id="customer_name" name="customer_name" type="text" maxlength="150" value="{{ old('customer_name') }}" autocomplete="off" required>
                     </div>
-
-                    <div
-                        id="product-list"
-                        class="mt-4 space-y-3"
-                        data-product-count="0"
-                    ></div>
-
-                    <template id="product-row-template">
-                        <div
-                            class="product-row rounded-2xl border border-slate-200 bg-slate-50 p-4"
-                        >
-                            <div class="grid gap-4 md:grid-cols-[minmax(0,1fr)_180px_auto] md:items-end">
-                                <div>
-                                    <label class="text-sm font-bold text-slate-700">
-                                        Product
-                                    </label>
-
-                                    <select
-                                        class="product-select mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100"
-                                        name="products[__INDEX__][product_id]"
-                                        required
-                                    >
-                                        <option value="">Select a product</option>
-
-                                        @foreach ($products as $product)
-                                            <option
-                                                value="{{ $product->id }}"
-                                                data-stock="{{ $product->quantity }}"
-                                                data-price="{{ number_format((float) $product->price, 2, '.', '') }}"
-                                            >
-                                                {{ $product->product_name }}
-                                                — {{ $product->category->category_name }}
-                                                ({{ $product->quantity }} available,
-                                                ₱{{ number_format((float) $product->price, 2) }})
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                </div>
-
-                                <div>
-                                    <label class="text-sm font-bold text-slate-700">
-                                        Quantity
-                                    </label>
-
-                                    <input
-                                        class="product-quantity mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100"
-                                        name="products[__INDEX__][quantity]"
-                                        type="number"
-                                        min="1"
-                                        value="1"
-                                        required
-                                    >
-                                    <p class="product-stock mt-1 text-xs font-medium text-slate-500"></p>
-                                    <p class="product-line-total mt-0.5 text-xs font-bold text-rose-700"></p>
-                                </div>
-
-                                <button
-                                    type="button"
-                                    class="remove-product inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-600 transition hover:border-rose-500 hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2"
-                                    aria-label="Remove product"
-                                >
-                                    Remove
-                                </button>
-                            </div>
-                        </div>
-                    </template>
-
-                    @error('products')
-                        <p class="mt-2 text-sm font-bold text-rose-600">{{ $message }}</p>
-                    @enderror
-
-                    @error('products.*.product_id')
-                        <p class="mt-2 text-sm font-bold text-rose-600">{{ $message }}</p>
-                    @enderror
-
-                    @error('products.*.quantity')
-                        <p class="mt-2 text-sm font-bold text-rose-600">{{ $message }}</p>
-                    @enderror
-                </div>
-
-                <div>
-                    <label class="text-sm font-bold text-slate-700" for="amount_paid">Initial Amount Paid</label>
-                    <div class="relative mt-2">
-                        <span class="absolute left-4 top-3 text-sm font-bold text-rose-600">₱</span>
-                        <input class="w-full rounded-xl border border-rose-200 bg-white py-3 pl-9 pr-4 text-sm text-slate-900 shadow-sm outline-none transition hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="amount_paid" name="amount_paid" type="number" min="0" step="0.01" value="{{ old('amount_paid', '0.00') }}" required {{ $products->isEmpty() ? 'disabled' : '' }}>
+                    <div>
+                        <label class="text-sm font-bold text-slate-700" for="customer_contact">Contact number</label>
+                        <input class="{{ $fieldClass }}" id="customer_contact" name="customer_contact" type="text" inputmode="tel" maxlength="20" value="{{ old('customer_contact') }}" autocomplete="off" required>
                     </div>
-                    <p class="mt-1 text-xs font-medium text-slate-500">This is the initial payment for the whole sale; it must remain below the sale total.</p>
+                    <div class="md:col-span-2">
+                        <label class="text-sm font-bold text-slate-700" for="delivery_address">Delivery address <span class="font-medium text-slate-500">(optional)</span></label>
+                        <input class="{{ $fieldClass }}" id="delivery_address" name="delivery_address" type="text" maxlength="255" value="{{ old('delivery_address') }}" autocomplete="off">
+                    </div>
                 </div>
             </div>
         </section>
 
-        <section class="rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
-            <div class="border-b border-rose-100 pb-4">
-                <h2 class="mt-1 text-xl font-bold">Follow-up details</h2>
-                <p class="mt-1 text-xs font-medium text-slate-500" data-privacy-notice>Tell the customer: we keep their name and contact number only to follow up this balance. Only the store owner sees their contact details, and we clear them after the balance is settled and no longer needed.</p>
-            </div>
+        <div class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem] 2xl:grid-cols-[minmax(0,1fr)_22rem]">
+            <x-product-picker :products="$products" :categories="$categories" name="products" />
 
-            <div class="mt-6 grid gap-5 md:grid-cols-2">
-                <div>
-                    <label class="text-sm font-bold text-slate-700" for="customer_name">Customer Name</label>
-                    <input class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="customer_name" name="customer_name" type="text" maxlength="150" value="{{ old('customer_name') }}" required>
-                </div>
-                <div>
-                    <label class="text-sm font-bold text-slate-700" for="customer_contact">Customer Contact</label>
-                    <input class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="customer_contact" name="customer_contact" type="text" maxlength="20" value="{{ old('customer_contact') }}" required>
-                </div>
-                <div class="md:col-span-2">
-                    <label class="text-sm font-bold text-slate-700" for="delivery_address">Delivery Address (optional)</label>
-                    <textarea class="mt-2 min-h-24 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="delivery_address" name="delivery_address" maxlength="255">{{ old('delivery_address') }}</textarea>
-                </div>
-            </div>
-        </section>
+            <aside class="min-w-0 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6 xl:sticky xl:top-6" aria-labelledby="summary-heading">
+                <h2 class="text-lg font-bold" id="summary-heading">Transaction summary</h2>
 
-        <div class="sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-rose-100 bg-white/95 p-4 shadow-lift backdrop-blur">
-            <dl class="flex flex-wrap items-center gap-x-8 gap-y-2">
-                <div>
-                    <dt class="text-xs font-medium text-slate-500">Sale total</dt>
-                    <dd class="font-display text-xl font-extrabold tabular-nums text-slate-900" data-summary-total>₱0.00</dd>
+                <ul class="mt-4 space-y-2 text-sm" data-summary-lines aria-live="polite"></ul>
+                <p class="mt-4 text-sm font-medium text-slate-500" data-summary-empty>No products added yet. Use + to add items.</p>
+
+                <div class="mt-4 flex items-baseline justify-between border-t border-rose-100 pt-4">
+                    <span class="text-sm font-bold text-slate-700">Sale total <span class="font-medium text-slate-500" data-summary-count>(0 items)</span></span>
+                    <span class="font-display text-xl font-extrabold tabular-nums text-slate-900" data-summary-total>₱0.00</span>
                 </div>
-                <div>
-                    <dt class="text-xs font-medium text-slate-500">Paid now</dt>
-                    <dd class="font-display text-xl font-extrabold tabular-nums text-emerald-700" data-summary-paid>₱0.00</dd>
+
+                <div class="mt-4">
+                    <label class="text-sm font-bold text-slate-700" for="amount_paid">Paid now</label>
+                    <div class="relative">
+                        <span class="pointer-events-none absolute bottom-3 left-4 text-sm font-bold text-rose-600" aria-hidden="true">₱</span>
+                        <input class="{{ $fieldClass }} pl-9 text-right font-bold tabular-nums" id="amount_paid" name="amount_paid" type="number" inputmode="decimal" min="0" step="0.01" value="{{ old('amount_paid', '0.00') }}" aria-describedby="amount_paid_hint" required>
+                    </div>
+                    <p class="mt-1.5 text-xs font-medium text-slate-500" id="amount_paid_hint" data-summary-hint>Leave 0.00 if nothing is paid yet.</p>
+                    <p class="mt-1.5 hidden text-xs font-bold text-rose-700" data-summary-warning role="alert">This covers the whole sale. <a class="underline" href="{{ route('sales.create') }}">Record it as a paid sale</a> instead.</p>
                 </div>
-                <div>
-                    <dt class="text-xs font-medium text-slate-500">Balance to collect</dt>
-                    <dd class="font-display text-xl font-extrabold tabular-nums text-rose-700" data-summary-balance>₱0.00</dd>
+
+                <div class="mt-4 flex items-baseline justify-between border-t border-rose-100 pt-4">
+                    <span class="text-sm font-bold text-slate-700">Balance to collect</span>
+                    <span class="font-display text-2xl font-extrabold tabular-nums text-rose-700" data-summary-balance aria-live="polite">₱0.00</span>
                 </div>
-            </dl>
-            <div class="flex flex-col items-end gap-1">
-                <p class="hidden text-xs font-bold text-rose-700" data-summary-warning role="alert">Initial payment must stay below the sale total.</p>
-                <x-button type="submit" size="lg" icon="check" :disabled="$products->isEmpty()">Record unpaid sale</x-button>
-            </div>
+
+                <x-button class="mt-5 w-full" type="submit" size="lg" icon="check" data-record-sale :disabled="true">Record unpaid sale</x-button>
+                <p class="mt-2 text-xs font-medium text-slate-500">Prices and the total are checked again against the database when you record.</p>
+            </aside>
         </div>
     </form>
 
     <script>
-        const saleTypeRadios = document.querySelectorAll('input[name="sale_type"]');
-        const platformField = document.getElementById('online-platform-field');
-        const platformSelect = document.getElementById('online_platform');
-
-        const productList = document.getElementById('product-list');
-        const productTemplate = document.getElementById('product-row-template');
-        const addProductButton = document.getElementById('add-product');
-
-        let productIndex = 0;
-
-        const amountPaidInput = document.getElementById('amount_paid');
-        const summaryTotal = document.querySelector('[data-summary-total]');
-        const summaryPaid = document.querySelector('[data-summary-paid]');
-        const summaryBalance = document.querySelector('[data-summary-balance]');
-        const summaryWarning = document.querySelector('[data-summary-warning]');
-        const formatMoney = (value) => '₱' + Number(value).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-        function refreshSummary() {
+        (() => {
+            const platformField = document.getElementById('online-platform-field');
+            const amountPaid = document.getElementById('amount_paid');
+            const balance = document.querySelector('[data-summary-balance]');
+            const warning = document.querySelector('[data-summary-warning]');
+            const hint = document.querySelector('[data-summary-hint]');
+            const recordButton = document.querySelector('[data-record-sale]');
+            const formatMoney = (value) => '₱' + Number(value).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
             let total = 0;
 
-            productList.querySelectorAll('.product-row').forEach((row) => {
-                const option = row.querySelector('.product-select').selectedOptions[0];
-                const quantity = Math.max(0, parseInt(row.querySelector('.product-quantity').value, 10) || 0);
-                const lineTotal = row.querySelector('.product-line-total');
-                const price = option && option.value !== '' ? parseFloat(option.dataset.price) || 0 : 0;
-                const line = price * quantity;
-
-                total += line;
-                lineTotal.textContent = price > 0 ? `${quantity} × ${formatMoney(price)} = ${formatMoney(line)}` : '';
-            });
-
-            const paid = Math.max(0, parseFloat(amountPaidInput?.value) || 0);
-
-            summaryTotal.textContent = formatMoney(total);
-            summaryPaid.textContent = formatMoney(paid);
-            summaryBalance.textContent = formatMoney(Math.max(0, total - paid));
-            summaryWarning.classList.toggle('hidden', !(total > 0 && paid >= total));
-        }
-
-        amountPaidInput?.addEventListener('input', refreshSummary);
-
-        const syncSaleType = () => {
-            const isOnline = document.querySelector('input[name="sale_type"]:checked')?.value === 'online';
-
-            platformField.classList.toggle('hidden', !isOnline);
-            platformSelect.required = isOnline;
-
-            if (!isOnline) {
-                platformSelect.value = '';
-            }
-        };
-
-        saleTypeRadios.forEach((radio) => radio.addEventListener('change', syncSaleType));
-        syncSaleType();
-
-        function updateProductStockMessage(row) {
-            const select = row.querySelector('.product-select');
-            const quantity = row.querySelector('.product-quantity');
-            const stockMessage = row.querySelector('.product-stock');
-
-            const selectedOption = select.options[select.selectedIndex];
-
-            if (!selectedOption?.value) {
-                quantity.removeAttribute('max');
-                stockMessage.textContent = '';
-                refreshSummary();
-                return;
-            }
-
-            const stock = Number(selectedOption.dataset.stock || 0);
-
-            quantity.max = stock;
-            stockMessage.textContent = `${stock} available in stock.`;
-
-            if (Number(quantity.value) > stock) {
-                quantity.value = stock > 0 ? stock : 1;
-            }
-
-            refreshSummary();
-        }
-
-        function attachProductRowEvents(row) {
-            const select = row.querySelector('.product-select');
-            const removeButton = row.querySelector('.remove-product');
-
-            select.addEventListener('change', () => {
-                updateProductStockMessage(row);
-
-                document.querySelectorAll('.product-select').forEach((otherSelect) => {
-                    if (otherSelect === select) {
-                        return;
-                    }
-
-                    const selectedValue = select.value;
-
-                    [...otherSelect.options].forEach((option) => {
-                        option.disabled = selectedValue !== ''
-                            && option.value === selectedValue;
+            document.querySelectorAll('input[name="sale_type"]').forEach((radio) => {
+                radio.addEventListener('change', () => {
+                    const isOnline = radio.value === 'online' && radio.checked;
+                    platformField.classList.toggle('hidden', !isOnline);
+                    platformField.querySelectorAll('[data-online-input]').forEach((input) => {
+                        input.required = isOnline;
+                        input.disabled = !isOnline;
+                        input.checked = isOnline && input.checked;
                     });
                 });
             });
 
-            row.querySelector('.product-quantity').addEventListener('input', () => {
-                updateProductStockMessage(row);
+            function refreshBalance() {
+                const paid = Math.max(0, parseFloat(amountPaid.value) || 0);
+                const isFullyPaid = total > 0 && paid >= total;
+
+                balance.textContent = formatMoney(Math.max(0, total - paid));
+                warning.classList.toggle('hidden', !isFullyPaid);
+                hint.classList.toggle('hidden', isFullyPaid);
+                recordButton.disabled = total <= 0 || isFullyPaid;
+            }
+
+            document.querySelector('[data-product-picker]').addEventListener('picker:change', (event) => {
+                total = event.detail.total;
+                refreshBalance();
             });
-
-            removeButton.addEventListener('click', () => {
-                const rows = productList.querySelectorAll('.product-row');
-
-                if (rows.length === 1) {
-                    return;
-                }
-
-                row.remove();
-                refreshSummary();
-            });
-        }
-
-        function addProductRow() {
-            const fragment = productTemplate.content.cloneNode(true);
-            const row = fragment.querySelector('.product-row');
-
-            row.innerHTML = row.innerHTML.replaceAll(
-                '__INDEX__',
-                productIndex
-            );
-
-            productList.appendChild(fragment);
-
-            attachProductRowEvents(productList.lastElementChild);
-
-            productIndex++;
-            refreshSummary();
-        }
-
-        addProductButton?.addEventListener('click', addProductRow);
-
-        if (productList && productTemplate && !{{ $products->isEmpty() ? 'true' : 'false' }}) {
-            addProductRow();
-        }
+            amountPaid.addEventListener('input', refreshBalance);
+        })();
     </script>
 @endsection

@@ -41,6 +41,19 @@ class AssistantSavedChatService
             ->get(['id', 'title', 'last_message_at']);
     }
 
+    public function countFor(User $owner): int
+    {
+        return AssistantConversation::query()->where('user_id', $owner->id)->count();
+    }
+
+    /**
+     * Permanently delete every chat the Owner has saved, including their messages.
+     */
+    public function deleteAllFor(User $owner): int
+    {
+        return AssistantConversation::query()->where('user_id', $owner->id)->delete();
+    }
+
     /**
      * Find one of the Owner's chats that has not expired.
      */

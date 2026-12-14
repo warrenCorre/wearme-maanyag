@@ -42,7 +42,7 @@ class ProductControllerTest extends TestCase
         $response = $this->actingAs($owner)->get(route('products.index'));
 
         $response->assertSee('Collection date');
-        $response->assertSee('2026-10-15');
+        $response->assertSee('Oct 15, 2026');
         $response->assertSee('Not recorded');
     }
 
@@ -88,6 +88,10 @@ class ProductControllerTest extends TestCase
             ->assertSee('Graphic Tee')->assertDontSee('Leather Belt')->assertDontSee('Denim Jacket');
         $this->actingAs($owner)->get(route('products.index', ['status' => 'out_of_stock']))
             ->assertSee('Leather Belt')->assertSee('Out of stock')->assertDontSee('Graphic Tee');
+
+        // The Dashboard's restocking list opens both kinds together.
+        $this->actingAs($owner)->get(route('products.index', ['status' => 'needs_restock']))
+            ->assertSee('Leather Belt')->assertSee('Graphic Tee')->assertDontSee('Denim Jacket');
     }
 
     public function test_search_matches_name_code_and_category_and_treats_wildcards_literally(): void
@@ -115,7 +119,7 @@ class ProductControllerTest extends TestCase
             ->assertDontSee('Denim Jacket')->assertDontSee('100% Wool_Coat');
 
         $all = $this->actingAs($owner)->get(route('products.index'));
-        $all->assertSeeInOrder(['2026-08-25', '1st Collection']);
+        $all->assertSeeInOrder(['Aug 25, 2026', '1st Collection']);
         $all->assertSee('2nd Collection');
         $all->assertSee('3rd Collection');
     }
@@ -143,7 +147,7 @@ class ProductControllerTest extends TestCase
         }
 
         $response = $this->actingAs($owner)->get(route('products.index', ['status' => 'out_of_stock']));
-        $response->assertViewHas('availableCount', 16)->assertViewHas('lowStockCount', 2);
+        $response->assertViewHas('availableCount', 16)->assertViewHas('lowStockCount', 2)->assertViewHas('outOfStockCount', 1);
 
         $page = $this->actingAs($owner)->get(route('products.index'));
         $this->assertSame(15, $page->viewData('products')->count());
@@ -156,7 +160,7 @@ class ProductControllerTest extends TestCase
 
         $response = $this->actingAs($owner)->get(route('products.create'));
 
-        $response->assertSee('Collection Date');
+        $response->assertSee('Collection date');
         $response->assertSee('name="collection_date"', false);
     }
 
@@ -178,6 +182,23 @@ class ProductControllerTest extends TestCase
             'event_type' => 'product_created', 'subject_type' => 'product',
             'subject_id' => Product::query()->firstOrFail()->id, 'actor_id' => $owner->id,
         ]);
+    }
+
+    public function test_owner_can_save_and_add_another_item_from_the_same_collection(): void
+    {
+        Storage::fake('public');
+        $this->travelTo(CarbonImmutable::parse('2026-11-05 12:00:00'));
+        $category = Category::query()->create(['category_name' => 'Pants', 'status' => 'active']);
+        $payload = [...$this->productPayload($category, '2026-10-15'), 'add_another' => '1'];
+
+        $this->actingAs($this->createOwner())->followingRedirects()->post(route('products.store'), $payload)
+            ->assertOk()
+            ->assertSee($payload['product_name'].' was added. You can add the next one now.')
+            ->assertSee('value="2026-10-15"', false)
+            ->assertSee('value="'.$category->id.'" selected', false)
+            ->assertDontSee('value="'.$payload['product_code'].'"', false);
+
+        $this->assertDatabaseHas('tbl_products', ['product_code' => $payload['product_code']]);
     }
 
     public function test_owner_cannot_create_a_product_without_a_collection_date(): void
