@@ -41,8 +41,6 @@ class RouteAuthorizationMatrixTest extends TestCase
         'profile.settings.edit' => self::BOTH,
         'profile.settings.update' => self::BOTH,
         'profile.sessions.destroy' => self::BOTH,
-        'profile.store.edit' => self::OWNER,
-        'profile.store.update' => self::OWNER,
         'dashboard' => self::OWNER,
         'categories.index' => self::OWNER,
         'categories.store' => self::OWNER,

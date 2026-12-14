@@ -6,8 +6,8 @@
 
 @section('header_actions')
     <div class="flex flex-wrap items-center gap-2">
-        <x-button variant="outline" icon="arrow-left" :href="route('cashiers.index')">All cashiers</x-button>
-        <x-button icon="pencil" :href="route('cashiers.edit', $cashier)">Edit account</x-button>
+        <x-button variant="outline" icon="arrow-left" :href="route('cashiers.index')" aria-label="Back to cashiers">Back</x-button>
+        <x-button icon="pencil" :href="route('cashiers.edit', $cashier)" aria-label="Edit account">Edit</x-button>
     </div>
 @endsection
 

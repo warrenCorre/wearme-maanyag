@@ -5,7 +5,7 @@
 @section('page_description', 'Set up the login details used by a cashier in the store system.')
 
 @section('header_actions')
-    <x-button variant="outline" icon="arrow-left" :href="route('cashiers.index')">Back to cashiers</x-button>
+    <x-button variant="outline" icon="arrow-left" :href="route('cashiers.index')" aria-label="Back to cashiers">Back</x-button>
 @endsection
 
 @section('content')
@@ -57,7 +57,7 @@
 
         <div class="flex flex-wrap items-center justify-end gap-3">
             <x-button variant="outline" :href="route('cashiers.index')">Cancel</x-button>
-            <x-button type="submit" icon="check">{{ $cashier->exists ? 'Save cashier' : 'Create cashier' }}</x-button>
+            <x-button type="submit" icon="check">Save</x-button>
         </div>
     </form>
 @endsection

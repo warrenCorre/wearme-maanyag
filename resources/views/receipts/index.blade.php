@@ -46,8 +46,8 @@
                     @include('receipts.partials.document', ['transaction' => $selectedTransaction])
                 </div>
                 <div class="mt-5 flex flex-wrap gap-3">
-                    <x-button icon="printer" data-print-receipt>Print receipt</x-button>
-                    <x-button variant="outline" icon="download" :href="route('receipts.download', $selectedTransaction)">Download receipt</x-button>
+                    <x-button icon="printer" data-print-receipt aria-label="Print receipt">Print</x-button>
+                    <x-button variant="outline" icon="download" :href="route('receipts.download', $selectedTransaction)" aria-label="Download receipt">Download</x-button>
                 </div>
             @else
                 <x-empty-state>Choose a transaction to preview its receipt.</x-empty-state>

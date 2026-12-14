@@ -5,7 +5,7 @@
 @section('page_description', 'Update your own name, email, and password.')
 
 @section('header_actions')
-    <x-button variant="outline" icon="arrow-left" :href="route('profile.show')">Back to profile</x-button>
+    <x-button variant="outline" icon="arrow-left" :href="route('profile.show')" aria-label="Back to profile">Back</x-button>
 @endsection
 
 @section('content')
@@ -54,7 +54,7 @@
         </section>
 
         <div class="flex flex-wrap items-center justify-end gap-3">
-            <x-button type="submit" icon="check">Save profile</x-button>
+            <x-button type="submit" icon="check">Save</x-button>
         </div>
     </form>
 @endsection

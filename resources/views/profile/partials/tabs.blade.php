@@ -1,9 +1,8 @@
 @php
-    $tabs = array_filter([
-        ['label' => 'Profile', 'route' => 'profile.show', 'icon' => 'user-check', 'shown' => true],
-        ['label' => 'My settings', 'route' => 'profile.settings.edit', 'icon' => 'sliders', 'shown' => true],
-        ['label' => 'Store settings', 'route' => 'profile.store.edit', 'icon' => 'tag', 'shown' => auth()->user()->isStoreOwner()],
-    ], fn (array $tab): bool => $tab['shown']);
+    $tabs = [
+        ['label' => 'Profile', 'route' => 'profile.show', 'icon' => 'user-check'],
+        ['label' => 'Settings', 'route' => 'profile.settings.edit', 'icon' => 'settings'],
+    ];
 @endphp
 
 <nav class="mb-5 flex flex-wrap gap-2" aria-label="Profile sections">

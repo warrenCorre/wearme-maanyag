@@ -63,8 +63,8 @@
     </section>
 
     <div class="mt-6 flex flex-wrap gap-3" role="tablist" aria-label="Report type">
-        <button class="report-tab {{ $tabClasses }}" id="sales-tab-button" type="button" role="tab" aria-selected="true" aria-controls="sales-report-panel">Sales reports</button>
-        <button class="report-tab {{ $tabClasses }}" id="inventory-tab-button" type="button" role="tab" aria-selected="false" tabindex="-1" aria-controls="inventory-report-panel">Inventory reports</button>
+        <button class="report-tab {{ $tabClasses }}" id="sales-tab-button" type="button" role="tab" aria-selected="true" aria-controls="sales-report-panel">Sales</button>
+        <button class="report-tab {{ $tabClasses }}" id="inventory-tab-button" type="button" role="tab" aria-selected="false" tabindex="-1" aria-controls="inventory-report-panel">Inventory</button>
     </div>
 
     <div class="mt-5" id="sales-report-panel" role="tabpanel" aria-labelledby="sales-tab-button">
@@ -207,7 +207,7 @@
                 <div class="flex flex-wrap gap-2">
                     <x-button variant="outline" size="sm" icon="file-text" aria-label="Export PDF" :href="route('reports.inventory.export', ['period' => $period, 'date' => $date, 'format' => 'pdf'])">PDF</x-button>
                     <x-button variant="outline" size="sm" icon="sheet" aria-label="Export Excel" :href="route('reports.inventory.export', ['period' => $period, 'date' => $date, 'format' => 'excel'])">Excel</x-button>
-                    <x-button variant="outline" size="sm" icon="products" :href="route('products.index')">Manage products</x-button>
+                    <x-button variant="outline" size="sm" icon="products" :href="route('products.index')" aria-label="Manage products">Products</x-button>
                 </div>
             </div>
 

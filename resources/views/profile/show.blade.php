@@ -6,7 +6,7 @@
 
 @section('header_actions')
     <div class="flex flex-wrap gap-3">
-        <x-button icon="pencil" :href="route('profile.edit')">Edit profile</x-button>
+        <x-button icon="pencil" :href="route('profile.edit')" aria-label="Edit profile">Edit</x-button>
     </div>
 @endsection
 
@@ -70,7 +70,7 @@
                         <p class="text-xs font-medium text-slate-500">Role: <span class="capitalize">{{ $roleLabel }}</span></p>
                     </div>
                 </div>
-                <p class="mt-4 text-sm font-medium leading-relaxed text-slate-600">Keep your email current so you can reset a forgotten password. Use Edit profile to change your details or password, and My settings to see where you're logged in.</p>
+                <p class="mt-4 text-sm font-medium leading-relaxed text-slate-600">Keep your email current so you can reset a forgotten password. Open Settings to see where you're logged in.</p>
             </section>
 
             @if ($user->role === 'store_owner')

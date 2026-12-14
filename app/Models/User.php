@@ -30,7 +30,6 @@ class User extends Authenticatable
         'text_size' => 'normal',
         'reduce_motion' => false,
         'report_period' => 'daily',
-        'maanyag_typing' => true,
     ];
 
     protected $hidden = [

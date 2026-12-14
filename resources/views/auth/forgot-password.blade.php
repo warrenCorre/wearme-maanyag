@@ -39,7 +39,7 @@
             >
         </div>
 
-        <x-button class="mt-6 w-full" type="submit" size="lg">Send reset link</x-button>
+        <x-button class="mt-6 w-full" type="submit" size="lg">Send link</x-button>
 
         <p class="mt-5 text-center text-sm font-medium text-slate-500">
             <a class="font-bold text-rose-600 transition hover:text-rose-600 hover:underline" href="{{ route('login') }}">Back to Login</a>

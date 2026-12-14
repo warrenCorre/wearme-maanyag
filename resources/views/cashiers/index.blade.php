@@ -43,7 +43,7 @@
             @if ($totalCount === 0)
                 <x-empty-state mood="waving" title="No cashiers yet">
                     No cashier accounts have been created yet.
-                    <x-slot:actions><x-button variant="outline" size="sm" icon="plus" :href="route('cashiers.create')">Add a cashier</x-button></x-slot:actions>
+                    <x-slot:actions><x-button variant="outline" size="sm" icon="plus" :href="route('cashiers.create')">Add cashier</x-button></x-slot:actions>
                 </x-empty-state>
             @else
                 <x-empty-state mood="thinking" title="Nothing found">
@@ -88,7 +88,7 @@
                                                 <x-button type="submit" size="sm" :variant="$cashier->status === 'active' ? 'caution' : 'good'" :icon="$cashier->status === 'active' ? 'user-x' : 'user-check'">{{ $cashier->status === 'active' ? 'Deactivate' : 'Reactivate' }}</x-button>
                                             </form>
                                             @if ($cashier->status === 'inactive')
-                                                <form method="POST" action="{{ route('cashiers.destroy', $cashier) }}" onsubmit="return confirm('Permanently delete this cashier account? Past sales keep the cashier name, but the account cannot be restored.');" data-confirm="Past sales keep the cashier name, but the account cannot be restored." data-confirm-title="Delete this cashier account?" data-confirm-label="Delete account">
+                                                <form method="POST" action="{{ route('cashiers.destroy', $cashier) }}" onsubmit="return confirm('Permanently delete this cashier account? Past sales keep the cashier name, but the account cannot be restored.');" data-confirm="Past sales keep the cashier name, but the account cannot be restored." data-confirm-title="Delete this cashier account?" data-confirm-label="Delete">
                                                     @csrf
                                                     @method('DELETE')
                                                     <x-icon-button type="submit" icon="trash" label="Delete" :context="$cashier->name" tone="danger" />

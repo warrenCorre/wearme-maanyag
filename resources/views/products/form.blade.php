@@ -5,7 +5,7 @@
 @section('page_description', $product->exists ? 'Update the details of this product. Stock changes go through Adjust Stock so history is kept.' : 'Add a new item to the store inventory.')
 
 @section('header_actions')
-    <x-button variant="outline" icon="arrow-left" :href="route('products.index')">Back to products</x-button>
+    <x-button variant="outline" icon="arrow-left" :href="route('products.index')" aria-label="Back to products">Back</x-button>
 @endsection
 
 @section('content')
@@ -45,7 +45,7 @@
                             <option value="{{ $category->id }}" @selected((string) old('category_id', $product->category_id) === (string) $category->id)>{{ $category->category_name }}</option>
                         @endforeach
                     </select>
-                    <a class="mt-2 inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-white px-3.5 py-1.5 text-xs font-bold text-rose-700 transition hover:border-rose-300 hover:bg-rose-50" href="{{ route('categories.index') }}"><x-icon name="plus" class="h-3.5 w-3.5" /> Add or manage categories</a>
+                    <a class="mt-2 inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-white px-3.5 py-1.5 text-xs font-bold text-rose-700 transition hover:border-rose-300 hover:bg-rose-50" href="{{ route('categories.index') }}"><x-icon name="plus" class="h-3.5 w-3.5" /> Categories</a>
                 </div>
                 <div>
                     <label class="text-sm font-bold text-slate-700" for="collection_date">Collection date</label>
@@ -100,9 +100,9 @@
 
         <div class="flex flex-wrap items-center justify-end gap-3">
             <x-button variant="outline" :href="route('products.index')">Cancel</x-button>
-            <x-button type="submit" icon="check" :disabled="$categories->isEmpty()">{{ $product->exists ? 'Save product' : 'Create product' }}</x-button>
+            <x-button type="submit" icon="check" :disabled="$categories->isEmpty()">Save</x-button>
             @unless ($product->exists)
-                <x-button type="submit" variant="outline" icon="plus" name="add_another" value="1" :disabled="$categories->isEmpty()">Save and add another</x-button>
+                <x-button type="submit" variant="outline" icon="plus" name="add_another" value="1" :disabled="$categories->isEmpty()" aria-label="Save and add another">Add another</x-button>
             @endunless
         </div>
     </form>

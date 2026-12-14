@@ -8,7 +8,7 @@
 @section('page_description', 'Record a sale the customer will finish paying later. Stock is deducted right away.')
 
 @section('header_actions')
-    <x-button variant="outline" icon="arrow-left" :href="route('unpaid.index')">Back to unpaid sales</x-button>
+    <x-button variant="outline" icon="arrow-left" :href="route('unpaid.index')" aria-label="Back to unpaid sales">Back</x-button>
 @endsection
 
 @section('content')
@@ -95,7 +95,7 @@
                     <span class="font-display text-2xl font-extrabold tabular-nums text-rose-700" data-summary-balance aria-live="polite">₱0.00</span>
                 </div>
 
-                <x-button class="mt-5 w-full" type="submit" size="lg" icon="check" data-record-sale :disabled="true">Record unpaid sale</x-button>
+                <x-button class="mt-5 w-full" type="submit" size="lg" icon="check" data-record-sale :disabled="true">Record sale</x-button>
                 <p class="mt-2 text-xs font-medium text-slate-500">Prices and the total are checked again against the database when you record.</p>
             </aside>
         </div>

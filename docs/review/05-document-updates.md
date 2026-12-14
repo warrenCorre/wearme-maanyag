@@ -54,11 +54,11 @@ Not yet in the Word files. Drafts for the team to paste in.
 
 | # | Where | Suggested text |
 |---|---|---|
-| S13 | SRS §2.2, Profile (both roles), Fig. 9 | "Each user may change personal settings: text size, fewer animations, and the list of devices where the account is logged in, with an option to log out the other devices after entering the current password. The Store Owner may also choose the period Reports opens on, whether Maanyag's replies are typed out, and may delete all saved chats." |
-| S14 | SRS §2.2, Store Owner functions | "The Store Owner may set store-wide choices: the low-stock alert number filled in on new products, and the closing message on receipts. Cashiers cannot open or change them." |
+| S13 | SRS §2.2, Profile (both roles), Fig. 9 | "Each user may change personal settings: text size, fewer animations, and the list of devices where the account is logged in, with an option to log out the other devices after entering the current password. The Store Owner may also choose the period Reports opens on and may delete all saved chats." |
+| S14 | SRS §2.2, Store Owner functions | "On the same Settings page, the Store Owner may set store-wide choices: the low-stock alert number filled in on new products, and the closing message on receipts. Cashiers do not see these and cannot change them." |
 | S15 | SRS §3.5.3 Security | "Changing one's own email or password requires the current password and logs out the account's other devices. Resetting a forgotten password logs the account out everywhere." |
 | S16 | SRS §3.4.2 GUI | "Logging out and leaving a form with unsaved entries ask for confirmation first." |
 | D11 | SDD data design, `tbl_users` | New nullable JSON field `preferences`: personal settings; null means the defaults. |
 | D12 | SDD data design, new table `tbl_store_settings` | `id` (int, PK), `setting_key` (varchar 60, unique), `setting_value` (varchar 255, nullable), `updated_by` (int, FK `tbl_users.id`), `created_at`, `updated_at`. |
-| D13 | SDD class diagram, Profile | Add `SettingsController`, `StoreSettingsService`, `AccountSessionService` and the `StoreSetting` model. Screens: My settings (both roles) and Store settings (Owner). |
+| D13 | SDD class diagram, Profile | Add `SettingsController`, `StoreSettingsService`, `AccountSessionService` and the `StoreSetting` model. Screen: Settings (both roles), with the store-wide fields shown only to the Owner. |
 | P5 | SPMP testing | Update the automated test total to the latest run (1,015 on 2026-12-14). |

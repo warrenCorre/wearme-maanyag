@@ -5,7 +5,7 @@
 @section('page_description', 'Record a non-sales stock change and keep its history.')
 
 @section('header_actions')
-    <x-button variant="outline" icon="arrow-left" :href="route('products.index')">Back to products</x-button>
+    <x-button variant="outline" icon="arrow-left" :href="route('products.index')" aria-label="Back to products">Back</x-button>
 @endsection
 
 @section('content')
@@ -56,7 +56,7 @@
             </div>
             <div class="flex flex-wrap justify-end gap-3 md:col-span-2">
                 <x-button variant="outline" :href="route('products.index')">Cancel</x-button>
-                <x-button type="submit" icon="check">Record adjustment</x-button>
+                <x-button type="submit" icon="check">Save</x-button>
             </div>
         </form>
     </section>

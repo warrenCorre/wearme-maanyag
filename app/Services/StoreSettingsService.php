@@ -41,11 +41,9 @@ class StoreSettingsService
      *
      * @param  array<string, int|string|null>  $settings
      */
-    public function update(array $settings, User $owner): bool
+    public function update(array $settings, User $owner): void
     {
-        return DB::transaction(function () use ($settings, $owner): bool {
-            $changed = false;
-
+        DB::transaction(function () use ($settings, $owner): void {
             foreach (array_intersect_key($settings, self::DEFAULTS) as $key => $value) {
                 $newValue = $value === null ? self::DEFAULTS[$key] : (string) $value;
 
@@ -58,10 +56,7 @@ class StoreSettingsService
                     ['setting_value' => $newValue, 'updated_by' => $owner->id],
                 );
                 $this->activities->record('store_setting_changed', 'store_setting', $setting->id, $owner->id);
-                $changed = true;
             }
-
-            return $changed;
         });
     }
 

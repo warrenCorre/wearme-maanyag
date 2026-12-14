@@ -164,7 +164,7 @@ class UnpaidPaymentControllerTest extends TestCase
             ->assertDontSee('Maria Clara Santos')
             ->assertDontSee('09170000001')
             ->assertDontSee('Outstanding balance')
-            ->assertDontSee('Transaction history')
+            ->assertDontSee('>History</a>', false)
             ->assertDontSee('Payment history')
             ->assertSee(route('unpaid.transaction.update', $sale), false);
 
@@ -173,7 +173,7 @@ class UnpaidPaymentControllerTest extends TestCase
         $this->actingAs($cashier)->get(route('unpaid.receipt', $sale))->assertForbidden();
 
         $this->actingAs($owner)->get(route('unpaid.index'))
-            ->assertOk()->assertSee('Maria Clara Santos')->assertSee('09170000001')->assertSee('Transaction history');
+            ->assertOk()->assertSee('Maria Clara Santos')->assertSee('09170000001')->assertSee('>History</a>', false);
     }
 
     public function test_history_tab_lists_only_settled_sales_and_receipt_fragment_shows_details(): void
@@ -186,7 +186,7 @@ class UnpaidPaymentControllerTest extends TestCase
 
         $this->actingAs($owner)->get(route('unpaid.index'))
             ->assertOk()->assertSee('Pending Buyer')->assertDontSee('Settled Buyer')
-            ->assertSee('Transaction history');
+            ->assertSee('>History</a>', false);
 
         $this->actingAs($owner)->get(route('unpaid.index', ['tab' => 'history']))
             ->assertOk()->assertSee('Settled Buyer')->assertDontSee('Pending Buyer')
@@ -368,7 +368,7 @@ class UnpaidPaymentControllerTest extends TestCase
         $this->recordSale($owner, $products[0], ['customer_name' => 'Pending Buyer']);
 
         $this->actingAs($owner)->get(route('unpaid.index'))->assertOk()
-            ->assertSee('Items in this sale')->assertSee('Record new payment')->assertSee('Pay full balance')
+            ->assertSee('Items in this sale')->assertSee('Record new payment')->assertSee('Pay all')
             ->assertSee('Payment history')->assertSee('Remaining balance after this payment')
             ->assertSee('SYN-0')->assertSee('Synthetic Shirt')->assertSee('Paid at recording')
             ->assertDontSee('Total Amount Paid So Far');

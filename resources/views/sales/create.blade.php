@@ -10,7 +10,7 @@
 
 @section('header_actions')
     @if ($isOwner)
-        <x-button variant="outline" icon="arrow-left" :href="route('sales')">Back to sales</x-button>
+        <x-button variant="outline" icon="arrow-left" :href="route('sales')" aria-label="Back to sales">Back</x-button>
     @endif
 @endsection
 
@@ -86,7 +86,7 @@
                     <span class="font-display text-2xl font-extrabold tabular-nums text-rose-700" data-summary-total aria-live="polite">₱0.00</span>
                 </div>
 
-                <x-button class="mt-5 w-full" type="submit" size="lg" icon="check" data-record-sale :disabled="true">Record transaction</x-button>
+                <x-button class="mt-5 w-full" type="submit" size="lg" icon="check" data-record-sale :disabled="true">Record sale</x-button>
                 <p class="mt-2 text-xs font-medium text-slate-500">Prices and the total are checked again against the database when you record.</p>
 
                 <div class="mt-5 border-t border-rose-100 pt-4" @if ($recordedSale) data-recorded-sale @endif>
@@ -97,13 +97,13 @@
                             <p class="mt-0.5 font-display text-xl font-extrabold tabular-nums text-emerald-900">₱{{ number_format((float) $recordedSale->total_amount, 2) }}</p>
                         </div>
                         <div class="mt-3 grid gap-2">
-                            <x-button size="sm" icon="printer" :href="route('receipts.index', $recordedSale)">Print receipt</x-button>
-                            <x-button size="sm" variant="outline" icon="download" :href="route('receipts.download', $recordedSale)">Download receipt</x-button>
+                            <x-button size="sm" icon="printer" :href="route('receipts.index', $recordedSale)" aria-label="Print receipt">Print</x-button>
+                            <x-button size="sm" variant="outline" icon="download" :href="route('receipts.download', $recordedSale)" aria-label="Download receipt">Download</x-button>
                         </div>
                     @else
                         <div class="mt-3 grid gap-2">
-                            <x-button size="sm" variant="outline" icon="printer" :disabled="true">Print receipt</x-button>
-                            <x-button size="sm" variant="outline" icon="download" :disabled="true">Download receipt</x-button>
+                            <x-button size="sm" variant="outline" icon="printer" :disabled="true" aria-label="Print receipt">Print</x-button>
+                            <x-button size="sm" variant="outline" icon="download" :disabled="true" aria-label="Download receipt">Download</x-button>
                         </div>
                         <p class="mt-2 text-xs font-medium text-slate-500">Available once the sale is recorded.</p>
                     @endif

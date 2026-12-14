@@ -122,7 +122,7 @@ class CashierControllerTest extends TestCase
             ->assertDontSee('aria-label="Delete Maria Santos"', false)
             ->assertSee('data-confirm-label="Deactivate"', false)
             ->assertSee('data-confirm-label="Reactivate"', false)
-            ->assertSee('data-confirm-label="Delete account"', false)
+            ->assertSee('data-confirm-label="Delete"', false)
             ->assertSeeText('Deactivate')
             ->assertSeeText('Reactivate')
             ->assertSeeText('Add cashier')

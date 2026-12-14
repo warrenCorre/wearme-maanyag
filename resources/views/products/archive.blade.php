@@ -5,7 +5,7 @@
 @section('page_description', 'Restore archived products or permanently remove only records that are safe to delete.')
 
 @section('header_actions')
-    <x-button variant="outline" icon="arrow-left" :href="route('products.index')">Back to products</x-button>
+    <x-button variant="outline" icon="arrow-left" :href="route('products.index')" aria-label="Back to products">Back</x-button>
 @endsection
 
 @section('content')
@@ -58,7 +58,7 @@
                                             @method('PATCH')
                                             <x-button type="submit" size="sm" variant="good" icon="restore">Restore</x-button>
                                         </form>
-                                        <form method="POST" action="{{ route('products.permanent', $product->id) }}" onsubmit="return confirm('Permanently remove this product? This cannot be undone.');" data-confirm="This product will be permanently removed. This cannot be undone." data-confirm-title="Remove permanently?" data-confirm-label="Remove permanently">
+                                        <form method="POST" action="{{ route('products.permanent', $product->id) }}" onsubmit="return confirm('Permanently remove this product? This cannot be undone.');" data-confirm="This product will be permanently removed. This cannot be undone." data-confirm-title="Remove permanently?" data-confirm-label="Remove">
                                             @csrf
                                             @method('DELETE')
                                             <x-icon-button type="submit" icon="trash" label="Remove permanently" :context="$product->product_name" tone="danger" />

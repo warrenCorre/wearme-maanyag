@@ -60,7 +60,7 @@
             @if ($activeRange === 'all' && empty($filters['q']))
                 <x-empty-state mood="waving" title="No sales yet">
                     No sales have been recorded yet. Create the first sale to begin the transaction history.
-                    <x-slot:actions><a class="rounded-full border border-rose-600 bg-rose-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-700" href="{{ route('sales.create') }}">Record a sale</a></x-slot:actions>
+                    <x-slot:actions><a class="rounded-full border border-rose-600 bg-rose-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-700" href="{{ route('sales.create') }}">New sale</a></x-slot:actions>
                 </x-empty-state>
             @else
                 <x-empty-state mood="thinking" title="Nothing found">
@@ -138,8 +138,8 @@
                 </div>
                 <div class="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:p-5" data-receipt-modal-content></div>
                 <div class="mt-5 flex flex-wrap justify-end gap-3">
-                    <x-button icon="printer" data-receipt-print>Print receipt</x-button>
-                    <x-button variant="outline" icon="download" href="#" data-receipt-download>Download receipt</x-button>
+                    <x-button icon="printer" data-receipt-print aria-label="Print receipt">Print</x-button>
+                    <x-button variant="outline" icon="download" href="#" data-receipt-download aria-label="Download receipt">Download</x-button>
                 </div>
             </div>
         </dialog>

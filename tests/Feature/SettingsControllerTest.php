@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\StoreSettingsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 class SettingsControllerTest extends TestCase
@@ -21,7 +22,7 @@ class SettingsControllerTest extends TestCase
 
         $this->actingAs($cashier)->get(route('profile.settings.edit'))->assertOk()
             ->assertSee('Text size')->assertSee('Fewer animations')
-            ->assertDontSee('Reports open on')->assertDontSee('Saved Maanyag chats')->assertDontSee('Store settings');
+            ->assertDontSee('Reports open on')->assertDontSee('Maanyag chats')->assertDontSee('Receipt message')->assertDontSee('Low-stock alert');
 
         $this->patch(route('profile.settings.update'), ['text_size' => 'large', 'reduce_motion' => '1'])
             ->assertRedirect(route('profile.settings.edit'))->assertSessionHasNoErrors();
@@ -50,25 +51,21 @@ class SettingsControllerTest extends TestCase
 
         $this->actingAs($owner)->patch(route('profile.settings.update'), [
             'text_size' => 'huge', 'reduce_motion' => 'maybe', 'report_period' => 'hourly',
-        ])->assertSessionHasErrors(['text_size', 'reduce_motion', 'report_period', 'maanyag_typing']);
+        ])->assertSessionHasErrors(['text_size', 'reduce_motion', 'report_period']);
 
         $this->assertNull($owner->fresh()->preferences);
     }
 
-    public function test_owner_choices_change_reports_and_maanyag(): void
+    public function test_the_report_period_choice_changes_how_reports_open(): void
     {
         $owner = $this->createUser('store_owner', 'owner@example.test');
 
         $this->actingAs($owner)->get(route('reports.index'))->assertViewHas('period', 'daily');
-        $this->get(route('assistant.index'))->assertSee('const typesOutReplies = true;', false);
 
-        $this->patch(route('profile.settings.update'), [
-            'text_size' => 'normal', 'reduce_motion' => '0', 'report_period' => 'monthly', 'maanyag_typing' => '0',
-        ])->assertSessionHasNoErrors();
+        $this->saveSettings(['report_period' => 'monthly'])->assertSessionHasNoErrors();
 
         $this->get(route('reports.index'))->assertViewHas('period', 'monthly');
         $this->get(route('reports.index', ['period' => 'weekly']))->assertViewHas('period', 'weekly');
-        $this->get(route('assistant.index'))->assertSee('const typesOutReplies = false;', false);
     }
 
     public function test_devices_are_listed_and_others_are_signed_out_only_with_the_password(): void
@@ -103,7 +100,7 @@ class SettingsControllerTest extends TestCase
             AssistantConversation::query()->create(['user_id' => $user->id, 'title' => 'Synthetic chat', 'last_message_at' => now()]);
         }
 
-        $this->actingAs($owner)->get(route('profile.settings.edit'))->assertSee('You have 2 saved chats.');
+        $this->actingAs($owner)->get(route('profile.settings.edit'))->assertSee('2 saved.');
         $this->delete(route('assistant.chats.clear'))->assertRedirect(route('profile.settings.edit'));
 
         $this->assertSame([$otherOwner->id], AssistantConversation::query()->pluck('user_id')->all());
@@ -116,31 +113,52 @@ class SettingsControllerTest extends TestCase
 
         $this->actingAs($owner)->get(route('products.create'))->assertOk()->assertSee('name="low_stock_threshold" value=""', false);
 
-        $this->patch(route('profile.store.update'), ['default_low_stock_threshold' => '3', 'receipt_message' => 'See you <again>!'])
-            ->assertRedirect(route('profile.store.edit'))->assertSessionHas('status', 'Store settings saved.');
+        $this->saveSettings(['default_low_stock_threshold' => '3', 'receipt_message' => 'See you <again>!'])
+            ->assertRedirect(route('profile.settings.edit'))->assertSessionHas('status', 'Settings saved.');
 
         $this->get(route('products.create'))->assertSee('name="low_stock_threshold" value="3"', false);
         $this->assertSame('See you <again>!', app(StoreSettingsService::class)->receiptMessage());
         $this->assertDatabaseCount('tbl_store_activity_events', 2);
 
-        $this->patch(route('profile.store.update'), ['default_low_stock_threshold' => '3', 'receipt_message' => 'See you <again>!'])
-            ->assertSessionHas('status', 'Nothing changed in your store settings.');
+        $this->saveSettings(['default_low_stock_threshold' => '3', 'receipt_message' => 'See you <again>!'])->assertSessionHasNoErrors();
         $this->assertDatabaseCount('tbl_store_activity_events', 2);
 
-        $this->patch(route('profile.store.update'), ['default_low_stock_threshold' => '', 'receipt_message' => ''])->assertSessionHasNoErrors();
+        $this->saveSettings(['default_low_stock_threshold' => '', 'receipt_message' => ''])->assertSessionHasNoErrors();
         $this->assertNull(app(StoreSettingsService::class)->defaultLowStockThreshold());
         $this->assertSame('Thank you for shopping with us!', app(StoreSettingsService::class)->receiptMessage());
     }
 
-    public function test_a_cashier_cannot_open_or_change_store_settings(): void
+    public function test_a_cashier_cannot_change_store_settings(): void
     {
         $cashier = $this->createUser('cashier', 'cashier@example.test');
 
-        $this->actingAs($cashier)->get(route('profile.store.edit'))->assertForbidden();
-        $this->patch(route('profile.store.update'), ['default_low_stock_threshold' => '9', 'receipt_message' => 'Changed'])->assertForbidden();
+        $this->actingAs($cashier);
+        $this->saveSettings(['default_low_stock_threshold' => '9', 'receipt_message' => 'Changed'])->assertSessionHasNoErrors();
         $this->delete(route('assistant.chats.clear'))->assertForbidden();
 
         $this->assertDatabaseCount('tbl_store_settings', 0);
+    }
+
+    public function test_one_wrong_value_saves_nothing(): void
+    {
+        $owner = $this->createUser('store_owner', 'owner@example.test');
+
+        $this->actingAs($owner);
+        $this->saveSettings(['text_size' => 'large', 'default_low_stock_threshold' => '-1'])->assertSessionHasErrors('default_low_stock_threshold');
+
+        $this->assertNull($owner->fresh()->preferences);
+        $this->assertDatabaseCount('tbl_store_settings', 0);
+    }
+
+    /**
+     * @param  array<string, string>  $changes
+     */
+    private function saveSettings(array $changes): TestResponse
+    {
+        return $this->patch(route('profile.settings.update'), [
+            'text_size' => 'normal', 'reduce_motion' => '0', 'report_period' => 'daily',
+            'default_low_stock_threshold' => '', 'receipt_message' => '', ...$changes,
+        ]);
     }
 
     private function storeSession(User $user, string $id, string $userAgent, ?int $lastActivity = null): void

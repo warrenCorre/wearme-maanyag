@@ -22,27 +22,27 @@ class AssistantAppGuide
     private const TOPICS = [
         'cancel_unpaid' => [
             'all' => ['cancel|void|undo|kanselahon|i ?kansela|kanselahin', 'sale|sales|unpaid|order|orders|parcel|transaction'],
-            'steps' => "1. Open **Unpaid sales** and press **Update** on the sale.\n2. Press **Cancel this sale** at the bottom, then pick a reason.\n\nIts items go back into stock. This works only for unpaid sales with no payment yet; paid sales can't be cancelled.",
+            'steps' => "1. Open **Unpaid sales** and press **Update** on the sale.\n2. Press **Cancel sale** at the bottom, then pick a reason.\n\nIts items go back into stock. This works only for unpaid sales with no payment yet; paid sales can't be cancelled.",
             'link' => ['label' => 'Open Unpaid sales', 'route' => 'unpaid.index'],
         ],
         'record_payment' => [
             'all' => ['payment|payments|paid|settle|pay|bayad|mibayad|nagbayad|bayaran', 'record|add|apply|mark|update|enter|log|settle|receive|itala|irekord|customer|unpaid|balance'],
-            'steps' => "1. Open **Unpaid sales** and press **Update** on the sale.\n2. Type the amount under **Record New Payment**, or press **Pay Full Balance**.\n3. Press **Save Changes**.\n\nOnce the balance reaches zero, the sale moves to **Transaction history**.",
+            'steps' => "1. Open **Unpaid sales** and press **Update** on the sale.\n2. Type the amount under **Record new payment**, or press **Pay all**.\n3. Press **Save**.\n\nOnce the balance reaches zero, the sale moves to **History**.",
             'link' => ['label' => 'Open Unpaid sales', 'route' => 'unpaid.index'],
         ],
         'record_unpaid' => [
             'all' => ['unpaid|utang|partial|installment|cod|pay later|deliver(?:y|ies)|layaway|hulugan', 'record|add|create|enter|log|make|new|encode|save|itala|irekord'],
-            'steps' => "1. Open **Unpaid sales** and press **Record unpaid sale**.\n2. Fill in the customer and the products, and the amount already paid if there is any.\n3. Press **Record unpaid sale** to save.\n\nStock goes down right away, and the balance stays on the list until it's paid.",
+            'steps' => "1. Open **Unpaid sales** and press **New unpaid**.\n2. Fill in the customer and the products, and the amount already paid if there is any.\n3. Press **Record sale** to save.\n\nStock goes down right away, and the balance stays on the list until it's paid.",
             'link' => ['label' => 'Record an unpaid sale', 'route' => 'unpaid.create'],
         ],
         'print_receipt' => [
             'all' => ['receipt|receipts|resibo'],
-            'steps' => "Right after recording a sale, use **Print receipt** or **Download receipt** beside it.\n\nFor an older sale, open **Sales** and use the print or download icon on its row. Settled unpaid sales are under **Unpaid sales → Transaction history**.",
+            'steps' => "Right after recording a sale, use **Print** or **Download** beside it.\n\nFor an older sale, open **Sales** and use the print or download icon on its row. Settled unpaid sales are under **Unpaid sales → History**.",
             'link' => ['label' => 'Open receipts', 'route' => 'receipts.index'],
         ],
         'cashier' => [
             'all' => ['cashier|cashiers|staff|employee|kahera|kahero|tindera'],
-            'steps' => "1. Open **Cashiers** and press **Add cashier**.\n2. Fill in the name, email, phone, address and a password with at least 10 characters.\n3. Press **Create cashier**.\n\nThe same page lets you edit an account, or deactivate it so that person can no longer log in.",
+            'steps' => "1. Open **Cashiers** and press **Add cashier**.\n2. Fill in the name, email, phone, address and a password with at least 10 characters.\n3. Press **Save**.\n\nThe same page lets you edit an account, or deactivate it so that person can no longer log in.",
             'link' => ['label' => 'Open Cashiers', 'route' => 'cashiers.index'],
         ],
         'category' => [
@@ -52,7 +52,7 @@ class AssistantAppGuide
         ],
         'adjust_stock' => [
             'all' => ['stock|stocks|quantity|inventory|damaged|damage|lost|missing|dungag', 'adjust|adjustment|change|update|edit|fix|correct|add|increase|decrease|reduce|remove|record|log|restock|idugang|dugangi|dagdagan|idagdag|usba|baguhin'],
-            'steps' => "1. Open **Products** and press the **Adjust stock** icon on the product.\n2. Choose increase or decrease, then the quantity and the reason (damaged items have their own choice).\n3. Press **Record adjustment**.\n\nSales change stock by themselves, so use this only for other changes.",
+            'steps' => "1. Open **Products** and press the **Adjust stock** icon on the product.\n2. Choose increase or decrease, then the quantity and the reason (damaged items have their own choice).\n3. Press **Save**.\n\nSales change stock by themselves, so use this only for other changes.",
             'link' => ['label' => 'Open Products', 'route' => 'products.index'],
         ],
         'restore_product' => [
@@ -67,23 +67,23 @@ class AssistantAppGuide
         ],
         'add_product' => [
             'all' => ['product|products|item|items|produkto|stock|stocks|arrivals?|clothes|paninda', 'add|create|new|enter|encode|upload|idugang|dugang|idagdag|magdagdag'],
-            'steps' => "1. Open **Products** and press **Add product**.\n2. Add a photo, the name, category, collection date, price, quantity and low-stock threshold.\n3. Press **Create product**, or **Save and add another** to keep the same category and collection date for the next item.",
+            'steps' => "1. Open **Products** and press **Add product**.\n2. Add a photo, the name, category, collection date, price, quantity and low-stock alert.\n3. Press **Save**, or **Add another** to keep the same category and collection date for the next item.",
             'link' => ['label' => 'Add a product', 'route' => 'products.create'],
         ],
         'record_sale' => [
             'all' => ['sale|sales|order|orders|benta|halin|baligya|walk ?in|online|transaction', 'record|add|create|enter|log|make|new|encode|save|itala|irekord|ibutang'],
-            'steps' => "1. Open **New sale** and choose **Walk-In Sales** or **Online Sales**. Online sales also need the platform and the customer's delivery details.\n2. Press **+** beside each product.\n3. Press **Record transaction**, then print or download the receipt.\n\nIf the customer hasn't paid in full, use **Record unpaid sale** instead.",
+            'steps' => "1. Open **New sale** and choose **Walk-in sales** or **Online sales**. Online sales also need the platform and the customer's delivery details.\n2. Press **+** beside each product.\n3. Press **Record sale**, then print or download the receipt.\n\nIf the customer hasn't paid in full, use **Unpaid sales → New unpaid** instead.",
             'link' => ['label' => 'Record a sale', 'route' => 'sales.create'],
         ],
         'reports' => [
             'all' => ['report|reports|export|excel|download|pdf', 'sales|sale|inventory|stock|report|reports|export|excel'],
-            'steps' => "1. Open **Reports** and choose Daily, Weekly, Monthly or Yearly, and a date.\n2. Use **PDF** or **Excel** above the table to download it. The **Inventory Reports** tab has the stock report.\n\nYou can also ask me, for example: \"Sales PDF for this month\".",
+            'steps' => "1. Open **Reports** and choose Daily, Weekly, Monthly or Yearly, and a date.\n2. Use **PDF** or **Excel** above the table to download it. The **Inventory** tab has the stock report.\n\nYou can also ask me, for example: \"Sales PDF for this month\".",
             'link' => ['label' => 'Open Reports', 'route' => 'reports.index'],
         ],
         'password' => [
             'all' => ['password|email|profile|account|name', 'change|update|edit|reset|forgot|set|usba|palitan|baguhin|my'],
-            'steps' => 'Open **My Profile** and press **Edit profile** to change your name, email or password. If you forget your password, use **Forgot your password?** on the login page.',
-            'link' => ['label' => 'Open My Profile', 'route' => 'profile.show'],
+            'steps' => 'Open **My profile** and press **Edit** to change your name, email or password. If you forget your password, use **Forgot your password?** on the login page.',
+            'link' => ['label' => 'Open my profile', 'route' => 'profile.show'],
         ],
     ];
 

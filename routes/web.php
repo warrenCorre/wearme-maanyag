@@ -74,14 +74,6 @@ Route::delete('/profile/sessions', [SettingsController::class, 'endOtherSessions
     ->middleware(['auth', 'role:store_owner,cashier', 'throttle:10,1'])
     ->name('profile.sessions.destroy');
 
-Route::get('/profile/store', [SettingsController::class, 'editStore'])
-    ->middleware(['auth', 'role:store_owner'])
-    ->name('profile.store.edit');
-
-Route::patch('/profile/store', [SettingsController::class, 'updateStore'])
-    ->middleware(['auth', 'role:store_owner'])
-    ->name('profile.store.update');
-
 Route::get('/categories', [CategoryController::class, 'index'])
     ->middleware(['auth', 'role:store_owner'])
     ->name('categories.index');
