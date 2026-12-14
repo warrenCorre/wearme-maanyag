@@ -27,7 +27,7 @@
         $retentionDays = \App\Models\AssistantConversation::retentionDays();
     @endphp
 
-    <div class="grid overflow-hidden rounded-3xl border border-rose-200 bg-white shadow-card xl:h-[max(32rem,calc(100dvh-var(--assistant-panel-top,2rem)-1rem))] xl:grid-cols-[17rem_minmax(0,1fr)]" data-assistant-layout>
+    <div class="grid grid-cols-1 overflow-hidden rounded-3xl border border-rose-200 bg-white shadow-card xl:h-[max(32rem,calc(100dvh-var(--assistant-panel-top,2rem)-1rem))] xl:grid-cols-[17rem_minmax(0,1fr)]" data-assistant-layout>
         <aside class="order-2 flex min-h-0 flex-col border-t border-rose-100 bg-rose-50/50 xl:order-1 xl:border-r xl:border-t-0" aria-label="Maanyag chats" data-confirm-dynamic>
             <div class="px-4 pb-2 pt-5">
                 <p class="text-center font-display text-lg font-extrabold uppercase tracking-[0.22em] text-slate-900">Maanyag</p>
@@ -109,14 +109,12 @@
             </div>
 
             <template id="assistant-typing-template">
-                <div data-assistant-typing class="chat-enter flex items-end gap-3">
-                    <x-maanyag-avatar mood="thinking" size="40" aria-hidden="true" />
-                    <div class="flex items-center gap-1.5 rounded-2xl rounded-bl-sm border border-rose-200 bg-white px-4 py-3 shadow-sm" aria-hidden="true">
-                        <span class="typing-dot h-2 w-2 rounded-full bg-rose-400"></span>
-                        <span class="typing-dot h-2 w-2 rounded-full bg-rose-400 [animation-delay:150ms]"></span>
-                        <span class="typing-dot h-2 w-2 rounded-full bg-rose-400 [animation-delay:300ms]"></span>
+                <div data-assistant-typing class="chat-enter flex items-start gap-3">
+                    <x-maanyag-avatar mood="thinking" size="36" aria-hidden="true" />
+                    <div class="pt-0.5">
+                        <p class="text-sm font-bold text-slate-900">Maanyag</p>
+                        <p class="mt-1.5 text-[15px] font-medium leading-7 text-slate-500"><span data-assistant-typing-text>Thinking</span><span class="maanyag-chatting maanyag-chatting--reply text-rose-500" aria-hidden="true"><i></i><i></i><i></i></span></p>
                     </div>
-                    <p class="self-center text-xs font-medium text-slate-500" data-assistant-slow-note></p>
                 </div>
             </template>
 
@@ -241,9 +239,118 @@
         assistantQuestion.addEventListener('input', growAssistantQuestion);
         growAssistantQuestion();
 
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+        let finishTypingReply = () => {};
+
+        /**
+         * Type a finished reply out, like a person at a keyboard. The text is already on the page, so the
+         * reply keeps its paragraphs, lists and bold words; only how much of it shows changes over time.
+         *
+         * @returns {number} How long the typing takes, in milliseconds.
+         */
+        const typeOutReply = (reply, answer, extras) => {
+            finishTypingReply();
+
+            const walker = document.createTreeWalker(answer, NodeFilter.SHOW_TEXT);
+            const pieces = [];
+
+            while (walker.nextNode()) {
+                const node = walker.currentNode;
+                pieces.push({ node, characters: [...node.data], block: node.parentElement.closest('p, li') });
+            }
+
+            const total = pieces.reduce((sum, piece) => sum + piece.characters.length, 0);
+
+            if (reducedMotion.matches || total === 0) {
+                return 0;
+            }
+
+            // About 70 characters a second; long replies speed up so nobody waits more than six seconds.
+            const duration = Math.min(6000, total * 14);
+            const startedAt = performance.now();
+            let frame = 0;
+            let caretBlock = null;
+
+            // Screen readers wait for the whole reply instead of hearing it letter by letter.
+            reply.setAttribute('aria-busy', 'true');
+            extras.forEach((extra) => { extra.hidden = true; });
+
+            const show = (count) => {
+                let left = count;
+                let current = null;
+
+                for (const { node, characters, block } of pieces) {
+                    const visible = Math.max(0, Math.min(left, characters.length));
+                    const text = visible === characters.length ? characters.join('') : characters.slice(0, visible).join('');
+
+                    if (node.data !== text) {
+                        node.data = text;
+                    }
+
+                    if (visible > 0) {
+                        current = block;
+                    }
+
+                    if (block) {
+                        block.hidden = visible === 0 && block !== current;
+                    }
+
+                    left -= characters.length;
+                }
+
+                if (caretBlock !== current) {
+                    caretBlock?.classList.remove('typing-caret');
+                    current?.classList.add('typing-caret');
+                    caretBlock = current;
+                }
+            };
+
+            /** Run a change, then keep the end in view unless the Owner scrolled up to read something else. */
+            const keepEndInView = (change) => {
+                const atEnd = assistantMessages.scrollHeight - assistantMessages.scrollTop - assistantMessages.clientHeight < 80;
+                change();
+
+                if (atEnd) {
+                    assistantMessages.scrollTop = assistantMessages.scrollHeight;
+                }
+            };
+
+            finishTypingReply = () => {
+                cancelAnimationFrame(frame);
+                finishTypingReply = () => {};
+                keepEndInView(() => {
+                    show(total);
+                    caretBlock?.classList.remove('typing-caret');
+                    extras.forEach((extra) => {
+                        extra.hidden = false;
+                        extra.classList.add('chat-enter');
+                    });
+                });
+                reply.removeAttribute('aria-busy');
+            };
+
+            const step = (now) => {
+                const progress = Math.min(1, Math.max(0, now - startedAt) / duration);
+
+                if (progress === 1) {
+                    finishTypingReply();
+
+                    return;
+                }
+
+                keepEndInView(() => show(Math.max(1, Math.floor(total * progress))));
+                frame = requestAnimationFrame(step);
+            };
+
+            show(1);
+            frame = requestAnimationFrame(step);
+
+            return duration;
+        };
+
         const scrollAssistantToEnd = () => {
             if (getComputedStyle(assistantMessages).overflowY === 'auto') {
-                assistantMessages.scrollTo({ top: assistantMessages.scrollHeight, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+                assistantMessages.scrollTo({ top: assistantMessages.scrollHeight, behavior: reducedMotion.matches ? 'auto' : 'smooth' });
             } else {
                 assistantMessages.lastElementChild?.scrollIntoView({ block: 'nearest' });
             }
@@ -272,10 +379,10 @@
 
                 // Most replies take a few seconds. After that, say that the question is still being worked on.
                 assistantSlowTimer = setTimeout(() => {
-                    const note = document.querySelector('[data-assistant-typing] [data-assistant-slow-note]');
+                    const text = document.querySelector('[data-assistant-typing-text]');
 
-                    if (note) {
-                        note.textContent = 'Still thinking. This one is taking a little longer.';
+                    if (text) {
+                        text.textContent = 'Still thinking, this one is taking a little longer';
                     }
                 }, 6000);
             }
@@ -340,6 +447,8 @@
                 && previous.querySelector('[data-assistant-question]')?.textContent === question) {
                 previous.remove();
             }
+
+            finishTypingReply();
 
             const exchange = assistantTemplate.content.firstElementChild.cloneNode(true);
             exchange.querySelector('[data-assistant-question]').textContent = question;
@@ -488,7 +597,8 @@
 
             const reply = exchange.querySelector('[data-assistant-reply]');
             reply.classList.replace('hidden', 'flex');
-            reply.classList.add('chat-enter');
+
+            return typeOutReply(reply, answerElement, [exchange.querySelector('[data-assistant-sources]'), suggestionList]);
         };
 
         let assistantConversationId = @js($activeConversationId);
@@ -719,13 +829,12 @@
                     if (!result) {
                         throw new Error('Assistant reply missing');
                     }
-                    fillAssistantReply(exchange, result);
+                    const typingFor = fillAssistantReply(exchange, result);
 
                     if (conversation) {
                         rememberAssistantConversation(conversation);
                     }
-                    const talkingFor = Math.min(3500, Math.max(1200, String(result.message ?? '').length * 25));
-                    playAssistantMoods([['talking', talkingFor], [assistantReplyMoodFor(result), result.mood === 'caring' ? 6000 : 3000], ['idle']]);
+                    playAssistantMoods([['talking', Math.max(1200, typingFor)], [assistantReplyMoodFor(result), result.mood === 'caring' ? 6000 : 3000], ['idle']]);
                     if (result.status === 'unavailable') {
                         restoreTypedQuestion();
                     }

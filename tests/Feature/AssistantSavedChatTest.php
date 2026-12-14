@@ -102,7 +102,7 @@ class AssistantSavedChatTest extends TestCase
             ->assertOk()
             ->assertSeeInOrder(['data-chat-group="Today"', 'This morning', 'data-chat-group="Recents"', 'Late last night', 'Two weeks ago'], false)
             ->assertSee('title="Two weeks ago"', false)
-            ->assertSee('data-assistant-slow-note', false)
+            ->assertSee('maanyag-chatting--reply', false)
             ->assertDontSee('data-chat-group="Yesterday"', false)
             ->assertDontSee('data-chat-group="Previous', false);
     }
