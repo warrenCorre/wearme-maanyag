@@ -1491,11 +1491,13 @@ body:has(dialog[open]) {
 .profile-photo::after {
     content: '';
     position: absolute;
-    inset: 5px;
-    border: 1.5px dashed rgb(255 255 255 / 0.7);
+    inset: 7px;
+    border: 3px solid rgb(255 255 255 / 0.85);
     border-radius: 9999px;
     pointer-events: none;
-    mask: conic-gradient(#000 var(--sewn), transparent 0);
+    /* Twenty even stitches, uncovered one after another as the ring is sewn. */
+    mask: repeating-conic-gradient(#000 0 11deg, transparent 0 18deg), conic-gradient(#000 var(--sewn), transparent 0);
+    mask-composite: intersect;
 }
 
 .profile-name {
@@ -1609,50 +1611,12 @@ body:has(dialog[open]) {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-    /* The small sidebar picture grows into the large one when the profile opens, and shrinks back after. */
-    [data-me-avatar] {
-        view-transition-name: me-avatar;
-    }
-
-    ::view-transition-group(me-avatar) {
-        z-index: 10;
-        animation-duration: 460ms;
-        animation-timing-function: var(--ease-out-expo);
-    }
-
-    ::view-transition-old(me-avatar),
-    ::view-transition-new(me-avatar) {
-        width: 100%;
-        height: 100%;
-        border-radius: 9999px;
-    }
-
-    /*
-     * The flying picture is painted above the page, so the camera button gets its own layer above that.
-     * It pops in as the picture lands, and leaves at once when the picture flies back to the menu.
-     */
-    [data-me-camera] {
-        view-transition-name: me-camera;
-    }
-
-    ::view-transition-group(me-camera) {
-        z-index: 11;
-    }
-
-    ::view-transition-new(me-camera):only-child {
-        animation: camera-in 260ms 300ms var(--ease-out-expo) both;
-    }
-
-    ::view-transition-old(me-camera):only-child {
-        display: none;
-    }
-
     .profile-cloth::after {
         animation: hem-sew 900ms 180ms var(--ease-standard) both;
     }
 
     .profile-photo::after {
-        animation: ring-sew 900ms 460ms var(--ease-standard) both;
+        animation: ring-sew 900ms 320ms var(--ease-standard) both;
     }
 
     .profile-name > span {
@@ -1676,10 +1640,6 @@ body:has(dialog[open]) {
 @keyframes ring-sew {
     from { --sewn: 0deg; }
     to { --sewn: 360deg; }
-}
-
-@keyframes camera-in {
-    from { opacity: 0; transform: scale(0.5); }
 }
 
 @keyframes name-rise {

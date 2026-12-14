@@ -12,8 +12,8 @@
 
 <div class="relative flex flex-col gap-4 px-5 sm:flex-row sm:items-start sm:px-6">
     <div class="profile-photo -mt-12 shrink-0">
-        <x-user-avatar class="h-24 w-24 bg-rose-600 font-display text-4xl font-extrabold text-white shadow-lift ring-4 ring-white" :user="$user" data-me-avatar />
-        <button class="absolute -right-2 -bottom-2 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-white text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" type="button" data-photo-open data-me-camera aria-haspopup="dialog" aria-label="Change photo" title="Change photo">
+        <x-user-avatar class="h-24 w-24 bg-rose-600 font-display text-4xl font-extrabold text-white shadow-lift ring-4 ring-white" :user="$user" />
+        <button class="absolute -right-2 -bottom-2 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-white text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" type="button" data-photo-open aria-haspopup="dialog" aria-label="Change photo" title="Change photo">
             <span class="flex h-9 w-9 items-center justify-center rounded-full bg-slate-900 transition-colors hover:bg-rose-700">
                 <x-icon name="camera" class="h-[18px] w-[18px]" />
             </span>

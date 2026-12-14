@@ -18,8 +18,8 @@
         $details = [
             ['label' => 'Full name', 'value' => $user->name, 'icon' => 'user-check'],
             ['label' => 'Email', 'value' => $user->email, 'icon' => 'mail'],
-            ['label' => 'Phone', 'value' => $user->phone ?: 'â€”', 'icon' => 'phone'],
-            ['label' => 'Address', 'value' => $user->address ?: 'â€”', 'icon' => 'map-pin'],
+            ['label' => 'Phone', 'value' => $user->phone ?: '—', 'icon' => 'phone'],
+            ['label' => 'Address', 'value' => $user->address ?: '—', 'icon' => 'map-pin'],
         ];
     @endphp
 
@@ -52,12 +52,6 @@
                     </div>
                 </div>
                 <p class="mt-4 text-sm font-medium leading-relaxed text-slate-600">Keep your email current so you can reset a forgotten password.</p>
-                @if ($deviceCount > 0)
-                    <p class="mt-2 flex flex-wrap items-baseline justify-between gap-2 text-sm font-medium text-slate-600">
-                        <span>Signed in on {{ $deviceCount }} {{ Str::plural('device', $deviceCount) }}</span>
-                        <a class="rounded font-bold text-rose-700 underline decoration-rose-300 underline-offset-4 hover:decoration-rose-600" href="{{ route('profile.settings.edit') }}#devices" aria-label="Manage signed-in devices">Manage</a>
-                    </p>
-                @endif
             </section>
 
             @if ($user->isStoreOwner())

@@ -106,7 +106,7 @@
 
                 <div class="mt-6 grid gap-5 md:grid-cols-2">
                     <div class="flex items-center gap-4 md:col-span-2">
-                        <x-user-avatar class="h-16 w-16 bg-rose-600 font-display text-2xl font-extrabold text-white" :user="$user" data-me-avatar data-photo-preview />
+                        <x-user-avatar class="h-16 w-16 bg-rose-600 font-display text-2xl font-extrabold text-white" :user="$user" data-photo-preview />
                         <div>
                             <x-button variant="outline" icon="camera" size="sm" data-photo-open aria-haspopup="dialog">Change photo</x-button>
                             <p class="mt-1 text-xs font-medium text-slate-600 empty:hidden" data-photo-status role="status"></p>

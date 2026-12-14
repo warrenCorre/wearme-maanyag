@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Services\AccountSessionService;
 use App\Services\ProfilePhotoService;
 use App\Services\StoreActivityRecorder;
 use Illuminate\Http\RedirectResponse;
@@ -14,14 +13,9 @@ use Illuminate\View\View;
 
 class ProfileController extends Controller
 {
-    public function show(Request $request, AccountSessionService $sessions): View
+    public function show(): View
     {
-        $user = Auth::user();
-
-        return view('profile.show', [
-            'user' => $user,
-            'deviceCount' => count($sessions->activeFor($user, $request->session()->getId())),
-        ]);
+        return view('profile.show', ['user' => Auth::user()]);
     }
 
     public function edit(): View
