@@ -242,7 +242,7 @@
         assistantQuestion.addEventListener('input', growAssistantQuestion);
         growAssistantQuestion();
 
-        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+        const typesOutReplies = @js(auth()->user()->preference('maanyag_typing'));
         let finishTypingReply = () => {};
 
         /**
@@ -264,7 +264,7 @@
 
             const total = pieces.reduce((sum, piece) => sum + piece.characters.length, 0);
 
-            if (reducedMotion.matches || total === 0) {
+            if (!typesOutReplies || window.prefersReducedMotion() || total === 0) {
                 return 0;
             }
 
@@ -353,7 +353,7 @@
 
         const scrollAssistantToEnd = () => {
             if (getComputedStyle(assistantMessages).overflowY === 'auto') {
-                assistantMessages.scrollTo({ top: assistantMessages.scrollHeight, behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+                assistantMessages.scrollTo({ top: assistantMessages.scrollHeight, behavior: window.prefersReducedMotion() ? 'auto' : 'smooth' });
             } else {
                 assistantMessages.lastElementChild?.scrollIntoView({ block: 'nearest' });
             }

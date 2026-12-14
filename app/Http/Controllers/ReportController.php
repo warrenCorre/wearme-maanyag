@@ -25,7 +25,7 @@ class ReportController extends Controller
             'adjustments_page' => ['nullable', 'integer', 'min:1'],
         ]);
 
-        $period = $validated['period'] ?? 'daily';
+        $period = $validated['period'] ?? $request->user()->preference('report_period');
         $date = CarbonImmutable::parse(
             $validated['date'] ?? CarbonImmutable::today('Asia/Manila')->toDateString(),
             'Asia/Manila',

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Category;
 use App\Models\Product;
 use App\Services\StoreActivityRecorder;
+use App\Services\StoreSettingsService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -108,10 +109,10 @@ class ProductController extends Controller
         return view('products.archive', compact('products'));
     }
 
-    public function create(): View
+    public function create(StoreSettingsService $settings): View
     {
         return view('products.form', [
-            'product' => new Product,
+            'product' => new Product(['low_stock_threshold' => $settings->defaultLowStockThreshold()]),
             'categories' => $this->activeCategories(),
         ]);
     }

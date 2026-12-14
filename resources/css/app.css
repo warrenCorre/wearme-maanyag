@@ -153,6 +153,33 @@
     }
 }
 
+/* The same quiet motion when the person asks for it in their own settings instead of on their device. */
+html[data-motion='reduce'] {
+    scroll-behavior: auto;
+
+    &,
+    & *,
+    & *::before,
+    & *::after,
+    &::view-transition-group(*),
+    &::view-transition-old(*),
+    &::view-transition-new(*) {
+        animation-delay: 0s !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+
+    & [data-toast-progress] {
+        display: none;
+    }
+}
+
+/* Larger text from the person's settings. Sizes across the app are in rem, so spacing grows with the letters. */
+html[data-text-size='large'] {
+    font-size: 112.5%;
+}
+
 @source "../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php";
 @source "../../storage/framework/views/*.php";
 @source "../**/*.blade.php";

@@ -41,6 +41,7 @@ class AssistantCurrentActivityService
                 + (int) ($eventCounts['cashier_status_changed'] ?? 0)
                 + (int) ($eventCounts['cashier_deleted'] ?? 0),
             'profile updates' => (int) ($eventCounts['profile_updated'] ?? 0),
+            'store setting changes' => (int) ($eventCounts['store_setting_changed'] ?? 0),
             'password resets' => (int) ($eventCounts['password_reset'] ?? 0),
         ];
         $recordedChanges = collect($trackedChanges)
@@ -167,6 +168,8 @@ class AssistantCurrentActivityService
             'cashier_deleted' => 'Cashier account removed',
             'profile_updated' => 'Profile updated',
             'password_reset' => 'Password reset',
+            'store_setting_changed' => 'Store setting changed',
+            'other_sessions_ended' => 'Other devices logged out',
             default => 'Store record changed',
         };
     }

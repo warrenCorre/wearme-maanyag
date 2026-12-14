@@ -205,7 +205,7 @@
             (function () {
                 var buddy = document.querySelector('[data-ask-buddy]');
 
-                if (!buddy || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                if (!buddy || window.prefersReducedMotion()) {
                     return;
                 }
 
@@ -532,7 +532,7 @@
                     trigger.setAttribute('aria-expanded', 'false');
                     buddy.classList.remove('is-open');
 
-                    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                    if (window.prefersReducedMotion()) {
                         menu.hidden = true;
                     } else {
                         menu.classList.add('is-closing');
@@ -615,7 +615,7 @@
                 return;
             }
 
-            const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const reduceMotion = window.prefersReducedMotion();
             window.Chart.defaults.font.family = 'Inter, ui-sans-serif, system-ui, sans-serif';
             window.Chart.defaults.color = '#86707e';
             if (reduceMotion) {

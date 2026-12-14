@@ -54,7 +54,7 @@
 @endphp
 
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" @if (auth()->user()->preference('text_size') === 'large') data-text-size="large" @endif @if (auth()->user()->preference('reduce_motion')) data-motion="reduce" @endif>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -72,9 +72,11 @@
     <script type="speculationrules">
         {"prefetch": [{"where": {"and": [{"selector_matches": "#app-sidebar nav a[href]"}, {"not": {"href_matches": "/dashboard"}}]}, "eagerness": "moderate"}]}
     </script>
+    {{-- One answer for every script: the person's own setting, or their device's. --}}
+    <script>window.prefersReducedMotion = () => document.documentElement.dataset.motion === 'reduce' || matchMedia('(prefers-reduced-motion: reduce)').matches;</script>
     @if ($maanyagNudge)
         {{-- Before first paint: if Maanyag's sidebar line is new since the last page, hold it back so ui.js can "speak" it word by word. --}}
-        <script>try { if (!matchMedia('(prefers-reduced-motion: reduce)').matches && sessionStorage.getItem('maanyag.sidebar.line') !== {!! Js::from($maanyagGreeting.'! '.$maanyagNudge) !!}) { document.documentElement.classList.add('maanyag-speaking'); } } catch (error) {}</script>
+        <script>try { if (!prefersReducedMotion() && sessionStorage.getItem('maanyag.sidebar.line') !== {!! Js::from($maanyagGreeting.'! '.$maanyagNudge) !!}) { document.documentElement.classList.add('maanyag-speaking'); } } catch (error) {}</script>
     @endif
 </head>
 

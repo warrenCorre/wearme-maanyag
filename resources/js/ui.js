@@ -178,8 +178,9 @@ function initUnsavedGuard() {
         return;
     }
 
+    // The browser may fill in the current password by itself, which is not work to protect.
     const contentOf = (form) => JSON.stringify(Array.from(new FormData(form))
-        .filter(([name]) => !['_token', '_method'].includes(name))
+        .filter(([name]) => !['_token', '_method', 'current_password'].includes(name))
         .map(([name, value]) => [name, value instanceof File ? value.name : value]));
     const original = new Map();
     let leaving = false;
@@ -350,7 +351,7 @@ function initCommandPalette() {
 
 /** Count figures up from zero on page load; the server-rendered text is the final value. */
 function initCountUp() {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (window.prefersReducedMotion()) {
         return;
     }
 
@@ -439,7 +440,7 @@ function initMaanyagCard() {
         return;
     }
 
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduceMotion = window.prefersReducedMotion();
     const bubble = card.querySelector('[data-maanyag-nudge]');
 
     if (bubble) {

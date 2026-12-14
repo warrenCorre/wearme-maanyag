@@ -10,7 +10,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 /**
- * Rename and delete the Store Owner's saved Maanyag chats.
+ * Rename and delete the Store Owner's saved Maanyag chats, one at a time or all together.
  */
 class AssistantConversationController extends Controller
 {
@@ -35,13 +35,27 @@ class AssistantConversationController extends Controller
         $active = $request->session()->cache()->get('assistant.active_conversation');
 
         if (is_array($active) && ($active['id'] ?? null) === $conversation->id) {
-            $request->session()->cache()->forget('assistant.visit_context');
-            $request->session()->cache()->forget('assistant.public_chat_history');
-            $request->session()->cache()->forget('assistant.active_conversation');
+            $this->forgetOpenChat($request);
         }
 
         $conversation->delete();
 
         return redirect()->route('assistant.index')->with('status', 'Chat deleted.');
+    }
+
+    public function clear(Request $request, AssistantSavedChatService $savedChats): RedirectResponse
+    {
+        $deleted = $savedChats->deleteAllFor($request->user());
+        $this->forgetOpenChat($request);
+
+        return redirect()->route('profile.settings.edit')
+            ->with('status', $deleted > 0 ? 'All your saved chats were deleted.' : 'You had no saved chats.');
+    }
+
+    private function forgetOpenChat(Request $request): void
+    {
+        $request->session()->cache()->forget('assistant.visit_context');
+        $request->session()->cache()->forget('assistant.public_chat_history');
+        $request->session()->cache()->forget('assistant.active_conversation');
     }
 }

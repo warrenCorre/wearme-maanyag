@@ -47,6 +47,6 @@
         @endif
     @endif
 
-    <div class="mt-6 text-center text-xs font-bold text-slate-500" style="color: #64748b; font-size: 0.75rem; font-weight: 700; margin-top: 1.5rem; text-align: center;">Thank you for shopping with us!</div>
+    <div class="mt-6 text-center text-xs font-bold text-slate-500" style="color: #64748b; font-size: 0.75rem; font-weight: 700; margin-top: 1.5rem; text-align: center;">{{ app(\App\Services\StoreSettingsService::class)->receiptMessage() }}</div>
     @include('receipts.partials.legal-note')
 </article>
