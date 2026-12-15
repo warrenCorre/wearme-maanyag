@@ -1798,8 +1798,9 @@ body:has(dialog[open]) {
         --rail-ease: cubic-bezier(0.32, 0.72, 0, 1);
         --brand-size: 4rem;
         --brand-gap: 0.75rem;
-        --toggle: 1.5rem;
+        --toggle: 1.75rem;
         --rail-logo: 2.5rem;
+        --rail-gap: 0.875rem;
         overflow-x: hidden;
         transition: width var(--rail-time) var(--rail-ease);
     }
@@ -1837,6 +1838,18 @@ body:has(dialog[open]) {
         left: calc(100% - 0.375rem - var(--toggle));
         width: var(--toggle);
         height: var(--toggle);
+    }
+
+    /* On the rail, a divider between the button and the logo, like the ones under the logo and the profile. */
+    .sidebar-brand::before {
+        content: '';
+        position: absolute;
+        top: calc(var(--toggle) + var(--rail-gap) / 2);
+        right: 0;
+        left: 0;
+        border-top: 1px solid var(--color-rose-200);
+        opacity: 0;
+        transition: opacity 160ms var(--ease-standard);
     }
 
     .rail-label {
@@ -1887,7 +1900,7 @@ body:has(dialog[open]) {
 
         /* Button on top, then the logo: the area grows or shrinks a little, and everything below follows. */
         & .sidebar-brand {
-            height: calc(var(--toggle) + 0.5rem + var(--rail-logo));
+            height: calc(var(--toggle) + var(--rail-gap) + var(--rail-logo));
         }
 
         /* Centred on the rail's middle (42px: 12px padding + 30px), a fixed point, so nothing swings out and back. */
@@ -1897,7 +1910,7 @@ body:has(dialog[open]) {
         }
 
         & .sidebar-brand > .logo-refresh {
-            top: calc(var(--toggle) + 0.5rem);
+            top: calc(var(--toggle) + var(--rail-gap));
             left: calc(1.875rem - var(--rail-logo) / 2);
             width: var(--rail-logo);
             height: var(--rail-logo);
@@ -1951,6 +1964,10 @@ body:has(dialog[open]) {
             overflow: visible;
         }
 
+        & .sidebar-brand::before {
+            opacity: 1;
+        }
+
         /* On hover or keyboard focus, beside the icon. One colour pair that reads in Light and Dark. */
         & #app-sidebar [data-tip] {
             position: relative;
@@ -1988,7 +2005,7 @@ body:has(dialog[open]) {
 @media (min-width: 1280px) {
     #app-sidebar {
         --brand-gap: 1rem;
-        --toggle: 1.75rem;
+        --toggle: 2rem;
     }
 }
 

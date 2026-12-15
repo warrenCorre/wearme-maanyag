@@ -114,8 +114,8 @@
                             <p class="font-display text-xl font-extrabold leading-[1.1] tracking-tight text-rose-700 xl:[@media(min-height:820px)]:text-[1.375rem]">Wear Me<br>Maanyag</p>
                             <p class="mt-1 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500">Thrift Store</p>
                         </div>
-                        <button class="sidebar-toggle hidden shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 focus-visible:ring-2 focus-visible:ring-rose-400 lg:flex" type="button" aria-controls="app-sidebar" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar" data-sidebar-toggle>
-                            {!! $icon('sidebar', 'h-[18px] w-[18px]') !!}
+                        <button class="sidebar-toggle hidden shrink-0 items-center justify-center rounded-lg text-rose-400 transition hover:bg-rose-50 hover:text-rose-600 focus-visible:ring-2 focus-visible:ring-rose-400 lg:flex" type="button" aria-controls="app-sidebar" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar" data-sidebar-toggle>
+                            {!! $icon('sidebar', 'h-5 w-5') !!}
                         </button>
                     </div>
                 </div>
