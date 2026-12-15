@@ -32,6 +32,14 @@ class SoftNavigationMarkupTest extends TestCase
             ->assertSee('data-soft-region', false);
     }
 
+    public function test_the_sidebar_logo_is_written_into_the_page_so_it_never_reloads(): void
+    {
+        $this->actingAs($this->owner())->get(route('profile.show'))
+            ->assertOk()
+            ->assertSee('src="data:image/webp;base64,', false)
+            ->assertDontSee('images/wear-me-maanyag-logo.webp', false);
+    }
+
     public function test_other_pages_do_not_opt_in(): void
     {
         $this->actingAs($this->owner())->get(route('dashboard'))
