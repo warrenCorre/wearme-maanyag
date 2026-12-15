@@ -1803,154 +1803,221 @@ body:has(dialog[open]) {
 }
 
 /*
- * Collapsed sidebar (laptops and up): a 76px icon rail, remembered on this device (data-sidebar on <html>).
- * Words stay for screen readers (.rail-label), extras go away (.rail-hide), and each icon shows its name
- * in a tooltip on hover or keyboard focus. Phones keep the slide-out menu.
+ * Collapsible sidebar (laptops and up). An 84px icon rail, remembered on this device.
+ * data-sidebar on <html> moves through states so the motion stays smooth:
+ *   collapsing, expanding: sizes, spacing and words animate while the panel changes width;
+ *   collapsed: the rail's final arrangement (button under the logo, tooltips, nothing clipped).
+ * The rail is exactly as wide as the icon column of the full sidebar, so the icons never slide sideways:
+ * the panel narrows around them. Phones keep the full slide-out menu.
  */
 @media (min-width: 1024px) {
     #app-sidebar {
+        --rail-time: 380ms;
+        --rail-ease: cubic-bezier(0.32, 0.72, 0, 1);
+        --brand-size: 4rem;
+        --rail-logo: 2.25rem;
+        --rail-toggle: 1.5rem;
+        --rail-gap: 0.25rem;
         overflow-x: hidden;
-        transition: width 220ms var(--ease-standard);
+        transition: width var(--rail-time) var(--rail-ease);
     }
 
-    #app-sidebar .rail-label,
-    #app-sidebar .rail-hide {
-        transition: opacity 160ms var(--ease-standard);
+    /* The brand row keeps the logo's height in both states, so nothing below it moves up or down. */
+    .sidebar-brand {
+        height: var(--brand-size);
     }
 
-    #app-sidebar.is-expanding .rail-label,
-    #app-sidebar.is-expanding .rail-hide {
-        opacity: 0;
-        transition: none;
+    /* Pinned to the top-left while it shrinks, so it never drifts and then hops into place. */
+    .sidebar-brand > .logo-refresh {
+        align-self: flex-start;
     }
 
-    [data-sidebar='collapsed'] #app-sidebar {
-        z-index: 30;
-        width: 4.75rem;
-        overflow: visible;
+    .rail-label {
+        max-width: 14rem;
+        overflow-x: clip;
+        white-space: nowrap;
     }
 
-    [data-sidebar='collapsed'] #app-sidebar .rail-hide {
-        display: none;
-    }
-
-    [data-sidebar='collapsed'] #app-sidebar .rail-label {
-        position: absolute;
-        width: 1px;
-        height: 1px;
+    .rail-fold {
+        max-height: 10rem;
         overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
     }
 
-    [data-sidebar='collapsed'] .sidebar-brand {
-        justify-content: center;
-        padding-inline: 0;
-    }
-
-    [data-sidebar='collapsed'] #app-sidebar > div > div:has(> .sidebar-brand) {
-        padding-inline: 0.75rem;
-    }
-
-    [data-sidebar='collapsed'] .sidebar-brand img {
-        width: 2.75rem;
-        height: 2.75rem;
-    }
-
-    [data-sidebar='collapsed'] .sidebar-profile {
-        margin-inline: 0.75rem;
-        padding-inline: 0;
-    }
-
-    [data-sidebar='collapsed'] .sidebar-profile > a,
-    [data-sidebar='collapsed'] .sidebar-nav > a {
-        justify-content: center;
-        gap: 0;
-    }
-
-    [data-sidebar='collapsed'] .sidebar-nav {
-        padding-inline: 0.75rem;
-    }
-
-    [data-sidebar='collapsed'] .sidebar-nav > a {
-        padding-inline: 0;
-    }
-
-    [data-sidebar='collapsed'] [data-maanyag-slot] {
-        padding-inline: 0.75rem;
-    }
-
-    [data-sidebar='collapsed'] .maanyag-card {
-        padding: 0.25rem;
-    }
-
-    [data-sidebar='collapsed'] .maanyag-card > a {
-        justify-content: center;
-        gap: 0;
-        padding: 0.25rem;
-    }
-
-    [data-sidebar='collapsed'] .maanyag-card__avatar {
-        width: 2.5rem;
-        height: 2.5rem;
-    }
-
-    [data-sidebar='collapsed'] .sidebar-footer {
-        flex-direction: column;
-        padding-inline: 0.75rem;
-    }
-
-    [data-sidebar='collapsed'] .sidebar-footer form {
-        flex: none;
-    }
-
-    [data-sidebar='collapsed'] .sidebar-footer button[type='submit'] {
-        width: 2.75rem;
-        padding-inline: 0;
-    }
-
-    [data-sidebar='collapsed'] .sidebar-toggle svg {
-        rotate: 180deg;
-    }
-
-    /* The icon's name, beside it. One colour pair that reads in Light and Dark. */
-    [data-sidebar='collapsed'] #app-sidebar [data-tip] {
-        position: relative;
-    }
-
-    [data-sidebar='collapsed'] #app-sidebar [data-tip]::after {
-        content: attr(data-tip);
+    /* Top-right corner of the full sidebar; under the logo on the rail. */
+    .sidebar-toggle {
         position: absolute;
-        top: 50%;
-        left: calc(100% + 0.875rem);
-        z-index: 60;
-        padding: 0.375rem 0.625rem;
-        border-radius: 0.5rem;
-        background: var(--color-slate-900);
-        color: var(--color-surface);
-        font-size: 0.75rem;
-        font-weight: 700;
-        line-height: 1.2;
-        white-space: nowrap;
-        box-shadow: var(--shadow-lift);
-        opacity: 0;
-        translate: -4px -50%;
-        pointer-events: none;
-        transition: opacity 140ms var(--ease-standard), translate 140ms var(--ease-standard);
+        top: 0.375rem;
+        right: 0.25rem;
+        width: 1.75rem;
+        height: 1.75rem;
     }
 
-    [data-sidebar='collapsed'] #app-sidebar [data-tip]:is(:hover, :focus-visible, :has(:focus-visible))::after {
-        opacity: 1;
-        translate: 0 -50%;
+    /* While moving, every size and gap follows the panel's curve. Words fade out first, and back in once there is room. */
+    #app-sidebar.is-moving :is(.sidebar-head, .sidebar-brand, .sidebar-brand img, .sidebar-profile, .sidebar-profile > a, .maanyag-card, .maanyag-card > a, .maanyag-card__avatar, .sidebar-footer button[type='submit']) {
+        transition: padding var(--rail-time) var(--rail-ease), margin var(--rail-time) var(--rail-ease), gap var(--rail-time) var(--rail-ease), width var(--rail-time) var(--rail-ease), height var(--rail-time) var(--rail-ease);
+    }
+
+    #app-sidebar.is-moving .rail-label {
+        transition: max-width var(--rail-time) var(--rail-ease), opacity 140ms var(--ease-standard);
+    }
+
+    #app-sidebar.is-moving .rail-fold {
+        transition: max-height var(--rail-time) var(--rail-ease), margin var(--rail-time) var(--rail-ease), padding var(--rail-time) var(--rail-ease), opacity 140ms var(--ease-standard);
+    }
+
+    #app-sidebar.is-moving.is-opening .rail-label {
+        transition: max-width var(--rail-time) var(--rail-ease), opacity 220ms var(--ease-standard) 150ms;
+    }
+
+    #app-sidebar.is-moving.is-opening .rail-fold {
+        transition: max-height var(--rail-time) var(--rail-ease), margin var(--rail-time) var(--rail-ease), padding var(--rail-time) var(--rail-ease), opacity 220ms var(--ease-standard) 150ms;
+    }
+
+    /* Rail sizes, shared by the moving states and the final one. */
+    :root:is([data-sidebar='collapsing'], [data-sidebar='collapsed'], [data-sidebar='expanding']) {
+        & #app-sidebar {
+            width: 5.25rem;
+        }
+
+        & .sidebar-head {
+            padding-inline: 0.75rem;
+        }
+
+        & .sidebar-brand {
+            gap: 0;
+            padding-inline: 0.5rem;
+        }
+
+        & .sidebar-brand img {
+            width: var(--rail-logo);
+            height: var(--rail-logo);
+            margin-inline-start: calc((2.75rem - var(--rail-logo)) / 2);
+        }
+
+        & .sidebar-profile {
+            margin-inline: 0.75rem;
+        }
+
+        & .sidebar-profile > a {
+            gap: 0;
+        }
+
+        & .maanyag-card {
+            padding: 0.25rem;
+        }
+
+        & .maanyag-card > a {
+            gap: 0;
+            padding: 0.125rem;
+        }
+
+        & .maanyag-card__avatar {
+            width: 2.5rem;
+            height: 2.5rem;
+        }
+
+        & .sidebar-footer button[type='submit'] {
+            gap: 0;
+            padding-inline: 0;
+        }
+
+        & .rail-label {
+            max-width: 0;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        & .rail-fold {
+            max-height: 0;
+            margin-block: 0;
+            padding-block: 0;
+            opacity: 0;
+        }
+
+        & .sidebar-toggle {
+            opacity: 0;
+        }
+    }
+
+    /* The rail at rest. */
+    :root[data-sidebar='collapsed'] {
+        & #app-sidebar {
+            z-index: 30;
+            overflow: visible;
+        }
+
+        & .sidebar-brand {
+            flex-direction: column;
+            gap: var(--rail-gap);
+        }
+
+        /* Already faded out; out of the column too, so the button sits right under the logo. */
+        & .sidebar-brand > .rail-label {
+            position: absolute;
+        }
+
+        & .sidebar-toggle {
+            position: static;
+            align-self: center;
+            width: var(--rail-toggle);
+            height: var(--rail-toggle);
+            opacity: 1;
+        }
+
+        /* The icon's name, beside it, on hover or keyboard focus. One colour pair that reads in Light and Dark. */
+        & #app-sidebar [data-tip] {
+            position: relative;
+        }
+
+        & #app-sidebar [data-tip]::after {
+            content: attr(data-tip);
+            position: absolute;
+            top: 50%;
+            left: calc(100% + 0.875rem);
+            z-index: 60;
+            padding: 0.375rem 0.625rem;
+            border-radius: 0.5rem;
+            background: var(--color-slate-900);
+            color: var(--color-surface);
+            font-size: 0.75rem;
+            font-weight: 700;
+            line-height: 1.2;
+            white-space: nowrap;
+            box-shadow: var(--shadow-lift);
+            opacity: 0;
+            translate: -4px -50%;
+            pointer-events: none;
+            transition: opacity 140ms var(--ease-standard), translate 140ms var(--ease-standard);
+        }
+
+        & #app-sidebar [data-tip]:is(:hover, :focus-visible, :has(:focus-visible))::after {
+            opacity: 1;
+            translate: 0 -50%;
+        }
+    }
+}
+
+@media (min-width: 1024px) and (min-height: 700px) {
+    #app-sidebar {
+        --brand-size: 4.5rem;
+        --rail-logo: 2.5rem;
+        --rail-toggle: 1.75rem;
+        --rail-gap: 0.25rem;
+    }
+}
+
+@media (min-width: 1024px) and (min-height: 820px) {
+    #app-sidebar {
+        --brand-size: 5rem;
+        --rail-logo: 2.75rem;
+        --rail-toggle: 1.75rem;
+        --rail-gap: 0.5rem;
     }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    #app-sidebar,
-    #app-sidebar .rail-label,
-    #app-sidebar .rail-hide,
     .logo-refresh img {
-        transition: none !important;
+        transition: none;
     }
 
     .logo-refresh.is-spinning img {

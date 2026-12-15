@@ -100,7 +100,7 @@
             <div class="flex min-h-full flex-col">
                 <button class="absolute right-3 top-3 z-10 rounded-full border border-rose-200 bg-surface px-3.5 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-rose-50 hover:text-rose-700 lg:hidden" type="button" data-sidebar-close aria-label="Close navigation menu">Close</button>
 
-                <div class="px-4 pb-2.5 pt-[3.375rem] lg:pt-3.5 [@media(min-height:700px)]:pb-3 lg:[@media(min-height:700px)]:pt-5 lg:[@media(min-height:820px)]:pb-4 lg:[@media(min-height:820px)]:pt-7">
+                <div class="sidebar-head relative px-4 pb-2.5 pt-[3.375rem] lg:pt-3.5 [@media(min-height:700px)]:pb-3 lg:[@media(min-height:700px)]:pt-5 lg:[@media(min-height:820px)]:pb-4 lg:[@media(min-height:820px)]:pt-7">
                     {{-- The logo is written into the page, so the sidebar never shows a gap while a new page loads it. --}}
                     @php
                         $sidebarLogo = 'data:image/webp;base64,'.base64_encode(file_get_contents(public_path('images/wear-me-maanyag-logo-200.webp')));
@@ -110,10 +110,13 @@
                         <a class="logo-refresh shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-rose-500" href="{{ request()->fullUrl() }}" title="Reload this page" data-logo-refresh>
                         <img class="h-16 w-16 shrink-0 rounded-full shadow-md shadow-rose-200 ring-2 ring-surface dark:shadow-none dark:ring-rose-300 [@media(min-height:700px)]:h-[4.5rem] [@media(min-height:700px)]:w-[4.5rem] lg:[@media(min-height:820px)]:h-20 lg:[@media(min-height:820px)]:w-20" src="{{ $sidebarLogo }}" decoding="sync" alt="Wear Me Maanyag logo, reload this page" width="80" height="80">
                         </a>
-                        <div class="rail-hide min-w-0">
+                        <div class="rail-label min-w-0">
                             <p class="font-display text-xl font-extrabold leading-[1.1] tracking-tight text-rose-700 lg:[@media(min-height:820px)]:text-[1.375rem]">Wear Me<br>Maanyag</p>
                             <p class="mt-1 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500">Thrift Store</p>
                         </div>
+                        <button class="sidebar-toggle hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-rose-50 hover:text-rose-700 focus-visible:ring-2 focus-visible:ring-rose-400 lg:flex" type="button" aria-controls="app-sidebar" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar" data-sidebar-toggle>
+                            {!! $icon('sidebar', 'h-[18px] w-[18px]') !!}
+                        </button>
                     </div>
                 </div>
 
@@ -181,15 +184,15 @@
                                     <span class="block font-display text-base font-extrabold leading-tight">Maanyag</span>
                                     <span class="block text-xs font-medium text-rose-100 dark:text-rose-950">{{ $onAssistant ? 'Chatting now' : 'Assistant · online' }}@if ($onAssistant)<span class="maanyag-chatting" aria-hidden="true"><i></i><i></i><i></i></span>@endif</span>
                                 </span>
-                                <svg class="maanyag-chevron rail-hide h-4 w-4 shrink-0 text-rose-100 dark:text-rose-950 transition group-hover:translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+                                <svg class="maanyag-chevron rail-label h-4 w-4 shrink-0 text-rose-100 dark:text-rose-950 transition group-hover:translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
                             </a>
                             @if ($maanyagNudge)
-                                <p class="maanyag-bubble rail-hide relative mx-1.5 mt-1 rounded-2xl rounded-tl-sm bg-white/15 px-3 py-2 text-xs leading-snug text-white ring-1 ring-inset ring-white/25 {{ $assistantHint ? '[@media(max-height:799px)]:hidden' : '[@media(max-height:699px)]:hidden' }}" data-maanyag-nudge data-maanyag-line="{{ $maanyagGreeting }}! {{ $maanyagNudge }}">
+                                <p class="maanyag-bubble rail-fold relative mx-1.5 mt-1 rounded-2xl rounded-tl-sm bg-white/15 px-3 py-2 text-xs leading-snug text-white ring-1 ring-inset ring-white/25 {{ $assistantHint ? '[@media(max-height:799px)]:hidden' : '[@media(max-height:699px)]:hidden' }}" data-maanyag-nudge data-maanyag-line="{{ $maanyagGreeting }}! {{ $maanyagNudge }}">
                                     <span class="font-bold">{{ $maanyagGreeting }}!</span> {{ $maanyagNudge }}
                                 </p>
                             @endif
                             @if ($assistantHint)
-                                <a class="maanyag-chip rail-hide group relative mt-1.5 flex items-center gap-2 overflow-hidden rounded-xl bg-surface px-3 py-2 text-xs font-semibold text-rose-700 shadow-sm transition hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" href="{{ route('assistant.index', ['draft' => $assistantHint['question'], 'ask' => 1]) }}" data-maanyag-hint>
+                                <a class="maanyag-chip rail-fold group relative mt-1.5 flex items-center gap-2 overflow-hidden rounded-xl bg-surface px-3 py-2 text-xs font-semibold text-rose-700 shadow-sm transition hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" href="{{ route('assistant.index', ['draft' => $assistantHint['question'], 'ask' => 1]) }}" data-maanyag-hint>
                                     <span class="maanyag-chip__icon shrink-0 text-rose-500">{!! $icon($assistantHint['icon'], 'h-4 w-4') !!}</span>
                                     <span class="min-w-0 flex-1 truncate"><span class="sr-only">Ask Maanyag: </span>{{ $assistantHint['label'] }}</span>
                                     <span class="shrink-0 text-rose-400 transition group-hover:translate-x-0.5" aria-hidden="true">&rarr;</span>
@@ -197,7 +200,7 @@
                             @endif
                         </div>
                     @else
-                        <div class="rail-hide rounded-2xl border border-dashed border-rose-200 bg-rose-50/60 p-4 text-center">
+                        <div class="rail-fold rounded-2xl border border-dashed border-rose-200 bg-rose-50/60 p-4 text-center">
                             <x-maanyag-avatar class="mx-auto" mood="sleeping" size="44" />
                             <p class="mt-2 font-display text-base font-extrabold leading-none text-slate-700">Maanyag</p>
                             <p class="mt-1 text-xs text-slate-500">Available to the Store Owner</p>
@@ -213,9 +216,6 @@
                             <span class="rail-label">Logout</span>
                         </button>
                     </form>
-                    <button class="sidebar-toggle hidden h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-500 transition hover:bg-rose-50 hover:text-rose-700 focus-visible:ring-2 focus-visible:ring-rose-400 lg:flex" type="button" aria-controls="app-sidebar" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar" data-sidebar-toggle>
-                        {!! $icon('sidebar', 'h-5 w-5') !!}
-                    </button>
                 </div>
             </div>
         </aside>
@@ -293,28 +293,45 @@
             window.addEventListener('resize', function () { if (window.innerWidth >= 1024) { setOpen(false); } });
         })();
 
-        /* Laptops and up: collapse the sidebar to an icon rail, remembered on this device. */
+        /*
+         * Laptops and up: fold the sidebar into an icon rail, remembered on this device. Folding first animates
+         * sizes and words (data-sidebar="collapsing"), then settles into the rail's own arrangement ("collapsed").
+         * Opening switches back to the full arrangement at rail size ("expanding"), then lets everything grow.
+         */
         (function () {
             const root = document.documentElement;
             const sidebar = document.getElementById('app-sidebar');
             const toggle = document.querySelector('[data-sidebar-toggle]');
             if (!sidebar || !toggle) { return; }
-            function sync() {
-                const collapsed = root.dataset.sidebar === 'collapsed';
-                const label = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
-                toggle.setAttribute('aria-expanded', String(!collapsed));
+            const duration = 380;
+            let timer = 0;
+            function sync(expanded) {
+                const label = expanded ? 'Collapse sidebar' : 'Expand sidebar';
+                toggle.setAttribute('aria-expanded', String(expanded));
                 toggle.setAttribute('aria-label', label);
                 toggle.title = label;
             }
-            sync();
+            function settle(state) {
+                sidebar.classList.remove('is-moving', 'is-opening');
+                if (state) { root.dataset.sidebar = state; } else { delete root.dataset.sidebar; }
+            }
+            sync(root.dataset.sidebar !== 'collapsed');
             toggle.addEventListener('click', function () {
-                const collapse = root.dataset.sidebar !== 'collapsed';
-                // Hold the words back until the panel has widened, so they never squeeze or wrap on the way.
-                sidebar.classList.toggle('is-expanding', !collapse);
-                window.setTimeout(function () { sidebar.classList.remove('is-expanding'); }, 230);
-                if (collapse) { root.dataset.sidebar = 'collapsed'; } else { delete root.dataset.sidebar; }
-                try { localStorage.setItem('wm.sidebar', collapse ? 'collapsed' : 'expanded'); } catch (error) {}
-                sync();
+                const fold = !['collapsing', 'collapsed'].includes(root.dataset.sidebar);
+                window.clearTimeout(timer);
+                try { localStorage.setItem('wm.sidebar', fold ? 'collapsed' : 'expanded'); } catch (error) {}
+                sync(!fold);
+                if (window.prefersReducedMotion()) { settle(fold ? 'collapsed' : null); return; }
+                sidebar.classList.add('is-moving');
+                sidebar.classList.toggle('is-opening', !fold);
+                if (fold) {
+                    root.dataset.sidebar = 'collapsing';
+                    timer = window.setTimeout(function () { settle('collapsed'); }, duration);
+                } else {
+                    root.dataset.sidebar = 'expanding';
+                    requestAnimationFrame(function () { requestAnimationFrame(function () { delete root.dataset.sidebar; }); });
+                    timer = window.setTimeout(function () { settle(null); }, duration + 220);
+                }
             });
             const logo = sidebar.querySelector('[data-logo-refresh]');
             logo?.addEventListener('click', function () { logo.classList.add('is-spinning'); });
