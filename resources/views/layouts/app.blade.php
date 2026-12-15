@@ -163,7 +163,7 @@
 
                 <div class="my-auto px-4 pb-4 pt-3" data-maanyag-slot="center">
                     @if ($isOwner)
-                        <div class="maanyag-card relative overflow-hidden rounded-2xl bg-gradient-to-br from-rose-700 via-rose-600 to-rose-400 p-2 text-white shadow-pop {{ $onAssistant ? 'maanyag-card--active ring-2 ring-rose-300 ring-offset-2' : '' }}" data-maanyag-sidebar>
+                        <div class="maanyag-card relative overflow-hidden rounded-2xl bg-gradient-to-br from-rose-700 via-rose-600 to-rose-400 p-2 text-white shadow-pop dark:from-berry-900 dark:via-berry-800 dark:to-berry-700 {{ $onAssistant ? 'maanyag-card--active ring-2 ring-rose-300 ring-offset-2' : '' }}" data-maanyag-sidebar>
                             <span class="maanyag-card__blob pointer-events-none absolute -right-6 -top-10 h-24 w-24 rounded-full bg-white/10" aria-hidden="true"></span>
                             <span class="maanyag-card__blob maanyag-card__blob--low pointer-events-none absolute -bottom-8 -left-6 h-20 w-20 rounded-full bg-white/[0.07]" aria-hidden="true"></span>
                             <span class="maanyag-card__glow" aria-hidden="true"></span>
@@ -175,9 +175,9 @@
                                 </span>
                                 <span class="maanyag-card__title min-w-0 flex-1">
                                     <span class="block font-display text-base font-extrabold leading-tight">Maanyag</span>
-                                    <span class="block text-xs font-medium text-rose-100">{{ $onAssistant ? 'Chatting now' : 'Assistant · online' }}@if ($onAssistant)<span class="maanyag-chatting" aria-hidden="true"><i></i><i></i><i></i></span>@endif</span>
+                                    <span class="block text-xs font-medium text-rose-100 dark:text-rose-950">{{ $onAssistant ? 'Chatting now' : 'Assistant · online' }}@if ($onAssistant)<span class="maanyag-chatting" aria-hidden="true"><i></i><i></i><i></i></span>@endif</span>
                                 </span>
-                                <svg class="maanyag-chevron h-4 w-4 shrink-0 text-rose-100 transition group-hover:translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+                                <svg class="maanyag-chevron h-4 w-4 shrink-0 text-rose-100 dark:text-rose-950 transition group-hover:translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
                             </a>
                             @if ($maanyagNudge)
                                 <p class="maanyag-bubble relative mx-1.5 mt-1 rounded-2xl rounded-tl-sm bg-white/15 px-3 py-2 text-xs leading-snug text-white ring-1 ring-inset ring-white/25 {{ $assistantHint ? '[@media(max-height:799px)]:hidden' : '[@media(max-height:699px)]:hidden' }}" data-maanyag-nudge data-maanyag-line="{{ $maanyagGreeting }}! {{ $maanyagNudge }}">

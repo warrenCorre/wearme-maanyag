@@ -229,29 +229,29 @@
     </section>
 
     <section class="grid gap-5 xl:grid-cols-12">
-        <div class="reveal hero-sheen relative min-w-0 overflow-hidden rounded-3xl bg-gradient-to-br from-rose-700 via-rose-600 to-rose-400 p-6 text-white shadow-pop xl:col-span-4" style="--i: 0">
+        <div class="reveal hero-sheen relative min-w-0 overflow-hidden rounded-3xl bg-gradient-to-br from-rose-700 via-rose-600 to-rose-400 p-6 text-white shadow-pop xl:col-span-4 dark:from-berry-900 dark:via-berry-800 dark:to-berry-700" style="--i: 0">
             <a class="card-link absolute inset-0 z-10 rounded-3xl focus-visible:outline-offset-[-2px]" href="{{ route('sales') }}" aria-label="Open Sales Transactions"></a>
             <div class="hero-grid pointer-events-none absolute inset-0" aria-hidden="true"></div>
             <div class="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10" aria-hidden="true"></div>
             <div class="pointer-events-none absolute -bottom-24 -left-10 h-56 w-56 rounded-full bg-white/10" aria-hidden="true"></div>
 
             <div class="relative flex h-full flex-col">
-                <div class="flex items-center gap-2 text-sm font-semibold text-rose-100">
+                <div class="flex items-center gap-2 text-sm font-semibold text-rose-100 dark:text-rose-950">
                     <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-white/20"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l1 13H5L6 7Z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg></span>
                     <h2 class="font-display text-base font-bold text-white">Sales Summary</h2>
                 </div>
 
-                <p class="mt-6 text-sm font-medium text-rose-100">Today's Sales · Philippine time</p>
+                <p class="mt-6 text-sm font-medium text-rose-100 dark:text-rose-950">Today's Sales · Philippine time</p>
                 <p class="mt-1 font-display text-4xl font-extrabold tabular-nums tracking-tight sm:text-5xl">{{ Number::currency($salesStats['today_total'], 'PHP') }}</p>
-                <p class="mt-2 text-sm text-rose-100">{{ $salesStats['today_count'] }} {{ $salesStats['today_count'] === 1 ? 'transaction' : 'transactions' }} today · Yesterday {{ Number::currency($yesterdayTotal, 'PHP') }}</p>
+                <p class="mt-2 text-sm text-rose-100 dark:text-rose-950">{{ $salesStats['today_count'] }} {{ $salesStats['today_count'] === 1 ? 'transaction' : 'transactions' }} today · Yesterday {{ Number::currency($yesterdayTotal, 'PHP') }}</p>
 
                 <dl class="mt-auto grid grid-cols-2 gap-3 pt-8">
                     <div class="rounded-2xl bg-white/15 p-4">
-                        <dt class="text-xs font-medium text-rose-100">This Week</dt>
+                        <dt class="text-xs font-medium text-rose-100 dark:text-rose-950">This Week</dt>
                         <dd class="mt-1 text-lg font-bold tabular-nums">{{ Number::currency($weekStats['total'], 'PHP') }}</dd>
                     </div>
                     <div class="rounded-2xl bg-white/15 p-4">
-                        <dt class="text-xs font-medium text-rose-100">Total Transactions (this week)</dt>
+                        <dt class="text-xs font-medium text-rose-100 dark:text-rose-950">Total Transactions (this week)</dt>
                         <dd class="mt-1 text-lg font-bold tabular-nums">{{ $weekStats['count'] }}</dd>
                     </div>
                 </dl>
@@ -289,7 +289,7 @@
         <div class="reveal spotlight min-w-0 glass-card rounded-3xl p-6" style="--i: 2">
             <a class="card-link absolute inset-0 z-10 rounded-3xl focus-visible:outline-offset-[-2px]" href="{{ route('products.index') }}" aria-label="Open Products Management"></a>
             <div class="flex items-center gap-3">
-                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-rose-600 to-rose-400 text-white"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></span>
+                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-rose-600 to-rose-400 text-white dark:from-berry-800 dark:to-berry-700"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></span>
                 <h2 class="font-display text-base font-bold">Inventory Status</h2>
             </div>
 
@@ -323,7 +323,7 @@
         <div class="reveal spotlight min-w-0 glass-card rounded-3xl p-6" style="--i: 3">
             <a class="card-link absolute inset-0 z-10 rounded-3xl focus-visible:outline-offset-[-2px]" href="{{ route('products.index') }}" aria-label="Open Products Management"></a>
             <div class="flex items-center gap-3">
-                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-rose-600 to-rose-400 text-white"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8L3 12Z"/><circle cx="7.5" cy="8.5" r="1"/></svg></span>
+                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-rose-600 to-rose-400 text-white dark:from-berry-800 dark:to-berry-700"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8L3 12Z"/><circle cx="7.5" cy="8.5" r="1"/></svg></span>
                 <h2 class="font-display text-base font-bold">Products</h2>
             </div>
 
@@ -346,7 +346,7 @@
         <div class="reveal spotlight min-w-0 glass-card rounded-3xl p-6" style="--i: 4">
             <a class="card-link absolute inset-0 z-10 rounded-3xl focus-visible:outline-offset-[-2px]" href="{{ route('unpaid.index') }}" aria-label="Open Unpaid Transactions"></a>
             <div class="flex items-center gap-3">
-                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-rose-600 to-rose-400 text-white"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-rose-600 to-rose-400 text-white dark:from-berry-800 dark:to-berry-700"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
                 <h2 class="font-display text-base font-bold">Unpaid Transactions</h2>
             </div>
 

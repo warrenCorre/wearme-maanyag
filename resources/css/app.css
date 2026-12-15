@@ -37,6 +37,10 @@
     --color-slate-950: #170b12;
 
     --color-canvas: #fdf5f8;
+    /* Deep brand pinks for large filled cards. Unlike rose, these keep their value in Dark, where rose-700 becomes a text pink. */
+    --color-berry-900: #6b1a3a;
+    --color-berry-800: #861b45;
+    --color-berry-700: #a81f52;
     /* Cards, fields and panels. White in Light; a dark plum in Dark. Text on pink buttons stays white either way. */
     --color-surface: #fff;
 
@@ -686,6 +690,11 @@ body:has(dialog[open]) {
         animation-duration: 220ms;
         animation-timing-function: var(--ease-out-expo);
         mix-blend-mode: multiply;
+    }
+
+    /* In Dark the labels are lighter than the pill, so keep the lighter colour instead of darkening. */
+    :root[data-scheme='dark']::view-transition-group(nav-pill) {
+        mix-blend-mode: lighten;
     }
 
     ::view-transition-old(nav-pill),
