@@ -23,16 +23,18 @@ class SettingsControllerTest extends TestCase
         $this->actingAs($cashier)->get(route('profile.show'))->assertOk()
             ->assertSee('href="'.route('profile.settings.edit').'" aria-label="Settings"', false);
         $this->get(route('profile.settings.edit'))->assertOk()
-            ->assertSee('Text size')->assertSee('Fewer animations')
+            ->assertSee('Theme')->assertSee('Text size')->assertSee('Fewer animations')
             ->assertDontSee('Reports open on')->assertDontSee('Maanyag chats')->assertDontSee('Receipt message')->assertDontSee('Low-stock alert');
 
-        $this->patch(route('profile.settings.update'), ['text_size' => 'large', 'reduce_motion' => '1'])
+        $this->patch(route('profile.settings.update'), ['theme' => 'dark', 'text_size' => 'large', 'reduce_motion' => '1'])
             ->assertRedirect(route('profile.settings.edit'))->assertSessionHasNoErrors();
 
         $this->get(route('sales.create'))->assertOk()
-            ->assertSee('data-text-size="large"', false)->assertSee('data-motion="reduce"', false);
+            ->assertSee('data-text-size="large"', false)->assertSee('data-motion="reduce"', false)
+            ->assertSee('data-scheme="dark"', false);
         $this->actingAs($colleague)->get(route('sales.create'))->assertOk()
-            ->assertDontSee('data-text-size="large"', false)->assertDontSee('data-motion="reduce"', false);
+            ->assertDontSee('data-text-size="large"', false)->assertDontSee('data-motion="reduce"', false)
+            ->assertSee('data-theme="device"', false)->assertDontSee('data-scheme=', false);
     }
 
     public function test_owner_only_choices_sent_by_a_cashier_are_ignored(): void
@@ -40,10 +42,10 @@ class SettingsControllerTest extends TestCase
         $cashier = $this->createUser('cashier', 'cashier@example.test');
 
         $this->actingAs($cashier)->patch(route('profile.settings.update'), [
-            'text_size' => 'normal', 'reduce_motion' => '0', 'report_period' => 'yearly', 'role' => 'store_owner',
+            'theme' => 'light', 'text_size' => 'normal', 'reduce_motion' => '0', 'report_period' => 'yearly', 'role' => 'store_owner',
         ])->assertRedirect(route('profile.settings.edit'));
 
-        $this->assertSame(['text_size' => 'normal', 'reduce_motion' => false], $cashier->fresh()->preferences);
+        $this->assertSame(['theme' => 'light', 'text_size' => 'normal', 'reduce_motion' => false], $cashier->fresh()->preferences);
         $this->assertSame('cashier', $cashier->fresh()->role);
     }
 
@@ -52,8 +54,8 @@ class SettingsControllerTest extends TestCase
         $owner = $this->createUser('store_owner', 'owner@example.test');
 
         $this->actingAs($owner)->patch(route('profile.settings.update'), [
-            'text_size' => 'huge', 'reduce_motion' => 'maybe', 'report_period' => 'hourly',
-        ])->assertSessionHasErrors(['text_size', 'reduce_motion', 'report_period']);
+            'theme' => 'purple', 'text_size' => 'huge', 'reduce_motion' => 'maybe', 'report_period' => 'hourly',
+        ])->assertSessionHasErrors(['theme', 'text_size', 'reduce_motion', 'report_period']);
 
         $this->assertNull($owner->fresh()->preferences);
     }
@@ -158,7 +160,7 @@ class SettingsControllerTest extends TestCase
     private function saveSettings(array $changes): TestResponse
     {
         return $this->patch(route('profile.settings.update'), [
-            'text_size' => 'normal', 'reduce_motion' => '0', 'report_period' => 'daily',
+            'theme' => 'device', 'text_size' => 'normal', 'reduce_motion' => '0', 'report_period' => 'daily',
             'default_low_stock_threshold' => '', 'receipt_message' => '', ...$changes,
         ]);
     }

@@ -54,15 +54,18 @@
 @endphp
 
 <!DOCTYPE html>
-<html lang="en" @if (auth()->user()->preference('text_size') === 'large') data-text-size="large" @endif @if (auth()->user()->preference('reduce_motion')) data-motion="reduce" @endif>
+<html lang="en" data-theme="{{ auth()->user()->preference('theme') }}" @unless (auth()->user()->preference('theme') === 'device') data-scheme="{{ auth()->user()->preference('theme') }}" @endunless @if (auth()->user()->preference('text_size') === 'large') data-text-size="large" @endif @if (auth()->user()->preference('reduce_motion')) data-motion="reduce" @endif>
 <head>
     <meta charset="UTF-8">
+    {{-- Before anything is drawn: "Device" follows the phone or computer's light or dark setting, and keeps following it if that changes. --}}
+    <script>try { if (localStorage.getItem('wm.sidebar') === 'collapsed') { document.documentElement.dataset.sidebar = 'collapsed'; } } catch (error) {}</script>
+    <script>(() => { const root = document.documentElement; if (root.dataset.theme !== 'device') { return; } const dark = matchMedia('(prefers-color-scheme: dark)'); const apply = () => { root.dataset.scheme = dark.matches ? 'dark' : 'light'; }; apply(); dark.addEventListener('change', apply); })();</script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>@yield('title', 'Wear Me Maanyag')</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
-    <link rel="icon" type="image/webp" href="{{ asset('images/wear-me-maanyag-logo.webp') }}">
+    <link rel="icon" type="image/webp" href="{{ asset('images/wear-me-maanyag-logo-200.webp') }}">
     @vite('resources/css/app.css')
     @vite('resources/js/app.js')
     @if ($errors->any())
@@ -84,40 +87,50 @@
     @stack('backdrop')
     <a class="skip-link" href="#main-content">Skip to main content</a>
     <div class="min-h-screen lg:flex">
-        <header class="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-rose-100 bg-white/90 px-4 py-3 backdrop-blur lg:hidden">
+        <header class="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-rose-100 bg-surface/90 px-4 py-3 backdrop-blur lg:hidden">
             <div class="flex items-center gap-3">
-                <img class="h-10 w-10 shrink-0 rounded-full" src="{{ asset('images/wear-me-maanyag-logo.webp') }}" alt="Wear Me Maanyag logo" width="40" height="40">
+                <img class="h-10 w-10 shrink-0 rounded-full" src="{{ asset('images/wear-me-maanyag-logo-200.webp') }}" alt="Wear Me Maanyag logo" width="40" height="40">
                 <p class="text-base font-bold leading-tight">Wear Me Maanyag</p>
             </div>
             <button class="rounded-xl border border-rose-200 px-3 py-2 text-sm font-bold" type="button" data-sidebar-open aria-controls="app-sidebar" aria-expanded="false" aria-label="Open navigation menu">Menu</button>
         </header>
         <div class="fixed inset-0 z-40 hidden bg-slate-950/60 lg:hidden" data-sidebar-overlay></div>
 
-        <aside id="app-sidebar" class="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] -translate-x-full overflow-y-auto border-r border-rose-100 bg-white shadow-lift transition-transform duration-200 lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:shadow-none xl:w-72 lg:w-64">
+        <aside id="app-sidebar" class="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] -translate-x-full overflow-y-auto border-r border-rose-100 bg-surface shadow-lift transition-transform duration-200 lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:shadow-none xl:w-72 lg:w-64">
             <div class="flex min-h-full flex-col">
-                <button class="absolute right-3 top-3 z-10 rounded-full border border-rose-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-rose-50 hover:text-rose-700 lg:hidden" type="button" data-sidebar-close aria-label="Close navigation menu">Close</button>
+                <button class="absolute right-3 top-3 z-10 rounded-full border border-rose-200 bg-surface px-3.5 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-rose-50 hover:text-rose-700 lg:hidden" type="button" data-sidebar-close aria-label="Close navigation menu">Close</button>
 
-                <div class="px-4 pb-2.5 pt-[3.375rem] lg:pt-3.5 [@media(min-height:700px)]:pb-3 lg:[@media(min-height:700px)]:pt-5 lg:[@media(min-height:820px)]:pb-4 lg:[@media(min-height:820px)]:pt-7">
-                    <div class="flex items-center gap-4 border-b border-rose-200 px-1.5 pb-3.5 [@media(min-height:700px)]:pb-4 lg:[@media(min-height:820px)]:pb-5">
-                        <img class="h-16 w-16 shrink-0 rounded-full shadow-md shadow-rose-200 ring-2 ring-white [@media(min-height:700px)]:h-[4.5rem] [@media(min-height:700px)]:w-[4.5rem] lg:[@media(min-height:820px)]:h-20 lg:[@media(min-height:820px)]:w-20" src="{{ asset('images/wear-me-maanyag-logo.webp') }}" alt="Wear Me Maanyag logo" width="80" height="80">
-                        <div class="min-w-0">
-                            <p class="font-display text-xl font-extrabold leading-[1.1] tracking-tight text-rose-700 lg:[@media(min-height:820px)]:text-[1.375rem]">Wear Me<br>Maanyag</p>
+                <div class="sidebar-head relative px-4 pb-2.5 pt-[3.375rem] lg:pt-3.5 [@media(min-height:700px)]:pb-3 lg:[@media(min-height:700px)]:pt-5 lg:[@media(min-height:820px)]:pb-4 lg:[@media(min-height:820px)]:pt-7">
+                    {{-- The logo is written into the page, so the sidebar never shows a gap while a new page loads it. --}}
+                    @php
+                        $sidebarLogo = 'data:image/webp;base64,'.base64_encode(file_get_contents(public_path('images/wear-me-maanyag-logo-200.webp')));
+                    @endphp
+                    <div class="sidebar-brand flex items-center gap-4 border-b border-rose-200 px-1.5 pb-3.5 [@media(min-height:700px)]:pb-4 lg:[@media(min-height:820px)]:pb-5">
+                        {{-- The logo reloads the page, so a stuck screen can be refreshed without the browser's button. --}}
+                        <a class="logo-refresh shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-rose-500" href="{{ request()->fullUrl() }}" title="Reload this page" data-logo-refresh>
+                        <img class="h-16 w-16 shrink-0 rounded-full shadow-md shadow-rose-200 ring-2 ring-surface dark:shadow-none dark:ring-rose-300 [@media(min-height:700px)]:h-[4.5rem] [@media(min-height:700px)]:w-[4.5rem] lg:[@media(min-height:820px)]:h-20 lg:[@media(min-height:820px)]:w-20" src="{{ $sidebarLogo }}" decoding="sync" alt="Wear Me Maanyag logo, reload this page" width="80" height="80">
+                        </a>
+                        <div class="rail-label min-w-0">
+                            <p class="font-display text-xl font-extrabold leading-[1.1] tracking-tight text-rose-700 xl:[@media(min-height:820px)]:text-[1.375rem]">Wear Me<br>Maanyag</p>
                             <p class="mt-1 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500">Thrift Store</p>
                         </div>
+                        <button class="sidebar-toggle hidden shrink-0 items-center justify-center rounded-lg text-rose-400 transition hover:bg-rose-50 hover:text-rose-600 focus-visible:ring-2 focus-visible:ring-rose-400 lg:flex" type="button" aria-controls="app-sidebar" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar" data-sidebar-toggle>
+                            {!! $icon('sidebar', 'h-5 w-5') !!}
+                        </button>
                     </div>
                 </div>
 
-                <div class="mx-4 mt-3 border-b border-rose-200 px-2 pb-3 [@media(min-height:770px)]:mt-4 lg:[@media(min-height:820px)]:mt-5">
-                    <a class="flex items-center gap-3 rounded-xl" href="{{ route('profile.show') }}" title="My Profile">
+                <div class="sidebar-profile mx-4 mt-3 border-b border-rose-200 px-2 pb-3 [@media(min-height:770px)]:mt-4 lg:[@media(min-height:820px)]:mt-5">
+                    <a class="flex items-center gap-3 rounded-xl" href="{{ route('profile.show') }}" data-tip="My profile">
                         <x-user-avatar class="h-11 w-11 bg-rose-600 text-lg font-bold text-white ring-2 ring-rose-100" :user="auth()->user()" />
-                        <div class="min-w-0">
+                        <div class="rail-label min-w-0">
                             <p class="truncate text-base font-bold leading-tight text-slate-900">{{ auth()->user()->name }}</p>
                             <p class="mt-0.5 text-xs font-semibold capitalize text-rose-700">{{ str_replace('_', ' ', auth()->user()->role) }}</p>
                         </div>
                     </a>
                 </div>
 
-                <nav class="space-y-1.5 px-4 py-4 [@media(max-height:699px)]:space-y-1 [@media(max-height:769px)]:pb-2 [@media(max-height:769px)]:pt-3 lg:[@media(min-height:820px)]:space-y-2 lg:[@media(min-height:820px)]:py-5" aria-label="Main navigation">
+                <nav class="sidebar-nav space-y-1.5 px-4 py-4 [@media(max-height:699px)]:space-y-1 [@media(max-height:769px)]:pb-2 [@media(max-height:769px)]:pt-3 lg:[@media(min-height:820px)]:space-y-2 lg:[@media(min-height:820px)]:py-5" aria-label="Main navigation">
                     @foreach ($navigation as $item)
                         @if ($item['icon'] === 'assistant')
                             @continue
@@ -131,33 +144,33 @@
                                 }
                             @endphp
 
-                            <a class="group relative isolate flex items-center gap-3.5 rounded-xl px-4 py-3 [@media(max-height:699px)]:py-2.5 text-sm font-semibold transition {{ $isActive ? 'text-rose-700' : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700' }}" href="{{ route($item['route']) }}" @if ($isActive) aria-current="page" @endif>
+                            <a class="group relative isolate flex items-center gap-3.5 rounded-xl px-4 py-3 [@media(max-height:699px)]:py-2.5 text-sm font-semibold transition {{ $isActive ? 'text-rose-700' : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700' }}" href="{{ route($item['route']) }}" data-tip="{{ $item['label'] }}" @if ($isActive) aria-current="page" @endif>
                                 @if ($isActive)
                                     <span class="absolute inset-0 -z-10 rounded-xl bg-rose-100" data-nav-pill aria-hidden="true"></span>
                                 @endif
                                 <span class="relative {{ $isActive ? 'text-rose-600' : 'text-slate-400 group-hover:text-rose-600' }}">
                                     {!! $icon($item['icon']) !!}
                                     @if ($badge = $navBadges[$item['route']] ?? null)
-                                        <span class="absolute -right-2 -top-1.5 h-4 min-w-4 rounded-full px-1 text-center text-[10px] font-bold leading-4 shadow-sm ring-2 ring-white {{ $badge['tone'] }}" title="{{ $badge['label'] }}" data-nav-badge>{{ $badge['count'] > 9 ? '9+' : $badge['count'] }}<span class="sr-only"> {{ $badge['label'] }}</span></span>
+                                        <span class="absolute -right-2 -top-1.5 h-4 min-w-4 rounded-full px-1 text-center text-[10px] font-bold leading-4 shadow-sm ring-2 ring-surface {{ $badge['tone'] }}" title="{{ $badge['label'] }}" data-nav-badge>{{ $badge['count'] > 9 ? '9+' : $badge['count'] }}<span class="sr-only"> {{ $badge['label'] }}</span></span>
                                     @endif
                                 </span>
-                                <span>{{ $item['label'] }}</span>
+                                <span class="rail-label">{{ $item['label'] }}</span>
                             </a>
                         @endif
                     @endforeach
 
                     @if (!$isOwner)
                         @php($receiptActive = request()->routeIs('receipts.*'))
-                        <a class="group flex items-center gap-3.5 rounded-xl px-4 py-3 [@media(max-height:699px)]:py-2.5 text-sm font-semibold transition {{ $receiptActive ? 'bg-rose-100 text-rose-700' : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700' }}" href="{{ route('receipts.index') }}" @if ($receiptActive) aria-current="page" @endif>
+                        <a class="group flex items-center gap-3.5 rounded-xl px-4 py-3 [@media(max-height:699px)]:py-2.5 text-sm font-semibold transition {{ $receiptActive ? 'bg-rose-100 text-rose-700' : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700' }}" href="{{ route('receipts.index') }}" data-tip="Receipt Generation" @if ($receiptActive) aria-current="page" @endif>
                             <span class="{{ $receiptActive ? 'text-rose-600' : 'text-slate-400 group-hover:text-rose-600' }}">{!! $icon('receipt') !!}</span>
-                            <span>Receipt Generation</span>
+                            <span class="rail-label">Receipt Generation</span>
                         </a>
                     @endif
                 </nav>
 
-                <div class="my-auto px-4 pb-4 pt-3" data-maanyag-slot="center">
+                <div class="my-auto px-4 pb-4 pt-3" data-maanyag-slot="center" @if ($isOwner) data-tip="Ask Maanyag" @endif>
                     @if ($isOwner)
-                        <div class="maanyag-card relative overflow-hidden rounded-2xl bg-gradient-to-br from-rose-700 via-rose-600 to-rose-400 p-2 text-white shadow-pop {{ $onAssistant ? 'maanyag-card--active ring-2 ring-rose-300 ring-offset-2' : '' }}" data-maanyag-sidebar>
+                        <div class="maanyag-card relative overflow-hidden rounded-2xl bg-gradient-to-br from-rose-700 via-rose-600 to-rose-400 p-2 text-white shadow-pop dark:from-berry-900 dark:via-berry-800 dark:to-berry-700 {{ $onAssistant ? 'maanyag-card--active ring-2 ring-rose-300 ring-offset-2' : '' }}" data-maanyag-sidebar>
                             <span class="maanyag-card__blob pointer-events-none absolute -right-6 -top-10 h-24 w-24 rounded-full bg-white/10" aria-hidden="true"></span>
                             <span class="maanyag-card__blob maanyag-card__blob--low pointer-events-none absolute -bottom-8 -left-6 h-20 w-20 rounded-full bg-white/[0.07]" aria-hidden="true"></span>
                             <span class="maanyag-card__glow" aria-hidden="true"></span>
@@ -167,19 +180,19 @@
                                     <x-maanyag-avatar class="hidden h-full w-full group-hover:block group-focus-visible:block" mood="waving" size="48" framed />
                                     <span class="maanyag-card__dot absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-emerald-300 ring-2 ring-rose-600" aria-hidden="true"></span>
                                 </span>
-                                <span class="maanyag-card__title min-w-0 flex-1">
+                                <span class="maanyag-card__title rail-label min-w-0 flex-1">
                                     <span class="block font-display text-base font-extrabold leading-tight">Maanyag</span>
-                                    <span class="block text-xs font-medium text-rose-100">{{ $onAssistant ? 'Chatting now' : 'Assistant · online' }}@if ($onAssistant)<span class="maanyag-chatting" aria-hidden="true"><i></i><i></i><i></i></span>@endif</span>
+                                    <span class="block text-xs font-medium text-rose-100 dark:text-rose-950">{{ $onAssistant ? 'Chatting now' : 'Assistant · online' }}@if ($onAssistant)<span class="maanyag-chatting" aria-hidden="true"><i></i><i></i><i></i></span>@endif</span>
                                 </span>
-                                <svg class="maanyag-chevron h-4 w-4 shrink-0 text-rose-100 transition group-hover:translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+                                <svg class="maanyag-chevron rail-label h-4 w-4 shrink-0 text-rose-100 dark:text-rose-950 transition group-hover:translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
                             </a>
                             @if ($maanyagNudge)
-                                <p class="maanyag-bubble relative mx-1.5 mt-1 rounded-2xl rounded-tl-sm bg-white/15 px-3 py-2 text-xs leading-snug text-white ring-1 ring-inset ring-white/25 {{ $assistantHint ? '[@media(max-height:799px)]:hidden' : '[@media(max-height:699px)]:hidden' }}" data-maanyag-nudge data-maanyag-line="{{ $maanyagGreeting }}! {{ $maanyagNudge }}">
+                                <p class="maanyag-bubble rail-fold relative mx-1.5 mt-1 rounded-2xl rounded-tl-sm bg-white/15 px-3 py-2 text-xs leading-snug text-white ring-1 ring-inset ring-white/25 {{ $assistantHint ? '[@media(max-height:799px)]:hidden' : '[@media(max-height:699px)]:hidden' }}" data-maanyag-nudge data-maanyag-line="{{ $maanyagGreeting }}! {{ $maanyagNudge }}">
                                     <span class="font-bold">{{ $maanyagGreeting }}!</span> {{ $maanyagNudge }}
                                 </p>
                             @endif
                             @if ($assistantHint)
-                                <a class="maanyag-chip group relative mt-1.5 flex items-center gap-2 overflow-hidden rounded-xl bg-white px-3 py-2 text-xs font-semibold text-rose-700 shadow-sm transition hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" href="{{ route('assistant.index', ['draft' => $assistantHint['question'], 'ask' => 1]) }}" data-maanyag-hint>
+                                <a class="maanyag-chip rail-fold group relative mt-1.5 flex items-center gap-2 overflow-hidden rounded-xl bg-surface px-3 py-2 text-xs font-semibold text-rose-700 shadow-sm transition hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" href="{{ route('assistant.index', ['draft' => $assistantHint['question'], 'ask' => 1]) }}" data-maanyag-hint>
                                     <span class="maanyag-chip__icon shrink-0 text-rose-500">{!! $icon($assistantHint['icon'], 'h-4 w-4') !!}</span>
                                     <span class="min-w-0 flex-1 truncate"><span class="sr-only">Ask Maanyag: </span>{{ $assistantHint['label'] }}</span>
                                     <span class="shrink-0 text-rose-400 transition group-hover:translate-x-0.5" aria-hidden="true">&rarr;</span>
@@ -187,7 +200,7 @@
                             @endif
                         </div>
                     @else
-                        <div class="rounded-2xl border border-dashed border-rose-200 bg-rose-50/60 p-4 text-center">
+                        <div class="rail-fold rounded-2xl border border-dashed border-rose-200 bg-rose-50/60 p-4 text-center">
                             <x-maanyag-avatar class="mx-auto" mood="sleeping" size="44" />
                             <p class="mt-2 font-display text-base font-extrabold leading-none text-slate-700">Maanyag</p>
                             <p class="mt-1 text-xs text-slate-500">Available to the Store Owner</p>
@@ -195,12 +208,12 @@
                     @endif
                 </div>
 
-                <div class="px-4 pb-4 pt-2">
-                    <form method="POST" action="{{ route('logout') }}" data-confirm="You'll need your email and password to sign in again." data-confirm-unsaved="What you entered on this page has not been saved and will be lost. You'll need your email and password to sign in again." data-confirm-title="Log out of Wear Me Maanyag?" data-confirm-label="Logout">
+                <div class="sidebar-footer flex items-center gap-2 px-4 pb-4 pt-2">
+                    <form class="min-w-0 flex-1" method="POST" action="{{ route('logout') }}" data-confirm="You'll need your email and password to sign in again." data-confirm-unsaved="What you entered on this page has not been saved and will be lost. You'll need your email and password to sign in again." data-confirm-title="Log out of Wear Me Maanyag?" data-confirm-label="Logout">
                         @csrf
-                        <button class="group flex h-11 w-full items-center justify-center gap-2 rounded-full border border-rose-200 bg-rose-50 [--r:1.375rem] px-[calc(var(--r)*0.8)] text-sm font-bold text-rose-700 shadow-card transition hover:border-rose-300 hover:bg-rose-100 hover:text-rose-800 focus-visible:ring-2 focus-visible:ring-rose-400" type="submit">
+                        <button class="group flex h-11 w-full items-center justify-center gap-2 rounded-full border border-rose-200 bg-rose-50 [--r:1.375rem] px-[calc(var(--r)*0.8)] text-sm font-bold text-rose-700 shadow-card transition hover:border-rose-300 hover:bg-rose-100 hover:text-rose-800 focus-visible:ring-2 focus-visible:ring-rose-400" type="submit" data-tip="Logout">
                             <span>{!! $icon('logout', 'h-[18px] w-[18px]') !!}</span>
-                            <span>Logout</span>
+                            <span class="rail-label">Logout</span>
                         </button>
                     </form>
                 </div>
@@ -226,10 +239,10 @@
 
                 @if (session('status'))
                     <div class="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex justify-center px-4 lg:bottom-6 lg:justify-end lg:px-8" data-toast-region>
-                        <div class="toast-in pointer-events-auto relative flex w-full max-w-md items-start gap-3 overflow-hidden rounded-2xl border border-emerald-100 bg-white p-4 shadow-pop" role="status" data-toast>
+                        <div class="toast-in pointer-events-auto relative flex w-full max-w-md items-start gap-3 overflow-hidden rounded-2xl border border-emerald-100 bg-surface p-4 shadow-pop" role="status" data-toast>
                             <span class="relative block h-10 w-10 shrink-0" aria-hidden="true">
                                 <x-maanyag-avatar class="h-full w-full" mood="happy" size="40" />
-                                <span class="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500 text-white ring-2 ring-white">{!! $icon('check', 'h-2.5 w-2.5') !!}</span>
+                                <span class="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500 text-white ring-2 ring-surface">{!! $icon('check', 'h-2.5 w-2.5') !!}</span>
                             </span>
                             <p class="min-w-0 flex-1 pt-1.5 text-sm font-semibold text-slate-800">{{ session('status') }}</p>
                             <button class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700" type="button" data-toast-close aria-label="Dismiss message">
@@ -279,27 +292,50 @@
             document.addEventListener('keydown', function (event) { if (event.key === 'Escape') { setOpen(false); } });
             window.addEventListener('resize', function () { if (window.innerWidth >= 1024) { setOpen(false); } });
         })();
+
+        /*
+         * Laptops and up: fold the sidebar into an icon rail, remembered on this device. Folding first animates
+         * sizes and words (data-sidebar="collapsing"), then settles into the rail's own arrangement ("collapsed").
+         * Opening switches back to the full arrangement at rail size ("expanding"), then lets everything grow.
+         */
+        (function () {
+            const root = document.documentElement;
+            const sidebar = document.getElementById('app-sidebar');
+            const toggle = document.querySelector('[data-sidebar-toggle]');
+            if (!sidebar || !toggle) { return; }
+            const duration = 420;
+            let timer = 0;
+            function sync(expanded) {
+                const label = expanded ? 'Collapse sidebar' : 'Expand sidebar';
+                toggle.setAttribute('aria-expanded', String(expanded));
+                toggle.setAttribute('aria-label', label);
+                toggle.title = label;
+            }
+            function settle(state) {
+                sidebar.classList.remove('is-moving', 'is-opening');
+                if (state) { root.dataset.sidebar = state; } else { delete root.dataset.sidebar; }
+            }
+            sync(root.dataset.sidebar !== 'collapsed');
+            toggle.addEventListener('click', function () {
+                const fold = !['collapsing', 'collapsed'].includes(root.dataset.sidebar);
+                window.clearTimeout(timer);
+                try { localStorage.setItem('wm.sidebar', fold ? 'collapsed' : 'expanded'); } catch (error) {}
+                sync(!fold);
+                if (window.prefersReducedMotion()) { settle(fold ? 'collapsed' : null); return; }
+                sidebar.classList.add('is-moving');
+                sidebar.classList.toggle('is-opening', !fold);
+                if (fold) {
+                    root.dataset.sidebar = 'collapsing';
+                    timer = window.setTimeout(function () { settle('collapsed'); }, duration);
+                } else {
+                    root.dataset.sidebar = 'expanding';
+                    requestAnimationFrame(function () { requestAnimationFrame(function () { delete root.dataset.sidebar; }); });
+                    timer = window.setTimeout(function () { settle(null); }, duration + 120);
+                }
+            });
+        })();
     </script>
 
-    @if ($isOwner)
-        <script type="application/json" id="command-palette-data">{!! Js::encode([
-            'assistant' => route('assistant.index'),
-            'items' => array_merge(
-                array_map(fn (array $item): array => ['group' => 'Go to', 'label' => $item['label'], 'url' => route($item['route'])], $navigation),
-                [
-                    ['group' => 'Go to', 'label' => 'Categories', 'url' => route('categories.index')],
-                    ['group' => 'Go to', 'label' => 'Archived products', 'url' => route('products.archive.index')],
-                    ['group' => 'Go to', 'label' => 'My profile', 'url' => route('profile.show')],
-                    ['group' => 'Quick actions', 'label' => 'Add a product', 'url' => route('products.create')],
-                    ['group' => 'Quick actions', 'label' => 'Record a paid sale', 'url' => route('sales.create')],
-                    ['group' => 'Quick actions', 'label' => 'Record an unpaid sale', 'url' => route('unpaid.create')],
-                    ['group' => 'Quick actions', 'label' => 'Add a cashier', 'url' => route('cashiers.create')],
-                    ['group' => 'Quick actions', 'label' => 'See low-stock products', 'url' => route('products.index', ['status' => 'low_stock'])],
-                    ['group' => 'Quick actions', 'label' => 'See this month\'s report', 'url' => route('reports.index', ['period' => 'monthly'])],
-                ],
-            ),
-        ]) !!}</script>
-    @endif
     <template id="maanyag-confirm-avatar"><x-maanyag-avatar mood="concerned" size="72" framed aria-hidden="true" /></template>
     @stack('scripts')
     <x-password-toggle />

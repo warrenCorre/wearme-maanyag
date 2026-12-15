@@ -55,7 +55,7 @@ function buildConfirmDialog() {
     dialog.setAttribute('role', 'alertdialog');
     dialog.setAttribute('aria-labelledby', 'confirm-dialog-title');
     dialog.setAttribute('aria-describedby', 'confirm-dialog-message');
-    dialog.className = 'm-auto w-[min(26rem,calc(100vw-1.5rem))] rounded-3xl border border-rose-100 bg-white p-0 shadow-lift backdrop:bg-slate-950/60';
+    dialog.className = 'm-auto w-[min(26rem,calc(100vw-1.5rem))] rounded-3xl border border-rose-100 bg-surface p-0 shadow-lift backdrop:bg-slate-950/60';
     dialog.innerHTML = `
         <div class="p-6 text-center">
             <span data-confirm-icon class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-100 text-rose-600">
@@ -64,8 +64,8 @@ function buildConfirmDialog() {
             <h2 id="confirm-dialog-title" class="mt-4 font-display text-lg font-extrabold text-slate-900"></h2>
             <p id="confirm-dialog-message" class="mt-2 text-sm font-medium leading-relaxed text-slate-600"></p>
             <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-center">
-                <button type="button" data-confirm-cancel class="inline-flex min-h-11 items-center justify-center rounded-full border border-rose-200 bg-white px-6 text-sm font-bold text-slate-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700">Cancel</button>
-                <button type="button" data-confirm-accept class="inline-flex min-h-11 items-center justify-center rounded-full bg-rose-600 px-6 text-sm font-bold text-white shadow-card transition hover:bg-rose-700"></button>
+                <button type="button" data-confirm-cancel class="inline-flex min-h-11 items-center justify-center rounded-full border border-rose-200 bg-surface px-6 text-sm font-bold text-slate-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700">Cancel</button>
+                <button type="button" data-confirm-accept class="inline-flex min-h-11 items-center justify-center rounded-full bg-rose-600 px-6 text-sm font-bold text-white shadow-card transition hover:bg-rose-700 dark:hover:bg-rose-500"></button>
             </div>
         </div>`;
     document.body.appendChild(dialog);
@@ -231,124 +231,6 @@ function initUnsavedGuard() {
     });
 }
 
-/**
- * Ctrl+K / Cmd+K quick-jump palette for the Store Owner: filter pages and common
- * actions by typing; with no match, send the text to Maanyag instead.
- */
-function initCommandPalette() {
-    const source = document.getElementById('command-palette-data');
-
-    if (!source || typeof HTMLDialogElement === 'undefined') {
-        return;
-    }
-
-    const { items, assistant } = JSON.parse(source.textContent);
-    const dialog = document.createElement('dialog');
-
-    dialog.className = 'm-auto w-[min(36rem,calc(100vw-2rem))] max-w-none overflow-hidden rounded-3xl border border-rose-100 bg-white p-0 shadow-pop backdrop:bg-slate-950/40 backdrop:backdrop-blur-sm';
-    dialog.setAttribute('aria-label', 'Quick jump');
-    dialog.innerHTML = `
-        <div class="flex items-center gap-3 border-b border-rose-100 px-5 py-4">
-            <svg class="h-5 w-5 shrink-0 text-rose-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-            <input data-palette-input class="min-w-0 flex-1 bg-transparent text-base font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none" type="text" placeholder="Jump to a page, an action, or ask Maanyag..." aria-label="Search pages and actions" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="command-palette-list">
-            <kbd class="rounded-lg border border-rose-200 bg-rose-50 px-2 py-0.5 text-xs font-bold text-rose-700">Esc</kbd>
-        </div>
-        <ul id="command-palette-list" data-palette-list class="max-h-[min(24rem,60vh)] overflow-y-auto p-2" role="listbox"></ul>
-        <p class="border-t border-rose-100 bg-rose-50/50 px-5 py-2.5 text-xs font-medium text-slate-500">↑ ↓ to move · Enter to open · Ctrl K to toggle</p>`;
-    document.body.appendChild(dialog);
-
-    const input = dialog.querySelector('[data-palette-input]');
-    const list = dialog.querySelector('[data-palette-list]');
-    let results = [];
-    let active = 0;
-
-    const render = () => {
-        const query = input.value.trim().toLowerCase();
-
-        results = items.filter((item) => query === '' || item.label.toLowerCase().includes(query) || item.group.toLowerCase().includes(query));
-
-        if (query !== '') {
-            results.push({ group: 'Maanyag', label: `Ask Maanyag: “${input.value.trim()}”`, url: `${assistant}?draft=${encodeURIComponent(input.value.trim())}` });
-        }
-
-        active = Math.min(active, results.length - 1);
-        list.replaceChildren();
-
-        let group = null;
-
-        results.forEach((item, index) => {
-            if (item.group !== group) {
-                group = item.group;
-                const heading = document.createElement('li');
-
-                heading.className = 'px-3 pb-1 pt-3 text-[11px] font-bold uppercase tracking-wider text-slate-400';
-                heading.setAttribute('role', 'presentation');
-                heading.textContent = group;
-                list.appendChild(heading);
-            }
-
-            const option = document.createElement('li');
-            const link = document.createElement('a');
-
-            option.setAttribute('role', 'option');
-            option.setAttribute('aria-selected', index === active ? 'true' : 'false');
-            link.href = item.url;
-            link.tabIndex = -1;
-            link.className = `flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${index === active ? 'bg-rose-600 text-white' : 'text-slate-700 hover:bg-rose-50'}`;
-            link.textContent = item.label;
-            link.addEventListener('mousemove', () => {
-                if (active !== index) {
-                    active = index;
-                    render();
-                }
-            });
-            option.appendChild(link);
-            list.appendChild(option);
-        });
-
-        list.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
-    };
-
-    const open = () => {
-        input.value = '';
-        active = 0;
-        render();
-        dialog.showModal();
-        input.focus();
-    };
-
-    input.addEventListener('input', () => {
-        active = 0;
-        render();
-    });
-
-    input.addEventListener('keydown', (event) => {
-        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-            event.preventDefault();
-            active = (active + (event.key === 'ArrowDown' ? 1 : -1) + results.length) % Math.max(results.length, 1);
-            render();
-        } else if (event.key === 'Enter' && results[active]) {
-            event.preventDefault();
-            window.location.href = results[active].url;
-        }
-    });
-
-    dialog.addEventListener('click', (event) => {
-        if (event.target === dialog) {
-            dialog.close();
-        }
-    });
-
-    document.addEventListener('keydown', (event) => {
-        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-            event.preventDefault();
-            dialog.open ? dialog.close() : open();
-        }
-    });
-
-    document.querySelectorAll('[data-command-palette-open]').forEach((button) => button.addEventListener('click', open));
-}
-
 /** Count figures up from zero on page load; the server-rendered text is the final value. */
 function initCountUp() {
     if (window.prefersReducedMotion()) {
@@ -505,7 +387,7 @@ function initNavigationFeedback() {
         window.clearTimeout(timer);
         timer = window.setTimeout(() => bar.classList.add('is-loading'), 150);
     };
-    // Other handlers (confirmation dialogs, palettes) may cancel the event, so decide after they have run.
+    // Other handlers (such as confirmation dialogs) may cancel the event, so decide after they have run.
     const startUnlessHandled = (event) => {
         queueMicrotask(() => {
             if (!event.defaultPrevented) {
@@ -623,11 +505,13 @@ function initSoftNavigation(feedback) {
             ? focusKeyOf(document.activeElement) : null;
 
         region.replaceChildren(...Array.from(incoming.childNodes, (node) => document.importNode(node, true)));
-        runInlineScripts(region);
 
+        // The address first, so the page's own scripts read the new one.
         if (push) {
             window.history.pushState({ soft: true }, '', url.href);
         }
+
+        runInlineScripts(region);
 
         document.title = title;
         document.documentElement.setAttribute('data-soft-swapped', '');
@@ -753,7 +637,6 @@ document.addEventListener('DOMContentLoaded', () => {
     initToasts();
     initConfirmations();
     initUnsavedGuard();
-    initCommandPalette();
     initCountUp();
     initMaanyagCard();
 });

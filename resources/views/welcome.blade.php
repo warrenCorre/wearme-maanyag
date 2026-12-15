@@ -11,7 +11,7 @@
 
 <body class="bg-gray-100">
     <div class="min-h-screen flex items-center justify-center">
-        <div class="bg-white p-10 rounded-xl shadow-lg">
+        <div class="bg-surface p-10 rounded-xl shadow-lg">
             <h1 class="text-4xl font-bold text-blue-600">
                 Laravel + Blade + Tailwind
             </h1>

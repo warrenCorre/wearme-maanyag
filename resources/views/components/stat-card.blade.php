@@ -2,10 +2,10 @@
 
 @php
     $tones = [
-        'default' => ['card' => 'border-rose-100 bg-white', 'tile' => 'bg-rose-50 text-rose-600', 'value' => 'text-slate-900'],
-        'alert' => ['card' => 'border-rose-200 bg-gradient-to-br from-rose-50 to-white', 'tile' => 'bg-rose-100 text-rose-700', 'value' => 'text-rose-700'],
-        'good' => ['card' => 'border-emerald-100 bg-white', 'tile' => 'bg-emerald-100 text-emerald-700', 'value' => 'text-slate-900'],
-        'warn' => ['card' => 'border-amber-100 bg-white', 'tile' => 'bg-amber-100 text-amber-700', 'value' => 'text-slate-900'],
+        'default' => ['card' => 'border-rose-100 bg-surface', 'tile' => 'bg-rose-50 text-rose-600', 'value' => 'text-slate-900'],
+        'alert' => ['card' => 'border-rose-200 bg-gradient-to-br from-rose-50 to-surface', 'tile' => 'bg-rose-100 text-rose-700', 'value' => 'text-rose-700'],
+        'good' => ['card' => 'border-emerald-100 bg-surface', 'tile' => 'bg-emerald-100 text-emerald-700', 'value' => 'text-slate-900'],
+        'warn' => ['card' => 'border-amber-100 bg-surface', 'tile' => 'bg-amber-100 text-amber-700', 'value' => 'text-slate-900'],
     ];
     $style = $tones[$tone] ?? $tones['default'];
     $isFigure = is_numeric($value) || str_starts_with((string) $value, '₱');

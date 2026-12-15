@@ -432,14 +432,14 @@ class OwnerListFiltersTest extends TestCase
             ->assertSee('data-mood="happy"', false);
     }
 
-    public function test_quick_jump_palette_is_offered_to_the_owner_only(): void
+    public function test_quick_jump_palette_is_no_longer_rendered(): void
     {
         $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
         $cashier = $this->makeUser('cashier', 'Cash One', 'c@example.test');
 
         $this->actingAs($owner)->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('id="command-palette-data"', false);
+            ->assertDontSee('id="command-palette-data"', false);
 
         $this->actingAs($cashier)->get(route('sales.create'))
             ->assertOk()
@@ -547,7 +547,7 @@ class OwnerListFiltersTest extends TestCase
         $html = $dashboard->getContent();
 
         $this->assertSame(1, substr_count($html, 'data-nav-pill'));
-        $this->assertSame(1, preg_match('/class="[^"]* transition text-rose-700"\s+href="'.preg_quote(route('dashboard'), '/').'"\s+aria-current="page"/', $html));
+        $this->assertSame(1, preg_match('/class="[^"]* transition text-rose-700"\s+href="'.preg_quote(route('dashboard'), '/').'"\s+data-tip="Dashboard"\s+aria-current="page"/', $html));
         $this->assertStringNotContainsString('transitiontext-', $html);
         $this->assertStringNotContainsString('transitionbg-', $html);
         $dashboard->assertSee('data-maanyag-line="Good', false)
@@ -559,14 +559,13 @@ class OwnerListFiltersTest extends TestCase
             ->assertDontSee('maanyag-speaking', false);
     }
 
-    public function test_owner_sidebar_shows_attention_badges_without_a_search_button(): void
+    public function test_owner_sidebar_shows_attention_badges(): void
     {
         $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
         $cashier = $this->makeUser('cashier', 'Cashier One', 'c@example.test');
 
         $this->actingAs($owner)->get(route('products.index'))
             ->assertOk()
-            ->assertDontSee('data-command-palette-open', false)
             ->assertDontSee('data-nav-badge', false);
 
         $this->makeProduct($owner, 'Healthy Tee', 10);
@@ -596,7 +595,6 @@ class OwnerListFiltersTest extends TestCase
 
         $this->actingAs($cashier)->get(route('sales.create'))
             ->assertOk()
-            ->assertDontSee('data-nav-badge', false)
-            ->assertDontSee('data-command-palette-open', false);
+            ->assertDontSee('data-nav-badge', false);
     }
 }

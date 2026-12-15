@@ -20,6 +20,7 @@ class SoftNavigationMarkupTest extends TestCase
             'categories' => ['categories.index'],
             'sales' => ['sales'],
             'unpaid' => ['unpaid.index'],
+            'reports' => ['reports.index'],
         ];
     }
 
@@ -30,6 +31,34 @@ class SoftNavigationMarkupTest extends TestCase
             ->assertOk()
             ->assertSee('data-soft-nav', false)
             ->assertSee('data-soft-region', false);
+    }
+
+    public function test_the_sidebar_logo_is_written_into_the_page_so_it_never_reloads(): void
+    {
+        $this->actingAs($this->owner())->get(route('profile.show'))
+            ->assertOk()
+            ->assertSee('src="data:image/webp;base64,', false)
+            ->assertDontSee('images/wear-me-maanyag-logo.webp', false);
+    }
+
+    public function test_the_sidebar_can_collapse_and_its_logo_reloads_the_page(): void
+    {
+        $this->actingAs($this->owner())->get(route('products.index', ['status' => 'low_stock']))
+            ->assertOk()
+            ->assertSee('data-sidebar-toggle', false)
+            ->assertSee('aria-label="Collapse sidebar"', false)
+            ->assertSee('href="'.e(route('products.index', ['status' => 'low_stock'])).'" title="Reload this page"', false)
+            ->assertSee('data-tip="Products"', false);
+    }
+
+    public function test_the_theme_choice_shows_icons_with_their_names_kept(): void
+    {
+        $this->actingAs($this->owner())->get(route('profile.settings.edit'))
+            ->assertOk()
+            ->assertSee('title="Device"', false)
+            ->assertSee('title="Light"', false)
+            ->assertSee('title="Dark"', false)
+            ->assertSee('<span class="sr-only">Dark</span>', false);
     }
 
     public function test_other_pages_do_not_opt_in(): void

@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @php($isOnline = old('sale_type') === 'online')
-@php($fieldClass = 'mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100')
+@php($fieldClass = 'mt-2 w-full rounded-xl border border-rose-200 bg-surface px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100')
 
 @section('title', 'Record Unpaid Sale - Wear Me Maanyag')
 @section('page_title', 'Record unpaid sale')
@@ -19,12 +19,12 @@
     <form class="space-y-6" method="POST" action="{{ route('unpaid.store') }}" data-guard-unsaved>
         @csrf
 
-        <section class="rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
+        <section class="rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6">
             <fieldset class="flex flex-wrap items-center gap-3">
                 <legend class="sr-only">Sales type</legend>
                 <span class="text-xs font-bold uppercase tracking-wide text-slate-500" aria-hidden="true">Sales type:</span>
                 @foreach (['walk_in' => 'Walk-in sales', 'online' => 'Online sales'] as $value => $label)
-                    <label class="inline-flex h-10 cursor-pointer items-center rounded-full border border-rose-200 bg-white px-5 text-sm font-bold text-slate-700 transition hover:border-rose-300 has-[:checked]:border-rose-600 has-[:checked]:bg-rose-600 has-[:checked]:text-white has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-rose-100">
+                    <label class="inline-flex h-10 cursor-pointer items-center rounded-full border border-rose-200 bg-surface px-5 text-sm font-bold text-slate-700 transition hover:border-rose-300 has-[:checked]:border-rose-600 has-[:checked]:bg-rose-600 has-[:checked]:text-white has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-rose-100">
                         <input class="sr-only" type="radio" name="sale_type" value="{{ $value }}" @checked($value === 'online' ? $isOnline : ! $isOnline)>
                         {{ $label }}
                     </label>
@@ -35,7 +35,7 @@
                 <legend class="float-left w-full text-sm font-bold text-slate-700">Source of transaction</legend>
                 <div class="clear-both grid gap-3 pt-3 sm:grid-cols-3">
                     @foreach (['Facebook', 'TikTok', 'Messenger'] as $platform)
-                        <label class="flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-xl border border-rose-200 bg-white px-4 text-sm font-bold text-slate-700 transition hover:border-rose-300 has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50 has-[:checked]:text-rose-700 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-rose-100">
+                        <label class="flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-xl border border-rose-200 bg-surface px-4 text-sm font-bold text-slate-700 transition hover:border-rose-300 has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50 has-[:checked]:text-rose-700 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-rose-100">
                             {{ $platform }}
                             <input class="h-4 w-4 accent-rose-600" type="radio" name="online_platform" value="{{ $platform }}" data-online-input @checked(old('online_platform') === $platform) @required($isOnline) @disabled(! $isOnline)>
                         </label>
@@ -69,7 +69,7 @@
         <div class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem] 2xl:grid-cols-[minmax(0,1fr)_22rem]">
             <x-product-picker :products="$products" :categories="$categories" name="products" />
 
-            <aside class="min-w-0 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6 xl:sticky xl:top-6" aria-labelledby="summary-heading">
+            <aside class="min-w-0 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6 xl:sticky xl:top-6" aria-labelledby="summary-heading">
                 <h2 class="text-lg font-bold" id="summary-heading">Transaction summary</h2>
 
                 <ul class="mt-4 space-y-2 text-sm" data-summary-lines aria-live="polite"></ul>

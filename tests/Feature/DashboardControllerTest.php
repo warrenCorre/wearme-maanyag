@@ -65,6 +65,27 @@ class DashboardControllerTest extends TestCase
                 && $products->first()->product_name === 'Synthetic Sold Out');
     }
 
+    public function test_maanyag_bubble_carries_at_least_five_phrases_starting_with_ask_maanyag(): void
+    {
+        $owner = User::query()->create([
+            'name' => 'Synthetic Owner',
+            'email' => 'bubble-owner@example.test',
+            'password' => 'synthetic-password',
+            'phone' => '0000000000',
+            'address' => 'Synthetic address',
+            'role' => 'store_owner',
+            'profile_image' => '',
+            'status' => 'active',
+        ]);
+
+        $html = $this->actingAs($owner)->get(route('dashboard'))->assertOk()->getContent();
+
+        $this->assertSame(1, preg_match('/data-phrases="([^"]+)"/', $html, $match));
+        $phrases = json_decode(html_entity_decode($match[1], ENT_QUOTES), true);
+        $this->assertGreaterThanOrEqual(5, count($phrases));
+        $this->assertSame('Ask Maanyag!!', $phrases[0]);
+    }
+
     public function test_owner_sees_actual_category_for_low_stock_product(): void
     {
         $owner = User::query()->create([

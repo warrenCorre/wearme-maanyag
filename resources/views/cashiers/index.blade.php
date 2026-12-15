@@ -15,7 +15,7 @@
         <x-stat-card label="Active" compact :value="$activeCount" hint="Cashiers able to log in" icon="user-check" tone="good" :index="1" />
     </section>
 
-    <section class="mt-6 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
+    <section class="mt-6 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
                 <h2 class="mt-1 text-xl font-bold">Cashier accounts</h2>
@@ -25,7 +25,7 @@
 
         @php($pillBase = 'rounded-full border border-rose-200 px-4 py-1.5 text-sm font-bold transition')
         @php($pillOn = 'bg-rose-600 text-white')
-        @php($pillOff = 'bg-white text-slate-800 hover:bg-slate-100')
+        @php($pillOff = 'bg-surface text-slate-800 hover:bg-slate-100')
         <form method="GET" action="{{ route('cashiers.index') }}" class="mt-4 space-y-3">
             <input type="hidden" name="status" value="{{ $activeStatus }}">
             <div class="flex flex-wrap items-center gap-2">
@@ -48,7 +48,7 @@
             @else
                 <x-empty-state mood="thinking" title="Nothing found">
                     No cashier accounts match these filters.
-                    <x-slot:actions><a class="rounded-full border border-rose-200 bg-white px-4 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50" href="{{ route('cashiers.index') }}">Clear filters</a></x-slot:actions>
+                    <x-slot:actions><a class="rounded-full border border-rose-200 bg-surface px-4 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50" href="{{ route('cashiers.index') }}">Clear filters</a></x-slot:actions>
                 </x-empty-state>
             @endif
         @else

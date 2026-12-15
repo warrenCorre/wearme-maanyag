@@ -35,6 +35,7 @@ class SettingsController extends Controller
     {
         $user = $request->user();
         $personalRules = [
+            'theme' => ['required', Rule::in(['device', 'light', 'dark'])],
             'text_size' => ['required', Rule::in(['normal', 'large'])],
             'reduce_motion' => ['required', 'boolean'],
         ];

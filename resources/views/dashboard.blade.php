@@ -90,7 +90,11 @@
             <button class="ask-trigger flex items-center gap-3 rounded-3xl" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="ask-menu" data-ask-trigger>
                 <span class="sr-only">Ask Maanyag a quick question</span>
                 <span class="ask-bubble relative" aria-hidden="true">
-                    <span class="ask-text">@foreach (mb_str_split('Ask Maanyag!!') as $index => $character)<span class="ask-letter {{ $character === '!' ? 'ask-bang' : '' }}" style="--c: {{ $index }}">{!! $character === ' ' ? '&nbsp;' : e($character) !!}</span>@endforeach</span>
+                    {{-- She cycles through these while the card is idle (dashboard script below), and says "Zzz…" when she naps. --}}
+                    @php
+                        $askPhrases = ['Ask Maanyag!!', 'Need a hand?', "What's selling?", 'Running low?', 'Who still owes?', "I'm all ears!"];
+                    @endphp
+                    <span class="ask-text" data-ask-text data-phrases="{{ json_encode($askPhrases) }}">@foreach (mb_str_split('Ask Maanyag!!') as $index => $character)<span class="ask-letter {{ $character === '!' ? 'ask-bang' : '' }}" style="--c: {{ $index }}">{!! $character === ' ' ? '&nbsp;' : e($character) !!}</span>@endforeach</span>
                     <svg class="ask-shape" data-ask-shape><path /></svg>
                     <svg class="ask-spark ask-spark-1" viewBox="0 0 24 24"><path d="M12 0 L14.6 9.4 L24 12 L14.6 14.6 L12 24 L9.4 14.6 L0 12 L9.4 9.4 Z" /></svg>
                     <svg class="ask-spark ask-spark-2" viewBox="0 0 24 24"><path d="M12 0 L14.6 9.4 L24 12 L14.6 14.6 L12 24 L9.4 14.6 L0 12 L9.4 9.4 Z" /></svg>
@@ -147,11 +151,11 @@
                     @endforeach
                 </ul>
 
-                <form class="ask-menu-item mt-3 flex items-center gap-2 rounded-full border border-rose-200 bg-white p-1 pl-4 transition-colors focus-within:border-rose-400" style="--c: {{ count($quickQuestions) }}" method="GET" action="{{ route('assistant.index') }}">
+                <form class="ask-menu-item mt-3 flex items-center gap-2 rounded-full border border-rose-200 bg-surface p-1 pl-4 transition-colors focus-within:border-rose-400" style="--c: {{ count($quickQuestions) }}" method="GET" action="{{ route('assistant.index') }}">
                     <input type="hidden" name="ask" value="1">
                     <label class="sr-only" for="ask-menu-input">Ask your own question</label>
                     <input class="min-w-0 flex-1 bg-transparent py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none" id="ask-menu-input" name="draft" type="text" maxlength="500" placeholder="Or type your own..." required autocomplete="off">
-                    <button class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rose-600 text-white transition-colors hover:bg-rose-700" type="submit" aria-label="Ask">
+                    <button class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rose-600 text-white transition-colors hover:bg-rose-700 dark:hover:bg-rose-500" type="submit" aria-label="Ask">
                         <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
                     </button>
                 </form>
@@ -200,6 +204,11 @@
                 if (document.fonts) {
                     document.fonts.ready.then(drawBubble);
                 }
+
+                // Redraw while the bubble stretches to fit a new phrase.
+                if (window.ResizeObserver) {
+                    new ResizeObserver(drawBubble).observe(bubble);
+                }
             })();
 
             (function () {
@@ -229,29 +238,29 @@
     </section>
 
     <section class="grid gap-5 xl:grid-cols-12">
-        <div class="reveal hero-sheen relative min-w-0 overflow-hidden rounded-3xl bg-gradient-to-br from-rose-700 via-rose-600 to-rose-400 p-6 text-white shadow-pop xl:col-span-4" style="--i: 0">
+        <div class="reveal hero-sheen relative min-w-0 overflow-hidden rounded-3xl bg-gradient-to-br from-rose-700 via-rose-600 to-rose-400 p-6 text-white shadow-pop xl:col-span-4 dark:from-berry-900 dark:via-berry-800 dark:to-berry-700" style="--i: 0">
             <a class="card-link absolute inset-0 z-10 rounded-3xl focus-visible:outline-offset-[-2px]" href="{{ route('sales') }}" aria-label="Open Sales Transactions"></a>
             <div class="hero-grid pointer-events-none absolute inset-0" aria-hidden="true"></div>
             <div class="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10" aria-hidden="true"></div>
             <div class="pointer-events-none absolute -bottom-24 -left-10 h-56 w-56 rounded-full bg-white/10" aria-hidden="true"></div>
 
             <div class="relative flex h-full flex-col">
-                <div class="flex items-center gap-2 text-sm font-semibold text-rose-100">
+                <div class="flex items-center gap-2 text-sm font-semibold text-rose-100 dark:text-rose-950">
                     <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-white/20"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l1 13H5L6 7Z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg></span>
                     <h2 class="font-display text-base font-bold text-white">Sales Summary</h2>
                 </div>
 
-                <p class="mt-6 text-sm font-medium text-rose-100">Today's Sales · Philippine time</p>
+                <p class="mt-6 text-sm font-medium text-rose-100 dark:text-rose-950">Today's Sales · Philippine time</p>
                 <p class="mt-1 font-display text-4xl font-extrabold tabular-nums tracking-tight sm:text-5xl">{{ Number::currency($salesStats['today_total'], 'PHP') }}</p>
-                <p class="mt-2 text-sm text-rose-100">{{ $salesStats['today_count'] }} {{ $salesStats['today_count'] === 1 ? 'transaction' : 'transactions' }} today · Yesterday {{ Number::currency($yesterdayTotal, 'PHP') }}</p>
+                <p class="mt-2 text-sm text-rose-100 dark:text-rose-950">{{ $salesStats['today_count'] }} {{ $salesStats['today_count'] === 1 ? 'transaction' : 'transactions' }} today · Yesterday {{ Number::currency($yesterdayTotal, 'PHP') }}</p>
 
                 <dl class="mt-auto grid grid-cols-2 gap-3 pt-8">
                     <div class="rounded-2xl bg-white/15 p-4">
-                        <dt class="text-xs font-medium text-rose-100">This Week</dt>
+                        <dt class="text-xs font-medium text-rose-100 dark:text-rose-950">This Week</dt>
                         <dd class="mt-1 text-lg font-bold tabular-nums">{{ Number::currency($weekStats['total'], 'PHP') }}</dd>
                     </div>
                     <div class="rounded-2xl bg-white/15 p-4">
-                        <dt class="text-xs font-medium text-rose-100">Total Transactions (this week)</dt>
+                        <dt class="text-xs font-medium text-rose-100 dark:text-rose-950">Total Transactions (this week)</dt>
                         <dd class="mt-1 text-lg font-bold tabular-nums">{{ $weekStats['count'] }}</dd>
                     </div>
                 </dl>
@@ -289,7 +298,7 @@
         <div class="reveal spotlight min-w-0 glass-card rounded-3xl p-6" style="--i: 2">
             <a class="card-link absolute inset-0 z-10 rounded-3xl focus-visible:outline-offset-[-2px]" href="{{ route('products.index') }}" aria-label="Open Products Management"></a>
             <div class="flex items-center gap-3">
-                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-rose-600 to-rose-400 text-white"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></span>
+                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-rose-600 to-rose-400 text-white dark:from-berry-800 dark:to-berry-700"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></span>
                 <h2 class="font-display text-base font-bold">Inventory Status</h2>
             </div>
 
@@ -323,7 +332,7 @@
         <div class="reveal spotlight min-w-0 glass-card rounded-3xl p-6" style="--i: 3">
             <a class="card-link absolute inset-0 z-10 rounded-3xl focus-visible:outline-offset-[-2px]" href="{{ route('products.index') }}" aria-label="Open Products Management"></a>
             <div class="flex items-center gap-3">
-                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-rose-600 to-rose-400 text-white"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8L3 12Z"/><circle cx="7.5" cy="8.5" r="1"/></svg></span>
+                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-rose-600 to-rose-400 text-white dark:from-berry-800 dark:to-berry-700"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8L3 12Z"/><circle cx="7.5" cy="8.5" r="1"/></svg></span>
                 <h2 class="font-display text-base font-bold">Products</h2>
             </div>
 
@@ -346,7 +355,7 @@
         <div class="reveal spotlight min-w-0 glass-card rounded-3xl p-6" style="--i: 4">
             <a class="card-link absolute inset-0 z-10 rounded-3xl focus-visible:outline-offset-[-2px]" href="{{ route('unpaid.index') }}" aria-label="Open Unpaid Transactions"></a>
             <div class="flex items-center gap-3">
-                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-rose-600 to-rose-400 text-white"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-rose-600 to-rose-400 text-white dark:from-berry-800 dark:to-berry-700"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
                 <h2 class="font-display text-base font-bold">Unpaid Transactions</h2>
             </div>
 
@@ -439,7 +448,7 @@
             if (buddy) {
                 const trigger = buddy.querySelector('[data-ask-trigger]');
                 const menu = buddy.querySelector('[data-ask-menu]');
-                const letters = buddy.querySelectorAll('.ask-letter');
+                const letters = () => buddy.querySelectorAll('.ask-letter');
                 const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
                 buddy.addEventListener('animationend', (event) => {
@@ -447,7 +456,7 @@
                         buddy.classList.remove('is-entering', 'is-greeting');
                     }
 
-                    if (event.animationName === 'ask-ripple' && event.target === letters[letters.length - 1]) {
+                    if (event.animationName === 'ask-ripple' && event.target === [...letters()].pop()) {
                         buddy.classList.remove('is-rippling');
                     }
 
@@ -475,6 +484,83 @@
 
                 const isOpen = () => trigger.getAttribute('aria-expanded') === 'true';
 
+                /*
+                 * Every few seconds the bubble says something new: the old letters flip away while she talks,
+                 * the bubble stretches to fit, and the new letters bounce in. It waits while she is busy,
+                 * hovered, focused or asleep, and never runs with fewer animations.
+                 */
+                const bubble = buddy.querySelector('.ask-bubble');
+                const askText = buddy.querySelector('[data-ask-text]');
+                const phrases = JSON.parse(askText.dataset.phrases);
+                const animated = !window.prefersReducedMotion();
+                let phraseIndex = 0;
+                let swapping = false;
+                let queued = null;
+
+                const lettersFor = (phrase) => Array.from(phrase).map((character, index) => {
+                    const letter = document.createElement('span');
+                    letter.className = '!?'.includes(character) ? 'ask-letter ask-bang' : 'ask-letter';
+                    letter.style.setProperty('--c', index);
+                    letter.textContent = character === ' ' ? '\u00a0' : character;
+
+                    return letter;
+                });
+
+                const say = (phrase) => {
+                    if (!animated) {
+                        return;
+                    }
+
+                    // Falling asleep or waking mid-change: say it as soon as the current change ends.
+                    if (swapping) {
+                        queued = phrase;
+
+                        return;
+                    }
+
+                    if (askText.textContent.replace(/\u00a0/g, ' ') === phrase) {
+                        return;
+                    }
+
+                    swapping = true;
+                    const outTime = 240 + letters().length * 18;
+                    buddy.classList.add('is-swapping');
+
+                    window.setTimeout(() => {
+                        const from = bubble.offsetWidth;
+                        askText.replaceChildren(...lettersFor(phrase));
+                        const to = bubble.offsetWidth;
+
+                        bubble.style.width = from + 'px';
+                        void bubble.offsetWidth;
+                        bubble.style.width = to + 'px';
+                        buddy.classList.replace('is-swapping', 'is-swapped');
+
+                        window.setTimeout(() => {
+                            bubble.style.width = '';
+                            buddy.classList.remove('is-swapped', 'is-rippling');
+                            swapping = false;
+
+                            if (queued) {
+                                const next = queued;
+                                queued = null;
+                                say(next);
+                            }
+                        }, 560 + phrase.length * 28);
+                    }, outTime);
+                };
+
+                window.setInterval(() => {
+                    const paused = document.hidden || isOpen() || swapping
+                        || trigger.matches(':hover') || buddy.contains(document.activeElement)
+                        || ['is-entering', 'is-greeting', 'is-sleeping'].some((state) => buddy.classList.contains(state));
+
+                    if (!paused) {
+                        phraseIndex = (phraseIndex + 1) % phrases.length;
+                        say(phrases[phraseIndex]);
+                    }
+                }, 3600);
+
                 /* She naps after 30 seconds without activity on the card, and wakes with a hop on the next. */
                 const noteCard = buddy.closest('[data-maanyag-note]');
                 const napAfter = 30000;
@@ -486,6 +572,8 @@
                     if (buddy.classList.contains('is-sleeping')) {
                         buddy.classList.remove('is-sleeping');
                         restart('is-hopping');
+                        phraseIndex = 0;
+                        say(phrases[0]);
                     }
                 };
 
@@ -509,8 +597,9 @@
                         return;
                     }
 
-                    if (performance.now() - lastActive >= napAfter) {
+                    if (performance.now() - lastActive >= napAfter && !buddy.classList.contains('is-sleeping')) {
                         buddy.classList.add('is-sleeping');
+                        say('Zzz…');
                     }
                 }, 1000);
 
@@ -617,7 +706,7 @@
 
             const reduceMotion = window.prefersReducedMotion();
             window.Chart.defaults.font.family = 'Inter, ui-sans-serif, system-ui, sans-serif';
-            window.Chart.defaults.color = '#86707e';
+            window.Chart.defaults.color = document.documentElement.dataset.scheme === 'dark' ? window.themeColor('--color-slate-500') : '#86707e';
             if (reduceMotion) {
                 window.Chart.defaults.animation = false;
             } else {
@@ -659,7 +748,7 @@
                             },
                             pointRadius: totals.map((_, index) => (index === lastIndex ? 5 : 0)),
                             pointHoverRadius: 6,
-                            pointBackgroundColor: '#ffffff',
+                            pointBackgroundColor: window.themeColor('--color-surface'),
                             pointBorderColor: '#cc2a64',
                             pointBorderWidth: 3,
                         }],
@@ -692,7 +781,7 @@
                             y: {
                                 beginAtZero: true,
                                 border: { display: false },
-                                grid: { color: '#f7eff3' },
+                                grid: { color: window.themeColor('--color-slate-100') },
                                 ticks: { maxTicksLimit: 5, callback: (value) => '₱' + Number(value).toLocaleString('en-PH') },
                             },
                         },
@@ -725,7 +814,7 @@
                         labels: ['Healthy', 'Low Stock', 'Out of Stock'],
                         datasets: [{
                             data: hasData ? [healthy, low, out] : [1],
-                            backgroundColor: hasData ? ['#cc2a64', '#f8a9c5', '#66525f'] : ['#f7eff3'],
+                            backgroundColor: hasData ? ['#cc2a64', '#f8a9c5', '#66525f'] : [window.themeColor('--color-slate-100')],
                             borderWidth: 0,
                         }],
                     },

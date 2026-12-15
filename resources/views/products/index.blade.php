@@ -19,7 +19,7 @@
         <x-stat-card label="Out of stock" compact :value="$outOfStockCount" hint="Nothing left to sell" icon="package" tone="alert" :index="2" />
     </section>
 
-    <section class="mt-6 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
+    <section class="mt-6 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
                 <h2 class="mt-1 text-xl font-bold">All products</h2>
@@ -29,7 +29,7 @@
         @php
             $pillBase = 'rounded-full border border-rose-200 px-4 py-1.5 text-sm font-bold transition';
             $pillOn = 'bg-rose-600 text-white';
-            $pillOff = 'bg-white text-slate-800 hover:bg-slate-100';
+            $pillOff = 'bg-surface text-slate-800 hover:bg-slate-100';
         @endphp
         <form method="GET" action="{{ route('products.index') }}" class="mt-4 space-y-3">
             <input type="hidden" name="status" value="{{ $activeStatus }}">
@@ -62,12 +62,12 @@
             @if ($availableCount + $lowStockCount === 0)
                 <x-empty-state mood="waving" title="No products yet">
                     No active products have been created yet.
-                    <x-slot:actions><a class="rounded-full border border-rose-600 bg-rose-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-700" href="{{ route('products.create') }}">Add product</a></x-slot:actions>
+                    <x-slot:actions><a class="rounded-full border border-rose-600 bg-rose-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-700 dark:hover:bg-rose-500" href="{{ route('products.create') }}">Add product</a></x-slot:actions>
                 </x-empty-state>
             @else
                 <x-empty-state mood="thinking" title="Nothing found">
                     No products match these filters.
-                    <x-slot:actions><a class="rounded-full border border-rose-200 bg-white px-4 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50" href="{{ route('products.index') }}">Clear filters</a></x-slot:actions>
+                    <x-slot:actions><a class="rounded-full border border-rose-200 bg-surface px-4 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50" href="{{ route('products.index') }}">Clear filters</a></x-slot:actions>
                 </x-empty-state>
             @endif
         @else

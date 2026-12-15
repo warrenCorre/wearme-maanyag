@@ -14,7 +14,7 @@
         <x-stat-card label="Current stock" :value="$product->quantity" hint="Sales deduct stock through the sales workflow." icon="package" tone="alert" :index="1" />
     </section>
 
-    <section class="mt-6 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
+    <section class="mt-6 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6">
         <h2 class="text-xl font-bold text-slate-900">New adjustment</h2>
         <p class="mt-1 text-sm font-medium text-slate-600">Choose the direction, enter the number of units, and explain why the stock is changing.</p>
 
@@ -24,7 +24,7 @@
                 <legend class="text-sm font-bold text-slate-700">Direction</legend>
                 <div class="mt-2 grid grid-cols-2 gap-3">
                     @foreach (['increase' => ['Add stock', 'Found, returned or restocked', 'text-emerald-700', 'has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50'], 'decrease' => ['Remove stock', 'Damaged, lost or pulled out', 'text-rose-700', 'has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50']] as $value => [$label, $hint, $tone, $checked])
-                        <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-rose-200 bg-white px-4 py-3 transition hover:border-rose-300 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-rose-100 {{ $checked }}">
+                        <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-rose-200 bg-surface px-4 py-3 transition hover:border-rose-300 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-rose-100 {{ $checked }}">
                             <input class="mt-1 accent-rose-600" type="radio" name="direction" value="{{ $value }}" @checked(old('direction') === $value) required>
                             <span>
                                 <span class="block text-sm font-bold {{ $tone }}">{{ $value === 'increase' ? '+' : '−' }} {{ $label }}</span>
@@ -36,7 +36,7 @@
             </fieldset>
             <div>
                 <label class="text-sm font-bold text-slate-700" for="adjustment_quantity">Quantity</label>
-                <input class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="number" id="adjustment_quantity" name="quantity" value="{{ old('quantity') }}" min="1" max="2147483647" required>
+                <input class="mt-2 w-full rounded-xl border border-rose-200 bg-surface px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="number" id="adjustment_quantity" name="quantity" value="{{ old('quantity') }}" min="1" max="2147483647" required>
             </div>
             <div class="md:col-span-2 rounded-2xl border border-rose-100 bg-rose-50/60 px-4 py-3 text-sm font-semibold text-slate-700" data-stock-preview data-current-stock="{{ $product->quantity }}" aria-live="polite">
                 Stock after this adjustment: <span class="font-display text-lg font-extrabold text-rose-700" data-stock-preview-value>{{ $product->quantity }}</span>
@@ -44,7 +44,7 @@
             </div>
             <div class="md:col-span-2">
                 <label class="text-sm font-bold text-slate-700" for="reason_kind">Reason type</label>
-                <select class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="reason_kind" name="reason_kind" required>
+                <select class="mt-2 w-full rounded-xl border border-rose-200 bg-surface px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="reason_kind" name="reason_kind" required>
                     <option value="">Select reason type</option>
                     <option value="damaged" @selected(old('reason_kind') === 'damaged')>Damaged item (decrease only)</option>
                     <option value="other" @selected(old('reason_kind') === 'other')>Other non-sales reason</option>
@@ -52,7 +52,7 @@
             </div>
             <div class="md:col-span-2">
                 <label class="text-sm font-bold text-slate-700" for="reason">Explanation</label>
-                <textarea class="mt-2 min-h-28 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="reason" name="reason" maxlength="240" required>{{ old('reason') }}</textarea>
+                <textarea class="mt-2 min-h-28 w-full rounded-xl border border-rose-200 bg-surface px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="reason" name="reason" maxlength="240" required>{{ old('reason') }}</textarea>
             </div>
             <x-form-actions class="md:col-span-2">
                 <x-button variant="outline" :href="route('products.index')">Cancel</x-button>
@@ -61,7 +61,7 @@
         </form>
     </section>
 
-    <section class="mt-6 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
+    <section class="mt-6 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6">
         <h2 class="text-xl font-bold text-slate-900">Adjustment history</h2>
         <p class="mt-1 text-sm font-medium text-slate-600">Past adjustments are read-only.</p>
 

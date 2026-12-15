@@ -27,11 +27,11 @@
         $retentionDays = \App\Models\AssistantConversation::retentionDays();
     @endphp
 
-    <div class="grid grid-cols-1 overflow-hidden rounded-3xl border border-rose-200 bg-white shadow-card xl:h-[max(32rem,calc(100dvh-var(--assistant-panel-top,2rem)-1rem))] xl:grid-cols-[17rem_minmax(0,1fr)]" data-assistant-layout>
+    <div class="grid grid-cols-1 overflow-hidden rounded-3xl border border-rose-200 bg-surface shadow-card xl:h-[max(32rem,calc(100dvh-var(--assistant-panel-top,2rem)-1rem))] xl:grid-cols-[17rem_minmax(0,1fr)]" data-assistant-layout>
         <aside class="order-2 flex min-h-0 flex-col border-t border-rose-100 bg-rose-50/50 xl:order-1 xl:border-r xl:border-t-0" aria-label="Maanyag chats">
             <div class="px-4 pb-2 pt-5">
                 <p class="text-center font-display text-lg font-extrabold uppercase tracking-[0.22em] text-slate-900">Maanyag</p>
-                <a class="group/new mt-4 flex items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-sm font-bold text-slate-800 transition-colors hover:border-rose-200 hover:bg-white hover:text-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" href="{{ route('assistant.index') }}" data-assistant-new-chat>
+                <a class="group/new mt-4 flex items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-sm font-bold text-slate-800 transition-colors hover:border-rose-200 hover:bg-surface hover:text-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" href="{{ route('assistant.index') }}" data-assistant-new-chat>
                     <svg class="h-5 w-5 shrink-0 text-slate-700 transition-colors group-hover/new:text-rose-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.375 2.625a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4Z" /></svg>
                     New Chat
                 </a>
@@ -64,7 +64,7 @@
                     </span>
                     <h2 class="min-w-0 truncate text-base font-bold text-slate-900" data-assistant-title>{{ $conversation?->title ?? 'New chat' }}</h2>
                 </div>
-                <a class="shrink-0 rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 transition hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500 xl:hidden" href="{{ route('assistant.index') }}">New Chat</a>
+                <a class="shrink-0 rounded-xl border border-rose-200 bg-surface px-3 py-2 text-xs font-bold text-slate-900 transition hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500 xl:hidden" href="{{ route('assistant.index') }}">New Chat</a>
             </header>
 
             <div id="assistant-messages" class="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-5 py-6 sm:px-8" aria-live="polite">
@@ -95,8 +95,8 @@
                             @csrf
                             <input type="hidden" name="conversation" value="{{ $activeConversationId }}" data-assistant-conversation-input>
                             @foreach ($starterPrompts as $starterPrompt)
-                                <button class="group/starter flex items-center gap-3 rounded-2xl border border-rose-200 bg-white px-4 py-3 text-left transition hover:border-rose-400 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" type="submit" name="question" value="{{ $starterPrompt['question'] }}">
-                                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 transition group-hover/starter:bg-white"><x-icon :name="$starterPrompt['icon']" class="h-[18px] w-[18px]" /></span>
+                                <button class="group/starter flex items-center gap-3 rounded-2xl border border-rose-200 bg-surface px-4 py-3 text-left transition hover:border-rose-400 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" type="submit" name="question" value="{{ $starterPrompt['question'] }}">
+                                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 transition group-hover/starter:bg-surface"><x-icon :name="$starterPrompt['icon']" class="h-[18px] w-[18px]" /></span>
                                     <span class="min-w-0">
                                         <span class="block text-sm font-bold text-slate-900">{{ $starterPrompt['label'] }}</span>
                                         <span class="block text-xs font-medium text-slate-500">{{ $starterPrompt['hint'] }}</span>
@@ -150,7 +150,7 @@
                 @csrf
                 <input type="hidden" name="conversation" value="{{ $activeConversationId }}" data-assistant-conversation-input>
                 <label class="sr-only" for="question">Ask Maanyag</label>
-                <div class="flex items-end gap-2 rounded-[1.6rem] border border-slate-300 bg-white py-1.5 pl-5 pr-1.5 shadow-sm transition-[border-color,box-shadow] focus-within:border-rose-400 focus-within:shadow-[0_0_0_4px_rgb(252_207_223/0.55)]">
+                <div class="flex items-end gap-2 rounded-[1.6rem] border border-slate-300 bg-surface py-1.5 pl-5 pr-1.5 shadow-sm transition-[border-color,box-shadow] focus-within:border-rose-400 focus-within:shadow-[0_0_0_4px_rgb(252_207_223/0.55)]">
                     <textarea
                         class="max-h-32 min-h-9 min-w-0 flex-1 resize-none border-0 bg-transparent py-1.5 text-sm font-medium leading-6 text-slate-900 placeholder:text-slate-400 focus:outline-none"
                         id="question"
@@ -558,7 +558,7 @@
                     || result.download.startsWith('/assistant/store-overview.pdf?')
                     || result.download.startsWith('/assistant/report?'))) {
                 const link = document.createElement('a');
-                link.className = 'mt-3 inline-flex rounded-full border border-rose-300 bg-white px-4 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500';
+                link.className = 'mt-3 inline-flex rounded-full border border-rose-300 bg-surface px-4 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500';
                 link.href = result.download;
                 link.target = '_blank';
                 link.rel = 'noopener noreferrer';
@@ -570,7 +570,7 @@
 
             if (typeof result.link?.url === 'string' && /^\/(?!\/)/.test(result.link.url)) {
                 const pageLink = document.createElement('a');
-                pageLink.className = 'mt-3 inline-flex items-center gap-1.5 rounded-full border border-rose-300 bg-white px-4 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500';
+                pageLink.className = 'mt-3 inline-flex items-center gap-1.5 rounded-full border border-rose-300 bg-surface px-4 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500';
                 pageLink.href = result.link.url;
                 pageLink.textContent = `${result.link.label ?? 'Open page'} →`;
                 exchange.querySelector('[data-assistant-sources]').appendChild(pageLink);
@@ -688,7 +688,7 @@
             input.maxLength = 80;
             input.value = originalTitle;
             input.setAttribute('aria-label', 'Chat title');
-            input.className = 'block w-full rounded-lg border border-rose-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-200';
+            input.className = 'block w-full rounded-lg border border-rose-300 bg-surface px-3 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-200';
             link.classList.add('hidden');
             actions.classList.add('hidden');
             item.prepend(input);

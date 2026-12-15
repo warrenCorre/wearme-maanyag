@@ -25,7 +25,7 @@
         ];
     @endphp
 
-    <section class="rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6 sm:p-8">
+    <section class="rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6 sm:p-8">
         <div class="flex items-center gap-4">
             <x-user-avatar class="h-14 w-14 font-display text-lg font-extrabold {{ $isActive ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-500' }}" :user="$cashier" :initials="$initials" />
             <div class="min-w-0">

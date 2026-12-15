@@ -11,20 +11,20 @@
 
 @section('content')
     <div class="grid gap-6 lg:grid-cols-[minmax(0,0.6fr)_minmax(0,1.6fr)]">
-        <section class="min-w-0 self-start rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
+        <section class="min-w-0 self-start rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6">
             <h2 class="mt-1 text-xl font-bold">New category</h2>
 
             <form class="mt-6 space-y-4" method="POST" action="{{ route('categories.store') }}">
                 @csrf
                 <div>
                     <label class="text-sm font-bold text-slate-700" for="category_name">Category name</label>
-                    <input class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="text" id="category_name" name="category_name" value="{{ old('category_name') }}" maxlength="100" required>
+                    <input class="mt-2 w-full rounded-xl border border-rose-200 bg-surface px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="text" id="category_name" name="category_name" value="{{ old('category_name') }}" maxlength="100" required>
                 </div>
                 <x-button class="w-full" type="submit" icon="plus">Add category</x-button>
             </form>
         </section>
 
-        <section class="min-w-0 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
+        <section class="min-w-0 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6">
             <div class="flex items-center justify-between gap-4">
                 <div>
                     <h2 class="mt-1 text-xl font-bold">Categories</h2>
@@ -53,7 +53,7 @@
                                             @csrf
                                             @method('PUT')
                                             <label class="sr-only" for="category_name_{{ $category->id }}">Category name</label>
-                                            <input class="w-44 rounded-xl border border-rose-200 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-2 focus:ring-rose-100" type="text" id="category_name_{{ $category->id }}" name="category_name" value="{{ $category->category_name }}" maxlength="100" required>
+                                            <input class="w-44 rounded-xl border border-rose-200 bg-surface px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-2 focus:ring-rose-100" type="text" id="category_name_{{ $category->id }}" name="category_name" value="{{ $category->category_name }}" maxlength="100" required>
                                             <input type="hidden" name="status" value="{{ $category->status }}">
                                             <x-button type="submit" size="sm" variant="outline" icon="check">Save</x-button>
                                         </form>

@@ -1,4 +1,4 @@
-<dialog class="photo-dialog m-auto w-[min(24rem,calc(100vw-1.5rem))] rounded-3xl border border-rose-100 bg-white p-5 shadow-lift backdrop:bg-slate-950/60 sm:p-6" data-photo-dialog aria-labelledby="photo-dialog-title">
+<dialog class="photo-dialog m-auto w-[min(24rem,calc(100vw-1.5rem))] rounded-3xl border border-rose-100 bg-surface p-5 shadow-lift backdrop:bg-slate-950/60 sm:p-6" data-photo-dialog aria-labelledby="photo-dialog-title">
     <div class="flex items-center justify-between gap-4">
         <h2 class="text-lg font-bold text-slate-900" id="photo-dialog-title">Profile photo</h2>
         <x-button variant="outline" size="sm" data-photo-choose autofocus>Choose</x-button>

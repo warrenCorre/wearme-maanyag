@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* `dark:` follows the Theme setting: data-scheme is set on the page root by the server, or before first paint for "Device". */
+@custom-variant dark (&:where([data-scheme='dark'], [data-scheme='dark'] *));
+
 /*
  * Wear Me Maanyag design tokens.
  * The rose scale is derived from the logo (raspberry pink on blush); slate is a
@@ -34,6 +37,12 @@
     --color-slate-950: #170b12;
 
     --color-canvas: #fdf5f8;
+    /* Deep brand pinks for large filled cards. Unlike rose, these keep their value in Dark, where rose-700 becomes a text pink. */
+    --color-berry-900: #6b1a3a;
+    --color-berry-800: #861b45;
+    --color-berry-700: #a81f52;
+    /* Cards, fields and panels. White in Light; a dark plum in Dark. Text on pink buttons stays white either way. */
+    --color-surface: #fff;
 
     --shadow-card: 0 1px 2px rgb(107 26 58 / 0.05), 0 6px 18px -6px rgb(107 26 58 / 0.12);
     --shadow-lift: 0 2px 4px rgb(107 26 58 / 0.06), 0 14px 30px -10px rgb(107 26 58 / 0.22);
@@ -42,6 +51,92 @@
     --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
     --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
     --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/*
+ * Dark theme: the same token names with dark values, so every page follows without its own dark classes.
+ * Light shades (50-300) become dark tinted panels and borders; deep shades (700-950) become light text.
+ * Never pure black or pure white, and the button pink keeps white text above 4.5:1.
+ * Screen only: printing (receipts, reports) always uses the light colours, which suit paper.
+ */
+@media screen {
+    :root[data-scheme='dark'] {
+        color-scheme: dark;
+
+        --color-rose-50: #2c1b24;
+        --color-rose-100: #3b2330;
+        --color-rose-200: #4d2b3d;
+        --color-rose-300: #6e3a56;
+        --color-rose-400: #e8739f;
+        --color-rose-500: #ec5b8d;
+        --color-rose-600: #d93370;
+        --color-rose-700: #f28db2;
+        --color-rose-800: #f6a9c6;
+        --color-rose-900: #fac3d8;
+        --color-rose-950: #fde0eb;
+
+        --color-slate-50: #2a1f25;
+        --color-slate-100: #33262d;
+        --color-slate-200: #45353e;
+        --color-slate-300: #5b4853;
+        --color-slate-400: #85707c;
+        --color-slate-500: #ab96a2;
+        --color-slate-600: #c7b3be;
+        --color-slate-700: #dccbd4;
+        --color-slate-800: #ebdee5;
+        --color-slate-900: #f5ecf1;
+        --color-slate-950: #0d070a;
+
+        --color-canvas: #171014;
+        --color-surface: #231a1f;
+
+        --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 18px -6px rgb(0 0 0 / 0.45);
+        --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.35), 0 14px 30px -10px rgb(0 0 0 / 0.6);
+        --shadow-pop: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 18px -6px rgb(217 51 112 / 0.4);
+
+        /* Status colours (paid, low stock, notices) follow the same rule: dark tinted fills, light text. */
+        --color-emerald-50: #15261f;
+        --color-emerald-100: #1b3328;
+        --color-emerald-200: #24473a;
+        --color-emerald-700: #7fdcb2;
+        --color-emerald-800: #9de6c4;
+        --color-emerald-900: #c2f0da;
+        --color-amber-50: #2a2113;
+        --color-amber-100: #3a2c14;
+        --color-amber-200: #54401c;
+        --color-amber-700: #f3c26b;
+        --color-amber-800: #f6cf86;
+        --color-amber-900: #f9dca4;
+        --color-amber-950: #fbe8c4;
+        --color-blue-100: #1b2740;
+        --color-blue-600: #7fa8f5;
+        --color-blue-700: #9dbcf7;
+        --color-red-50: #2e1618;
+        --color-red-600: #f38b8b;
+        --color-red-700: #f5a3a3;
+    }
+
+    /* Receipts are paper, so they keep the light colours in Dark too. These repeat the light values above. */
+    :root[data-scheme='dark'] .receipt-print-area {
+        color-scheme: light;
+
+        --color-surface: #fff;
+        --color-rose-50: #fff6f9;
+        --color-rose-100: #ffe7ef;
+        --color-rose-200: #fccfdf;
+        --color-rose-300: #f8a9c5;
+        --color-rose-600: #cc2a64;
+        --color-rose-700: #a81f52;
+        --color-slate-100: #f7eff3;
+        --color-slate-200: #eee2e8;
+        --color-slate-300: #dccdd5;
+        --color-slate-400: #b29ca8;
+        --color-slate-500: #7b6674;
+        --color-slate-600: #66525f;
+        --color-slate-700: #4c3a46;
+        --color-slate-800: #34252f;
+        --color-slate-900: #24151d;
+    }
 }
 
 @layer base {
@@ -53,7 +148,7 @@
     body {
         font-family: var(--font-sans);
         background-color: var(--color-canvas);
-        background-image: radial-gradient(60rem 28rem at 85% -8rem, rgb(252 207 223 / 0.55), transparent 70%);
+        background-image: radial-gradient(60rem 28rem at 85% -8rem, color-mix(in srgb, var(--color-rose-200) 55%, transparent), transparent 70%);
         background-repeat: no-repeat;
         background-attachment: fixed;
         -webkit-font-smoothing: antialiased;
@@ -244,7 +339,7 @@ html[data-text-size='large'] {
         padding: 0.25rem 1rem;
         border: 1px solid var(--color-rose-100);
         border-radius: 1rem;
-        background: #fff;
+        background: var(--color-surface);
         box-shadow: var(--shadow-card);
     }
 
@@ -597,6 +692,11 @@ body:has(dialog[open]) {
         mix-blend-mode: multiply;
     }
 
+    /* In Dark the labels are lighter than the pill, so keep the lighter colour instead of darkening. */
+    :root[data-scheme='dark']::view-transition-group(nav-pill) {
+        mix-blend-mode: lighten;
+    }
+
     ::view-transition-old(nav-pill),
     ::view-transition-new(nav-pill) {
         animation: none;
@@ -874,6 +974,11 @@ body:has(dialog[open]) {
     animation: watermark-in 1400ms var(--ease-out-expo) 200ms both;
 }
 
+/* The pink logo is much brighter against Dark, so it stays fainter there. */
+[data-scheme='dark'] .dashboard-watermark img {
+    opacity: 0.05;
+}
+
 @keyframes watermark-in {
     from {
         opacity: 0;
@@ -936,9 +1041,13 @@ body:has(dialog[open]) {
 
 /* Frosted dashboard cards: translucent white over the watermark, with a top highlight. */
 .glass-card {
-    background: rgb(255 255 255 / 0.78);
-    border: 1px solid rgb(255 228 238 / 0.9);
+    background: color-mix(in srgb, var(--color-surface) 78%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-rose-100) 90%, transparent);
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), var(--shadow-card);
+}
+
+[data-scheme='dark'] .glass-card {
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), var(--shadow-card);
 }
 
 /* Faint dot grid on the Sales Summary hero, fading out towards the bottom-left. */
@@ -1134,7 +1243,7 @@ body:has(dialog[open]) {
     padding: 0.55rem 0.95rem 0.6rem;
     border: 2px solid var(--ask-rose);
     border-radius: 1.1rem;
-    background: #fff;
+    background: var(--color-surface);
     color: var(--ask-rose);
     font-family: var(--font-display);
     font-size: 0.95rem;
@@ -1144,7 +1253,7 @@ body:has(dialog[open]) {
     rotate: -3deg;
     filter: drop-shadow(3px 3px 0 var(--ask-rose));
     transform-origin: 100% 60%;
-    transition: rotate 520ms var(--ask-spring), scale 520ms var(--ask-spring), filter 200ms var(--ease-standard);
+    transition: rotate 520ms var(--ask-spring), scale 520ms var(--ask-spring), filter 200ms var(--ease-standard), width 460ms var(--ask-spring);
 }
 
 .ask-shape {
@@ -1152,7 +1261,7 @@ body:has(dialog[open]) {
     top: -2px;
     left: -2px;
     overflow: visible;
-    fill: #fff;
+    fill: var(--color-surface);
     stroke: var(--ask-rose);
     stroke-width: 2px;
     stroke-linejoin: round;
@@ -1167,6 +1276,8 @@ body:has(dialog[open]) {
 .ask-text {
     position: relative;
     z-index: 1;
+    display: inline-block;
+    perspective: 320px;
 }
 
 .ask-letter {
@@ -1223,6 +1334,32 @@ body:has(dialog[open]) {
 /* Hover: a letter ripple (JS-triggered so it always finishes). Click: a happy hop. */
 .is-rippling .ask-letter { animation: ask-ripple 520ms var(--ease-standard) calc(var(--c) * 34ms); }
 .is-hopping .ask-lean { animation: ask-hop 620ms var(--ask-spring); }
+
+/* A new phrase: the letters flip up and away while she talks, then the new ones roll in and the bubble wobbles. */
+.is-swapping .ask-letter { animation: ask-letter-out 240ms var(--ease-standard) calc(var(--c) * 18ms) both; }
+.is-swapped .ask-letter { animation: ask-letter-in 540ms var(--ask-spring) calc(var(--c) * 28ms) both; }
+.is-swapped .ask-bubble { animation: ask-boop 600ms var(--ask-spring); }
+.is-swapped .ask-spark { animation: ask-twinkle 900ms var(--ease-out-expo) 180ms both; }
+.is-swapped .ask-spark-2 { animation-delay: 300ms; }
+.ask-buddy:is(.is-swapping, .is-swapped):not(.is-sleeping) .ask-face-rest { opacity: 0; }
+.ask-buddy:is(.is-swapping, .is-swapped):not(.is-sleeping) .ask-face-talk { opacity: 1; }
+
+@keyframes ask-letter-out {
+    to { opacity: 0; transform: translateY(-10px) rotateX(75deg) scale(0.8); filter: blur(1.5px); }
+}
+
+@keyframes ask-letter-in {
+    0% { opacity: 0; transform: translateY(12px) rotateX(-85deg) scale(0.6); filter: blur(2px); }
+    55% { opacity: 1; filter: blur(0); }
+    100% { opacity: 1; transform: translateY(0) rotateX(0deg) scale(1); filter: blur(0); }
+}
+
+@keyframes ask-boop {
+    0% { scale: 1; }
+    30% { scale: 1.07 0.93; }
+    60% { scale: 0.97 1.04; }
+    100% { scale: 1; }
+}
 
 @keyframes ask-x {
     0%, 41.9% { transform: translateX(var(--sx, 0px)); animation-timing-function: linear; }
@@ -1340,9 +1477,9 @@ body:has(dialog[open]) {
     z-index: 40;
     width: min(20rem, calc(100vw - 2rem));
     padding: 1rem;
-    border: 1px solid rgb(255 228 238);
+    border: 1px solid var(--color-rose-100);
     border-radius: 1.25rem;
-    background: #fff;
+    background: var(--color-surface);
     box-shadow: var(--shadow-lift), 0 24px 48px -20px rgb(107 26 58 / 0.28);
     transform-origin: calc(100% - 40px) -12px;
     animation: ask-menu-in 520ms var(--ask-spring) both;
@@ -1355,9 +1492,9 @@ body:has(dialog[open]) {
     right: 34px;
     width: 12px;
     height: 12px;
-    border-top: 1px solid rgb(255 228 238);
-    border-left: 1px solid rgb(255 228 238);
-    background: #fff;
+    border-top: 1px solid var(--color-rose-100);
+    border-left: 1px solid var(--color-rose-100);
+    background: var(--color-surface);
     transform: rotate(45deg);
 }
 
@@ -1418,6 +1555,13 @@ body:has(dialog[open]) {
     height: 10rem;
     overflow: clip;
     background-image: none;
+}
+
+/* On a laptop screen with room to spare, My profile's banner grows so the page is not left half empty. Edit keeps the short one, so it still fits. */
+@media (min-width: 1280px) and (min-height: 700px) {
+    .profile-cover.is-roomy {
+        height: 13rem;
+    }
 }
 
 .profile-cover .hang-tag {
@@ -1538,7 +1682,7 @@ body:has(dialog[open]) {
 }
 
 .code-field:focus {
-    background-image: repeating-linear-gradient(90deg, #fff 0 var(--slot), transparent 0 calc(var(--slot) + var(--gap))),
+    background-image: repeating-linear-gradient(90deg, var(--color-surface) 0 var(--slot), transparent 0 calc(var(--slot) + var(--gap))),
         repeating-linear-gradient(90deg, var(--color-rose-600) 0 var(--slot), transparent 0 calc(var(--slot) + var(--gap)));
     filter: drop-shadow(0 0 3px var(--color-rose-300));
 }
@@ -1635,4 +1779,251 @@ body:has(dialog[open]) {
 
 @keyframes photo-dialog-in {
     from { opacity: 0; transform: translateY(14px) scale(0.97); }
+}
+
+/*
+ * Collapsible sidebar (laptops and up). An 84px icon rail, remembered on this device.
+ * data-sidebar on <html>: "collapsing" or "expanding" while it moves, "collapsed" at rest.
+ *
+ * In the brand area the logo, the name and the button are placed by position, so folding can glide
+ * them: the button rises from beside the name to the top of the rail, the logo slides under it and
+ * shrinks, and the brand area's height eases so everything below follows. The rail is exactly as wide
+ * as the icon column of the full sidebar, so the menu icons never slide sideways. Everything moves on
+ * one curve; words fade out first when folding and back in once there is room. Phones keep the full
+ * slide-out menu.
+ */
+@media (min-width: 1024px) {
+    #app-sidebar {
+        --rail-time: 420ms;
+        --rail-ease: cubic-bezier(0.32, 0.72, 0, 1);
+        --brand-size: 4rem;
+        --brand-gap: 0.75rem;
+        --toggle: 1.75rem;
+        --rail-logo: 2.5rem;
+        --rail-gap: 0.875rem;
+        overflow-x: hidden;
+        transition: width var(--rail-time) var(--rail-ease);
+    }
+
+    .sidebar-brand {
+        position: relative;
+        box-sizing: content-box;
+        height: var(--brand-size);
+    }
+
+    .sidebar-brand > .logo-refresh {
+        position: absolute;
+        top: 0;
+        left: 0.375rem;
+        width: var(--brand-size);
+        height: var(--brand-size);
+    }
+
+    #app-sidebar .sidebar-brand img {
+        width: 100%;
+        height: 100%;
+    }
+
+    .sidebar-brand > .rail-label {
+        position: absolute;
+        top: calc(var(--brand-size) / 2);
+        left: calc(0.375rem + var(--brand-size) + var(--brand-gap));
+        translate: 0 -50%;
+    }
+
+    /* Beside the logo and the name, centred on them. */
+    .sidebar-toggle {
+        position: absolute;
+        top: calc((var(--brand-size) - var(--toggle)) / 2);
+        left: calc(100% - 0.375rem - var(--toggle));
+        width: var(--toggle);
+        height: var(--toggle);
+    }
+
+    /* On the rail, a divider between the button and the logo, like the ones under the logo and the profile. */
+    .sidebar-brand::before {
+        content: '';
+        position: absolute;
+        top: calc(var(--toggle) + var(--rail-gap) / 2);
+        right: 0;
+        left: 0;
+        border-top: 1px solid var(--color-rose-200);
+        opacity: 0;
+        transition: opacity 160ms var(--ease-standard);
+    }
+
+    .rail-label {
+        max-width: 14rem;
+        overflow-x: clip;
+        white-space: nowrap;
+    }
+
+    .rail-fold {
+        max-height: 10rem;
+        overflow: hidden;
+    }
+
+    /* No scrollbar flashing in while things change size: the panel only scrolls once it has settled. */
+    #app-sidebar.is-moving {
+        overflow-y: hidden;
+    }
+
+    /* While moving, every position, size and gap follows the panel's curve. */
+    #app-sidebar.is-moving :is(.sidebar-head, .sidebar-brand, .sidebar-profile, .sidebar-profile > a, .maanyag-card, .maanyag-card > a, .maanyag-card__avatar, .sidebar-footer button[type='submit']) {
+        transition: padding var(--rail-time) var(--rail-ease), margin var(--rail-time) var(--rail-ease), gap var(--rail-time) var(--rail-ease), width var(--rail-time) var(--rail-ease), height var(--rail-time) var(--rail-ease);
+    }
+
+    #app-sidebar.is-moving :is(.sidebar-brand > .logo-refresh, .sidebar-toggle) {
+        transition: top var(--rail-time) var(--rail-ease), left var(--rail-time) var(--rail-ease), width var(--rail-time) var(--rail-ease), height var(--rail-time) var(--rail-ease), background-color 150ms var(--ease-standard), color 150ms var(--ease-standard);
+    }
+
+    #app-sidebar.is-moving .rail-label {
+        transition: max-width var(--rail-time) var(--rail-ease), opacity 140ms var(--ease-standard);
+    }
+
+    #app-sidebar.is-moving .rail-fold {
+        transition: max-height var(--rail-time) var(--rail-ease), margin var(--rail-time) var(--rail-ease), padding var(--rail-time) var(--rail-ease), opacity 140ms var(--ease-standard);
+    }
+
+    #app-sidebar.is-moving.is-opening .rail-label {
+        transition: max-width var(--rail-time) var(--rail-ease), opacity 220ms var(--ease-standard) 170ms;
+    }
+
+    /* Opening: Maanyag's message unfolds once the panel is nearly full width, so its words never pile up into a tall column. */
+    #app-sidebar.is-moving.is-opening .rail-fold {
+        transition: max-height 300ms var(--rail-ease) 180ms, margin 300ms var(--rail-ease) 180ms, padding 300ms var(--rail-ease) 180ms, opacity 220ms var(--ease-standard) 260ms;
+    }
+
+    /* The rail: shared by the moving states and the one at rest. */
+    :root:is([data-sidebar='collapsing'], [data-sidebar='collapsed'], [data-sidebar='expanding']) {
+        & #app-sidebar {
+            width: 5.25rem;
+        }
+
+        & .sidebar-head {
+            padding-inline: 0.75rem;
+        }
+
+        /* Button on top, then the logo: the area grows or shrinks a little, and everything below follows. */
+        & .sidebar-brand {
+            height: calc(var(--toggle) + var(--rail-gap) + var(--rail-logo));
+        }
+
+        /* Centred on the rail's middle (42px: 12px padding + 30px), a fixed point, so nothing swings out and back. */
+        & .sidebar-toggle {
+            top: 0;
+            left: calc(1.875rem - var(--toggle) / 2);
+        }
+
+        & .sidebar-brand > .logo-refresh {
+            top: calc(var(--toggle) + var(--rail-gap));
+            left: calc(1.875rem - var(--rail-logo) / 2);
+            width: var(--rail-logo);
+            height: var(--rail-logo);
+        }
+
+        & .sidebar-profile {
+            margin-inline: 0.75rem;
+        }
+
+        & .sidebar-profile > a {
+            gap: 0;
+        }
+
+        & .maanyag-card {
+            padding: 0.25rem;
+        }
+
+        & .maanyag-card > a {
+            gap: 0;
+            padding: 0.125rem;
+        }
+
+        & .maanyag-card__avatar {
+            width: 2.5rem;
+            height: 2.5rem;
+        }
+
+        & .sidebar-footer button[type='submit'] {
+            gap: 0;
+            padding-inline: 0;
+        }
+
+        & .rail-label {
+            max-width: 0;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        & .rail-fold {
+            max-height: 0;
+            margin-block: 0;
+            padding-block: 0;
+            opacity: 0;
+        }
+    }
+
+    /* The rail at rest: nothing clipped, and each icon names itself. */
+    :root[data-sidebar='collapsed'] {
+        & #app-sidebar {
+            z-index: 30;
+            overflow: visible;
+        }
+
+        & .sidebar-brand::before {
+            opacity: 1;
+        }
+
+        /* On hover or keyboard focus, beside the icon. One colour pair that reads in Light and Dark. */
+        & #app-sidebar [data-tip] {
+            position: relative;
+        }
+
+        & #app-sidebar [data-tip]::after {
+            content: attr(data-tip);
+            position: absolute;
+            top: 50%;
+            left: calc(100% + 0.875rem);
+            z-index: 60;
+            padding: 0.375rem 0.625rem;
+            border-radius: 0.5rem;
+            background: var(--color-slate-900);
+            color: var(--color-surface);
+            font-size: 0.75rem;
+            font-weight: 700;
+            line-height: 1.2;
+            white-space: nowrap;
+            box-shadow: var(--shadow-lift);
+            opacity: 0;
+            translate: -4px -50%;
+            pointer-events: none;
+            transition: opacity 140ms var(--ease-standard), translate 140ms var(--ease-standard);
+        }
+
+        & #app-sidebar [data-tip]:is(:hover, :focus-visible, :has(:focus-visible))::after {
+            opacity: 1;
+            translate: 0 -50%;
+        }
+    }
+}
+
+/* Wider laptops: a little more room for the logo, the name and the button. */
+@media (min-width: 1280px) {
+    #app-sidebar {
+        --brand-gap: 1rem;
+        --toggle: 2rem;
+    }
+}
+
+@media (min-width: 1280px) and (min-height: 700px) {
+    #app-sidebar {
+        --brand-size: 4.5rem;
+    }
+}
+
+@media (min-width: 1280px) and (min-height: 820px) {
+    #app-sidebar {
+        --brand-size: 5rem;
+        --rail-logo: 2.75rem;
+    }
 }

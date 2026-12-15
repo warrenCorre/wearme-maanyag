@@ -14,7 +14,7 @@
         <p class="mt-2 text-sm font-semibold leading-relaxed text-rose-900">Archived products are hidden from active inventory. Products referenced by sales or unpaid-payment records cannot be permanently removed.</p>
     </section>
 
-    <section class="mt-6 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
+    <section class="mt-6 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6">
         <div class="flex items-center justify-between gap-4">
             <div>
                 <h2 class="mt-1 text-xl font-bold">Archived products</h2>

@@ -22,13 +22,13 @@
         </div>
     @endif
 
-    <form class="mt-6 rounded-2xl border border-rose-200 bg-white p-6 shadow-card" method="POST" action="{{ route('login.authenticate') }}">
+    <form class="mt-6 rounded-2xl border border-rose-200 bg-surface p-6 shadow-card" method="POST" action="{{ route('login.authenticate') }}">
         @csrf
 
         <div>
             <label class="block text-sm font-bold" for="email">Email</label>
             <input
-                class="mt-2 w-full rounded-xl border border-rose-200 bg-canvas px-4 py-3 text-sm font-medium outline-none transition focus:bg-white focus:ring-4 focus:ring-rose-200"
+                class="mt-2 w-full rounded-xl border border-rose-200 bg-canvas px-4 py-3 text-sm font-medium outline-none transition focus:bg-surface focus:ring-4 focus:ring-rose-200"
                 type="email"
                 id="email"
                 name="email"
@@ -42,7 +42,7 @@
         <div class="mt-5">
             <label class="block text-sm font-bold" for="password">Password</label>
             <input
-                class="mt-2 w-full rounded-xl border border-rose-200 bg-canvas px-4 py-3 text-sm font-medium outline-none transition focus:bg-white focus:ring-4 focus:ring-rose-200"
+                class="mt-2 w-full rounded-xl border border-rose-200 bg-canvas px-4 py-3 text-sm font-medium outline-none transition focus:bg-surface focus:ring-4 focus:ring-rose-200"
                 type="password"
                 id="password"
                 name="password"

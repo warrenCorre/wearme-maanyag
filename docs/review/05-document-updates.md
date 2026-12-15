@@ -54,7 +54,7 @@ Not yet in the Word files. Drafts for the team to paste in.
 
 | # | Where | Suggested text |
 |---|---|---|
-| S13 | SRS §2.2, Profile (both roles), Fig. 9 | "Each user may change personal settings: text size, fewer animations, and the list of devices where the account is logged in, with an option to log out the other devices after entering the current password. The Store Owner may also choose the period Reports opens on and may delete all saved chats." |
+| S13 | SRS §2.2, Profile (both roles), Fig. 9 | "Each user may change personal settings: theme (Light, Dark, or Device, which follows the phone or computer's own setting), text size, fewer animations, and the list of devices where the account is logged in, with an option to log out the other devices after entering the current password. The Store Owner may also choose the period Reports opens on and may delete all saved chats." |
 | S14 | SRS §2.2, Store Owner functions | "On the same Settings page, the Store Owner may set store-wide choices: the low-stock alert number filled in on new products, and the closing message on receipts. Cashiers do not see these and cannot change them." |
 | S15 | SRS §3.5.3 Security | "Changing one's own email or password requires the current password and a six-digit code sent to the current email (a new email address also receives its own code). A code works for 10 minutes and up to five tries. The change logs out the account's other devices. Resetting a forgotten password logs the account out everywhere." |
 | S16 | SRS §3.4.2 GUI | "Logging out and leaving a form with unsaved entries ask for confirmation first." |

@@ -1,7 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="device">
 <head>
     <meta charset="UTF-8">
+    {{-- Nobody is signed in yet, so these pages follow the phone or computer's light or dark setting. --}}
+    <script>(() => { const root = document.documentElement; const dark = matchMedia('(prefers-color-scheme: dark)'); const apply = () => { root.dataset.scheme = dark.matches ? 'dark' : 'light'; }; apply(); dark.addEventListener('change', apply); })();</script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>@yield('title', 'Wear Me Maanyag')</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
