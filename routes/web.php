@@ -10,6 +10,7 @@ use App\Http\Controllers\InventoryAdjustmentController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProfilePhotoController;
+use App\Http\Controllers\ProfileVerificationController;
 use App\Http\Controllers\ReceiptController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SalesTransactionController;
@@ -62,6 +63,15 @@ Route::get('/profile/edit', [ProfileController::class, 'edit'])
 Route::patch('/profile', [ProfileController::class, 'update'])
     ->middleware(['auth', 'role:store_owner,cashier', 'throttle:10,1'])
     ->name('profile.update');
+
+Route::middleware(['auth', 'role:store_owner,cashier'])->group(function (): void {
+    Route::get('/profile/change/{purpose}', [ProfileVerificationController::class, 'show'])
+        ->whereIn('purpose', ['email', 'password'])->name('profile.verification.show');
+    Route::post('/profile/change/{purpose}', [ProfileVerificationController::class, 'send'])
+        ->whereIn('purpose', ['email', 'password'])->middleware('throttle:5,1,profile-send:')->name('profile.verification.send');
+    Route::patch('/profile/change/{purpose}', [ProfileVerificationController::class, 'confirm'])
+        ->whereIn('purpose', ['email', 'password'])->middleware('throttle:10,1,profile-confirm:')->name('profile.verification.confirm');
+});
 
 Route::post('/profile/photo', [ProfilePhotoController::class, 'update'])
     ->middleware(['auth', 'role:store_owner,cashier', 'throttle:10,1'])

@@ -3,11 +3,14 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Notifications\ProfileVerificationCode;
 use App\Providers\AppServiceProvider;
 use App\Services\AssistantAnswerService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Mockery\MockInterface;
@@ -113,22 +116,17 @@ class AccountSecurityTest extends TestCase
 
     public function test_changing_email_or_password_needs_the_current_password(): void
     {
-        $cashier = $this->createUser('cashier', 'cashier@example.test');
-        $changes = [
-            ['email' => 'taken-over@example.test'],
-            ['email' => $cashier->email, 'password' => 'Fresh-password-2026', 'password_confirmation' => 'Fresh-password-2026'],
-        ];
-
-        foreach ($changes as $change) {
+        $owner = $this->createUser('store_owner', 'owner@example.test');
+        foreach (['email', 'password'] as $purpose) {
             foreach (['' => 'Enter your current password to change your email or password.', 'wrong-password-1' => 'This is not your current password.'] as $given => $message) {
-                $this->actingAs($cashier)->from(route('profile.edit'))->patch(route('profile.update'), [
-                    'name' => $cashier->name, ...$change, 'current_password' => $given,
-                ])->assertRedirect(route('profile.edit'))->assertSessionHasErrors(['current_password' => $message]);
+                $this->actingAs($owner)->post(route('profile.verification.send', $purpose), [
+                    'new_email' => 'new@example.test', 'current_password' => $given,
+                ])->assertSessionHasErrors(['current_password' => $message]);
             }
         }
 
-        $this->assertSame('cashier@example.test', $cashier->fresh()->email);
-        $this->assertTrue(Hash::check('synthetic-password-123', $cashier->fresh()->password));
+        $this->assertSame('owner@example.test', $owner->fresh()->email);
+        $this->assertTrue(Hash::check('synthetic-password-123', $owner->fresh()->password));
     }
 
     public function test_every_form_keeps_its_buttons_inside_the_card_it_saves(): void
@@ -153,8 +151,13 @@ class AccountSecurityTest extends TestCase
         $this->storeSessionFor($owner, 'owner-other-device');
         $this->storeSessionFor($cashier, 'cashier-session');
 
-        $this->actingAs($owner)->patch(route('profile.update'), [
-            'name' => $owner->name, 'email' => $owner->email, 'current_password' => 'synthetic-password-123',
+        config(['mail.default' => 'smtp']);
+        Notification::fake();
+        $this->actingAs($owner)->post(route('profile.verification.send', 'password'), [
+            'current_password' => 'synthetic-password-123',
+        ])->assertSessionHasNoErrors();
+        $this->withCookie(config('session.cookie'), session()->getId())->patch(route('profile.verification.confirm', 'password'), [
+            'code' => Notification::sent(new AnonymousNotifiable, ProfileVerificationCode::class)->sole()->code,
             'password' => 'Fresh-password-2026', 'password_confirmation' => 'Fresh-password-2026',
         ])->assertRedirect(route('profile.show'))
             ->assertSessionHas('status', 'Profile updated. Your other signed-in devices were logged out.');

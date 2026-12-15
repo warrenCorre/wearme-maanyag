@@ -109,8 +109,7 @@
 
                 <div class="mx-4 mt-3 border-b border-rose-200 px-2 pb-3 [@media(min-height:770px)]:mt-4 lg:[@media(min-height:820px)]:mt-5">
                     <a class="flex items-center gap-3 rounded-xl" href="{{ route('profile.show') }}" title="My Profile">
-                        {{-- Opening the profile grows this picture into the large one there. --}}
-                        <x-user-avatar class="h-11 w-11 bg-rose-600 text-lg font-bold text-white ring-2 ring-rose-100" :user="auth()->user()" :data-me-avatar="! request()->routeIs('profile.show')" />
+                        <x-user-avatar class="h-11 w-11 bg-rose-600 text-lg font-bold text-white ring-2 ring-rose-100" :user="auth()->user()" />
                         <div class="min-w-0">
                             <p class="truncate text-base font-bold leading-tight text-slate-900">{{ auth()->user()->name }}</p>
                             <p class="mt-0.5 text-xs font-semibold capitalize text-rose-700">{{ str_replace('_', ' ', auth()->user()->role) }}</p>

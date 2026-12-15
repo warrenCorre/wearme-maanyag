@@ -233,6 +233,10 @@ function initPhotoDialog(dialog) {
     const zoom = dialog.querySelector('[data-photo-zoom]');
     const save = dialog.querySelector('[data-photo-save]');
     const error = dialog.querySelector('[data-photo-error]');
+    const pending = document.querySelector('[data-profile-photo]');
+    const remove = dialog.querySelector('[data-photo-remove]');
+    const preview = document.querySelector('[data-photo-preview]');
+    let previewUrl;
     const context = canvas.getContext('2d');
     const frame = { x: 0, y: 0, scale: 1 };
     let image = null;
@@ -301,6 +305,42 @@ function initPhotoDialog(dialog) {
         setZoom(1);
     };
 
+    // Edit applies the crop to the unsaved profile. The camera on My profile still saves immediately.
+    const stageChange = (file) => {
+        const transfer = new DataTransfer();
+        if (previewUrl) {
+            URL.revokeObjectURL(previewUrl);
+        }
+        if (file) {
+            transfer.items.add(file);
+            const img = new Image();
+            previewUrl = URL.createObjectURL(file);
+            img.src = previewUrl;
+            img.alt = '';
+            img.className = 'h-full w-full object-cover';
+            preview.replaceChildren(img);
+        } else {
+            const name = document.getElementById('name');
+
+            // Cashiers see their name as plain text, because only the Store Owner can change it.
+            preview.textContent = Array.from((name.value ?? name.textContent).trim())[0]?.toUpperCase() ?? '';
+        }
+        pending.files = transfer.files;
+        document.querySelector('[data-remove-photo]').value = file ? '0' : '1';
+        document.querySelector('[data-photo-status]').textContent = file ? 'Save to update your photo.' : 'Save to remove your photo.';
+        remove.hidden = !file;
+        dialog.close();
+    };
+
+    remove?.addEventListener('click', () => stageChange(null));
+    dialog.addEventListener('close', () => {
+        image?.close();
+        image = null;
+        input.value = '';
+        stage.classList.remove('has-photo');
+        zoom.disabled = save.disabled = true;
+        showError('');
+    });
     document.querySelectorAll('[data-photo-open]').forEach((button) => button.addEventListener('click', () => dialog.showModal()));
     dialog.querySelectorAll('[data-photo-close]').forEach((button) => button.addEventListener('click', () => dialog.close()));
     dialog.querySelectorAll('[data-photo-choose]').forEach((button) => button.addEventListener('click', () => input.click()));
@@ -363,9 +403,20 @@ function initPhotoDialog(dialog) {
         output.height = 512;
         render(output.getContext('2d'), 512);
         output.toBlob((blob) => {
+            if (!dialog.open) {
+                return;
+            }
+            if (!blob) {
+                showError('Could not prepare this photo. Please try another image.');
+                return;
+            }
+            const file = new File([blob], 'profile-photo.jpg', { type: blob.type });
+            if (pending) {
+                stageChange(file);
+                return;
+            }
             const transfer = new DataTransfer();
-
-            transfer.items.add(new File([blob], 'profile-photo.jpg', { type: blob.type }));
+            transfer.items.add(file);
             input.files = transfer.files;
             form.requestSubmit();
         }, 'image/jpeg', 0.92);
