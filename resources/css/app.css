@@ -1420,6 +1420,13 @@ body:has(dialog[open]) {
     background-image: none;
 }
 
+/* On a laptop screen with room to spare, My profile's banner grows so the page is not left half empty. Edit keeps the short one, so it still fits. */
+@media (min-width: 1280px) and (min-height: 700px) {
+    .profile-cover.is-roomy {
+        height: 13rem;
+    }
+}
+
 .profile-cover .hang-tag {
     padding-top: 1.75rem;
     right: clamp(2rem, 4vw, 2.5rem);

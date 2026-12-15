@@ -4,7 +4,7 @@
     $editing ??= false;
 @endphp
 
-<div class="profile-cloth profile-cover" data-cloth>
+<div @class(['profile-cloth profile-cover', 'is-roomy' => ! $editing]) data-cloth>
     <canvas aria-hidden="true"></canvas>
     <div class="hang-tag" data-hang-tag>
         <div class="hang-tag-card">

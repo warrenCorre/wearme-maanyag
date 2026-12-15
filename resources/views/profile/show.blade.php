@@ -26,9 +26,9 @@
             @include('profile.identity')
 
             <div class="px-5 pb-5 sm:px-6 sm:pb-6">
-                <dl class="mt-6 grid gap-3 border-t border-rose-100 pt-6 md:grid-cols-2">
+                <dl class="mt-6 grid gap-3 border-t border-rose-100 pt-6 md:grid-cols-2 xl:[@media(min-height:700px)]:mt-8 xl:[@media(min-height:700px)]:gap-4 xl:[@media(min-height:700px)]:pt-8">
                     @foreach ($details as $detail)
-                        <div class="profile-row flex min-w-0 items-start gap-3 rounded-2xl border border-rose-100 bg-rose-50/40 p-4" style="--i: {{ $loop->index }}">
+                        <div class="profile-row flex min-w-0 items-start gap-3 rounded-2xl border border-rose-100 bg-rose-50/40 p-4 xl:[@media(min-height:700px)]:p-5" style="--i: {{ $loop->index }}">
                             <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-rose-600 ring-1 ring-rose-100"><x-icon :name="$detail['icon']" /></span>
                             <div class="min-w-0">
                                 <dt class="text-xs font-semibold text-slate-500">{{ $detail['label'] }}</dt>
