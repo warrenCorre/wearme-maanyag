@@ -623,11 +623,13 @@ function initSoftNavigation(feedback) {
             ? focusKeyOf(document.activeElement) : null;
 
         region.replaceChildren(...Array.from(incoming.childNodes, (node) => document.importNode(node, true)));
-        runInlineScripts(region);
 
+        // The address first, so the page's own scripts read the new one.
         if (push) {
             window.history.pushState({ soft: true }, '', url.href);
         }
+
+        runInlineScripts(region);
 
         document.title = title;
         document.documentElement.setAttribute('data-soft-swapped', '');

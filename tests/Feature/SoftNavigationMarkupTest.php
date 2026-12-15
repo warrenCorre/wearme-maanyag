@@ -20,6 +20,7 @@ class SoftNavigationMarkupTest extends TestCase
             'categories' => ['categories.index'],
             'sales' => ['sales'],
             'unpaid' => ['unpaid.index'],
+            'reports' => ['reports.index'],
         ];
     }
 

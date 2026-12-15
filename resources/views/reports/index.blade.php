@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Reports - Wear Me Maanyag')
+@section('soft_nav', 'on')
 @section('page_title', 'Reports')
 @section('page_description', 'Sales and inventory reports with daily, weekly, monthly, and yearly views.')
 
@@ -290,104 +291,113 @@
             <div class="mt-6">{{ $adjustments->links() }}</div>
         </section>
     </div>
-@endsection
-
-@push('scripts')
+    {{-- Inside the page content, so they run again after Period, Date or paging swap the content in place. --}}
     <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            const canvas = document.getElementById('reportSalesChart');
+        (function () {
+            const start = function () {
+                // Charts from the content that was just replaced.
+                Object.values(window.Chart.instances).forEach(function (chart) {
+                    if (!chart.canvas.isConnected) { chart.destroy(); }
+                });
 
-            if (canvas && window.Chart && window.maanyagReportData) {
-                new window.Chart(canvas, {
-                    type: 'bar',
-                    data: {
-                        labels: window.maanyagReportData.labels,
-                        datasets: [{
-                            label: 'Sales (PHP)',
-                            data: window.maanyagReportData.totals,
-                            backgroundColor: window.maanyagReportData.totals.map(function (_, index, all) {
-                                return window.maanyagReportData.highlightLast && index !== all.length - 1 ? '#f8a9c5' : '#e5497f';
-                            }),
-                            borderRadius: 8,
-                        }],
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        plugins: {
-                            legend: { display: false },
+                const canvas = document.getElementById('reportSalesChart');
+
+                if (canvas && window.Chart && window.maanyagReportData) {
+                    new window.Chart(canvas, {
+                        type: 'bar',
+                        data: {
+                            labels: window.maanyagReportData.labels,
+                            datasets: [{
+                                label: 'Sales (PHP)',
+                                data: window.maanyagReportData.totals,
+                                backgroundColor: window.maanyagReportData.totals.map(function (_, index, all) {
+                                    return window.maanyagReportData.highlightLast && index !== all.length - 1 ? '#f8a9c5' : '#e5497f';
+                                }),
+                                borderRadius: 8,
+                            }],
                         },
-                        scales: {
-                            y: {
-                                beginAtZero: true,
-                                ticks: { callback: (value) => '₱' + value.toLocaleString() },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: { display: false },
                             },
-                            x: {
-                                ticks: { autoSkip: true, maxTicksLimit: 24 },
+                            scales: {
+                                y: {
+                                    beginAtZero: true,
+                                    ticks: { callback: (value) => '₱' + value.toLocaleString() },
+                                },
+                                x: {
+                                    ticks: { autoSkip: true, maxTicksLimit: 24 },
+                                },
                             },
                         },
-                    },
+                    });
+                }
+
+                let inventoryChart = null;
+                function drawInventoryChart() {
+                    const canvas = document.getElementById('reportInventoryChart');
+                    const data = window.maanyagReportData && window.maanyagReportData.inventory;
+                    if (inventoryChart || !canvas || !window.Chart || !data) { return; }
+                    inventoryChart = new window.Chart(canvas, {
+                        type: 'bar',
+                        data: {
+                            labels: data.labels,
+                            datasets: [
+                                { label: 'Current stock', data: data.stock, backgroundColor: '#a81f52', borderRadius: 6 },
+                                { label: 'Units sold', data: data.sold, backgroundColor: '#f07aa4', borderRadius: 6 },
+                            ],
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: { legend: { position: 'bottom' } },
+                            scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { ticks: { autoSkip: false, maxRotation: 45 } } },
+                        },
+                    });
+                }
+
+                const tabs = [
+                    { button: document.getElementById('sales-tab-button'), panel: document.getElementById('sales-report-panel') },
+                    { button: document.getElementById('inventory-tab-button'), panel: document.getElementById('inventory-report-panel') },
+                ];
+
+                const showReport = function (index) {
+                    tabs.forEach(function (tab, position) {
+                        tab.panel.classList.toggle('hidden', position !== index);
+                        tab.button.setAttribute('aria-selected', String(position === index));
+                        tab.button.tabIndex = position === index ? 0 : -1;
+                    });
+                    window.maanyagReportTab = index;
+
+                    if (index === 1) { drawInventoryChart(); }
+                };
+
+                tabs.forEach(function (tab, index) {
+                    tab.button.addEventListener('click', function () { showReport(index); });
+                    tab.button.addEventListener('keydown', function (event) {
+                        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+                            event.preventDefault();
+                            showReport(1 - index);
+                            tabs[1 - index].button.focus();
+                        }
+                    });
                 });
-            }
 
-            let inventoryChart = null;
-            function drawInventoryChart() {
-                const canvas = document.getElementById('reportInventoryChart');
-                const data = window.maanyagReportData && window.maanyagReportData.inventory;
-                if (inventoryChart || !canvas || !window.Chart || !data) { return; }
-                inventoryChart = new window.Chart(canvas, {
-                    type: 'bar',
-                    data: {
-                        labels: data.labels,
-                        datasets: [
-                            { label: 'Current stock', data: data.stock, backgroundColor: '#a81f52', borderRadius: 6 },
-                            { label: 'Units sold', data: data.sold, backgroundColor: '#f07aa4', borderRadius: 6 },
-                        ],
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        plugins: { legend: { position: 'bottom' } },
-                        scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { ticks: { autoSkip: false, maxRotation: 45 } } },
-                    },
+                // Stay on the tab you were reading when the period changes.
+                const showInventory = window.location.hash === '#inventory-report-panel'
+                    || new URLSearchParams(window.location.search).has('adjustments_page')
+                    || window.maanyagReportTab === 1;
+
+                showReport(showInventory ? 1 : 0);
+
+                document.querySelectorAll('[data-period-switch] input[name="period"]').forEach(function (radio) {
+                    radio.addEventListener('change', function () { radio.form.requestSubmit(); });
                 });
-            }
-
-            const tabs = [
-                { button: document.getElementById('sales-tab-button'), panel: document.getElementById('sales-report-panel') },
-                { button: document.getElementById('inventory-tab-button'), panel: document.getElementById('inventory-report-panel') },
-            ];
-
-            const showReport = function (index) {
-                tabs.forEach(function (tab, position) {
-                    tab.panel.classList.toggle('hidden', position !== index);
-                    tab.button.setAttribute('aria-selected', String(position === index));
-                    tab.button.tabIndex = position === index ? 0 : -1;
-                });
-
-                if (index === 1) { drawInventoryChart(); }
             };
 
-            tabs.forEach(function (tab, index) {
-                tab.button.addEventListener('click', function () { showReport(index); });
-                tab.button.addEventListener('keydown', function (event) {
-                    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-                        event.preventDefault();
-                        showReport(1 - index);
-                        tabs[1 - index].button.focus();
-                    }
-                });
-            });
-
-            const showInventory = window.location.hash === '#inventory-report-panel'
-                || new URLSearchParams(window.location.search).has('adjustments_page');
-
-            showReport(showInventory ? 1 : 0);
-        });
+            if (window.Chart) { start(); } else { document.addEventListener('DOMContentLoaded', start, { once: true }); }
+        })();
     </script>
-    <script>
-        document.querySelectorAll('[data-period-switch] input[name="period"]').forEach((radio) => {
-            radio.addEventListener('change', () => radio.form.requestSubmit());
-        });
-    </script>
-@endpush
+@endsection
