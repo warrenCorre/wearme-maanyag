@@ -336,25 +336,6 @@
         })();
     </script>
 
-    @if ($isOwner)
-        <script type="application/json" id="command-palette-data">{!! Js::encode([
-            'assistant' => route('assistant.index'),
-            'items' => array_merge(
-                array_map(fn (array $item): array => ['group' => 'Go to', 'label' => $item['label'], 'url' => route($item['route'])], $navigation),
-                [
-                    ['group' => 'Go to', 'label' => 'Categories', 'url' => route('categories.index')],
-                    ['group' => 'Go to', 'label' => 'Archived products', 'url' => route('products.archive.index')],
-                    ['group' => 'Go to', 'label' => 'My profile', 'url' => route('profile.show')],
-                    ['group' => 'Quick actions', 'label' => 'Add a product', 'url' => route('products.create')],
-                    ['group' => 'Quick actions', 'label' => 'Record a paid sale', 'url' => route('sales.create')],
-                    ['group' => 'Quick actions', 'label' => 'Record an unpaid sale', 'url' => route('unpaid.create')],
-                    ['group' => 'Quick actions', 'label' => 'Add a cashier', 'url' => route('cashiers.create')],
-                    ['group' => 'Quick actions', 'label' => 'See low-stock products', 'url' => route('products.index', ['status' => 'low_stock'])],
-                    ['group' => 'Quick actions', 'label' => 'See this month\'s report', 'url' => route('reports.index', ['period' => 'monthly'])],
-                ],
-            ),
-        ]) !!}</script>
-    @endif
     <template id="maanyag-confirm-avatar"><x-maanyag-avatar mood="concerned" size="72" framed aria-hidden="true" /></template>
     @stack('scripts')
     <x-password-toggle />
