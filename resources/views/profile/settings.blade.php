@@ -24,7 +24,7 @@
             @method('PATCH')
 
             <div class="divide-y divide-rose-100">
-                <x-choice-group class="py-5" name="theme" label="Theme" hint="Device follows the light or dark setting of this phone or computer." :options="['device' => 'Device', 'light' => 'Light', 'dark' => 'Dark']" :selected="$user->preference('theme')" />
+                <x-choice-group class="py-5" name="theme" label="Theme" hint="Device follows the light or dark setting of this phone or computer." :options="['device' => 'Device', 'light' => 'Light', 'dark' => 'Dark']" :icons="['device' => 'monitor', 'light' => 'sun', 'dark' => 'moon']" :selected="$user->preference('theme')" />
                 <x-choice-group class="py-5" name="text_size" label="Text size" :options="['normal' => 'Normal', 'large' => 'Large']" :selected="$user->preference('text_size')" />
                 <x-switch class="py-5" name="reduce_motion" label="Fewer animations" :checked="$user->preference('reduce_motion')" />
 

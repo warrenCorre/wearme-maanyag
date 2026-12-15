@@ -547,7 +547,7 @@ class OwnerListFiltersTest extends TestCase
         $html = $dashboard->getContent();
 
         $this->assertSame(1, substr_count($html, 'data-nav-pill'));
-        $this->assertSame(1, preg_match('/class="[^"]* transition text-rose-700"\s+href="'.preg_quote(route('dashboard'), '/').'"\s+aria-current="page"/', $html));
+        $this->assertSame(1, preg_match('/class="[^"]* transition text-rose-700"\s+href="'.preg_quote(route('dashboard'), '/').'"\s+data-tip="Dashboard"\s+aria-current="page"/', $html));
         $this->assertStringNotContainsString('transitiontext-', $html);
         $this->assertStringNotContainsString('transitionbg-', $html);
         $dashboard->assertSee('data-maanyag-line="Good', false)
