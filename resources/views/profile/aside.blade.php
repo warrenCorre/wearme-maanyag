@@ -1,6 +1,6 @@
 {{-- The right column of My profile and Edit profile, so the page keeps its shape while editing. --}}
 <aside class="flex min-w-0 flex-col gap-5">
-    <section class="reveal rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
+    <section class="reveal rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6">
         <div class="flex items-center gap-3 border-b border-rose-100 pb-4">
             <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-100 text-rose-600"><x-icon name="shield" /></span>
             <div>
@@ -13,7 +13,7 @@
 
     {{-- The second card fills the column, so both sides of the page end on the same line. --}}
     @if ($user->isStoreOwner())
-        <a class="reveal group flex-1 rounded-3xl border border-rose-100 bg-white p-5 shadow-card transition hover:border-rose-300 sm:p-6" href="{{ route('assistant.index') }}">
+        <a class="reveal group flex-1 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card transition hover:border-rose-300 sm:p-6" href="{{ route('assistant.index') }}">
             <div class="flex items-center gap-2.5 border-b border-rose-100 pb-4">
                 <x-maanyag-avatar class="group-hover:hidden" size="56" aria-hidden="true" />
                 <x-maanyag-avatar class="hidden group-hover:block" mood="waving" size="56" aria-hidden="true" />
@@ -25,7 +25,7 @@
             <p class="mt-4 text-sm font-medium leading-relaxed text-slate-600">Busy day? Ask how sales are going, what is running low or what is still unpaid, in your own words. Maanyag checks your store records and only reads them, so nothing in your store changes.</p>
         </a>
     @else
-        <section class="reveal flex-1 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
+        <section class="reveal flex-1 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6">
             <div class="flex items-center gap-3 border-b border-rose-100 pb-4">
                 <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-600"><x-icon name="user-check" /></span>
                 <div>

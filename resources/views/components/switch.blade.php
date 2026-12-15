@@ -12,6 +12,6 @@
     <label class="relative inline-flex shrink-0 cursor-pointer">
         <input class="peer sr-only" type="checkbox" role="switch" id="{{ $name }}" name="{{ $name }}" value="1" @checked((bool) old($name, $checked)) @if ($hint) aria-describedby="{{ $name }}-hint" @endif>
         <span class="h-7 w-12 rounded-full bg-slate-300 transition-colors peer-checked:bg-rose-600 peer-focus-visible:ring-2 peer-focus-visible:ring-rose-400 peer-focus-visible:ring-offset-2" aria-hidden="true"></span>
-        <span class="absolute left-1 top-1 h-5 w-5 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-5" aria-hidden="true"></span>
+        <span class="absolute left-1 top-1 h-5 w-5 rounded-full bg-surface shadow-sm transition-transform peer-checked:translate-x-5" aria-hidden="true"></span>
     </label>
 </div>

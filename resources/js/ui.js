@@ -55,7 +55,7 @@ function buildConfirmDialog() {
     dialog.setAttribute('role', 'alertdialog');
     dialog.setAttribute('aria-labelledby', 'confirm-dialog-title');
     dialog.setAttribute('aria-describedby', 'confirm-dialog-message');
-    dialog.className = 'm-auto w-[min(26rem,calc(100vw-1.5rem))] rounded-3xl border border-rose-100 bg-white p-0 shadow-lift backdrop:bg-slate-950/60';
+    dialog.className = 'm-auto w-[min(26rem,calc(100vw-1.5rem))] rounded-3xl border border-rose-100 bg-surface p-0 shadow-lift backdrop:bg-slate-950/60';
     dialog.innerHTML = `
         <div class="p-6 text-center">
             <span data-confirm-icon class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-100 text-rose-600">
@@ -64,8 +64,8 @@ function buildConfirmDialog() {
             <h2 id="confirm-dialog-title" class="mt-4 font-display text-lg font-extrabold text-slate-900"></h2>
             <p id="confirm-dialog-message" class="mt-2 text-sm font-medium leading-relaxed text-slate-600"></p>
             <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-center">
-                <button type="button" data-confirm-cancel class="inline-flex min-h-11 items-center justify-center rounded-full border border-rose-200 bg-white px-6 text-sm font-bold text-slate-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700">Cancel</button>
-                <button type="button" data-confirm-accept class="inline-flex min-h-11 items-center justify-center rounded-full bg-rose-600 px-6 text-sm font-bold text-white shadow-card transition hover:bg-rose-700"></button>
+                <button type="button" data-confirm-cancel class="inline-flex min-h-11 items-center justify-center rounded-full border border-rose-200 bg-surface px-6 text-sm font-bold text-slate-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700">Cancel</button>
+                <button type="button" data-confirm-accept class="inline-flex min-h-11 items-center justify-center rounded-full bg-rose-600 px-6 text-sm font-bold text-white shadow-card transition hover:bg-rose-700 dark:hover:bg-rose-500"></button>
             </div>
         </div>`;
     document.body.appendChild(dialog);
@@ -245,7 +245,7 @@ function initCommandPalette() {
     const { items, assistant } = JSON.parse(source.textContent);
     const dialog = document.createElement('dialog');
 
-    dialog.className = 'm-auto w-[min(36rem,calc(100vw-2rem))] max-w-none overflow-hidden rounded-3xl border border-rose-100 bg-white p-0 shadow-pop backdrop:bg-slate-950/40 backdrop:backdrop-blur-sm';
+    dialog.className = 'm-auto w-[min(36rem,calc(100vw-2rem))] max-w-none overflow-hidden rounded-3xl border border-rose-100 bg-surface p-0 shadow-pop backdrop:bg-slate-950/40 backdrop:backdrop-blur-sm';
     dialog.setAttribute('aria-label', 'Quick jump');
     dialog.innerHTML = `
         <div class="flex items-center gap-3 border-b border-rose-100 px-5 py-4">

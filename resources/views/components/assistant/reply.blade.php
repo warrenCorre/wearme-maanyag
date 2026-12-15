@@ -74,10 +74,10 @@
             @endforeach
         @endif
         @if ($downloadIsSafe)
-            <a class="mt-3 inline-flex rounded-full border border-rose-300 bg-white px-4 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" href="{{ $download }}" target="_blank" rel="noopener noreferrer">{{ str_starts_with($download, '/assistant/report?') ? 'Open Maanyag report' : (str_starts_with($download, '/assistant/store-overview.pdf?') ? 'Open store overview PDF' : 'Open sales PDF') }}</a>
+            <a class="mt-3 inline-flex rounded-full border border-rose-300 bg-surface px-4 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" href="{{ $download }}" target="_blank" rel="noopener noreferrer">{{ str_starts_with($download, '/assistant/report?') ? 'Open Maanyag report' : (str_starts_with($download, '/assistant/store-overview.pdf?') ? 'Open store overview PDF' : 'Open sales PDF') }}</a>
         @endif
         @if ($linkIsSafe)
-            <a class="mt-3 inline-flex items-center gap-1.5 rounded-full border border-rose-300 bg-white px-4 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" href="{{ $link['url'] }}">{{ $link['label'] ?? 'Open page' }} <span aria-hidden="true">→</span></a>
+            <a class="mt-3 inline-flex items-center gap-1.5 rounded-full border border-rose-300 bg-surface px-4 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" href="{{ $link['url'] }}">{{ $link['label'] ?? 'Open page' }} <span aria-hidden="true">→</span></a>
         @endif
         @if ($suggestions !== [])
             <form class="mt-4 flex flex-wrap gap-2" method="POST" action="{{ route('assistant.ask') }}" data-assistant-question-form data-assistant-suggestions aria-label="Suggested questions">

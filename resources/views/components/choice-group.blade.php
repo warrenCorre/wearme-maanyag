@@ -13,7 +13,7 @@
         @foreach ($options as $value => $option)
             <label class="cursor-pointer">
                 <input class="peer sr-only" type="radio" name="{{ $name }}" value="{{ $value }}" @checked(old($name, $selected) === $value)>
-                <span class="block rounded-lg px-3 py-1.5 text-sm font-bold text-slate-600 transition hover:text-rose-700 peer-checked:bg-white peer-checked:text-rose-700 peer-checked:shadow-card peer-focus-visible:ring-2 peer-focus-visible:ring-rose-400">{{ $option }}</span>
+                <span class="block rounded-lg px-3 py-1.5 text-sm font-bold text-slate-600 transition hover:text-rose-700 peer-checked:bg-surface peer-checked:text-rose-700 peer-checked:shadow-card peer-focus-visible:ring-2 peer-focus-visible:ring-rose-400">{{ $option }}</span>
             </label>
         @endforeach
     </div>

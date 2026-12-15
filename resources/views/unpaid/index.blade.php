@@ -25,10 +25,10 @@
         $baseQuery = ['tab' => $isCancelled ? 'cancelled' : ($isHistory ? 'history' : 'transactions')];
         $pillBase = 'rounded-full border border-rose-200 px-4 py-1.5 text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2';
         $pillOn = 'bg-rose-600 text-white';
-        $pillOff = 'bg-white text-slate-800 hover:bg-slate-100';
+        $pillOff = 'bg-surface text-slate-800 hover:bg-slate-100';
         $mainTabBase = 'inline-flex h-11 items-center rounded-full border px-3.5 text-sm sm:px-6 font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2';
         $mainTabOn = 'border-rose-600 bg-rose-600 text-white';
-        $mainTabOff = 'border-rose-200 bg-white text-slate-800 hover:border-rose-300 hover:bg-rose-50';
+        $mainTabOff = 'border-rose-200 bg-surface text-slate-800 hover:border-rose-300 hover:bg-rose-50';
     @endphp
 
     @if ($isOwner)
@@ -38,7 +38,7 @@
         </section>
     @endif
 
-    <section class="rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
+    <section class="rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6">
         <div class="border-b border-rose-100 pb-4">
             <h2 class="text-xl font-bold">
                 {{ $isCancelled ? 'Cancelled sales' : ($isHistory ? 'Settled transactions' : 'Customer balances') }}
@@ -107,12 +107,12 @@
             @elseif ($pendingCount === 0)
                 <x-empty-state mood="happy" title="All settled">
                     No unpaid transactions have been recorded yet.
-                    <x-slot:actions><a class="rounded-full border border-rose-600 bg-rose-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-700" href="{{ route('unpaid.create') }}">New unpaid</a></x-slot:actions>
+                    <x-slot:actions><a class="rounded-full border border-rose-600 bg-rose-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-700 dark:hover:bg-rose-500" href="{{ route('unpaid.create') }}">New unpaid</a></x-slot:actions>
                 </x-empty-state>
             @else
                 <x-empty-state mood="thinking" title="Nothing found">
                     No unpaid transactions match these filters.
-                    <x-slot:actions><a class="rounded-full border border-rose-200 bg-white px-4 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50" href="{{ route('unpaid.index') }}">Clear filters</a></x-slot:actions>
+                    <x-slot:actions><a class="rounded-full border border-rose-200 bg-surface px-4 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50" href="{{ route('unpaid.index') }}">Clear filters</a></x-slot:actions>
                 </x-empty-state>
             @endif
         @else
@@ -296,7 +296,7 @@
 
     @if ($isOwner && ! $isHistory && ! $isCancelled && $transactions->isNotEmpty())
         <dialog
-            class="m-auto w-full max-w-md rounded-3xl border border-rose-100 bg-white p-0 shadow-lift backdrop:bg-slate-950/70"
+            class="m-auto w-full max-w-md rounded-3xl border border-rose-100 bg-surface p-0 shadow-lift backdrop:bg-slate-950/70"
             data-cancel-modal
             aria-labelledby="cancel-modal-title"
         >
@@ -343,12 +343,12 @@
 
     @if (! $isHistory && ! $isCancelled && $transactions->isNotEmpty())
         <dialog
-            class="m-auto max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-rose-100 bg-white p-0 shadow-lift backdrop:bg-slate-950/70"
+            class="m-auto max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-rose-100 bg-surface p-0 shadow-lift backdrop:bg-slate-950/70"
             data-transaction-modal
             aria-labelledby="transaction-modal-title"
         >
             <div class="p-5 sm:p-6">
-                <div class="sticky top-0 z-10 -mx-5 -mt-5 flex items-center justify-between gap-4 border-b border-rose-100 bg-white px-5 py-4 sm:-mx-6 sm:-mt-6 sm:px-6">
+                <div class="sticky top-0 z-10 -mx-5 -mt-5 flex items-center justify-between gap-4 border-b border-rose-100 bg-surface px-5 py-4 sm:-mx-6 sm:-mt-6 sm:px-6">
                     <div>
                         <p class="text-sm font-bold text-rose-600" data-transaction-customer></p>
 
@@ -422,7 +422,7 @@
                                 </span>
 
                                 <input
-                                    class="w-full rounded-xl border border-rose-200 bg-white py-3 pl-9 pr-4 text-sm text-slate-900 shadow-sm outline-none transition hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100"
+                                    class="w-full rounded-xl border border-rose-200 bg-surface py-3 pl-9 pr-4 text-sm text-slate-900 shadow-sm outline-none transition hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100"
                                     id="transaction_payment_amount"
                                     name="payment_amount"
                                     type="number"
@@ -479,7 +479,7 @@
                                 </label>
 
                                 <input
-                                    class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100"
+                                    class="mt-2 w-full rounded-xl border border-rose-200 bg-surface px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100"
                                     id="transaction_customer_name"
                                     name="customer_name"
                                     type="text"
@@ -497,7 +497,7 @@
                                 </label>
 
                                 <input
-                                    class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100"
+                                    class="mt-2 w-full rounded-xl border border-rose-200 bg-surface px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100"
                                     id="transaction_customer_contact"
                                     name="customer_contact"
                                     type="text"
@@ -516,7 +516,7 @@
 
                                 <textarea
                                     rows="2"
-                                    class="mt-2 w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100"
+                                    class="mt-2 w-full rounded-xl border border-rose-200 bg-surface px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100"
                                     id="transaction_delivery_address"
                                     name="delivery_address"
                                     maxlength="255"
@@ -526,7 +526,7 @@
                         </fieldset>
                     @endif
 
-                    <div class="sticky bottom-0 z-10 -mx-5 -mb-5 flex flex-wrap items-center justify-end gap-3 border-t border-rose-100 bg-white px-5 py-4 sm:-mx-6 sm:-mb-6 sm:px-6">
+                    <div class="sticky bottom-0 z-10 -mx-5 -mb-5 flex flex-wrap items-center justify-end gap-3 border-t border-rose-100 bg-surface px-5 py-4 sm:-mx-6 sm:-mb-6 sm:px-6">
                         @if ($isOwner)
                             <button
                                 type="button"
@@ -753,7 +753,7 @@
         </style>
 
         <dialog
-            class="m-auto w-full max-w-md rounded-3xl border border-rose-100 bg-white p-0 shadow-lift backdrop:bg-slate-950/70"
+            class="m-auto w-full max-w-md rounded-3xl border border-rose-100 bg-surface p-0 shadow-lift backdrop:bg-slate-950/70"
             data-receipt-modal
             aria-labelledby="receipt-modal-title"
         >

@@ -1,4 +1,4 @@
-<article class="receipt-print-area mx-auto w-full max-w-sm bg-white p-6 text-slate-900" style="font-family: Arial, sans-serif;">
+<article class="receipt-print-area mx-auto w-full max-w-sm bg-surface p-6 text-slate-900" style="font-family: Arial, sans-serif;">
     <div class="text-center" style="text-align: center;">
         <p class="text-xl font-black" style="font-size: 1.25rem; font-weight: 900; margin: 0;">Wear Me Maanyag</p>
         <p class="text-xs font-bold uppercase tracking-[0.2em] text-slate-500" style="color: #64748b; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.2em; margin: 0.25rem 0 0; text-transform: uppercase;">Thrift Store</p>

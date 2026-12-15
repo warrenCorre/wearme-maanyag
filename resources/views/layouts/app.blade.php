@@ -54,9 +54,11 @@
 @endphp
 
 <!DOCTYPE html>
-<html lang="en" @if (auth()->user()->preference('text_size') === 'large') data-text-size="large" @endif @if (auth()->user()->preference('reduce_motion')) data-motion="reduce" @endif>
+<html lang="en" data-theme="{{ auth()->user()->preference('theme') }}" @unless (auth()->user()->preference('theme') === 'device') data-scheme="{{ auth()->user()->preference('theme') }}" @endunless @if (auth()->user()->preference('text_size') === 'large') data-text-size="large" @endif @if (auth()->user()->preference('reduce_motion')) data-motion="reduce" @endif>
 <head>
     <meta charset="UTF-8">
+    {{-- Before anything is drawn: "Device" follows the phone or computer's light or dark setting, and keeps following it if that changes. --}}
+    <script>(() => { const root = document.documentElement; if (root.dataset.theme !== 'device') { return; } const dark = matchMedia('(prefers-color-scheme: dark)'); const apply = () => { root.dataset.scheme = dark.matches ? 'dark' : 'light'; }; apply(); dark.addEventListener('change', apply); })();</script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>@yield('title', 'Wear Me Maanyag')</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -84,7 +86,7 @@
     @stack('backdrop')
     <a class="skip-link" href="#main-content">Skip to main content</a>
     <div class="min-h-screen lg:flex">
-        <header class="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-rose-100 bg-white/90 px-4 py-3 backdrop-blur lg:hidden">
+        <header class="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-rose-100 bg-surface/90 px-4 py-3 backdrop-blur lg:hidden">
             <div class="flex items-center gap-3">
                 <img class="h-10 w-10 shrink-0 rounded-full" src="{{ asset('images/wear-me-maanyag-logo-200.webp') }}" alt="Wear Me Maanyag logo" width="40" height="40">
                 <p class="text-base font-bold leading-tight">Wear Me Maanyag</p>
@@ -93,9 +95,9 @@
         </header>
         <div class="fixed inset-0 z-40 hidden bg-slate-950/60 lg:hidden" data-sidebar-overlay></div>
 
-        <aside id="app-sidebar" class="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] -translate-x-full overflow-y-auto border-r border-rose-100 bg-white shadow-lift transition-transform duration-200 lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:shadow-none xl:w-72 lg:w-64">
+        <aside id="app-sidebar" class="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] -translate-x-full overflow-y-auto border-r border-rose-100 bg-surface shadow-lift transition-transform duration-200 lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:shadow-none xl:w-72 lg:w-64">
             <div class="flex min-h-full flex-col">
-                <button class="absolute right-3 top-3 z-10 rounded-full border border-rose-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-rose-50 hover:text-rose-700 lg:hidden" type="button" data-sidebar-close aria-label="Close navigation menu">Close</button>
+                <button class="absolute right-3 top-3 z-10 rounded-full border border-rose-200 bg-surface px-3.5 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-rose-50 hover:text-rose-700 lg:hidden" type="button" data-sidebar-close aria-label="Close navigation menu">Close</button>
 
                 <div class="px-4 pb-2.5 pt-[3.375rem] lg:pt-3.5 [@media(min-height:700px)]:pb-3 lg:[@media(min-height:700px)]:pt-5 lg:[@media(min-height:820px)]:pb-4 lg:[@media(min-height:820px)]:pt-7">
                     {{-- The logo is written into the page, so the sidebar never shows a gap while a new page loads it. --}}
@@ -103,7 +105,7 @@
                         $sidebarLogo = 'data:image/webp;base64,'.base64_encode(file_get_contents(public_path('images/wear-me-maanyag-logo-200.webp')));
                     @endphp
                     <div class="flex items-center gap-4 border-b border-rose-200 px-1.5 pb-3.5 [@media(min-height:700px)]:pb-4 lg:[@media(min-height:820px)]:pb-5">
-                        <img class="h-16 w-16 shrink-0 rounded-full shadow-md shadow-rose-200 ring-2 ring-white [@media(min-height:700px)]:h-[4.5rem] [@media(min-height:700px)]:w-[4.5rem] lg:[@media(min-height:820px)]:h-20 lg:[@media(min-height:820px)]:w-20" src="{{ $sidebarLogo }}" decoding="sync" alt="Wear Me Maanyag logo" width="80" height="80">
+                        <img class="h-16 w-16 shrink-0 rounded-full shadow-md shadow-rose-200 ring-2 ring-surface dark:shadow-none dark:ring-rose-300 [@media(min-height:700px)]:h-[4.5rem] [@media(min-height:700px)]:w-[4.5rem] lg:[@media(min-height:820px)]:h-20 lg:[@media(min-height:820px)]:w-20" src="{{ $sidebarLogo }}" decoding="sync" alt="Wear Me Maanyag logo" width="80" height="80">
                         <div class="min-w-0">
                             <p class="font-display text-xl font-extrabold leading-[1.1] tracking-tight text-rose-700 lg:[@media(min-height:820px)]:text-[1.375rem]">Wear Me<br>Maanyag</p>
                             <p class="mt-1 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500">Thrift Store</p>
@@ -142,7 +144,7 @@
                                 <span class="relative {{ $isActive ? 'text-rose-600' : 'text-slate-400 group-hover:text-rose-600' }}">
                                     {!! $icon($item['icon']) !!}
                                     @if ($badge = $navBadges[$item['route']] ?? null)
-                                        <span class="absolute -right-2 -top-1.5 h-4 min-w-4 rounded-full px-1 text-center text-[10px] font-bold leading-4 shadow-sm ring-2 ring-white {{ $badge['tone'] }}" title="{{ $badge['label'] }}" data-nav-badge>{{ $badge['count'] > 9 ? '9+' : $badge['count'] }}<span class="sr-only"> {{ $badge['label'] }}</span></span>
+                                        <span class="absolute -right-2 -top-1.5 h-4 min-w-4 rounded-full px-1 text-center text-[10px] font-bold leading-4 shadow-sm ring-2 ring-surface {{ $badge['tone'] }}" title="{{ $badge['label'] }}" data-nav-badge>{{ $badge['count'] > 9 ? '9+' : $badge['count'] }}<span class="sr-only"> {{ $badge['label'] }}</span></span>
                                     @endif
                                 </span>
                                 <span>{{ $item['label'] }}</span>
@@ -183,7 +185,7 @@
                                 </p>
                             @endif
                             @if ($assistantHint)
-                                <a class="maanyag-chip group relative mt-1.5 flex items-center gap-2 overflow-hidden rounded-xl bg-white px-3 py-2 text-xs font-semibold text-rose-700 shadow-sm transition hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" href="{{ route('assistant.index', ['draft' => $assistantHint['question'], 'ask' => 1]) }}" data-maanyag-hint>
+                                <a class="maanyag-chip group relative mt-1.5 flex items-center gap-2 overflow-hidden rounded-xl bg-surface px-3 py-2 text-xs font-semibold text-rose-700 shadow-sm transition hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" href="{{ route('assistant.index', ['draft' => $assistantHint['question'], 'ask' => 1]) }}" data-maanyag-hint>
                                     <span class="maanyag-chip__icon shrink-0 text-rose-500">{!! $icon($assistantHint['icon'], 'h-4 w-4') !!}</span>
                                     <span class="min-w-0 flex-1 truncate"><span class="sr-only">Ask Maanyag: </span>{{ $assistantHint['label'] }}</span>
                                     <span class="shrink-0 text-rose-400 transition group-hover:translate-x-0.5" aria-hidden="true">&rarr;</span>
@@ -230,10 +232,10 @@
 
                 @if (session('status'))
                     <div class="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex justify-center px-4 lg:bottom-6 lg:justify-end lg:px-8" data-toast-region>
-                        <div class="toast-in pointer-events-auto relative flex w-full max-w-md items-start gap-3 overflow-hidden rounded-2xl border border-emerald-100 bg-white p-4 shadow-pop" role="status" data-toast>
+                        <div class="toast-in pointer-events-auto relative flex w-full max-w-md items-start gap-3 overflow-hidden rounded-2xl border border-emerald-100 bg-surface p-4 shadow-pop" role="status" data-toast>
                             <span class="relative block h-10 w-10 shrink-0" aria-hidden="true">
                                 <x-maanyag-avatar class="h-full w-full" mood="happy" size="40" />
-                                <span class="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500 text-white ring-2 ring-white">{!! $icon('check', 'h-2.5 w-2.5') !!}</span>
+                                <span class="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500 text-white ring-2 ring-surface">{!! $icon('check', 'h-2.5 w-2.5') !!}</span>
                             </span>
                             <p class="min-w-0 flex-1 pt-1.5 text-sm font-semibold text-slate-800">{{ session('status') }}</p>
                             <button class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700" type="button" data-toast-close aria-label="Dismiss message">

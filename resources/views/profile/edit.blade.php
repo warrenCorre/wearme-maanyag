@@ -4,7 +4,7 @@
     $heading = isset($purpose) ? 'Change '.$purpose : 'Edit profile';
     $isOwner = $user->isStoreOwner();
     $back = isset($purpose) ? route('profile.edit') : route('profile.show');
-    $field = 'w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100';
+    $field = 'w-full rounded-xl border border-rose-200 bg-surface px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100';
 @endphp
 
 @section('title', $heading.' - Wear Me Maanyag')
@@ -21,7 +21,7 @@
 
 @section('content')
     @if (isset($purpose))
-        <section class="mx-auto mt-4 max-w-lg overflow-hidden rounded-3xl border border-rose-100 bg-white shadow-card">
+        <section class="mx-auto mt-4 max-w-lg overflow-hidden rounded-3xl border border-rose-100 bg-surface shadow-card">
             <div class="profile-cloth is-strip" data-cloth>
                 <canvas aria-hidden="true"></canvas>
                 <div class="hang-tag" data-hang-tag>
@@ -92,13 +92,13 @@
     @else
         @php
             $tile = 'profile-row flex min-w-0 items-start gap-3 rounded-2xl border border-rose-100 bg-rose-50/40 px-4 py-2.5';
-            $tileIcon = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-rose-600 ring-1 ring-rose-100';
-            $tileInput = 'mt-1 w-full rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-900 outline-none transition hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100';
+            $tileIcon = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface text-rose-600 ring-1 ring-rose-100';
+            $tileInput = 'mt-1 w-full rounded-xl border border-rose-200 bg-surface px-3 py-1.5 text-sm font-semibold text-slate-900 outline-none transition hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100';
         @endphp
 
         {{-- The same card as My profile, with the details it lets you change turned into fields. --}}
         <div class="grid gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
-            <form class="reveal min-w-0 overflow-hidden rounded-3xl border border-rose-100 bg-white shadow-card" method="POST" enctype="multipart/form-data" action="{{ route('profile.update') }}" data-guard-unsaved>
+            <form class="reveal min-w-0 overflow-hidden rounded-3xl border border-rose-100 bg-surface shadow-card" method="POST" enctype="multipart/form-data" action="{{ route('profile.update') }}" data-guard-unsaved>
                 @csrf
                 @method('PATCH')
                 <input type="file" name="photo" hidden data-profile-photo>

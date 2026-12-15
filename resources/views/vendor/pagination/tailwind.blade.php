@@ -1,6 +1,6 @@
 @php
     $pageBase = 'inline-flex h-10 min-w-10 items-center justify-center rounded-full border px-3 text-sm font-bold transition focus-visible:ring-2 focus-visible:ring-rose-400';
-    $pageIdle = 'border-rose-200 bg-white text-slate-700 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700';
+    $pageIdle = 'border-rose-200 bg-surface text-slate-700 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700';
     $pageDisabled = 'cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400';
 @endphp
 

@@ -20,14 +20,14 @@
         <x-stat-card label="Average sale" compact :value="'₱'.number_format($averageSale, 2)" icon="activity" :index="3" />
     </section>
 
-    <section class="mt-6 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
+    <section class="mt-6 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6">
         <div>
             <h2 class="mt-1 text-xl font-bold">Sales</h2>
         </div>
 
         @php($pillBase = 'rounded-full border border-rose-200 px-4 py-1.5 text-sm font-bold transition')
         @php($pillOn = 'bg-rose-600 text-white')
-        @php($pillOff = 'bg-white text-slate-800 hover:bg-slate-100')
+        @php($pillOff = 'bg-surface text-slate-800 hover:bg-slate-100')
         <form method="GET" action="{{ route('sales') }}" class="mt-4 space-y-3">
             @if ($activeRange === 'custom')
                 <input type="hidden" name="range" value="custom">
@@ -60,12 +60,12 @@
             @if ($activeRange === 'all' && empty($filters['q']))
                 <x-empty-state mood="waving" title="No sales yet">
                     No sales have been recorded yet. Create the first sale to begin the transaction history.
-                    <x-slot:actions><a class="rounded-full border border-rose-600 bg-rose-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-700" href="{{ route('sales.create') }}">New sale</a></x-slot:actions>
+                    <x-slot:actions><a class="rounded-full border border-rose-600 bg-rose-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-700 dark:hover:bg-rose-500" href="{{ route('sales.create') }}">New sale</a></x-slot:actions>
                 </x-empty-state>
             @else
                 <x-empty-state mood="thinking" title="Nothing found">
                     No sales match these filters.
-                    <x-slot:actions><a class="rounded-full border border-rose-200 bg-white px-4 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50" href="{{ route('sales') }}">Clear filters</a></x-slot:actions>
+                    <x-slot:actions><a class="rounded-full border border-rose-200 bg-surface px-4 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50" href="{{ route('sales') }}">Clear filters</a></x-slot:actions>
                 </x-empty-state>
             @endif
         @else
@@ -128,7 +128,7 @@
 
     @if ($isOwner && $transactions->isNotEmpty())
         <dialog class="m-auto w-full max-w-xl overflow-visible border-0 bg-transparent p-0 backdrop:bg-slate-950/70" data-receipt-modal aria-labelledby="receipt-modal-title">
-            <div class="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-rose-100 bg-white p-5 shadow-lift sm:p-6">
+            <div class="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-rose-100 bg-surface p-5 shadow-lift sm:p-6">
                 <div class="flex items-start justify-between gap-4 border-b border-rose-100 pb-4">
                     <div>
                         <p class="text-sm font-bold text-rose-600">Receipt preview</p>

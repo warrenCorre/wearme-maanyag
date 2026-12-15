@@ -6,9 +6,9 @@
 @props(['products', 'categories', 'name'])
 
 @php($oldItems = collect(old($name, [])))
-@php($fieldClass = 'w-full rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100')
+@php($fieldClass = 'w-full rounded-xl border border-rose-200 bg-surface px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100')
 
-<section class="min-w-0 rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6" aria-labelledby="select-products-heading" data-product-picker>
+<section class="min-w-0 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6" aria-labelledby="select-products-heading" data-product-picker>
     <h2 class="text-lg font-bold" id="select-products-heading">Select products</h2>
 
     <div class="mt-4 flex flex-wrap gap-3">
@@ -66,10 +66,10 @@
                         <td class="px-3 py-3 sm:px-4 xl:max-2xl:px-2">
                             <input type="hidden" name="{{ $name }}[{{ $product->id }}][product_id]" value="{{ $product->id }}" data-product-input @disabled($quantity < 1)>
                             <div class="flex items-center justify-center gap-1.5">
-                                <button class="flex h-8 w-8 items-center justify-center rounded-full border border-rose-200 bg-white text-base font-bold text-rose-700 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40" type="button" data-step="-1" aria-label="Remove one {{ $product->product_name }}">−</button>
+                                <button class="flex h-8 w-8 items-center justify-center rounded-full border border-rose-200 bg-surface text-base font-bold text-rose-700 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40" type="button" data-step="-1" aria-label="Remove one {{ $product->product_name }}">−</button>
                                 <label class="sr-only" for="quantity_{{ $product->id }}">Quantity of {{ $product->product_name }}</label>
-                                <input class="h-8 w-14 rounded-lg xl:max-2xl:w-11 border border-rose-200 bg-white px-1 text-center text-sm font-bold tabular-nums text-slate-900 outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" id="quantity_{{ $product->id }}" name="{{ $name }}[{{ $product->id }}][quantity]" type="number" inputmode="numeric" min="0" max="{{ $product->quantity }}" value="{{ $quantity }}" data-quantity-input>
-                                <button class="flex h-8 w-8 items-center justify-center rounded-full border border-rose-600 bg-rose-600 text-base font-bold text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-40" type="button" data-step="1" aria-label="Add one {{ $product->product_name }}">+</button>
+                                <input class="h-8 w-14 rounded-lg xl:max-2xl:w-11 border border-rose-200 bg-surface px-1 text-center text-sm font-bold tabular-nums text-slate-900 outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" id="quantity_{{ $product->id }}" name="{{ $name }}[{{ $product->id }}][quantity]" type="number" inputmode="numeric" min="0" max="{{ $product->quantity }}" value="{{ $quantity }}" data-quantity-input>
+                                <button class="flex h-8 w-8 items-center justify-center rounded-full border border-rose-600 bg-rose-600 text-base font-bold text-white transition hover:bg-rose-700 dark:hover:bg-rose-500 disabled:cursor-not-allowed disabled:opacity-40" type="button" data-step="1" aria-label="Add one {{ $product->product_name }}">+</button>
                             </div>
                         </td>
                     </tr>

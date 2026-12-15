@@ -147,11 +147,11 @@
                     @endforeach
                 </ul>
 
-                <form class="ask-menu-item mt-3 flex items-center gap-2 rounded-full border border-rose-200 bg-white p-1 pl-4 transition-colors focus-within:border-rose-400" style="--c: {{ count($quickQuestions) }}" method="GET" action="{{ route('assistant.index') }}">
+                <form class="ask-menu-item mt-3 flex items-center gap-2 rounded-full border border-rose-200 bg-surface p-1 pl-4 transition-colors focus-within:border-rose-400" style="--c: {{ count($quickQuestions) }}" method="GET" action="{{ route('assistant.index') }}">
                     <input type="hidden" name="ask" value="1">
                     <label class="sr-only" for="ask-menu-input">Ask your own question</label>
                     <input class="min-w-0 flex-1 bg-transparent py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none" id="ask-menu-input" name="draft" type="text" maxlength="500" placeholder="Or type your own..." required autocomplete="off">
-                    <button class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rose-600 text-white transition-colors hover:bg-rose-700" type="submit" aria-label="Ask">
+                    <button class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rose-600 text-white transition-colors hover:bg-rose-700 dark:hover:bg-rose-500" type="submit" aria-label="Ask">
                         <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
                     </button>
                 </form>
@@ -617,7 +617,7 @@
 
             const reduceMotion = window.prefersReducedMotion();
             window.Chart.defaults.font.family = 'Inter, ui-sans-serif, system-ui, sans-serif';
-            window.Chart.defaults.color = '#86707e';
+            window.Chart.defaults.color = document.documentElement.dataset.scheme === 'dark' ? window.themeColor('--color-slate-500') : '#86707e';
             if (reduceMotion) {
                 window.Chart.defaults.animation = false;
             } else {
@@ -659,7 +659,7 @@
                             },
                             pointRadius: totals.map((_, index) => (index === lastIndex ? 5 : 0)),
                             pointHoverRadius: 6,
-                            pointBackgroundColor: '#ffffff',
+                            pointBackgroundColor: window.themeColor('--color-surface'),
                             pointBorderColor: '#cc2a64',
                             pointBorderWidth: 3,
                         }],
@@ -692,7 +692,7 @@
                             y: {
                                 beginAtZero: true,
                                 border: { display: false },
-                                grid: { color: '#f7eff3' },
+                                grid: { color: window.themeColor('--color-slate-100') },
                                 ticks: { maxTicksLimit: 5, callback: (value) => '₱' + Number(value).toLocaleString('en-PH') },
                             },
                         },
@@ -725,7 +725,7 @@
                         labels: ['Healthy', 'Low Stock', 'Out of Stock'],
                         datasets: [{
                             data: hasData ? [healthy, low, out] : [1],
-                            backgroundColor: hasData ? ['#cc2a64', '#f8a9c5', '#66525f'] : ['#f7eff3'],
+                            backgroundColor: hasData ? ['#cc2a64', '#f8a9c5', '#66525f'] : [window.themeColor('--color-slate-100')],
                             borderWidth: 0,
                         }],
                     },

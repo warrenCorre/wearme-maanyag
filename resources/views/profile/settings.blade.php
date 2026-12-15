@@ -15,15 +15,16 @@
         $unsavedWarning = 'Your changes above have not been saved and will be lost. ';
         $deletionNotice = ($savedChatCount === 1 ? 'Your saved chat' : "All {$savedChatCount} saved chats").' will be deleted for good.';
         $rowClass = 'flex flex-col gap-3 py-5 sm:flex-row sm:items-center sm:justify-between sm:gap-6';
-        $inputClass = 'w-full rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100';
+        $inputClass = 'w-full rounded-xl border border-rose-200 bg-surface px-4 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100';
     @endphp
 
     <div class="space-y-5">
-        <form class="reveal rounded-3xl border border-rose-100 bg-white px-5 pb-5 shadow-card sm:px-6 sm:pb-6" method="POST" action="{{ route('profile.settings.update') }}" data-guard-unsaved>
+        <form class="reveal rounded-3xl border border-rose-100 bg-surface px-5 pb-5 shadow-card sm:px-6 sm:pb-6" method="POST" action="{{ route('profile.settings.update') }}" data-guard-unsaved>
             @csrf
             @method('PATCH')
 
             <div class="divide-y divide-rose-100">
+                <x-choice-group class="py-5" name="theme" label="Theme" hint="Device follows the light or dark setting of this phone or computer." :options="['device' => 'Device', 'light' => 'Light', 'dark' => 'Dark']" :selected="$user->preference('theme')" />
                 <x-choice-group class="py-5" name="text_size" label="Text size" :options="['normal' => 'Normal', 'large' => 'Large']" :selected="$user->preference('text_size')" />
                 <x-switch class="py-5" name="reduce_motion" label="Fewer animations" :checked="$user->preference('reduce_motion')" />
 
@@ -57,7 +58,7 @@
             </x-form-actions>
         </form>
 
-        <section class="reveal divide-y divide-rose-100 rounded-3xl border border-rose-100 bg-white px-5 shadow-card sm:px-6" aria-label="Account">
+        <section class="reveal divide-y divide-rose-100 rounded-3xl border border-rose-100 bg-surface px-5 shadow-card sm:px-6" aria-label="Account">
             <div class="flex items-center justify-between gap-6 py-5">
                 <p class="text-sm font-bold text-slate-900">Password</p>
                 <x-button variant="outline" size="sm" :href="route('profile.verification.show', 'password')" aria-label="Change password">Change</x-button>
