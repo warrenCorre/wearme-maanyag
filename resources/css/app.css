@@ -187,7 +187,8 @@
     }
 
     /* In-page filter and tab changes swap the content area without a page load (see ui.js). */
-    [data-soft-region][aria-busy='true'] {
+    [data-soft-region][aria-busy='true'],
+    [data-soft-busy][aria-busy='true'] {
         opacity: 0.6;
         transition: opacity 120ms linear;
     }
