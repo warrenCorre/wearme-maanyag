@@ -48,7 +48,7 @@
         'sun' => '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
         'moon' => '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
         'monitor' => '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
-        'sidebar' => '<rect x="3" y="3" width="18" height="18" rx="4"/><rect x="7" y="8" width="10" height="8" rx="1.5"/>',
+        'sidebar' => '<rect x="3" y="4" width="18" height="16" rx="3"/><rect x="6.5" y="7.5" width="4" height="9" rx="1"/>',
     ];
 @endphp
 

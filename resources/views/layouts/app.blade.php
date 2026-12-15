@@ -111,10 +111,10 @@
                         <img class="h-16 w-16 shrink-0 rounded-full shadow-md shadow-rose-200 ring-2 ring-surface dark:shadow-none dark:ring-rose-300 [@media(min-height:700px)]:h-[4.5rem] [@media(min-height:700px)]:w-[4.5rem] lg:[@media(min-height:820px)]:h-20 lg:[@media(min-height:820px)]:w-20" src="{{ $sidebarLogo }}" decoding="sync" alt="Wear Me Maanyag logo, reload this page" width="80" height="80">
                         </a>
                         <div class="rail-label min-w-0">
-                            <p class="font-display text-xl font-extrabold leading-[1.1] tracking-tight text-rose-700 lg:[@media(min-height:820px)]:text-[1.375rem]">Wear Me<br>Maanyag</p>
+                            <p class="font-display text-xl font-extrabold leading-[1.1] tracking-tight text-rose-700 xl:[@media(min-height:820px)]:text-[1.375rem]">Wear Me<br>Maanyag</p>
                             <p class="mt-1 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500">Thrift Store</p>
                         </div>
-                        <button class="sidebar-toggle hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-rose-50 hover:text-rose-700 focus-visible:ring-2 focus-visible:ring-rose-400 lg:flex" type="button" aria-controls="app-sidebar" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar" data-sidebar-toggle>
+                        <button class="sidebar-toggle hidden shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-rose-50 hover:text-rose-700 focus-visible:ring-2 focus-visible:ring-rose-400 lg:flex" type="button" aria-controls="app-sidebar" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar" data-sidebar-toggle>
                             {!! $icon('sidebar', 'h-[18px] w-[18px]') !!}
                         </button>
                     </div>
@@ -303,7 +303,7 @@
             const sidebar = document.getElementById('app-sidebar');
             const toggle = document.querySelector('[data-sidebar-toggle]');
             if (!sidebar || !toggle) { return; }
-            const duration = 380;
+            const duration = 420;
             let timer = 0;
             function sync(expanded) {
                 const label = expanded ? 'Collapse sidebar' : 'Expand sidebar';
@@ -333,9 +333,6 @@
                     timer = window.setTimeout(function () { settle(null); }, duration + 220);
                 }
             });
-            const logo = sidebar.querySelector('[data-logo-refresh]');
-            logo?.addEventListener('click', function () { logo.classList.add('is-spinning'); });
-            window.addEventListener('pageshow', function () { logo?.classList.remove('is-spinning'); });
         })();
     </script>
 

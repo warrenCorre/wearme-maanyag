@@ -1782,54 +1782,61 @@ body:has(dialog[open]) {
 }
 
 /*
- * Sidebar logo: reloads the page. A small tilt on hover, a spin while the page reloads.
- */
-.logo-refresh img {
-    transition: rotate 320ms var(--ease-out-expo), scale 320ms var(--ease-out-expo);
-}
-
-.logo-refresh:hover img {
-    rotate: -10deg;
-    scale: 1.04;
-}
-
-.logo-refresh.is-spinning img {
-    animation: logo-spin 900ms var(--ease-out-expo) both;
-}
-
-@keyframes logo-spin {
-    from { rotate: 0deg; }
-    to { rotate: 360deg; }
-}
-
-/*
  * Collapsible sidebar (laptops and up). An 84px icon rail, remembered on this device.
- * data-sidebar on <html> moves through states so the motion stays smooth:
- *   collapsing, expanding: sizes, spacing and words animate while the panel changes width;
- *   collapsed: the rail's final arrangement (button under the logo, tooltips, nothing clipped).
- * The rail is exactly as wide as the icon column of the full sidebar, so the icons never slide sideways:
- * the panel narrows around them. Phones keep the full slide-out menu.
+ * data-sidebar on <html>: "collapsing" or "expanding" while it moves, "collapsed" at rest.
+ *
+ * In the brand area the logo, the name and the button are placed by position, so folding can glide
+ * them: the button rises from beside the name to the top of the rail, the logo slides under it and
+ * shrinks, and the brand area's height eases so everything below follows. The rail is exactly as wide
+ * as the icon column of the full sidebar, so the menu icons never slide sideways. Everything moves on
+ * one curve; words fade out first when folding and back in once there is room. Phones keep the full
+ * slide-out menu.
  */
 @media (min-width: 1024px) {
     #app-sidebar {
-        --rail-time: 380ms;
+        --rail-time: 420ms;
         --rail-ease: cubic-bezier(0.32, 0.72, 0, 1);
         --brand-size: 4rem;
-        --rail-logo: 2.25rem;
-        --rail-toggle: 1.5rem;
-        --rail-gap: 0.25rem;
+        --brand-gap: 0.75rem;
+        --toggle: 1.5rem;
+        --rail-logo: 2.5rem;
         overflow-x: hidden;
         transition: width var(--rail-time) var(--rail-ease);
     }
 
-    /* The brand row keeps the logo's height in both states, so nothing below it moves up or down. */
     .sidebar-brand {
+        position: relative;
+        box-sizing: content-box;
         height: var(--brand-size);
     }
 
-    /* Pinned to the top-left while it shrinks, so it never drifts and then hops into place. */
     .sidebar-brand > .logo-refresh {
-        align-self: flex-start;
+        position: absolute;
+        top: 0;
+        left: 0.375rem;
+        width: var(--brand-size);
+        height: var(--brand-size);
+    }
+
+    #app-sidebar .sidebar-brand img {
+        width: 100%;
+        height: 100%;
+    }
+
+    .sidebar-brand > .rail-label {
+        position: absolute;
+        top: calc(var(--brand-size) / 2);
+        left: calc(0.375rem + var(--brand-size) + var(--brand-gap));
+        translate: 0 -50%;
+    }
+
+    /* Beside the logo and the name, centred on them. */
+    .sidebar-toggle {
+        position: absolute;
+        top: calc((var(--brand-size) - var(--toggle)) / 2);
+        left: calc(100% - 0.375rem - var(--toggle));
+        width: var(--toggle);
+        height: var(--toggle);
     }
 
     .rail-label {
@@ -1843,18 +1850,13 @@ body:has(dialog[open]) {
         overflow: hidden;
     }
 
-    /* Top-right corner of the full sidebar; under the logo on the rail. */
-    .sidebar-toggle {
-        position: absolute;
-        top: 0.375rem;
-        right: 0.25rem;
-        width: 1.75rem;
-        height: 1.75rem;
+    /* While moving, every position, size and gap follows the panel's curve. */
+    #app-sidebar.is-moving :is(.sidebar-head, .sidebar-brand, .sidebar-profile, .sidebar-profile > a, .maanyag-card, .maanyag-card > a, .maanyag-card__avatar, .sidebar-footer button[type='submit']) {
+        transition: padding var(--rail-time) var(--rail-ease), margin var(--rail-time) var(--rail-ease), gap var(--rail-time) var(--rail-ease), width var(--rail-time) var(--rail-ease), height var(--rail-time) var(--rail-ease);
     }
 
-    /* While moving, every size and gap follows the panel's curve. Words fade out first, and back in once there is room. */
-    #app-sidebar.is-moving :is(.sidebar-head, .sidebar-brand, .sidebar-brand img, .sidebar-profile, .sidebar-profile > a, .maanyag-card, .maanyag-card > a, .maanyag-card__avatar, .sidebar-footer button[type='submit']) {
-        transition: padding var(--rail-time) var(--rail-ease), margin var(--rail-time) var(--rail-ease), gap var(--rail-time) var(--rail-ease), width var(--rail-time) var(--rail-ease), height var(--rail-time) var(--rail-ease);
+    #app-sidebar.is-moving :is(.sidebar-brand > .logo-refresh, .sidebar-toggle) {
+        transition: top var(--rail-time) var(--rail-ease), left var(--rail-time) var(--rail-ease), width var(--rail-time) var(--rail-ease), height var(--rail-time) var(--rail-ease), background-color 150ms var(--ease-standard), color 150ms var(--ease-standard);
     }
 
     #app-sidebar.is-moving .rail-label {
@@ -1866,14 +1868,14 @@ body:has(dialog[open]) {
     }
 
     #app-sidebar.is-moving.is-opening .rail-label {
-        transition: max-width var(--rail-time) var(--rail-ease), opacity 220ms var(--ease-standard) 150ms;
+        transition: max-width var(--rail-time) var(--rail-ease), opacity 220ms var(--ease-standard) 170ms;
     }
 
     #app-sidebar.is-moving.is-opening .rail-fold {
-        transition: max-height var(--rail-time) var(--rail-ease), margin var(--rail-time) var(--rail-ease), padding var(--rail-time) var(--rail-ease), opacity 220ms var(--ease-standard) 150ms;
+        transition: max-height var(--rail-time) var(--rail-ease), margin var(--rail-time) var(--rail-ease), padding var(--rail-time) var(--rail-ease), opacity 220ms var(--ease-standard) 170ms;
     }
 
-    /* Rail sizes, shared by the moving states and the final one. */
+    /* The rail: shared by the moving states and the one at rest. */
     :root:is([data-sidebar='collapsing'], [data-sidebar='collapsed'], [data-sidebar='expanding']) {
         & #app-sidebar {
             width: 5.25rem;
@@ -1883,15 +1885,22 @@ body:has(dialog[open]) {
             padding-inline: 0.75rem;
         }
 
+        /* Button on top, then the logo: the area grows or shrinks a little, and everything below follows. */
         & .sidebar-brand {
-            gap: 0;
-            padding-inline: 0.5rem;
+            height: calc(var(--toggle) + 0.5rem + var(--rail-logo));
         }
 
-        & .sidebar-brand img {
+        /* Centred on the rail's middle (42px: 12px padding + 30px), a fixed point, so nothing swings out and back. */
+        & .sidebar-toggle {
+            top: 0;
+            left: calc(1.875rem - var(--toggle) / 2);
+        }
+
+        & .sidebar-brand > .logo-refresh {
+            top: calc(var(--toggle) + 0.5rem);
+            left: calc(1.875rem - var(--rail-logo) / 2);
             width: var(--rail-logo);
             height: var(--rail-logo);
-            margin-inline-start: calc((2.75rem - var(--rail-logo)) / 2);
         }
 
         & .sidebar-profile {
@@ -1933,38 +1942,16 @@ body:has(dialog[open]) {
             padding-block: 0;
             opacity: 0;
         }
-
-        & .sidebar-toggle {
-            opacity: 0;
-        }
     }
 
-    /* The rail at rest. */
+    /* The rail at rest: nothing clipped, and each icon names itself. */
     :root[data-sidebar='collapsed'] {
         & #app-sidebar {
             z-index: 30;
             overflow: visible;
         }
 
-        & .sidebar-brand {
-            flex-direction: column;
-            gap: var(--rail-gap);
-        }
-
-        /* Already faded out; out of the column too, so the button sits right under the logo. */
-        & .sidebar-brand > .rail-label {
-            position: absolute;
-        }
-
-        & .sidebar-toggle {
-            position: static;
-            align-self: center;
-            width: var(--rail-toggle);
-            height: var(--rail-toggle);
-            opacity: 1;
-        }
-
-        /* The icon's name, beside it, on hover or keyboard focus. One colour pair that reads in Light and Dark. */
+        /* On hover or keyboard focus, beside the icon. One colour pair that reads in Light and Dark. */
         & #app-sidebar [data-tip] {
             position: relative;
         }
@@ -1997,30 +1984,23 @@ body:has(dialog[open]) {
     }
 }
 
-@media (min-width: 1024px) and (min-height: 700px) {
+/* Wider laptops: a little more room for the logo, the name and the button. */
+@media (min-width: 1280px) {
     #app-sidebar {
-        --brand-size: 4.5rem;
-        --rail-logo: 2.5rem;
-        --rail-toggle: 1.75rem;
-        --rail-gap: 0.25rem;
+        --brand-gap: 1rem;
+        --toggle: 1.75rem;
     }
 }
 
-@media (min-width: 1024px) and (min-height: 820px) {
+@media (min-width: 1280px) and (min-height: 700px) {
+    #app-sidebar {
+        --brand-size: 4.5rem;
+    }
+}
+
+@media (min-width: 1280px) and (min-height: 820px) {
     #app-sidebar {
         --brand-size: 5rem;
         --rail-logo: 2.75rem;
-        --rail-toggle: 1.75rem;
-        --rail-gap: 0.5rem;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .logo-refresh img {
-        transition: none;
-    }
-
-    .logo-refresh.is-spinning img {
-        animation: none;
     }
 }
