@@ -330,7 +330,7 @@
                 } else {
                     root.dataset.sidebar = 'expanding';
                     requestAnimationFrame(function () { requestAnimationFrame(function () { delete root.dataset.sidebar; }); });
-                    timer = window.setTimeout(function () { settle(null); }, duration + 220);
+                    timer = window.setTimeout(function () { settle(null); }, duration + 120);
                 }
             });
         })();

@@ -1863,6 +1863,11 @@ body:has(dialog[open]) {
         overflow: hidden;
     }
 
+    /* No scrollbar flashing in while things change size: the panel only scrolls once it has settled. */
+    #app-sidebar.is-moving {
+        overflow-y: hidden;
+    }
+
     /* While moving, every position, size and gap follows the panel's curve. */
     #app-sidebar.is-moving :is(.sidebar-head, .sidebar-brand, .sidebar-profile, .sidebar-profile > a, .maanyag-card, .maanyag-card > a, .maanyag-card__avatar, .sidebar-footer button[type='submit']) {
         transition: padding var(--rail-time) var(--rail-ease), margin var(--rail-time) var(--rail-ease), gap var(--rail-time) var(--rail-ease), width var(--rail-time) var(--rail-ease), height var(--rail-time) var(--rail-ease);
@@ -1884,8 +1889,9 @@ body:has(dialog[open]) {
         transition: max-width var(--rail-time) var(--rail-ease), opacity 220ms var(--ease-standard) 170ms;
     }
 
+    /* Opening: Maanyag's message unfolds once the panel is nearly full width, so its words never pile up into a tall column. */
     #app-sidebar.is-moving.is-opening .rail-fold {
-        transition: max-height var(--rail-time) var(--rail-ease), margin var(--rail-time) var(--rail-ease), padding var(--rail-time) var(--rail-ease), opacity 220ms var(--ease-standard) 170ms;
+        transition: max-height 300ms var(--rail-ease) 180ms, margin 300ms var(--rail-ease) 180ms, padding 300ms var(--rail-ease) 180ms, opacity 220ms var(--ease-standard) 260ms;
     }
 
     /* The rail: shared by the moving states and the one at rest. */
