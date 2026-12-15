@@ -91,9 +91,9 @@
         </section>
     @else
         @php
-            $tile = 'profile-row flex min-w-0 items-start gap-3 rounded-2xl border border-rose-100 bg-rose-50/40 p-4';
+            $tile = 'profile-row flex min-w-0 items-start gap-3 rounded-2xl border border-rose-100 bg-rose-50/40 px-4 py-2.5';
             $tileIcon = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-rose-600 ring-1 ring-rose-100';
-            $tileInput = 'mt-1.5 w-full rounded-xl border border-rose-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none transition hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100';
+            $tileInput = 'mt-1 w-full rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-900 outline-none transition hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100';
         @endphp
 
         {{-- The same card as My profile, with the details it lets you change turned into fields. --}}
@@ -107,38 +107,37 @@
                 @include('profile.identity', ['editing' => true])
 
                 <div class="px-5 pb-5 sm:px-6 sm:pb-6">
-                    <div class="mt-6 grid gap-3 border-t border-rose-100 pt-6 md:grid-cols-2">
+                    <div class="mt-5 grid gap-3 border-t border-rose-100 pt-5 md:grid-cols-2">
                         <div class="{{ $tile }}" style="--i: 0">
                             <span class="{{ $tileIcon }}"><x-icon name="user-check" /></span>
-                            @if ($isOwner)
-                                <div class="min-w-0 flex-1">
+                            <div class="min-w-0 flex-1">
+                                @if ($isOwner)
                                     <label class="text-xs font-semibold text-slate-500" for="name">Full name</label>
                                     <input class="{{ $tileInput }}" type="text" id="name" name="name" value="{{ old('name', $user->name) }}" maxlength="150" autocomplete="name" required>
-                                </div>
-                            @else
-                                <div class="min-w-0 flex-1">
-                                    <p class="text-xs font-semibold text-slate-500">Full name</p>
+                                @else
+                                    <p class="flex items-center justify-between gap-2 text-xs font-semibold text-slate-500">Full name <x-icon name="lock" class="h-4 w-4 text-slate-400" /></p>
                                     <p class="mt-1 text-sm font-semibold wrap-anywhere text-slate-900" id="name">{{ $user->name }}</p>
                                     <p class="mt-1 text-xs font-medium text-slate-500">Ask the Store Owner to change it.</p>
-                                </div>
-                                <x-icon name="lock" class="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
-                            @endif
+                                @endif
+                            </div>
                         </div>
 
                         <div class="{{ $tile }}" style="--i: 1">
                             <span class="{{ $tileIcon }}"><x-icon name="mail" /></span>
                             <div class="min-w-0 flex-1">
-                                <p class="text-xs font-semibold text-slate-500">Email</p>
+                                <div class="flex items-center justify-between gap-2">
+                                    <p class="text-xs font-semibold text-slate-500">Email</p>
+                                    @if ($isOwner)
+                                        <x-button variant="outline" size="sm" :href="route('profile.verification.show', 'email')" aria-label="Change email">Change</x-button>
+                                    @else
+                                        <x-icon name="lock" class="h-4 w-4 text-slate-400" />
+                                    @endif
+                                </div>
                                 <p class="mt-1 text-sm font-semibold wrap-anywhere text-slate-900">{{ $user->email }}</p>
                                 @unless ($isOwner)
                                     <p class="mt-1 text-xs font-medium text-slate-500">Ask the Store Owner to change it.</p>
                                 @endunless
                             </div>
-                            @if ($isOwner)
-                                <x-button variant="outline" size="sm" :href="route('profile.verification.show', 'email')" aria-label="Change email">Change</x-button>
-                            @else
-                                <x-icon name="lock" class="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
-                            @endif
                         </div>
 
                         <div class="{{ $tile }}" style="--i: 2">
@@ -157,20 +156,23 @@
                             </div>
                         </div>
 
-                        <div class="{{ $tile }} md:col-span-2" style="--i: 4">
+                        <div class="{{ $tile }}" style="--i: 4">
                             <span class="{{ $tileIcon }}"><x-icon name="lock" /></span>
                             <div class="min-w-0 flex-1">
-                                <p class="text-xs font-semibold text-slate-500">Password</p>
+                                <div class="flex items-center justify-between gap-2">
+                                    <p class="text-xs font-semibold text-slate-500">Password</p>
+                                    <x-button variant="outline" size="sm" :href="route('profile.verification.show', 'password')" aria-label="Change password">Change</x-button>
+                                </div>
                                 <p class="mt-1 text-sm font-semibold text-slate-900">We send a code to your email first.</p>
                             </div>
-                            <x-button variant="outline" size="sm" :href="route('profile.verification.show', 'password')" aria-label="Change password">Change</x-button>
+                        </div>
+
+                        {{-- Save sits beside the last tile, so the whole form fits on one laptop screen. --}}
+                        <div class="flex flex-wrap items-end justify-end gap-3 pt-2 md:pt-0">
+                            <x-button variant="outline" :href="route('profile.show')">Cancel</x-button>
+                            <x-button type="submit" icon="check">Save</x-button>
                         </div>
                     </div>
-
-                    <x-form-actions class="mt-6">
-                        <x-button variant="outline" :href="route('profile.show')">Cancel</x-button>
-                        <x-button type="submit" icon="check">Save</x-button>
-                    </x-form-actions>
                 </div>
             </form>
 
