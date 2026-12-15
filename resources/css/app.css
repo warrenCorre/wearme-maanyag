@@ -1253,7 +1253,7 @@ body:has(dialog[open]) {
     rotate: -3deg;
     filter: drop-shadow(3px 3px 0 var(--ask-rose));
     transform-origin: 100% 60%;
-    transition: rotate 520ms var(--ask-spring), scale 520ms var(--ask-spring), filter 200ms var(--ease-standard);
+    transition: rotate 520ms var(--ask-spring), scale 520ms var(--ask-spring), filter 200ms var(--ease-standard), width 460ms var(--ask-spring);
 }
 
 .ask-shape {
@@ -1276,6 +1276,8 @@ body:has(dialog[open]) {
 .ask-text {
     position: relative;
     z-index: 1;
+    display: inline-block;
+    perspective: 320px;
 }
 
 .ask-letter {
@@ -1332,6 +1334,32 @@ body:has(dialog[open]) {
 /* Hover: a letter ripple (JS-triggered so it always finishes). Click: a happy hop. */
 .is-rippling .ask-letter { animation: ask-ripple 520ms var(--ease-standard) calc(var(--c) * 34ms); }
 .is-hopping .ask-lean { animation: ask-hop 620ms var(--ask-spring); }
+
+/* A new phrase: the letters flip up and away while she talks, then the new ones roll in and the bubble wobbles. */
+.is-swapping .ask-letter { animation: ask-letter-out 240ms var(--ease-standard) calc(var(--c) * 18ms) both; }
+.is-swapped .ask-letter { animation: ask-letter-in 540ms var(--ask-spring) calc(var(--c) * 28ms) both; }
+.is-swapped .ask-bubble { animation: ask-boop 600ms var(--ask-spring); }
+.is-swapped .ask-spark { animation: ask-twinkle 900ms var(--ease-out-expo) 180ms both; }
+.is-swapped .ask-spark-2 { animation-delay: 300ms; }
+.ask-buddy:is(.is-swapping, .is-swapped):not(.is-sleeping) .ask-face-rest { opacity: 0; }
+.ask-buddy:is(.is-swapping, .is-swapped):not(.is-sleeping) .ask-face-talk { opacity: 1; }
+
+@keyframes ask-letter-out {
+    to { opacity: 0; transform: translateY(-10px) rotateX(75deg) scale(0.8); filter: blur(1.5px); }
+}
+
+@keyframes ask-letter-in {
+    0% { opacity: 0; transform: translateY(12px) rotateX(-85deg) scale(0.6); filter: blur(2px); }
+    55% { opacity: 1; filter: blur(0); }
+    100% { opacity: 1; transform: translateY(0) rotateX(0deg) scale(1); filter: blur(0); }
+}
+
+@keyframes ask-boop {
+    0% { scale: 1; }
+    30% { scale: 1.07 0.93; }
+    60% { scale: 0.97 1.04; }
+    100% { scale: 1; }
+}
 
 @keyframes ask-x {
     0%, 41.9% { transform: translateX(var(--sx, 0px)); animation-timing-function: linear; }

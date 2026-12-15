@@ -90,7 +90,11 @@
             <button class="ask-trigger flex items-center gap-3 rounded-3xl" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="ask-menu" data-ask-trigger>
                 <span class="sr-only">Ask Maanyag a quick question</span>
                 <span class="ask-bubble relative" aria-hidden="true">
-                    <span class="ask-text">@foreach (mb_str_split('Ask Maanyag!!') as $index => $character)<span class="ask-letter {{ $character === '!' ? 'ask-bang' : '' }}" style="--c: {{ $index }}">{!! $character === ' ' ? '&nbsp;' : e($character) !!}</span>@endforeach</span>
+                    {{-- She cycles through these while the card is idle (dashboard script below), and says "Zzz…" when she naps. --}}
+                    @php
+                        $askPhrases = ['Ask Maanyag!!', 'Need a hand?', "What's selling?", 'Running low?', 'Who still owes?', "I'm all ears!"];
+                    @endphp
+                    <span class="ask-text" data-ask-text data-phrases="{{ json_encode($askPhrases) }}">@foreach (mb_str_split('Ask Maanyag!!') as $index => $character)<span class="ask-letter {{ $character === '!' ? 'ask-bang' : '' }}" style="--c: {{ $index }}">{!! $character === ' ' ? '&nbsp;' : e($character) !!}</span>@endforeach</span>
                     <svg class="ask-shape" data-ask-shape><path /></svg>
                     <svg class="ask-spark ask-spark-1" viewBox="0 0 24 24"><path d="M12 0 L14.6 9.4 L24 12 L14.6 14.6 L12 24 L9.4 14.6 L0 12 L9.4 9.4 Z" /></svg>
                     <svg class="ask-spark ask-spark-2" viewBox="0 0 24 24"><path d="M12 0 L14.6 9.4 L24 12 L14.6 14.6 L12 24 L9.4 14.6 L0 12 L9.4 9.4 Z" /></svg>
@@ -199,6 +203,11 @@
 
                 if (document.fonts) {
                     document.fonts.ready.then(drawBubble);
+                }
+
+                // Redraw while the bubble stretches to fit a new phrase.
+                if (window.ResizeObserver) {
+                    new ResizeObserver(drawBubble).observe(bubble);
                 }
             })();
 
@@ -439,7 +448,7 @@
             if (buddy) {
                 const trigger = buddy.querySelector('[data-ask-trigger]');
                 const menu = buddy.querySelector('[data-ask-menu]');
-                const letters = buddy.querySelectorAll('.ask-letter');
+                const letters = () => buddy.querySelectorAll('.ask-letter');
                 const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
                 buddy.addEventListener('animationend', (event) => {
@@ -447,7 +456,7 @@
                         buddy.classList.remove('is-entering', 'is-greeting');
                     }
 
-                    if (event.animationName === 'ask-ripple' && event.target === letters[letters.length - 1]) {
+                    if (event.animationName === 'ask-ripple' && event.target === [...letters()].pop()) {
                         buddy.classList.remove('is-rippling');
                     }
 
@@ -475,6 +484,83 @@
 
                 const isOpen = () => trigger.getAttribute('aria-expanded') === 'true';
 
+                /*
+                 * Every few seconds the bubble says something new: the old letters flip away while she talks,
+                 * the bubble stretches to fit, and the new letters bounce in. It waits while she is busy,
+                 * hovered, focused or asleep, and never runs with fewer animations.
+                 */
+                const bubble = buddy.querySelector('.ask-bubble');
+                const askText = buddy.querySelector('[data-ask-text]');
+                const phrases = JSON.parse(askText.dataset.phrases);
+                const animated = !window.prefersReducedMotion();
+                let phraseIndex = 0;
+                let swapping = false;
+                let queued = null;
+
+                const lettersFor = (phrase) => Array.from(phrase).map((character, index) => {
+                    const letter = document.createElement('span');
+                    letter.className = '!?'.includes(character) ? 'ask-letter ask-bang' : 'ask-letter';
+                    letter.style.setProperty('--c', index);
+                    letter.textContent = character === ' ' ? '\u00a0' : character;
+
+                    return letter;
+                });
+
+                const say = (phrase) => {
+                    if (!animated) {
+                        return;
+                    }
+
+                    // Falling asleep or waking mid-change: say it as soon as the current change ends.
+                    if (swapping) {
+                        queued = phrase;
+
+                        return;
+                    }
+
+                    if (askText.textContent.replace(/\u00a0/g, ' ') === phrase) {
+                        return;
+                    }
+
+                    swapping = true;
+                    const outTime = 240 + letters().length * 18;
+                    buddy.classList.add('is-swapping');
+
+                    window.setTimeout(() => {
+                        const from = bubble.offsetWidth;
+                        askText.replaceChildren(...lettersFor(phrase));
+                        const to = bubble.offsetWidth;
+
+                        bubble.style.width = from + 'px';
+                        void bubble.offsetWidth;
+                        bubble.style.width = to + 'px';
+                        buddy.classList.replace('is-swapping', 'is-swapped');
+
+                        window.setTimeout(() => {
+                            bubble.style.width = '';
+                            buddy.classList.remove('is-swapped', 'is-rippling');
+                            swapping = false;
+
+                            if (queued) {
+                                const next = queued;
+                                queued = null;
+                                say(next);
+                            }
+                        }, 560 + phrase.length * 28);
+                    }, outTime);
+                };
+
+                window.setInterval(() => {
+                    const paused = document.hidden || isOpen() || swapping
+                        || trigger.matches(':hover') || buddy.contains(document.activeElement)
+                        || ['is-entering', 'is-greeting', 'is-sleeping'].some((state) => buddy.classList.contains(state));
+
+                    if (!paused) {
+                        phraseIndex = (phraseIndex + 1) % phrases.length;
+                        say(phrases[phraseIndex]);
+                    }
+                }, 3600);
+
                 /* She naps after 30 seconds without activity on the card, and wakes with a hop on the next. */
                 const noteCard = buddy.closest('[data-maanyag-note]');
                 const napAfter = 30000;
@@ -486,6 +572,8 @@
                     if (buddy.classList.contains('is-sleeping')) {
                         buddy.classList.remove('is-sleeping');
                         restart('is-hopping');
+                        phraseIndex = 0;
+                        say(phrases[0]);
                     }
                 };
 
@@ -509,8 +597,9 @@
                         return;
                     }
 
-                    if (performance.now() - lastActive >= napAfter) {
+                    if (performance.now() - lastActive >= napAfter && !buddy.classList.contains('is-sleeping')) {
                         buddy.classList.add('is-sleeping');
+                        say('Zzz…');
                     }
                 }, 1000);
 
