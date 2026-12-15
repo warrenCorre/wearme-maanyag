@@ -383,9 +383,9 @@ function initNavigationFeedback() {
     document.body.append(bar);
 
     let timer = null;
-    const start = () => {
+    const start = (delay = 150) => {
         window.clearTimeout(timer);
-        timer = window.setTimeout(() => bar.classList.add('is-loading'), 150);
+        timer = window.setTimeout(() => bar.classList.add('is-loading'), delay);
     };
     // Other handlers (such as confirmation dialogs) may cancel the event, so decide after they have run.
     const startUnlessHandled = (event) => {
@@ -433,6 +433,9 @@ function initNavigationFeedback() {
  * In-page filters, tabs, search and pagination on opted-in pages ([data-soft-nav]) swap only the page
  * content instead of reloading everything: scroll and focus stay put and the back button still works.
  * Anything unexpected (redirects, other pages, external scripts, errors) falls back to a normal page load.
+ * A page can mark the parts that dim while loading ([data-soft-busy]; the whole content otherwise) and
+ * keep live elements such as charts across the swap ([data-soft-keep] with an id) so they can animate to
+ * the new data instead of being rebuilt.
  */
 function initSoftNavigation(feedback) {
     if (!document.querySelector('[data-soft-nav]') || !window.fetch || !window.DOMParser) {
@@ -458,6 +461,10 @@ function initSoftNavigation(feedback) {
 
         if (element.id) {
             return { selector: `#${CSS.escape(element.id)}`, caret: true };
+        }
+
+        if (element instanceof HTMLInputElement && (element.type === 'radio' || element.type === 'checkbox')) {
+            return { selector: `[name="${CSS.escape(element.name)}"][value="${CSS.escape(element.value)}"]` };
         }
 
         if (element.getAttribute('name')) {
@@ -504,7 +511,17 @@ function initSoftNavigation(feedback) {
         const focusKey = region.contains(document.activeElement) && document.activeElement.matches(':focus-visible')
             ? focusKeyOf(document.activeElement) : null;
 
-        region.replaceChildren(...Array.from(incoming.childNodes, (node) => document.importNode(node, true)));
+        const content = document.createDocumentFragment();
+
+        content.append(...Array.from(incoming.childNodes, (node) => document.importNode(node, true)));
+        content.querySelectorAll('[data-soft-keep][id]').forEach((node) => {
+            const live = region.querySelector(`[data-soft-keep]#${CSS.escape(node.id)}`);
+
+            if (live) {
+                node.replaceWith(live);
+            }
+        });
+        region.replaceChildren(content);
 
         // The address first, so the page's own scripts read the new one.
         if (push) {
@@ -513,6 +530,10 @@ function initSoftNavigation(feedback) {
 
         runInlineScripts(region);
 
+        // The sidebar logo reloads "this page", which is now the swapped-in address.
+        document.querySelectorAll('[data-logo-refresh]').forEach((link) => {
+            link.href = window.location.href;
+        });
         document.title = title;
         document.documentElement.setAttribute('data-soft-swapped', '');
         initToasts();
@@ -525,9 +546,12 @@ function initSoftNavigation(feedback) {
         controller = new AbortController();
         const current = controller;
         const region = document.querySelector(regionSelector);
-        const busyTimer = window.setTimeout(() => region.setAttribute('aria-busy', 'true'), 120);
+        const busyParts = region.querySelectorAll('[data-soft-busy]');
+        const busy = busyParts.length > 0 ? Array.from(busyParts) : [region];
+        const busyTimer = window.setTimeout(() => busy.forEach((part) => part.setAttribute('aria-busy', 'true')), 120);
 
-        feedback.start();
+        // The page-load bar would make an in-place swap feel like a reload, so it waits for slow responses only.
+        feedback.start(600);
 
         try {
             const response = await fetch(url.href, {
@@ -561,7 +585,7 @@ function initSoftNavigation(feedback) {
             window.clearTimeout(busyTimer);
 
             if (current === controller) {
-                region.removeAttribute('aria-busy');
+                busy.forEach((part) => part.removeAttribute('aria-busy'));
                 feedback.reset();
             }
         }

@@ -17,6 +17,8 @@
             'labels' => $trend['labels'],
             'totals' => $trend['totals'],
             'highlightLast' => $period === 'daily',
+            'period' => old('period', $period),
+            'date' => old('date', $date),
             'inventory' => [
                 'labels' => $stockChart['labels'],
                 'stock' => $stockChart['stock'],
@@ -34,7 +36,7 @@
                 </p>
             </div>
 
-            <form class="flex flex-wrap items-end gap-3" method="GET" action="{{ route('reports.index') }}">
+            <form class="flex flex-wrap items-end gap-3" id="report-period-form" method="GET" action="{{ route('reports.index') }}" data-soft-keep>
                 <fieldset>
                     <legend class="block text-xs font-bold text-slate-500">Period</legend>
                     <div class="mt-1 inline-flex rounded-xl border border-rose-200 bg-rose-50/60 p-1" data-period-switch>
@@ -68,7 +70,7 @@
         <button class="report-tab {{ $tabClasses }}" id="inventory-tab-button" type="button" role="tab" aria-selected="false" tabindex="-1" aria-controls="inventory-report-panel">Inventory</button>
     </div>
 
-    <div class="mt-5" id="sales-report-panel" role="tabpanel" aria-labelledby="sales-tab-button">
+    <div class="mt-5" id="sales-report-panel" role="tabpanel" aria-labelledby="sales-tab-button" data-soft-busy>
         <section class="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5">
             <x-stat-card class="max-sm:col-span-2" label="Total sales" :value="Number::currency($report['summary']['total_sales'], 'PHP')" hint="for the selected period" icon="trend" tone="alert" :index="0" />
             <x-stat-card label="Transactions" compact :value="$report['summary']['transaction_count']" :hint="'recorded sale'.($report['summary']['transaction_count'] === 1 ? '' : 's')" icon="receipt" :index="1" />
@@ -87,7 +89,7 @@
                     @endswitch
                 </p>
                 @if (array_sum($trend['totals']) > 0)
-                    <div class="relative mt-4 min-h-64 flex-1 sm:min-h-72">
+                    <div class="relative mt-4 min-h-64 flex-1 sm:min-h-72" id="report-sales-chart-frame" data-soft-keep>
                         <canvas class="absolute inset-0" id="reportSalesChart" aria-label="Sales chart for the selected period" role="img"></canvas>
                     </div>
                 @else
@@ -164,7 +166,7 @@
         </section>
     </div>
 
-    <div class="mt-5 hidden" id="inventory-report-panel" role="tabpanel" aria-labelledby="inventory-tab-button">
+    <div class="mt-5 hidden" id="inventory-report-panel" role="tabpanel" aria-labelledby="inventory-tab-button" data-soft-busy>
         <section class="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
             <x-stat-card label="Active products" compact :value="number_format($inventoryStats['product_count'])" icon="tag" :index="0" />
             <x-stat-card label="Units in stock" compact :value="number_format($inventoryStats['total_units'])" icon="package" :index="1" />
@@ -177,7 +179,7 @@
                 <h2 class="text-lg font-bold text-slate-900">Stock vs. sold</h2>
                 <p class="mt-1 text-xs font-bold text-rose-600">Top products by current stock, with {{ $period }} units sold</p>
                 @if (count($stockChart['labels']) > 0)
-                    <div class="mt-4 h-64 sm:h-72">
+                    <div class="mt-4 h-64 sm:h-72" id="report-inventory-chart-frame" data-soft-keep>
                         <canvas id="reportInventoryChart" aria-label="Current stock and units sold for the top products" role="img"></canvas>
                     </div>
                 @else
@@ -301,8 +303,18 @@
                 });
 
                 const canvas = document.getElementById('reportSalesChart');
+                // A chart kept across a Period or Date change slides to the new figures instead of being rebuilt.
+                const keptSalesChart = canvas && window.Chart ? window.Chart.getChart(canvas) : null;
+                const salesColors = window.maanyagReportData ? window.maanyagReportData.totals.map(function (_, index, all) {
+                    return window.maanyagReportData.highlightLast && index !== all.length - 1 ? '#f8a9c5' : '#e5497f';
+                }) : [];
 
-                if (canvas && window.Chart && window.maanyagReportData) {
+                if (keptSalesChart) {
+                    keptSalesChart.data.labels = window.maanyagReportData.labels;
+                    keptSalesChart.data.datasets[0].data = window.maanyagReportData.totals;
+                    keptSalesChart.data.datasets[0].backgroundColor = salesColors;
+                    keptSalesChart.update();
+                } else if (canvas && window.Chart && window.maanyagReportData) {
                     new window.Chart(canvas, {
                         type: 'bar',
                         data: {
@@ -310,9 +322,7 @@
                             datasets: [{
                                 label: 'Sales (PHP)',
                                 data: window.maanyagReportData.totals,
-                                backgroundColor: window.maanyagReportData.totals.map(function (_, index, all) {
-                                    return window.maanyagReportData.highlightLast && index !== all.length - 1 ? '#f8a9c5' : '#e5497f';
-                                }),
+                                backgroundColor: salesColors,
                                 borderRadius: 8,
                             }],
                         },
@@ -340,6 +350,19 @@
                     const canvas = document.getElementById('reportInventoryChart');
                     const data = window.maanyagReportData && window.maanyagReportData.inventory;
                     if (inventoryChart || !canvas || !window.Chart || !data) { return; }
+
+                    const keptInventoryChart = window.Chart.getChart(canvas);
+
+                    if (keptInventoryChart) {
+                        keptInventoryChart.data.labels = data.labels;
+                        keptInventoryChart.data.datasets[0].data = data.stock;
+                        keptInventoryChart.data.datasets[1].data = data.sold;
+                        keptInventoryChart.update();
+                        inventoryChart = keptInventoryChart;
+
+                        return;
+                    }
+
                     inventoryChart = new window.Chart(canvas, {
                         type: 'bar',
                         data: {
@@ -392,9 +415,16 @@
 
                 showReport(showInventory ? 1 : 0);
 
+                // The period form stays on screen across swaps, so match it to the report shown (Back included) and wire it once.
                 document.querySelectorAll('[data-period-switch] input[name="period"]').forEach(function (radio) {
-                    radio.addEventListener('change', function () { radio.form.requestSubmit(); });
+                    radio.checked = radio.value === window.maanyagReportData.period;
+
+                    if (!radio.dataset.autoSubmit) {
+                        radio.dataset.autoSubmit = 'on';
+                        radio.addEventListener('change', function () { radio.form.requestSubmit(); });
+                    }
                 });
+                document.getElementById('date').value = window.maanyagReportData.date;
             };
 
             if (window.Chart) { start(); } else { document.addEventListener('DOMContentLoaded', start, { once: true }); }

@@ -222,7 +222,7 @@
 
         <main class="min-w-0 flex-1" id="main-content" tabindex="-1" @hasSection('soft_nav') data-soft-nav @endif>
             <div class="mx-auto max-w-7xl px-4 py-5 sm:px-8 lg:px-6 lg:py-8 xl:px-10" data-soft-region>
-                <header class="flex flex-col gap-5 pb-2 sm:flex-row sm:items-end sm:justify-between">
+                <header class="flex flex-col gap-5 pb-2 sm:flex-row sm:items-end sm:justify-between" id="page-header" data-soft-keep>
                     <div>
                         <h1 class="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">@yield('page_title')</h1>
                         @hasSection('page_description')

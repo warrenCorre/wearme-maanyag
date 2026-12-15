@@ -61,6 +61,21 @@ class SoftNavigationMarkupTest extends TestCase
             ->assertSee('<span class="sr-only">Dark</span>', false);
     }
 
+    public function test_reports_keeps_its_header_and_period_form_and_dims_only_the_report_panels(): void
+    {
+        $this->actingAs($this->owner())->get(route('reports.index', ['period' => 'monthly']))
+            ->assertOk()
+            ->assertSeeInOrder([
+                'id="page-header" data-soft-keep',
+                'period\u0022:\u0022monthly',
+                'id="report-period-form" method="GET" action="'.route('reports.index').'" data-soft-keep',
+            ], false)
+            ->assertSeeInOrder([
+                'id="sales-report-panel" role="tabpanel" aria-labelledby="sales-tab-button" data-soft-busy',
+                'id="inventory-report-panel" role="tabpanel" aria-labelledby="inventory-tab-button" data-soft-busy',
+            ], false);
+    }
+
     public function test_other_pages_do_not_opt_in(): void
     {
         $this->actingAs($this->owner())->get(route('dashboard'))
