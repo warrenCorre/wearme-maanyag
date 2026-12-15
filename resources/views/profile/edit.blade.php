@@ -90,68 +90,93 @@
             </div>
         </section>
     @else
-        <form method="POST" enctype="multipart/form-data" action="{{ route('profile.update') }}" data-guard-unsaved>
-            @csrf
-            @method('PATCH')
-            <input type="file" name="photo" hidden data-profile-photo>
-            <input type="hidden" name="remove_photo" value="0" data-remove-photo>
+        @php
+            $tile = 'profile-row flex min-w-0 items-start gap-3 rounded-2xl border border-rose-100 bg-rose-50/40 p-4';
+            $tileIcon = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-rose-600 ring-1 ring-rose-100';
+            $tileInput = 'mt-1.5 w-full rounded-xl border border-rose-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none transition hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100';
+        @endphp
 
-            <section class="rounded-3xl border border-rose-100 bg-white p-5 shadow-card sm:p-6">
-                <div class="flex items-center gap-3 border-b border-rose-100 pb-4">
-                    <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600"><x-icon name="user-check" /></div>
-                    <div>
-                        <h2 class="text-lg font-bold">Account details</h2>
-                        <p class="text-xs font-medium text-slate-500" id="name_hint">{{ $isOwner ? 'Your name appears on the receipts of sales you record.' : 'Ask the Store Owner if your name or email needs to change.' }}</p>
-                    </div>
-                </div>
+        {{-- The same card as My profile, with the details it lets you change turned into fields. --}}
+        <div class="grid gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
+            <form class="reveal min-w-0 overflow-hidden rounded-3xl border border-rose-100 bg-white shadow-card" method="POST" enctype="multipart/form-data" action="{{ route('profile.update') }}" data-guard-unsaved>
+                @csrf
+                @method('PATCH')
+                <input type="file" name="photo" hidden data-profile-photo>
+                <input type="hidden" name="remove_photo" value="0" data-remove-photo>
 
-                <div class="mt-6 grid gap-5 md:grid-cols-2">
-                    <div class="flex items-center gap-4 md:col-span-2">
-                        <x-user-avatar class="h-16 w-16 bg-rose-600 font-display text-2xl font-extrabold text-white" :user="$user" data-photo-preview />
-                        <div class="min-w-0">
-                            @unless ($isOwner)
-                                <p class="font-display text-lg leading-tight font-extrabold wrap-anywhere text-slate-900" id="name">{{ $user->name }}</p>
-                                <p class="mt-0.5 mb-3 text-sm font-medium wrap-anywhere text-slate-600">{{ $user->email }}</p>
-                            @endunless
-                            <x-button variant="outline" icon="camera" size="sm" data-photo-open aria-haspopup="dialog">Change photo</x-button>
-                            <p class="mt-1 text-xs font-medium text-slate-600 empty:hidden" data-photo-status role="status"></p>
+                @include('profile.identity', ['editing' => true])
+
+                <div class="px-5 pb-5 sm:px-6 sm:pb-6">
+                    <div class="mt-6 grid gap-3 border-t border-rose-100 pt-6 md:grid-cols-2">
+                        <div class="{{ $tile }}" style="--i: 0">
+                            <span class="{{ $tileIcon }}"><x-icon name="user-check" /></span>
+                            @if ($isOwner)
+                                <div class="min-w-0 flex-1">
+                                    <label class="text-xs font-semibold text-slate-500" for="name">Full name</label>
+                                    <input class="{{ $tileInput }}" type="text" id="name" name="name" value="{{ old('name', $user->name) }}" maxlength="150" autocomplete="name" required>
+                                </div>
+                            @else
+                                <div class="min-w-0 flex-1">
+                                    <p class="text-xs font-semibold text-slate-500">Full name</p>
+                                    <p class="mt-1 text-sm font-semibold wrap-anywhere text-slate-900" id="name">{{ $user->name }}</p>
+                                    <p class="mt-1 text-xs font-medium text-slate-500">Ask the Store Owner to change it.</p>
+                                </div>
+                                <x-icon name="lock" class="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+                            @endif
                         </div>
-                    </div>
-                    @if ($isOwner)
-                        <div>
-                            <label class="text-sm font-bold text-slate-700" for="name">Full name</label>
-                            <input class="{{ $field }} mt-2" type="text" id="name" name="name" value="{{ old('name', $user->name) }}" maxlength="150" autocomplete="name" aria-describedby="name_hint" required>
-                        </div>
-                    @endif
-                    <div>
-                        <label class="text-sm font-bold text-slate-700" for="phone">Phone</label>
-                        <input class="{{ $field }} mt-2" type="tel" id="phone" name="phone" value="{{ old('phone', $user->phone) }}" maxlength="20" autocomplete="tel" required>
-                    </div>
-                    <div @class(['md:col-span-2' => $isOwner])>
-                        <label class="text-sm font-bold text-slate-700" for="address">Address</label>
-                        <input class="{{ $field }} mt-2" type="text" id="address" name="address" value="{{ old('address', $user->address) }}" maxlength="255" autocomplete="street-address" required>
-                    </div>
-                    @foreach (array_filter(['email' => $isOwner ? $user->email : null, 'password' => 'We send a code to your email first.']) as $signIn => $text)
-                        <div @class(['flex flex-wrap items-center justify-between gap-3 border-t border-rose-100 pt-5', 'md:col-span-2' => ! $isOwner])>
-                            <div class="min-w-0">
-                                <h3 class="text-sm font-bold text-slate-900">{{ ucfirst($signIn) }}</h3>
-                                <p class="mt-1 text-sm font-medium wrap-anywhere text-slate-600">{{ $text }}</p>
+
+                        <div class="{{ $tile }}" style="--i: 1">
+                            <span class="{{ $tileIcon }}"><x-icon name="mail" /></span>
+                            <div class="min-w-0 flex-1">
+                                <p class="text-xs font-semibold text-slate-500">Email</p>
+                                <p class="mt-1 text-sm font-semibold wrap-anywhere text-slate-900">{{ $user->email }}</p>
+                                @unless ($isOwner)
+                                    <p class="mt-1 text-xs font-medium text-slate-500">Ask the Store Owner to change it.</p>
+                                @endunless
                             </div>
-                            <x-button variant="outline" size="sm" :href="route('profile.verification.show', $signIn)" aria-label="Change {{ $signIn }}">Change</x-button>
+                            @if ($isOwner)
+                                <x-button variant="outline" size="sm" :href="route('profile.verification.show', 'email')" aria-label="Change email">Change</x-button>
+                            @else
+                                <x-icon name="lock" class="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+                            @endif
                         </div>
-                    @endforeach
-                </div>
 
-                <x-form-actions class="mt-6">
-                    <x-button variant="outline" :href="route('profile.show')">Cancel</x-button>
-                    <x-button type="submit" icon="check">Save</x-button>
-                </x-form-actions>
-            </section>
-        </form>
+                        <div class="{{ $tile }}" style="--i: 2">
+                            <span class="{{ $tileIcon }}"><x-icon name="phone" /></span>
+                            <div class="min-w-0 flex-1">
+                                <label class="text-xs font-semibold text-slate-500" for="phone">Phone</label>
+                                <input class="{{ $tileInput }}" type="tel" id="phone" name="phone" value="{{ old('phone', $user->phone) }}" maxlength="20" autocomplete="tel" required>
+                            </div>
+                        </div>
+
+                        <div class="{{ $tile }}" style="--i: 3">
+                            <span class="{{ $tileIcon }}"><x-icon name="map-pin" /></span>
+                            <div class="min-w-0 flex-1">
+                                <label class="text-xs font-semibold text-slate-500" for="address">Address</label>
+                                <input class="{{ $tileInput }}" type="text" id="address" name="address" value="{{ old('address', $user->address) }}" maxlength="255" autocomplete="street-address" required>
+                            </div>
+                        </div>
+
+                        <div class="{{ $tile }} md:col-span-2" style="--i: 4">
+                            <span class="{{ $tileIcon }}"><x-icon name="lock" /></span>
+                            <div class="min-w-0 flex-1">
+                                <p class="text-xs font-semibold text-slate-500">Password</p>
+                                <p class="mt-1 text-sm font-semibold text-slate-900">We send a code to your email first.</p>
+                            </div>
+                            <x-button variant="outline" size="sm" :href="route('profile.verification.show', 'password')" aria-label="Change password">Change</x-button>
+                        </div>
+                    </div>
+
+                    <x-form-actions class="mt-6">
+                        <x-button variant="outline" :href="route('profile.show')">Cancel</x-button>
+                        <x-button type="submit" icon="check">Save</x-button>
+                    </x-form-actions>
+                </div>
+            </form>
+
+            @include('profile.aside')
+        </div>
 
         @include('profile.photo-dialog', ['editing' => true])
-        @push('scripts')
-            @vite('resources/js/profile.js')
-        @endpush
     @endif
 @endsection

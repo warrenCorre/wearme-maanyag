@@ -52,7 +52,8 @@ class ProfileControllerTest extends TestCase
         $cashier = $this->createCashier();
         $this->actingAs($cashier)->get(route('profile.edit'))->assertOk()
             ->assertSee('name="phone"', false)->assertSee('name="address"', false)->assertSee('Change password')
-            ->assertDontSee('name="name"', false)->assertDontSee('Change email');
+            ->assertDontSee('name="name"', false)->assertDontSee('Change email')
+            ->assertSee('data-cloth', false)->assertSee('Account security');
 
         $this->patch(route('profile.update'), [
             'name' => 'Altered', 'email' => 'other@example.test', 'phone' => '09170000123', 'address' => 'Altered address',
@@ -76,7 +77,10 @@ class ProfileControllerTest extends TestCase
         $owner = $this->createCashier();
         $owner->update(['role' => 'store_owner']);
 
-        $this->actingAs($owner)->patch(route('profile.update'), [
+        $this->actingAs($owner)->get(route('profile.edit'))->assertOk()
+            ->assertSee('name="name"', false)->assertSee('Change email')->assertSee('Change password')
+            ->assertSee('data-cloth', false)->assertSee('Ask Maanyag');
+        $this->patch(route('profile.update'), [
             'name' => 'Synthetic Cashier', 'email' => 'cashier@example.test',
         ])->assertRedirect(route('profile.show'));
         $this->actingAs($owner)->patch(route('profile.update'), [
