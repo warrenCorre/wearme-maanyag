@@ -59,6 +59,19 @@
  * Never pure black or pure white, and the button pink keeps white text above 4.5:1.
  * Screen only: printing (receipts, reports) always uses the light colours, which suit paper.
  */
+/*
+ * Dark: the button pink (rose-600) is too faint as text on dark panels (3.8:1), so text in that pink uses the
+ * brighter one (5.2:1). Same weight as the utility, written after it, so hover and other states still win;
+ * receipts keep their paper colours.
+ */
+@layer utilities {
+    @media screen {
+        :where(:root[data-scheme='dark']) .text-rose-600:where(:not(.receipt-print-area *)) {
+            color: var(--color-rose-500);
+        }
+    }
+}
+
 @media screen {
     :root[data-scheme='dark'] {
         color-scheme: dark;

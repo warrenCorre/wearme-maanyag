@@ -58,6 +58,8 @@
 <head>
     <meta charset="UTF-8">
     {{-- Before anything is drawn: "Device" follows the phone or computer's light or dark setting, and keeps following it if that changes. --}}
+    {{-- A page change the browser cuts short rejects its transition steps; nothing waits on them, so keep them out of the console. --}}
+    <script>(() => { const quiet = (event) => { const transition = event.viewTransition; if (transition) { [transition.ready, transition.finished, transition.updateCallbackDone].forEach((step) => step.catch(() => {})); } }; addEventListener('pageswap', quiet); addEventListener('pagereveal', quiet); })();</script>
     <script>try { if (localStorage.getItem('wm.sidebar') === 'collapsed') { document.documentElement.dataset.sidebar = 'collapsed'; } } catch (error) {}</script>
     <script>(() => { const root = document.documentElement; if (root.dataset.theme !== 'device') { return; } const dark = matchMedia('(prefers-color-scheme: dark)'); const apply = () => { root.dataset.scheme = dark.matches ? 'dark' : 'light'; }; apply(); dark.addEventListener('change', apply); })();</script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -195,7 +197,7 @@
                                 <a class="maanyag-chip rail-fold group relative mt-1.5 flex items-center gap-2 overflow-hidden rounded-xl bg-surface px-3 py-2 text-xs font-semibold text-rose-700 shadow-sm transition hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" href="{{ route('assistant.index', ['draft' => $assistantHint['question'], 'ask' => 1]) }}" data-maanyag-hint>
                                     <span class="maanyag-chip__icon shrink-0 text-rose-500">{!! $icon($assistantHint['icon'], 'h-4 w-4') !!}</span>
                                     <span class="min-w-0 flex-1 truncate"><span class="sr-only">Ask Maanyag: </span>{{ $assistantHint['label'] }}</span>
-                                    <span class="shrink-0 text-rose-400 transition group-hover:translate-x-0.5" aria-hidden="true">&rarr;</span>
+                                    <span class="shrink-0 text-rose-500 transition group-hover:translate-x-0.5" aria-hidden="true">&rarr;</span>
                                 </a>
                             @endif
                         </div>
