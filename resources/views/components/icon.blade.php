@@ -50,6 +50,7 @@
         'monitor' => '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
         'sidebar' => '<rect x="3" y="4" width="18" height="16" rx="3"/><rect x="6.5" y="7.5" width="4" height="9" rx="1"/>',
         'x' => '<path d="M18 6 6 18M6 6l12 12"/>',
+        'chats' => '<path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2Z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/>',
         'chevron-right' => '<path d="m9 18 6-6-6-6"/>',
     ];
 @endphp

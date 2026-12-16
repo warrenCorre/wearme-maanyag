@@ -671,7 +671,16 @@ class OwnerListFiltersTest extends TestCase
 
         $this->actingAs($owner)->get(route('assistant.index'))
             ->assertOk()
-            ->assertSee('aria-hidden="true"> Maanyag </p>', false);
+            ->assertSee('aria-hidden="true"> Maanyag </p>', false)
+            ->assertSeeInOrder([
+                'id="assistant-chats"',
+                'popovertarget="assistant-chats" popovertargetaction="hide" aria-label="Close chats"',
+                'popovertarget="assistant-chats" aria-label="Chats"',
+            ], false);
+
+        $this->actingAs($owner)->get(route('sales.create'))
+            ->assertOk()
+            ->assertSee('max-sm:w-full sm:flex sm:gap-3', false);
     }
 
     public function test_owner_sidebar_shows_attention_badges(): void
