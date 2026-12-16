@@ -173,7 +173,7 @@
 
                 <div class="my-auto px-4 pb-4 pt-3" data-maanyag-slot="center" @if ($isOwner) data-tip="Ask Maanyag" @endif>
                     @if ($isOwner)
-                        <div class="maanyag-card relative overflow-hidden rounded-2xl bg-gradient-to-br from-rose-700 via-rose-600 to-rose-400 p-2 text-white shadow-pop dark:from-berry-900 dark:via-berry-800 dark:to-berry-700 {{ $onAssistant ? 'maanyag-card--active ring-2 ring-rose-300 ring-offset-2' : '' }}" data-maanyag-sidebar>
+                        <div class="maanyag-card relative overflow-hidden rounded-2xl bg-gradient-to-br from-rose-700 via-rose-600 to-rose-400 p-2 text-white shadow-pop dark:from-berry-900 dark:via-berry-800 dark:to-berry-700 {{ $onAssistant ? 'maanyag-card--active' : '' }}" data-maanyag-sidebar>
                             <span class="maanyag-card__blob pointer-events-none absolute -right-6 -top-10 h-24 w-24 rounded-full bg-white/10" aria-hidden="true"></span>
                             <span class="maanyag-card__blob maanyag-card__blob--low pointer-events-none absolute -bottom-8 -left-6 h-20 w-20 rounded-full bg-white/[0.07]" aria-hidden="true"></span>
                             <span class="maanyag-card__glow" aria-hidden="true"></span>

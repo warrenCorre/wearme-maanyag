@@ -2024,6 +2024,13 @@ body:has(dialog[open]) {
             overflow: visible;
         }
 
+        /* Settled on the rail, Maanyag's card is a true square, centred. */
+        & .maanyag-card {
+            width: 3.25rem;
+            height: 3.25rem;
+            margin-inline: auto;
+        }
+
         /* On hover or keyboard focus, beside the icon. One colour pair that reads in Light and Dark. */
         & #app-sidebar [data-tip] {
             position: relative;
