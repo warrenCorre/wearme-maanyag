@@ -100,7 +100,7 @@
             <x-form-actions class="mt-6">
                 <x-button variant="outline" :href="route('products.index')">Cancel</x-button>
                 {{-- Save comes first in the markup so that pressing Enter saves; it is only shown last. --}}
-                <x-button class="order-last" type="submit" icon="check" :disabled="$categories->isEmpty()">Save</x-button>
+                <x-button class="order-last" type="submit" icon="check" :disabled="$categories->isEmpty()" data-primary-save>Save</x-button>
                 @unless ($product->exists)
                     <x-button type="submit" variant="outline" icon="plus" name="add_another" value="1" :disabled="$categories->isEmpty()" aria-label="Save and add another">Add another</x-button>
                 @endunless
@@ -165,4 +165,8 @@
             });
         })();
     </script>
+@endpush
+
+@push('overlays')
+    <x-phone-submit-bar label="Save" button="[data-primary-save]" />
 @endpush

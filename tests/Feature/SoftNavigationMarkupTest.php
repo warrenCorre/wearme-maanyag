@@ -58,7 +58,7 @@ class SoftNavigationMarkupTest extends TestCase
             ->assertSeeInOrder([
                 'data-app-bar',
                 'data-sidebar-open aria-controls="app-sidebar" aria-expanded="false" aria-label="Open menu"',
-                '>Products</p>',
+                '> Products </p>',
             ], false)
             ->assertSee('aria-label="Close menu"', false)
             ->assertDontSee('>Menu</button>', false);

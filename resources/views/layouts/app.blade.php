@@ -95,7 +95,8 @@
             <button class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-rose-400 transition hover:bg-rose-50 hover:text-rose-600 focus-visible:ring-2 focus-visible:ring-rose-400" type="button" data-sidebar-open aria-controls="app-sidebar" aria-expanded="false" aria-label="Open menu" title="Open menu">
                 {!! $icon('sidebar', 'h-6 w-6') !!}
             </button>
-            <p class="min-w-0 flex-1 truncate font-display text-lg font-extrabold tracking-tight text-slate-900" aria-hidden="true">@yield('page_title')</p>
+            {{-- A page can give the bar a shorter name ("bar_title") when its own title is long. --}}
+            <p class="min-w-0 flex-1 truncate font-display text-lg font-extrabold tracking-tight text-slate-900" aria-hidden="true">@hasSection('bar_title') @yield('bar_title') @else @yield('page_title') @endif</p>
             <a class="shrink-0 rounded-full p-1 focus-visible:outline-2 focus-visible:outline-rose-500" href="{{ request()->fullUrl() }}" title="Reload this page" data-logo-refresh>
                 <img class="h-9 w-9 rounded-full ring-2 ring-surface dark:ring-rose-300" src="{{ asset('images/wear-me-maanyag-logo-200.webp') }}" alt="Wear Me Maanyag logo, reload this page" width="36" height="36">
             </a>
@@ -356,6 +357,8 @@
         })();
     </script>
 
+    {{-- Fixed bars and panels a page adds outside its animated content (a moving parent would carry them along). --}}
+    @stack('overlays')
     <template id="maanyag-confirm-avatar"><x-maanyag-avatar mood="concerned" size="72" framed aria-hidden="true" /></template>
     @stack('scripts')
     <x-password-toggle />

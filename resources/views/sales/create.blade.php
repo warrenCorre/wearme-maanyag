@@ -131,3 +131,7 @@
         })();
     </script>
 @endsection
+
+@push('overlays')
+    <x-phone-submit-bar label="Record sale" button="[data-record-sale]" total="[data-summary-total]" />
+@endpush

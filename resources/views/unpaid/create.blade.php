@@ -142,3 +142,7 @@
         })();
     </script>
 @endsection
+
+@push('overlays')
+    <x-phone-submit-bar label="Record sale" button="[data-record-sale]" total="[data-summary-balance]" caption="Balance to collect" />
+@endpush

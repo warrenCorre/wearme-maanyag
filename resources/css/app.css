@@ -2142,3 +2142,21 @@ body:has(dialog[open]) {
 .chip-row::-webkit-scrollbar {
     display: none;
 }
+
+/* Phone submit bars slide away while the form's own button is on screen (see ui.js). */
+.phone-submit-bar {
+    transition: translate 260ms var(--ease-out-expo), opacity 200ms var(--ease-standard);
+}
+
+.phone-submit-bar.is-away {
+    translate: 0 110%;
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* Keep the end of the page clear of the bar. */
+@media (max-width: 639.98px) {
+    body:has(.phone-submit-bar) main {
+        padding-bottom: 5.5rem;
+    }
+}

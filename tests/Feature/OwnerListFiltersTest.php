@@ -647,6 +647,33 @@ class OwnerListFiltersTest extends TestCase
             ->assertSeeInOrder(['aria-label="All active products"', 'Report Tee', '1 left'], false);
     }
 
+    public function test_long_phone_forms_get_a_submit_bar_and_the_assistant_a_short_bar_title(): void
+    {
+        $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
+        $product = $this->makeProduct($owner, 'Form Tee', 4);
+
+        $this->actingAs($owner)->get(route('products.create'))
+            ->assertOk()
+            ->assertSee('data-primary-save', false)
+            ->assertSee('data-phone-submit="[data-primary-save]"', false);
+
+        $this->actingAs($owner)->get(route('products.adjustments.create', $product))
+            ->assertOk()
+            ->assertSee('data-phone-submit="[data-primary-save]"', false);
+
+        $this->actingAs($owner)->get(route('sales.create'))
+            ->assertOk()
+            ->assertSeeInOrder(['data-phone-submit="[data-record-sale]"', 'data-phone-submit-total="[data-summary-total]"'], false);
+
+        $this->actingAs($owner)->get(route('unpaid.create'))
+            ->assertOk()
+            ->assertSee('data-phone-submit-total="[data-summary-balance]"', false);
+
+        $this->actingAs($owner)->get(route('assistant.index'))
+            ->assertOk()
+            ->assertSee('aria-hidden="true"> Maanyag </p>', false);
+    }
+
     public function test_owner_sidebar_shows_attention_badges(): void
     {
         $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');

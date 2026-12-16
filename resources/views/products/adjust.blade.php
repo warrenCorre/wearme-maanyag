@@ -56,7 +56,7 @@
             </div>
             <x-form-actions class="md:col-span-2">
                 <x-button variant="outline" :href="route('products.index')">Cancel</x-button>
-                <x-button type="submit" icon="check">Save</x-button>
+                <x-button type="submit" icon="check" data-primary-save>Save</x-button>
             </x-form-actions>
         </form>
     </section>
@@ -68,7 +68,21 @@
         @if ($adjustments->isEmpty())
             <x-empty-state>No stock adjustments have been recorded for this product.</x-empty-state>
         @else
-            <div class="mt-6 overflow-x-auto">
+            {{-- Phones, tablets and small laptops: one line per adjustment. --}}
+            <ul class="mt-4 divide-y divide-rose-100 xl:hidden" aria-label="Adjustment history">
+                @foreach ($adjustments as $adjustment)
+                    <x-list-row>
+                        {{ $adjustment->reason }}
+                        <x-slot:subtitle>{{ $adjustment->created_at->copy()->setTimezone('Asia/Manila')->format('M d, Y g:i A') }} · {{ $adjustment->adjustedBy->name }}</x-slot:subtitle>
+                        <x-slot:aside>
+                            <span class="text-sm font-extrabold tabular-nums {{ $adjustment->direction === 'increase' ? 'text-emerald-700' : 'text-rose-700' }}">{{ $adjustment->direction === 'increase' ? '+' : '-' }}{{ $adjustment->quantity }}</span>
+                            <span class="text-[11px] font-semibold tabular-nums text-slate-500">{{ $adjustment->quantity_before }} → {{ $adjustment->quantity_after }}</span>
+                        </x-slot:aside>
+                    </x-list-row>
+                @endforeach
+            </ul>
+
+            <div class="mt-6 overflow-x-auto max-xl:hidden">
                 <table class="stack-table w-full min-w-[800px] text-left text-sm">
                     <thead class="border-b border-rose-200 bg-rose-50/60 text-xs font-semibold text-rose-800/80">
                         <tr>
@@ -139,4 +153,8 @@
             refreshPreview();
         })();
     </script>
+@endpush
+
+@push('overlays')
+    <x-phone-submit-bar label="Save" button="[data-primary-save]" />
 @endpush

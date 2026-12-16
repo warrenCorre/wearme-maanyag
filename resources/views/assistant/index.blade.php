@@ -4,6 +4,7 @@
 @section('page_title')
     Your smart assistant, <span class="text-rose-600">Maanyag!</span>
 @endsection
+@section('bar_title', 'Maanyag')
 
 @section('content')
     @php
@@ -27,7 +28,8 @@
         $retentionDays = \App\Models\AssistantConversation::retentionDays();
     @endphp
 
-    <div class="grid grid-cols-1 overflow-hidden rounded-3xl border border-rose-200 bg-surface shadow-card xl:h-[max(32rem,calc(100dvh-var(--assistant-panel-top,2rem)-1rem))] xl:grid-cols-[17rem_minmax(0,1fr)]" data-assistant-layout>
+    {{-- overflow-clip, not hidden: it rounds the corners without stopping the message box from sticking on phones. --}}
+    <div class="grid grid-cols-1 overflow-clip rounded-3xl border border-rose-200 bg-surface shadow-card xl:h-[max(32rem,calc(100dvh-var(--assistant-panel-top,2rem)-1rem))] xl:grid-cols-[17rem_minmax(0,1fr)]" data-assistant-layout>
         <aside class="order-2 flex min-h-0 flex-col border-t border-rose-100 bg-rose-50/50 xl:order-1 xl:border-r xl:border-t-0" aria-label="Maanyag chats">
             <div class="px-4 pb-2 pt-5">
                 <p class="text-center font-display text-lg font-extrabold uppercase tracking-[0.22em] text-slate-900">Maanyag</p>
@@ -146,7 +148,8 @@
                 <x-assistant.chat-item :active="true" />
             </template>
 
-            <form method="POST" action="{{ route('assistant.ask') }}" class="px-5 pb-4 pt-2 sm:px-8" data-assistant-question-form>
+            {{-- Below laptop width the conversation scrolls with the page, so the message box stays pinned to the bottom of the screen. --}}
+            <form method="POST" action="{{ route('assistant.ask') }}" class="px-5 pb-4 pt-2 max-xl:sticky max-xl:bottom-0 max-xl:z-20 max-xl:border-t max-xl:border-rose-100 max-xl:bg-surface/95 max-xl:pb-[calc(1rem+env(safe-area-inset-bottom))] max-xl:pt-3 max-xl:backdrop-blur sm:px-8" data-assistant-question-form>
                 @csrf
                 <input type="hidden" name="conversation" value="{{ $activeConversationId }}" data-assistant-conversation-input>
                 <label class="sr-only" for="question">Ask Maanyag</label>

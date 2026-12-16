@@ -38,6 +38,9 @@ class OwnerButtonTiersTest extends TestCase
 
         $html = $this->actingAs($owner)->get(route($routeName))->assertOk()->getContent();
 
-        $this->assertSame($expected, substr_count($html, 'border-rose-600 bg-rose-600 text-white shadow-card'));
+        // A phone submit bar's button stands in for the form's own button and is never shown beside it.
+        $standIns = substr_count($html, 'data-phone-submit-press=');
+
+        $this->assertSame($expected, substr_count($html, 'border-rose-600 bg-rose-600 text-white shadow-card') - $standIns);
     }
 }

@@ -670,8 +670,50 @@ function initPressFor() {
     });
 }
 
+/**
+ * Phone submit bars (x-phone-submit-bar) stand in for a long form's real button: pressing the bar presses
+ * that button, so validation, confirmations and the button's own rules all still apply.
+ */
+function initPhoneSubmitBars() {
+    document.querySelectorAll('[data-phone-submit]').forEach((bar) => {
+        const realButton = document.querySelector(bar.dataset.phoneSubmit);
+        const press = bar.querySelector('[data-phone-submit-press]');
+
+        if (!realButton || !press) {
+            bar.remove();
+
+            return;
+        }
+
+        const source = bar.dataset.phoneSubmitTotal ? document.querySelector(bar.dataset.phoneSubmitTotal) : null;
+        const figure = bar.querySelector('[data-phone-submit-figure]');
+        const sync = () => {
+            press.disabled = realButton.disabled;
+
+            if (source && figure) {
+                figure.textContent = source.textContent.trim();
+            }
+        };
+
+        sync();
+        new MutationObserver(sync).observe(realButton, { attributes: true, attributeFilter: ['disabled'] });
+
+        if (source) {
+            new MutationObserver(sync).observe(source, { childList: true, characterData: true, subtree: true });
+        }
+
+        press.addEventListener('click', () => realButton.click());
+
+        // Step aside while the real button is on screen, so the same action never shows twice.
+        new IntersectionObserver(([entry]) => {
+            bar.classList.toggle('is-away', entry.isIntersecting);
+        }).observe(realButton);
+    });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     initPressFor();
+    initPhoneSubmitBars();
     initSoftNavigation(initNavigationFeedback());
     initToasts();
     initConfirmations();

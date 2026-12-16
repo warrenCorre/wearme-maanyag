@@ -57,8 +57,12 @@
 
             <x-form-actions class="mt-6">
                 <x-button variant="outline" :href="route('cashiers.index')">Cancel</x-button>
-                <x-button type="submit" icon="check">Save</x-button>
+                <x-button type="submit" icon="check" data-primary-save>Save</x-button>
             </x-form-actions>
         </section>
     </form>
 @endsection
+
+@push('overlays')
+    <x-phone-submit-bar label="Save" button="[data-primary-save]" />
+@endpush
