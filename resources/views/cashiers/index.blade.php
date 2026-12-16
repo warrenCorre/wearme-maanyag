@@ -10,12 +10,24 @@
 @endsection
 
 @section('content')
-    <section class="grid grid-cols-2 gap-3 sm:gap-4">
+    {{-- Phones: the two counts as small tiles instead of tall cards. --}}
+    <section class="grid grid-cols-2 gap-2 sm:hidden" aria-label="Cashier summary">
+        <div class="rounded-2xl border border-rose-100 bg-surface px-3 py-2.5 shadow-card">
+            <span class="block font-display text-lg font-extrabold tabular-nums text-slate-900">{{ $totalCount }}</span>
+            <span class="block text-[11px] font-semibold text-slate-500">Total cashiers</span>
+        </div>
+        <div class="rounded-2xl border border-emerald-100 bg-surface px-3 py-2.5 shadow-card">
+            <span class="block font-display text-lg font-extrabold tabular-nums text-emerald-700">{{ $activeCount }}</span>
+            <span class="block text-[11px] font-semibold text-slate-500">Active</span>
+        </div>
+    </section>
+
+    <section class="grid grid-cols-2 gap-3 max-sm:hidden sm:gap-4">
         <x-stat-card label="Total cashiers" compact :value="$totalCount" hint="All cashier accounts" icon="cashiers" :index="0" />
         <x-stat-card label="Active" compact :value="$activeCount" hint="Cashiers able to log in" icon="user-check" tone="good" :index="1" />
     </section>
 
-    <section class="mt-6 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6">
+    <section class="mt-4 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:mt-6 sm:p-6">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
                 <h2 class="mt-1 text-xl font-bold">Cashier accounts</h2>
@@ -52,7 +64,48 @@
                 </x-empty-state>
             @endif
         @else
-            <div class="mt-6 overflow-x-auto">
+            {{-- Phones, tablets and small laptops: compact rows; each opens the account's details and actions. --}}
+            <ul class="mt-4 divide-y divide-rose-100 xl:hidden" aria-label="Cashier accounts">
+                @foreach ($cashiers as $cashier)
+                    @php($initials = \Illuminate\Support\Str::of($cashier->name)->explode(' ')->filter()->take(2)->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))->implode(''))
+                    @php($isActive = $cashier->status === 'active')
+                    <x-list-row :sheet="'cashier-sheet-'.$cashier->id">
+                        <x-slot:media>
+                            <x-user-avatar class="h-11 w-11 shrink-0 font-display text-sm font-extrabold {{ $isActive ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-500' }}" :user="$cashier" :initials="$initials" />
+                        </x-slot:media>
+                        {{ $cashier->name }}
+                        <x-slot:subtitle>{{ $cashier->email }}</x-slot:subtitle>
+                        <x-slot:aside><x-status-badge :status="$cashier->status" /></x-slot:aside>
+                        <x-slot:sheet_content>
+                            <x-action-sheet :id="'cashier-sheet-'.$cashier->id" :title="$cashier->name" subtitle="Cashier">
+                                <x-slot:details>
+                                    <div class="col-span-2"><dt class="text-xs font-semibold text-slate-500">Email</dt><dd class="break-all font-bold text-slate-800">{{ $cashier->email }}</dd></div>
+                                    <div><dt class="text-xs font-semibold text-slate-500">Phone</dt><dd class="font-bold text-slate-800">{{ $cashier->phone ?: '—' }}</dd></div>
+                                    <div><dt class="text-xs font-semibold text-slate-500">Status</dt><dd class="mt-0.5"><x-status-badge :status="$cashier->status" /></dd></div>
+                                </x-slot:details>
+                                <x-button class="w-full" size="lg" variant="outline" icon="eye" :href="route('cashiers.show', $cashier)">View</x-button>
+                                <x-button class="w-full" size="lg" variant="outline" icon="pencil" :href="route('cashiers.edit', $cashier)">Edit</x-button>
+                                @if ($cashier->id !== auth()->id())
+                                    <form method="POST" action="{{ route('cashiers.status', $cashier) }}" onsubmit="return confirm('{{ $isActive ? 'Deactivate' : 'Reactivate' }} this cashier account?');" data-confirm="{{ $isActive ? 'They will not be able to log in until you reactivate the account. Sales history is kept.' : 'They will be able to log in again.' }}" data-confirm-title="{{ $isActive ? 'Deactivate' : 'Reactivate' }} this cashier?" data-confirm-label="{{ $isActive ? 'Deactivate' : 'Reactivate' }}">
+                                        @csrf
+                                        @method('PATCH')
+                                        <x-button class="w-full" size="lg" type="submit" :variant="$isActive ? 'caution' : 'good'" :icon="$isActive ? 'user-x' : 'user-check'">{{ $isActive ? 'Deactivate' : 'Reactivate' }}</x-button>
+                                    </form>
+                                    @unless ($isActive)
+                                        <form method="POST" action="{{ route('cashiers.destroy', $cashier) }}" onsubmit="return confirm('Permanently delete this cashier account? Past sales keep the cashier name, but the account cannot be restored.');" data-confirm="Past sales keep the cashier name, but the account cannot be restored." data-confirm-title="Delete this cashier account?" data-confirm-label="Delete">
+                                            @csrf
+                                            @method('DELETE')
+                                            <x-button class="w-full" size="lg" type="submit" variant="caution" icon="trash">Delete</x-button>
+                                        </form>
+                                    @endunless
+                                @endif
+                            </x-action-sheet>
+                        </x-slot:sheet_content>
+                    </x-list-row>
+                @endforeach
+            </ul>
+
+            <div class="mt-6 overflow-x-auto max-xl:hidden">
                 <table class="stack-table w-full min-w-[760px] text-left text-sm">
                     <thead class="border-b border-rose-200 bg-rose-50/60 text-xs font-semibold text-rose-800/80">
                         <tr>

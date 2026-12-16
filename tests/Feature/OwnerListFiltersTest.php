@@ -627,6 +627,26 @@ class OwnerListFiltersTest extends TestCase
             ->assertDontSee('Fictional Buyer');
     }
 
+    public function test_phones_list_cashiers_and_report_tables_as_rows(): void
+    {
+        $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
+        $inactive = $this->makeUser('cashier', 'Resting Cashier', 'rest@example.test', 'inactive');
+        $this->makeProduct($owner, 'Report Tee', 1);
+
+        $this->actingAs($owner)->get(route('cashiers.index'))
+            ->assertOk()
+            ->assertSee('aria-label="Cashier summary"', false)
+            ->assertSeeInOrder([
+                'popovertarget="cashier-sheet-'.$inactive->id.'"',
+                'id="cashier-sheet-'.$inactive->id.'" popover',
+                e(route('cashiers.destroy', $inactive)),
+            ], false);
+
+        $this->actingAs($owner)->get(route('reports.index', ['period' => 'monthly']))
+            ->assertOk()
+            ->assertSeeInOrder(['aria-label="All active products"', 'Report Tee', '1 left'], false);
+    }
+
     public function test_owner_sidebar_shows_attention_badges(): void
     {
         $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');

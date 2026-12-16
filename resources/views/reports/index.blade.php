@@ -142,8 +142,9 @@
             @if (empty($report['rows']))
                 <p class="mt-6 rounded-xl border border-dashed border-rose-200 bg-rose-50/40 px-4 py-3 text-sm font-semibold text-slate-600">No sales recorded for this period.</p>
             @else
+                {{-- Three short columns fit any phone, so this one stays a table everywhere. --}}
                 <div class="mt-4 overflow-x-auto">
-                    <table class="stack-table w-full text-left text-sm">
+                    <table class="w-full text-left text-sm">
                         <thead>
                             <tr class="border-b border-rose-200 text-xs font-bold text-slate-500">
                                 <th class="py-3 pr-4">{{ $rowHeading }}</th>
@@ -217,7 +218,23 @@
             @if ($products->isEmpty())
                 <p class="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">No active products yet.</p>
             @else
-                <div class="mt-4 overflow-x-auto">
+                {{-- Phones, tablets and small laptops: one line per product. --}}
+                <ul class="mt-3 divide-y divide-rose-100 xl:hidden" aria-label="All active products">
+                    @foreach ($products as $product)
+                        @php($isOut = $product->quantity <= 0)
+                        @php($isLowStock = $product->quantity <= $product->low_stock_threshold)
+                        <x-list-row>
+                            {{ $product->product_name }}
+                            <x-slot:subtitle>{{ $product->product_code }} · {{ $product->category?->category_name ?? 'Uncategorized' }} · {{ Number::currency($product->price, 'PHP') }}</x-slot:subtitle>
+                            <x-slot:aside>
+                                <span class="whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold {{ $isOut ? 'bg-rose-100 text-rose-700' : ($isLowStock ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700') }}">{{ $isOut ? 'Out' : $product->quantity.' left' }}<span class="sr-only">, reorder at {{ $product->low_stock_threshold }}</span></span>
+                                <span class="text-[11px] font-semibold text-slate-500">{{ $soldQuantities[$product->id] ?? 0 }} sold</span>
+                            </x-slot:aside>
+                        </x-list-row>
+                    @endforeach
+                </ul>
+
+                <div class="mt-4 overflow-x-auto max-xl:hidden">
                     <table class="stack-table w-full text-left text-sm">
                         <thead>
                             <tr class="border-b border-rose-200 text-xs font-bold text-slate-500">
@@ -261,7 +278,22 @@
             @if ($adjustments->isEmpty())
                 <x-empty-state>{{ $adjustments->total() === 0 ? 'No non-sales stock adjustments recorded yet.' : 'No adjustments on this page.' }}</x-empty-state>
             @else
-                <div class="mt-4 overflow-x-auto">
+                {{-- Phones, tablets and small laptops: one line per adjustment. --}}
+                <ul class="mt-3 divide-y divide-rose-100 xl:hidden" aria-label="Stock adjustment history">
+                    @foreach ($adjustments as $adjustment)
+                        @php($isIncrease = $adjustment->direction === 'increase')
+                        <x-list-row>
+                            {{ $adjustment->product?->product_name ?? 'Unknown product' }}
+                            <x-slot:subtitle>{{ $adjustment->created_at->setTimezone('Asia/Manila')->format('M d, g:i A') }} · {{ $adjustment->reason }} · {{ $adjustment->adjustedBy?->name ?? 'Unknown owner' }}</x-slot:subtitle>
+                            <x-slot:aside>
+                                <span class="text-sm font-extrabold tabular-nums {{ $isIncrease ? 'text-emerald-700' : 'text-rose-700' }}">{{ $isIncrease ? '+' : '-' }}{{ $adjustment->quantity }}</span>
+                                <span class="text-[11px] font-semibold tabular-nums text-slate-500">{{ $adjustment->quantity_before }} → {{ $adjustment->quantity_after }}</span>
+                            </x-slot:aside>
+                        </x-list-row>
+                    @endforeach
+                </ul>
+
+                <div class="mt-4 overflow-x-auto max-xl:hidden">
                     <table class="stack-table w-full min-w-[800px] text-left text-sm">
                         <thead class="border-b border-rose-200 bg-rose-50/60 text-xs font-semibold text-rose-800/80">
                             <tr>
