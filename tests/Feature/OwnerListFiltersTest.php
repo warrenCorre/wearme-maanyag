@@ -590,6 +590,43 @@ class OwnerListFiltersTest extends TestCase
             ->assertSee(e(route('products.restore', $archived->id)), false);
     }
 
+    public function test_phones_list_sales_and_unpaid_sales_as_rows_that_open_the_same_windows(): void
+    {
+        $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
+        $cashier = $this->makeUser('cashier', 'Cash One', 'c@example.test');
+        $sale = $this->makeSale($owner, $this->makeProduct($owner, 'Paid Tee', 5), 'TXN-PAID', '2026-12-08 02:00:00');
+        $owed = $this->makeSale($owner, $this->makeProduct($owner, 'Owed Tee', 5), 'TXN-OWED', '2026-12-08 03:00:00');
+        $owed->update(['payment_status' => 'unpaid', 'customer_name' => 'Fictional Buyer']);
+        UnpaidPayment::query()->create([
+            'transaction_id' => $owed->id, 'amount_paid' => '0.00', 'balance' => '100.00',
+            'payment_date' => null, 'status' => 'pending', 'updated_by' => $owner->id,
+        ]);
+
+        $this->actingAs($owner)->get(route('sales'))
+            ->assertOk()
+            ->assertSee('aria-label="Sales summary"', false)
+            ->assertSeeInOrder([
+                'popovertarget="sale-sheet-'.$sale->id.'"',
+                'id="sale-sheet-'.$sale->id.'" popover',
+                'data-receipt-download="'.e(route('receipts.download', $sale)).'"',
+            ], false)
+            ->assertSee('sheet-dialog', false);
+
+        $this->actingAs($owner)->get(route('unpaid.index'))
+            ->assertOk()
+            ->assertSeeInOrder([
+                'data-press-for="unpaid-update-'.$owed->id.'"',
+                'Fictional Buyer',
+                'of ₱100.00',
+                'id="unpaid-update-'.$owed->id.'"',
+            ], false);
+
+        $this->actingAs($cashier)->get(route('unpaid.index'))
+            ->assertOk()
+            ->assertSee('data-press-for="unpaid-update-'.$owed->id.'"', false)
+            ->assertDontSee('Fictional Buyer');
+    }
+
     public function test_owner_sidebar_shows_attention_badges(): void
     {
         $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');

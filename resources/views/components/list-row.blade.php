@@ -1,11 +1,12 @@
 {{--
     Phones and tablets: one compact list row (picture, name, a line of detail, a status on the right).
-    Tapping it opens the row's action sheet, named by "sheet".
+    Tapping it opens the row's action sheet ("sheet"), or presses an existing button by its id ("press"),
+    such as the table's Update button, so the same window opens with the same data.
 --}}
-@props(['sheet'])
+@props(['sheet' => null, 'press' => null])
 
 <li>
-    <button type="button" popovertarget="{{ $sheet }}" {{ $attributes->class(['group flex w-full items-center gap-3 rounded-2xl px-2 py-3 text-left transition-colors hover:bg-rose-50/70 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-rose-500']) }}>
+    <button type="button" @if ($sheet) popovertarget="{{ $sheet }}" @endif @if ($press) data-press-for="{{ $press }}" aria-haspopup="dialog" @endif {{ $attributes->class(['group flex w-full items-center gap-3 rounded-2xl px-2 py-3 text-left transition-colors hover:bg-rose-50/70 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-rose-500']) }}>
         {{ $media ?? '' }}
         <span class="min-w-0 flex-1">
             <span class="block truncate text-sm font-bold text-slate-900">{{ $slot }}</span>

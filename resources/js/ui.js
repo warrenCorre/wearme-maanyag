@@ -656,7 +656,22 @@ function initSoftNavigation(feedback) {
     window.addEventListener('popstate', () => load(new URL(window.location.href), { push: false }));
 }
 
+/**
+ * A compact list row on phones can stand in for a button the wide table already has ([data-press-for]
+ * names its id), so the same window opens with the same data and nothing is copied.
+ */
+function initPressFor() {
+    document.addEventListener('click', (event) => {
+        const row = event.target instanceof Element ? event.target.closest('[data-press-for]') : null;
+
+        if (row) {
+            document.getElementById(row.dataset.pressFor)?.click();
+        }
+    });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
+    initPressFor();
     initSoftNavigation(initNavigationFeedback());
     initToasts();
     initConfirmations();

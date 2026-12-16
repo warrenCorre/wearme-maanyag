@@ -13,19 +13,29 @@
 @section('content')
     @php($isOwner = auth()->user()->role === 'store_owner')
 
-    <section class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+    {{-- Phones: the four figures as small tiles instead of tall cards. --}}
+    <section class="grid grid-cols-2 gap-2 sm:hidden" aria-label="Sales summary">
+        @foreach (['Today' => '₱'.number_format($todayTotal, 2), 'This week' => '₱'.number_format($weekTotal, 2), 'Sales listed' => number_format($filteredCount), 'Average sale' => '₱'.number_format($averageSale, 2)] as $tileLabel => $tileValue)
+            <div class="rounded-2xl border border-rose-100 bg-surface px-3 py-2.5 shadow-card">
+                <span class="block font-display text-lg font-extrabold tabular-nums text-slate-900">{{ $tileValue }}</span>
+                <span class="block text-[11px] font-semibold text-slate-500">{{ $tileLabel }}</span>
+            </div>
+        @endforeach
+    </section>
+
+    <section class="grid grid-cols-2 gap-3 max-sm:hidden sm:gap-4 lg:grid-cols-4">
         <x-stat-card label="Today" compact :value="'₱'.number_format($todayTotal, 2)" icon="peso" :index="0" />
         <x-stat-card label="This week" compact :value="'₱'.number_format($weekTotal, 2)" icon="calendar" :index="1" />
         <x-stat-card label="Sales listed" compact :value="number_format($filteredCount)" icon="receipt" tone="alert" :index="2" />
         <x-stat-card label="Average sale" compact :value="'₱'.number_format($averageSale, 2)" icon="activity" :index="3" />
     </section>
 
-    <section class="mt-6 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6">
+    <section class="mt-4 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:mt-6 sm:p-6">
         <div>
             <h2 class="mt-1 text-xl font-bold">Sales</h2>
         </div>
 
-        @php($pillBase = 'rounded-full border border-rose-200 px-4 py-1.5 text-sm font-bold transition')
+        @php($pillBase = 'shrink-0 whitespace-nowrap rounded-full border border-rose-200 px-4 py-1.5 text-sm font-bold transition')
         @php($pillOn = 'bg-rose-600 text-white')
         @php($pillOff = 'bg-surface text-slate-800 hover:bg-slate-100')
         <form method="GET" action="{{ route('sales') }}" class="mt-4 space-y-3">
@@ -35,11 +45,13 @@
                 <input type="hidden" name="range" value="{{ $activeRange }}">
             @endif
             <div class="flex flex-wrap items-center gap-2">
+                <div class="chip-row flex items-center gap-2 max-sm:-mx-5 max-sm:w-[calc(100%+2.5rem)] max-sm:overflow-x-auto max-sm:px-5 sm:contents">
                 <a class="{{ $pillBase }} {{ $activeRange === 'all' ? $pillOn : $pillOff }}" href="{{ route('sales', $baseQuery) }}">All</a>
                 <a class="{{ $pillBase }} {{ $activeRange === 'today' ? $pillOn : $pillOff }}" href="{{ route('sales', $baseQuery + ['range' => 'today']) }}">Today</a>
                 <a class="{{ $pillBase }} {{ $activeRange === 'week' ? $pillOn : $pillOff }}" href="{{ route('sales', $baseQuery + ['range' => 'week']) }}">This week</a>
                 <a class="{{ $pillBase }} {{ $activeRange === 'month' ? $pillOn : $pillOff }}" href="{{ route('sales', $baseQuery + ['range' => 'month']) }}">This month</a>
                 <a class="{{ $pillBase }} {{ $activeRange === 'custom' ? $pillOn : $pillOff }}" href="{{ route('sales', $baseQuery + ['range' => 'custom']) }}">Custom range</a>
+                </div>
                 <x-search-field :value="$filters['q'] ?? ''" placeholder="Search sales..." label="Search sales" />
             </div>
             @if ($activeRange === 'custom')
@@ -69,7 +81,42 @@
                 </x-empty-state>
             @endif
         @else
-            <div class="mt-6 overflow-x-auto">
+            {{-- Phones, tablets and small laptops: compact rows; each opens its details and receipt. --}}
+            <ul class="mt-4 divide-y divide-rose-100 xl:hidden" aria-label="Sales">
+                @foreach ($transactions as $transaction)
+                    @php($soldAt = $transaction->transaction_date?->copy()?->setTimezone('Asia/Manila'))
+                    @php($itemCount = $transaction->items->sum('quantity'))
+                    @php($saleType = $transaction->sale_type === 'walk_in' ? 'Walk-in' : 'Online')
+                    @php($statusTone = ['paid' => 'text-emerald-700', 'partially_paid' => 'text-blue-700', 'unpaid' => 'text-amber-800'][$transaction->payment_status] ?? 'text-slate-600')
+                    <x-list-row :sheet="'sale-sheet-'.$transaction->id">
+                        {{ $transaction->transaction_no }}
+                        <x-slot:subtitle>{{ $soldAt?->format('M d, g:i A') }} · {{ $saleType }} · {{ $itemCount }} {{ Str::plural('item', $itemCount) }}</x-slot:subtitle>
+                        <x-slot:aside>
+                            <span class="text-sm font-extrabold tabular-nums text-slate-900">₱{{ number_format((float) $transaction->total_amount, 2) }}</span>
+                            <span class="text-[11px] font-bold {{ $statusTone }}">{{ str_replace('_', ' ', ucfirst($transaction->payment_status)) }}</span>
+                        </x-slot:aside>
+                        <x-slot:sheet_content>
+                            <x-action-sheet :id="'sale-sheet-'.$transaction->id" :title="$transaction->transaction_no" :subtitle="$soldAt?->format('M d, Y g:i A')">
+                                <x-slot:details>
+                                    <div><dt class="text-xs font-semibold text-slate-500">Total</dt><dd class="font-bold text-slate-800">₱{{ number_format((float) $transaction->total_amount, 2) }}</dd></div>
+                                    <div><dt class="text-xs font-semibold text-slate-500">Status</dt><dd class="mt-0.5"><x-status-badge :status="$transaction->payment_status" /></dd></div>
+                                    <div><dt class="text-xs font-semibold text-slate-500">Sale type</dt><dd class="font-bold text-slate-800">{{ $saleType }}@if ($transaction->online_platform)<span class="block text-xs font-medium text-slate-500">{{ $transaction->online_platform }}</span>@endif</dd></div>
+                                    <div><dt class="text-xs font-semibold text-slate-500">Items</dt><dd class="font-bold text-slate-800">{{ $itemCount }}</dd></div>
+                                    <div class="col-span-2"><dt class="text-xs font-semibold text-slate-500">Recorded by</dt><dd class="font-bold text-slate-800">{{ $transaction->user->name }}</dd></div>
+                                </x-slot:details>
+                                @if ($isOwner && $transaction->payment_status === 'paid')
+                                    <x-button class="w-full" size="lg" variant="outline" icon="printer" :data-receipt-open="$transaction->id" :data-receipt-download="route('receipts.download', $transaction)">Receipt</x-button>
+                                    <x-button class="w-full" size="lg" variant="outline" icon="download" :href="route('receipts.download', $transaction)">Download</x-button>
+                                @elseif ($isOwner)
+                                    <p class="text-center text-xs font-semibold text-slate-500">The receipt is ready once this sale is paid.</p>
+                                @endif
+                            </x-action-sheet>
+                        </x-slot:sheet_content>
+                    </x-list-row>
+                @endforeach
+            </ul>
+
+            <div class="mt-6 overflow-x-auto max-xl:hidden">
                 <table class="stack-table w-full min-w-[900px] text-left text-sm">
                     <thead class="border-b border-rose-200 bg-rose-50/60 text-xs font-semibold text-rose-800/80">
                         <tr>
@@ -106,7 +153,7 @@
                                     <td data-label="Receipt" class="px-3 py-4">
                                         @if ($transaction->payment_status === 'paid')
                                             <div class="flex items-center gap-1">
-                                                <x-icon-button icon="printer" label="Print" :context="$transaction->transaction_no" :data-receipt-open="$transaction->id" />
+                                                <x-icon-button icon="printer" label="Print" :context="$transaction->transaction_no" :data-receipt-open="$transaction->id" :data-receipt-download="route('receipts.download', $transaction)" />
                                                 <x-icon-button icon="download" label="Download" :context="$transaction->transaction_no" :href="route('receipts.download', $transaction)" />
                                             </div>
                                             <template id="receipt-template-{{ $transaction->id }}">
@@ -127,8 +174,8 @@
     </section>
 
     @if ($isOwner && $transactions->isNotEmpty())
-        <dialog class="m-auto w-full max-w-xl overflow-visible border-0 bg-transparent p-0 backdrop:bg-slate-950/70" data-receipt-modal aria-labelledby="receipt-modal-title">
-            <div class="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-rose-100 bg-surface p-5 shadow-lift sm:p-6">
+        <dialog class="sheet-dialog m-auto w-full max-w-xl overflow-visible border-0 bg-transparent p-0 backdrop:bg-slate-950/70" data-receipt-modal aria-labelledby="receipt-modal-title">
+            <div class="sheet-dialog__panel max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-3xl border border-rose-100 bg-surface p-5 shadow-lift sm:p-6">
                 <div class="flex items-start justify-between gap-4 border-b border-rose-100 pb-4">
                     <div>
                         <p class="text-sm font-bold text-rose-600">Receipt preview</p>
@@ -159,7 +206,7 @@
                 button.addEventListener('click', () => {
                     const template = document.getElementById(`receipt-template-${button.dataset.receiptOpen}`);
                     receiptModalContent.replaceChildren(template.content.cloneNode(true));
-                    receiptDownload.href = button.closest('td').querySelector('a').href;
+                    receiptDownload.href = button.dataset.receiptDownload;
                     receiptModal.showModal();
                 });
             });
