@@ -1802,6 +1802,7 @@ body:has(dialog[open]) {
         --toggle: 1.75rem;
         --rail-logo: 2.5rem;
         --rail-gap: 0.875rem;
+        --rail-pad: 0.75rem;
         overflow-x: hidden;
         transition: width var(--rail-time) var(--rail-ease);
     }
@@ -1905,9 +1906,10 @@ body:has(dialog[open]) {
             padding-inline: 0.75rem;
         }
 
-        /* Button on top, then the logo: the area grows or shrinks a little, and everything below follows. */
+        /* Button on top, then the logo centred between the two lines: the area grows or shrinks a little, and everything below follows. */
         & .sidebar-brand {
-            height: calc(var(--toggle) + var(--rail-gap) + var(--rail-logo));
+            height: calc(var(--toggle) + var(--rail-gap) / 2 + 1px + var(--rail-pad) + var(--rail-logo));
+            padding-bottom: var(--rail-pad);
         }
 
         /* Centred on the rail's middle (42px: 12px padding + 30px), a fixed point, so nothing swings out and back. */
@@ -1917,7 +1919,7 @@ body:has(dialog[open]) {
         }
 
         & .sidebar-brand > .logo-refresh {
-            top: calc(var(--toggle) + var(--rail-gap));
+            top: calc(var(--toggle) + var(--rail-gap) / 2 + 1px + var(--rail-pad));
             left: calc(1.875rem - var(--rail-logo) / 2);
             width: var(--rail-logo);
             height: var(--rail-logo);
