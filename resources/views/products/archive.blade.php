@@ -25,7 +25,43 @@
         @if ($products->isEmpty())
             <x-empty-state mood="sleeping" title="Nothing archived">The Archive is empty.</x-empty-state>
         @else
-            <div class="mt-6 overflow-x-auto">
+            {{-- Phones, tablets and small laptops: compact rows; each opens Restore and Remove. --}}
+            <ul class="mt-4 divide-y divide-rose-100 xl:hidden" aria-label="Archived products">
+                @foreach ($products as $product)
+                    @php($archivedOn = $product->deleted_at?->copy()?->setTimezone('Asia/Manila'))
+                    <x-list-row :sheet="'archive-sheet-'.$product->id">
+                        <x-slot:media>
+                            @if ($product->image)
+                                <img class="h-11 w-11 shrink-0 rounded-xl border border-slate-200 object-cover opacity-80 grayscale-[35%]" src="{{ asset('storage/'.$product->image) }}" alt="" loading="lazy">
+                            @else
+                                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-500"><x-icon name="archive" /></span>
+                            @endif
+                        </x-slot:media>
+                        {{ $product->product_name }}
+                        <x-slot:subtitle>{{ $product->category->category_name }} · Archived {{ $archivedOn?->format('M d, Y') }}</x-slot:subtitle>
+                        <x-slot:sheet_content>
+                            <x-action-sheet :id="'archive-sheet-'.$product->id" :title="$product->product_name" :subtitle="$product->product_code">
+                                <x-slot:details>
+                                    <div><dt class="text-xs font-semibold text-slate-500">Category</dt><dd class="font-bold text-slate-800">{{ $product->category->category_name }}</dd></div>
+                                    <div><dt class="text-xs font-semibold text-slate-500">Archived on</dt><dd class="font-bold text-slate-800">{{ $archivedOn?->format('M d, Y g:i A') }}</dd></div>
+                                </x-slot:details>
+                                <form method="POST" action="{{ route('products.restore', $product->id) }}">
+                                    @csrf
+                                    @method('PATCH')
+                                    <x-button class="w-full" size="lg" type="submit" variant="good" icon="restore">Restore</x-button>
+                                </form>
+                                <form method="POST" action="{{ route('products.permanent', $product->id) }}" onsubmit="return confirm('Permanently remove this product? This cannot be undone.');" data-confirm="This product will be permanently removed. This cannot be undone." data-confirm-title="Remove permanently?" data-confirm-label="Remove">
+                                    @csrf
+                                    @method('DELETE')
+                                    <x-button class="w-full" size="lg" type="submit" variant="caution" icon="trash">Remove</x-button>
+                                </form>
+                            </x-action-sheet>
+                        </x-slot:sheet_content>
+                    </x-list-row>
+                @endforeach
+            </ul>
+
+            <div class="mt-6 overflow-x-auto max-xl:hidden">
                 <table class="stack-table w-full min-w-[900px] text-left text-sm">
                     <thead class="border-b border-rose-200 bg-rose-50/60 text-xs font-semibold text-rose-800/80">
                         <tr>

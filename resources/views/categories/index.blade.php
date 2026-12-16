@@ -35,7 +35,38 @@
             @if ($categories->isEmpty())
                 <x-empty-state mood="waving" title="No categories yet">No categories have been created yet.</x-empty-state>
             @else
-                <div class="mt-6 overflow-x-auto">
+                {{-- Phones, tablets and small laptops: compact rows; each opens rename and on/off. --}}
+                <ul class="mt-4 divide-y divide-rose-100 xl:hidden" aria-label="Categories">
+                    @foreach ($categories as $category)
+                        <x-list-row :sheet="'category-sheet-'.$category->id">
+                            <x-slot:media>
+                                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-500"><x-icon name="tag" /></span>
+                            </x-slot:media>
+                            {{ $category->category_name }}
+                            <x-slot:subtitle>{{ $category->products_count }} {{ Str::plural('product', $category->products_count) }}</x-slot:subtitle>
+                            <x-slot:aside><x-status-badge :status="$category->status" /></x-slot:aside>
+                            <x-slot:sheet_content>
+                                <x-action-sheet :id="'category-sheet-'.$category->id" :title="$category->category_name" :subtitle="$category->products_count.' '.Str::plural('product', $category->products_count)">
+                                    <form class="grid gap-2" method="POST" action="{{ route('categories.update', $category) }}" data-rename-form>
+                                        @csrf
+                                        @method('PUT')
+                                        <label class="text-sm font-bold text-slate-700" for="sheet_category_name_{{ $category->id }}">Category name</label>
+                                        <input class="w-full rounded-xl border border-rose-200 bg-surface px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="text" id="sheet_category_name_{{ $category->id }}" name="category_name" value="{{ $category->category_name }}" maxlength="100" required>
+                                        <input type="hidden" name="status" value="{{ $category->status }}">
+                                        <x-button class="w-full" size="lg" type="submit" variant="outline" icon="check">Save</x-button>
+                                    </form>
+                                    <form method="POST" action="{{ route('categories.status', $category) }}" @if ($category->status === 'active') onsubmit="return confirm('Deactivate this category?');" data-confirm="It will no longer appear in the Category list when adding or editing products. Existing products keep it, and you can activate it again any time." data-confirm-title="Deactivate {{ $category->category_name }}?" data-confirm-label="Deactivate" @endif>
+                                        @csrf
+                                        @method('PATCH')
+                                        <x-button class="w-full" size="lg" type="submit" :variant="$category->status === 'active' ? 'caution' : 'good'" :icon="$category->status === 'active' ? 'power' : 'check'">{{ $category->status === 'active' ? 'Deactivate' : 'Activate' }}</x-button>
+                                    </form>
+                                </x-action-sheet>
+                            </x-slot:sheet_content>
+                        </x-list-row>
+                    @endforeach
+                </ul>
+
+                <div class="mt-6 overflow-x-auto max-xl:hidden">
                     <table class="stack-table w-full min-w-[620px] text-left text-sm">
                         <thead class="border-b border-rose-200 bg-rose-50/60 text-xs font-semibold text-rose-800/80">
                             <tr>

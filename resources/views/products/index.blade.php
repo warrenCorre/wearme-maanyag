@@ -13,13 +13,27 @@
 @endsection
 
 @section('content')
-    <section class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+    {{-- Phones: the three counts in one short strip; each opens its list. --}}
+    <section class="grid grid-cols-3 gap-2 sm:hidden" aria-label="Stock summary">
+        @foreach ([
+            ['label' => 'Available', 'value' => $availableCount, 'status' => 'available', 'tone' => 'border-emerald-100 text-emerald-700'],
+            ['label' => 'Low stock', 'value' => $lowStockCount - $outOfStockCount, 'status' => 'low_stock', 'tone' => 'border-amber-100 text-amber-700'],
+            ['label' => 'Out of stock', 'value' => $outOfStockCount, 'status' => 'out_of_stock', 'tone' => 'border-rose-200 text-rose-700'],
+        ] as $count)
+            <a class="rounded-2xl border bg-surface px-3 py-2.5 shadow-card transition-colors hover:bg-rose-50 {{ $count['tone'] }}" href="{{ route('products.index', ['status' => $count['status']]) }}">
+                <span class="block font-display text-xl font-extrabold tabular-nums">{{ $count['value'] }}</span>
+                <span class="block text-[11px] font-semibold text-slate-500">{{ $count['label'] }}</span>
+            </a>
+        @endforeach
+    </section>
+
+    <section class="grid grid-cols-2 gap-3 max-sm:hidden sm:gap-4 lg:grid-cols-3">
         <x-stat-card class="max-lg:col-span-2" label="Available" :value="$availableCount" hint="Products above their low-stock alert" icon="check" tone="good" :index="0" />
         <x-stat-card label="Low stock" compact :value="$lowStockCount - $outOfStockCount" hint="At or below the alert level" icon="alert" tone="warn" :index="1" />
         <x-stat-card label="Out of stock" compact :value="$outOfStockCount" hint="Nothing left to sell" icon="package" tone="alert" :index="2" />
     </section>
 
-    <section class="mt-6 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6">
+    <section class="mt-4 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:mt-6 sm:p-6">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
                 <h2 class="mt-1 text-xl font-bold">All products</h2>
@@ -27,7 +41,7 @@
         </div>
 
         @php
-            $pillBase = 'rounded-full border border-rose-200 px-4 py-1.5 text-sm font-bold transition';
+            $pillBase = 'shrink-0 whitespace-nowrap rounded-full border border-rose-200 px-4 py-1.5 text-sm font-bold transition';
             $pillOn = 'bg-rose-600 text-white';
             $pillOff = 'bg-surface text-slate-800 hover:bg-slate-100';
         @endphp
@@ -37,11 +51,13 @@
                 <input type="hidden" name="range" value="custom">
             @endif
             <div class="flex flex-wrap items-center gap-2">
+                <div class="chip-row flex items-center gap-2 max-sm:-mx-5 max-sm:w-[calc(100%+2.5rem)] max-sm:overflow-x-auto max-sm:px-5 sm:contents">
                 <a class="{{ $pillBase }} {{ $activeStatus === 'all' && ! $isCustomRange ? $pillOn : $pillOff }}" href="{{ route('products.index', $baseQuery) }}">All</a>
                 <a class="{{ $pillBase }} {{ $activeStatus === 'available' ? $pillOn : $pillOff }}" href="{{ route('products.index', $baseQuery + ['status' => 'available']) }}">Available</a>
                 <a class="{{ $pillBase }} {{ in_array($activeStatus, ['low_stock', 'needs_restock'], true) ? $pillOn : $pillOff }}" href="{{ route('products.index', $baseQuery + ['status' => 'low_stock']) }}">Low stock</a>
                 <a class="{{ $pillBase }} {{ in_array($activeStatus, ['out_of_stock', 'needs_restock'], true) ? $pillOn : $pillOff }}" href="{{ route('products.index', $baseQuery + ['status' => 'out_of_stock']) }}">Out of stock</a>
                 <a class="{{ $pillBase }} {{ $isCustomRange ? $pillOn : $pillOff }}" href="{{ route('products.index', $baseQuery + ['status' => $activeStatus, 'range' => 'custom']) }}">Date range</a>
+                </div>
                 <x-search-field :value="$filters['q'] ?? ''" placeholder="Search products..." label="Search products" />
             </div>
             @if ($isCustomRange)
@@ -71,7 +87,49 @@
                 </x-empty-state>
             @endif
         @else
-            <div class="mt-6 overflow-x-auto">
+            {{-- Phones, tablets and small laptops: compact rows; each opens its details and actions. --}}
+            <ul class="mt-4 divide-y divide-rose-100 xl:hidden" aria-label="Products">
+                @foreach ($products as $product)
+                    @php
+                        $isOut = $product->quantity <= 0;
+                        $isLowStock = $product->quantity <= $product->low_stock_threshold;
+                        $collectionLabel = $product->collection_date ? ($collectionLabels[$product->collection_date->toDateString()] ?? null) : null;
+                    @endphp
+                    <x-list-row :sheet="'product-sheet-'.$product->id">
+                        <x-slot:media>
+                            @if ($product->image)
+                                <img class="h-11 w-11 shrink-0 rounded-xl border border-slate-200 object-cover" src="{{ asset('storage/'.$product->image) }}" alt="" loading="lazy">
+                            @else
+                                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-500"><x-icon name="products" /></span>
+                            @endif
+                        </x-slot:media>
+                        {{ $product->product_name }}
+                        <x-slot:subtitle>{{ $product->category->category_name }} · ₱{{ number_format((float) $product->price, 2) }}</x-slot:subtitle>
+                        <x-slot:aside>
+                            <span class="whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold {{ $isOut ? 'bg-rose-100 text-rose-700' : ($isLowStock ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700') }}">{{ $isOut ? 'Out' : $product->quantity.' left' }}<span class="sr-only">, {{ $isOut ? 'out of stock' : ($isLowStock ? 'low stock' : 'available') }}</span></span>
+                        </x-slot:aside>
+                        <x-slot:sheet_content>
+                            <x-action-sheet :id="'product-sheet-'.$product->id" :title="$product->product_name" :subtitle="$product->product_code">
+                                <x-slot:details>
+                                    <div><dt class="text-xs font-semibold text-slate-500">Category</dt><dd class="font-bold text-slate-800">{{ $product->category->category_name }}</dd></div>
+                                    <div><dt class="text-xs font-semibold text-slate-500">Price</dt><dd class="font-bold text-slate-800">₱{{ number_format((float) $product->price, 2) }}</dd></div>
+                                    <div><dt class="text-xs font-semibold text-slate-500">Stock</dt><dd class="font-bold {{ $isLowStock ? 'text-rose-600' : 'text-slate-800' }}">{{ $product->quantity }} <span class="text-xs font-medium text-slate-500">· alert at {{ $product->low_stock_threshold }}</span></dd></div>
+                                    <div><dt class="text-xs font-semibold text-slate-500">Collected</dt><dd class="font-bold text-slate-800">{{ $product->collection_date?->format('M d, Y') ?? 'Not recorded' }}@if ($collectionLabel)<span class="block text-xs font-medium text-slate-500">{{ $collectionLabel }}</span>@endif</dd></div>
+                                </x-slot:details>
+                                <x-button class="w-full" size="lg" variant="outline" icon="pencil" :href="route('products.edit', $product)">Edit</x-button>
+                                <x-button class="w-full" size="lg" variant="outline" icon="sliders" :href="route('products.adjustments.create', $product)">Adjust stock</x-button>
+                                <form method="POST" action="{{ route('products.archive', $product) }}" onsubmit="return confirm('Move this product to the Archive?');" data-confirm="It will be hidden from active inventory and can be restored from the Archive any time." data-confirm-title="Move to Archive?" data-confirm-label="Archive">
+                                    @csrf
+                                    @method('PATCH')
+                                    <x-button class="w-full" size="lg" type="submit" variant="caution" icon="archive">Archive</x-button>
+                                </form>
+                            </x-action-sheet>
+                        </x-slot:sheet_content>
+                    </x-list-row>
+                @endforeach
+            </ul>
+
+            <div class="mt-6 overflow-x-auto max-xl:hidden">
                 <table class="stack-table w-full min-w-[900px] text-left text-sm">
                     <thead class="border-b border-rose-200 bg-rose-50/60 text-xs font-semibold text-rose-800/80">
                         <tr>

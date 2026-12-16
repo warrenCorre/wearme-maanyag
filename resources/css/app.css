@@ -2051,3 +2051,68 @@ body:has(dialog[open]) {
         --rail-logo: 2.75rem;
     }
 }
+
+/*
+ * Action sheets (x-action-sheet): a row's actions slide up from the bottom on phones and float just above
+ * it on wider screens. Native popovers, so the page behind dims and a tap outside closes them.
+ */
+.action-sheet {
+    position: fixed;
+    inset: auto 0 0;
+    width: min(100%, 30rem);
+    max-height: 85dvh;
+    margin: 0 auto;
+    padding: 0 0 env(safe-area-inset-bottom);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--color-rose-100);
+    border-bottom: 0;
+    border-radius: 1.5rem 1.5rem 0 0;
+    background: var(--color-surface);
+    color: var(--color-slate-900);
+    box-shadow: var(--shadow-lift);
+    translate: 0 0;
+    transition: translate 340ms var(--ease-out-expo), display 340ms allow-discrete, overlay 340ms allow-discrete;
+}
+
+.action-sheet:not(:popover-open) {
+    translate: 0 110%;
+}
+
+@starting-style {
+    .action-sheet:popover-open {
+        translate: 0 110%;
+    }
+}
+
+.action-sheet::backdrop {
+    background: rgb(13 7 10 / 0);
+    transition: background-color 340ms var(--ease-standard), display 340ms allow-discrete, overlay 340ms allow-discrete;
+}
+
+.action-sheet:popover-open::backdrop {
+    background: rgb(13 7 10 / 0.4);
+}
+
+@starting-style {
+    .action-sheet:popover-open::backdrop {
+        background: rgb(13 7 10 / 0);
+    }
+}
+
+@media (min-width: 640px) {
+    .action-sheet {
+        bottom: 1.5rem;
+        border-bottom: 1px solid var(--color-rose-100);
+        border-radius: 1.5rem;
+    }
+}
+
+/* Filter chips on phones: one line that scrolls sideways instead of wrapping into a block. */
+.chip-row {
+    scrollbar-width: none;
+}
+
+.chip-row::-webkit-scrollbar {
+    display: none;
+}

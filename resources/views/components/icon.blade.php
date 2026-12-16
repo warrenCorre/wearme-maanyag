@@ -49,6 +49,8 @@
         'moon' => '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
         'monitor' => '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
         'sidebar' => '<rect x="3" y="4" width="18" height="16" rx="3"/><rect x="6.5" y="7.5" width="4" height="9" rx="1"/>',
+        'x' => '<path d="M18 6 6 18M6 6l12 12"/>',
+        'chevron-right' => '<path d="m9 18 6-6-6-6"/>',
     ];
 @endphp
 

@@ -559,6 +559,37 @@ class OwnerListFiltersTest extends TestCase
             ->assertDontSee('maanyag-speaking', false);
     }
 
+    public function test_phones_list_products_categories_and_archive_as_rows_with_action_sheets(): void
+    {
+        $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
+        $low = $this->makeProduct($owner, 'Low Tee', 1);
+        $gone = $this->makeProduct($owner, 'Gone Tee', 0);
+        $archived = $this->makeProduct($owner, 'Old Tee', 3);
+        $archived->delete();
+
+        $this->actingAs($owner)->get(route('products.index'))
+            ->assertOk()
+            ->assertDontSee('data-bar-action', false)
+            ->assertSee('aria-label="Stock summary"', false)
+            ->assertSeeInOrder([
+                'popovertarget="product-sheet-'.$low->id.'"',
+                '1 left',
+                'id="product-sheet-'.$low->id.'" popover',
+                e(route('products.adjustments.create', $low)),
+            ], false)
+            ->assertSeeInOrder(['popovertarget="product-sheet-'.$gone->id.'"', 'Out<span class="sr-only">, out of stock</span>'], false);
+
+        $this->actingAs($owner)->get(route('categories.index'))
+            ->assertOk()
+            ->assertSee('popovertarget="category-sheet-'.$low->category_id.'"', false)
+            ->assertSee('id="sheet_category_name_'.$low->category_id.'"', false);
+
+        $this->actingAs($owner)->get(route('products.archive.index'))
+            ->assertOk()
+            ->assertSee('popovertarget="archive-sheet-'.$archived->id.'"', false)
+            ->assertSee(e(route('products.restore', $archived->id)), false);
+    }
+
     public function test_owner_sidebar_shows_attention_badges(): void
     {
         $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');
