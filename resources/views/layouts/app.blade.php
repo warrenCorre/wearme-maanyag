@@ -60,7 +60,8 @@
     {{-- Before anything is drawn: "Device" follows the phone or computer's light or dark setting, and keeps following it if that changes. --}}
     {{-- A page change the browser cuts short rejects its transition steps; nothing waits on them, so keep them out of the console. --}}
     <script>(() => { const quiet = (event) => { const transition = event.viewTransition; if (transition) { [transition.ready, transition.finished, transition.updateCallbackDone].forEach((step) => step.catch(() => {})); } }; addEventListener('pageswap', quiet); addEventListener('pagereveal', quiet); })();</script>
-    <script>try { if (localStorage.getItem('wm.sidebar') === 'collapsed') { document.documentElement.dataset.sidebar = 'collapsed'; } } catch (error) {}</script>
+    {{-- The sidebar's fold, remembered on this device; small laptops and tablets in landscape start on the icon rail until it is opened once. --}}
+    <script>try { const saved = localStorage.getItem('wm.sidebar'); if (saved === 'collapsed' || (saved === null && innerWidth >= 1024 && innerWidth < 1280)) { document.documentElement.dataset.sidebar = 'collapsed'; } } catch (error) {}</script>
     <script>(() => { const root = document.documentElement; if (root.dataset.theme !== 'device') { return; } const dark = matchMedia('(prefers-color-scheme: dark)'); const apply = () => { root.dataset.scheme = dark.matches ? 'dark' : 'light'; }; apply(); dark.addEventListener('change', apply); })();</script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>@yield('title', 'Wear Me Maanyag')</title>
@@ -89,35 +90,41 @@
     @stack('backdrop')
     <a class="skip-link" href="#main-content">Skip to main content</a>
     <div class="min-h-screen lg:flex">
-        <header class="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-rose-100 bg-surface/90 px-4 py-3 backdrop-blur lg:hidden">
-            <div class="flex items-center gap-3">
-                <img class="h-10 w-10 shrink-0 rounded-full" src="{{ asset('images/wear-me-maanyag-logo-200.webp') }}" alt="Wear Me Maanyag logo" width="40" height="40">
-                <p class="text-base font-bold leading-tight">Wear Me Maanyag</p>
-            </div>
-            <button class="rounded-xl border border-rose-200 px-3 py-2 text-sm font-bold" type="button" data-sidebar-open aria-controls="app-sidebar" aria-expanded="false" aria-label="Open navigation menu">Menu</button>
+        {{-- Phones and tablets: the sidebar button and the page's name; the menu slides in over the dimmed page. --}}
+        <header class="sticky top-0 z-30 flex items-center gap-2 border-b border-rose-100 bg-surface/90 px-2.5 py-2 backdrop-blur sm:px-4 lg:hidden" data-app-bar>
+            <button class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-rose-400 transition hover:bg-rose-50 hover:text-rose-600 focus-visible:ring-2 focus-visible:ring-rose-400" type="button" data-sidebar-open aria-controls="app-sidebar" aria-expanded="false" aria-label="Open menu" title="Open menu">
+                {!! $icon('sidebar', 'h-6 w-6') !!}
+            </button>
+            <p class="min-w-0 flex-1 truncate font-display text-lg font-extrabold tracking-tight text-slate-900" aria-hidden="true">@yield('page_title')</p>
+            <a class="shrink-0 rounded-full p-1 focus-visible:outline-2 focus-visible:outline-rose-500" href="{{ request()->fullUrl() }}" title="Reload this page" data-logo-refresh>
+                <img class="h-9 w-9 rounded-full ring-2 ring-surface dark:ring-rose-300" src="{{ asset('images/wear-me-maanyag-logo-200.webp') }}" alt="Wear Me Maanyag logo, reload this page" width="36" height="36">
+            </a>
         </header>
-        <div class="fixed inset-0 z-40 hidden bg-slate-950/60 lg:hidden" data-sidebar-overlay></div>
+        <div class="pointer-events-none fixed inset-0 z-40 bg-slate-950/40 opacity-0 transition-opacity duration-300 lg:hidden" data-sidebar-overlay></div>
 
-        <aside id="app-sidebar" class="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] -translate-x-full overflow-y-auto border-r border-rose-100 bg-surface shadow-lift transition-transform duration-200 lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:shadow-none xl:w-72 lg:w-64">
+        <aside id="app-sidebar" class="fixed inset-y-0 left-0 z-50 w-72 max-w-[82vw] -translate-x-full overflow-y-auto rounded-r-3xl border-r border-rose-100 bg-surface shadow-lift transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] lg:rounded-none lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:shadow-none xl:w-72 lg:w-64">
             <div class="flex min-h-full flex-col">
-                <button class="absolute right-3 top-3 z-10 rounded-full border border-rose-200 bg-surface px-3.5 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-rose-50 hover:text-rose-700 lg:hidden" type="button" data-sidebar-close aria-label="Close navigation menu">Close</button>
 
-                <div class="sidebar-head relative px-4 pb-2.5 pt-[3.375rem] lg:pt-3.5 [@media(min-height:700px)]:pb-3 lg:[@media(min-height:700px)]:pt-5 lg:[@media(min-height:820px)]:pb-4 lg:[@media(min-height:820px)]:pt-7">
+                <div class="sidebar-head relative px-4 pb-2.5 pt-3.5 [@media(min-height:700px)]:pb-3 [@media(min-height:700px)]:pt-5 lg:[@media(min-height:820px)]:pb-4 lg:[@media(min-height:820px)]:pt-7">
                     {{-- The logo is written into the page, so the sidebar never shows a gap while a new page loads it. --}}
                     @php
                         $sidebarLogo = 'data:image/webp;base64,'.base64_encode(file_get_contents(public_path('images/wear-me-maanyag-logo-200.webp')));
                     @endphp
-                    <div class="sidebar-brand flex items-center gap-4 border-b border-rose-200 px-1.5 pb-3.5 [@media(min-height:700px)]:pb-4 lg:[@media(min-height:820px)]:pb-5">
+                    <div class="sidebar-brand flex items-center gap-3 border-b border-rose-200 px-1.5 pb-3.5 [@media(min-height:700px)]:pb-4 lg:[@media(min-height:820px)]:pb-5">
                         {{-- The logo reloads the page, so a stuck screen can be refreshed without the browser's button. --}}
                         <a class="logo-refresh shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-rose-500" href="{{ request()->fullUrl() }}" title="Reload this page" data-logo-refresh>
                         <img class="h-16 w-16 shrink-0 rounded-full shadow-md shadow-rose-200 ring-2 ring-surface dark:shadow-none dark:ring-rose-300 [@media(min-height:700px)]:h-[4.5rem] [@media(min-height:700px)]:w-[4.5rem] lg:[@media(min-height:820px)]:h-20 lg:[@media(min-height:820px)]:w-20" src="{{ $sidebarLogo }}" decoding="sync" alt="Wear Me Maanyag logo, reload this page" width="80" height="80">
                         </a>
                         <div class="rail-label min-w-0">
                             <p class="font-display text-xl font-extrabold leading-[1.1] tracking-tight text-rose-700 xl:[@media(min-height:820px)]:text-[1.375rem]">Wear Me<br>Maanyag</p>
-                            <p class="mt-1 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500">Thrift Store</p>
+                            <p class="mt-1 whitespace-nowrap text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500">Thrift Store</p>
                         </div>
                         <button class="sidebar-toggle hidden shrink-0 items-center justify-center rounded-lg text-rose-400 transition hover:bg-rose-50 hover:text-rose-600 focus-visible:ring-2 focus-visible:ring-rose-400 lg:flex" type="button" aria-controls="app-sidebar" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar" data-sidebar-toggle>
                             {!! $icon('sidebar', 'h-5 w-5') !!}
+                        </button>
+                        {{-- Phones and tablets: the same button closes the slid-in menu. --}}
+                        <button class="-mr-1 ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-rose-400 transition hover:bg-rose-50 hover:text-rose-600 focus-visible:ring-2 focus-visible:ring-rose-400 lg:hidden" type="button" data-sidebar-close aria-label="Close menu" title="Close menu">
+                            {!! $icon('sidebar', 'h-6 w-6') !!}
                         </button>
                     </div>
                 </div>
@@ -226,7 +233,8 @@
             <div class="mx-auto max-w-7xl px-4 py-5 sm:px-8 lg:px-6 lg:py-8 xl:px-10" data-soft-region>
                 <header class="flex flex-col gap-5 pb-2 sm:flex-row sm:items-end sm:justify-between" id="page-header" data-soft-keep>
                     <div>
-                        <h1 class="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">@yield('page_title')</h1>
+                        {{-- On phones and tablets the bar above already shows the name, so it is kept for screen readers only. --}}
+                        <h1 class="text-2xl font-extrabold tracking-tight text-slate-900 max-lg:sr-only sm:text-3xl">@yield('page_title')</h1>
                         @hasSection('page_description')
                             <p class="mt-1.5 max-w-2xl text-sm text-slate-500">@yield('page_description')</p>
                         @endif
@@ -282,17 +290,27 @@
             const overlay = document.querySelector('[data-sidebar-overlay]');
             const opener = document.querySelector('[data-sidebar-open]');
             if (!sidebar || !overlay || !opener) { return; }
+            const closer = sidebar.querySelector('[data-sidebar-close]');
+            // Off screen on phones and tablets, the closed menu stays out of reach of the Tab key.
+            function syncReach() {
+                sidebar.inert = window.innerWidth < 1024 && opener.getAttribute('aria-expanded') !== 'true';
+            }
             function setOpen(open) {
+                const wasOpen = opener.getAttribute('aria-expanded') === 'true';
                 sidebar.classList.toggle('-translate-x-full', !open);
-                overlay.classList.toggle('hidden', !open);
+                overlay.classList.toggle('opacity-0', !open);
+                overlay.classList.toggle('pointer-events-none', !open);
                 opener.setAttribute('aria-expanded', String(open));
                 document.body.classList.toggle('overflow-hidden', open);
+                syncReach();
+                if (open) { closer.focus({ preventScroll: true }); } else if (wasOpen) { opener.focus({ preventScroll: true }); }
             }
             opener.addEventListener('click', function () { setOpen(true); });
             overlay.addEventListener('click', function () { setOpen(false); });
-            sidebar.querySelector('[data-sidebar-close]').addEventListener('click', function () { setOpen(false); });
-            document.addEventListener('keydown', function (event) { if (event.key === 'Escape') { setOpen(false); } });
-            window.addEventListener('resize', function () { if (window.innerWidth >= 1024) { setOpen(false); } });
+            closer.addEventListener('click', function () { setOpen(false); });
+            document.addEventListener('keydown', function (event) { if (event.key === 'Escape' && opener.getAttribute('aria-expanded') === 'true') { setOpen(false); } });
+            window.addEventListener('resize', function () { if (window.innerWidth >= 1024) { setOpen(false); } syncReach(); });
+            syncReach();
         })();
 
         /*
