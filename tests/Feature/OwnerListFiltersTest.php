@@ -671,7 +671,7 @@ class OwnerListFiltersTest extends TestCase
 
         $this->actingAs($owner)->get(route('assistant.index'))
             ->assertOk()
-            ->assertSee('aria-hidden="true"> Maanyag </p>', false)
+            ->assertSee('Your smart assistant, <span class="text-rose-600">Maanyag</span></span>', false)
             ->assertSeeInOrder([
                 'id="assistant-chats"',
                 'popovertarget="assistant-chats" popovertargetaction="hide" aria-label="Close chats"',

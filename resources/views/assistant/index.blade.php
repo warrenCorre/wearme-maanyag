@@ -4,7 +4,9 @@
 @section('page_title')
     Your smart assistant, <span class="text-rose-600">Maanyag!</span>
 @endsection
-@section('bar_title', 'Maanyag')
+@section('bar_title')
+    <span class="text-[15px] sm:text-lg">Your smart assistant, <span class="text-rose-600">Maanyag</span></span>
+@endsection
 
 @section('content')
     @php
@@ -67,7 +69,7 @@
                     <x-icon name="chats" class="h-6 w-6" />
                 </button>
                 <div class="flex min-w-0 flex-1 items-center gap-3">
-                    <span class="relative block h-10 w-10 shrink-0" data-assistant-avatar aria-hidden="true">
+                    <span class="relative block h-10 w-10 shrink-0 max-xl:hidden" data-assistant-avatar aria-hidden="true">
                         @foreach (['idle', 'waving', 'thinking', 'talking', 'happy', 'concerned', 'caring', 'sleeping'] as $headerMood)
                             <x-maanyag-avatar :class="$headerMood === 'idle' ? 'h-full w-full' : 'hidden h-full w-full'" data-mood-variant="{{ $headerMood }}" :mood="$headerMood" size="40" framed />
                         @endforeach
@@ -98,7 +100,9 @@
                         <div class="flex flex-1 flex-col items-center justify-center text-center">
                             <x-maanyag-avatar mood="waving" size="80" framed aria-hidden="true" />
                             <h3 class="mt-4 text-2xl font-bold tracking-tight text-slate-900">Hi! How can I help you today?</h3>
-                            <p class="mt-2 max-w-md text-sm font-medium leading-relaxed text-slate-600">Just ask the way you normally talk. I can check your sales, stock, prices and unpaid balances, or show you where things are.</p>
+                            {{-- Phones get the short version, so the starters fit on one screen. --}}
+                            <p class="mt-2 max-w-md text-sm font-medium leading-relaxed text-slate-600 max-sm:hidden">Just ask the way you normally talk. I can check your sales, stock, prices and unpaid balances, or show you where things are.</p>
+                            <p class="mt-2 max-w-xs text-sm font-medium leading-relaxed text-slate-600 sm:hidden">Ask about your sales, stock, prices or unpaid balances.</p>
                             @if (! config('services.gemini.allow_store_data', false))
                                 <p class="mt-3 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">Store numbers are paused right now, but you can still chat with me.</p>
                             @endif
@@ -107,11 +111,11 @@
                             @csrf
                             <input type="hidden" name="conversation" value="{{ $activeConversationId }}" data-assistant-conversation-input>
                             @foreach ($starterPrompts as $starterPrompt)
-                                <button class="group/starter flex items-center gap-3 rounded-2xl border border-rose-200 bg-surface px-4 py-3 text-left transition hover:border-rose-400 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" type="submit" name="question" value="{{ $starterPrompt['question'] }}">
+                                <button class="group/starter flex items-center gap-3 rounded-2xl border border-rose-200 bg-surface px-4 py-3 text-left {{ $loop->index >= 4 ? 'max-sm:hidden' : '' }} transition hover:border-rose-400 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" type="submit" name="question" value="{{ $starterPrompt['question'] }}">
                                     <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 transition group-hover/starter:bg-surface"><x-icon :name="$starterPrompt['icon']" class="h-[18px] w-[18px]" /></span>
                                     <span class="min-w-0">
                                         <span class="block text-sm font-bold text-slate-900">{{ $starterPrompt['label'] }}</span>
-                                        <span class="block text-xs font-medium text-slate-500">{{ $starterPrompt['hint'] }}</span>
+                                        <span class="block text-xs font-medium text-slate-500 max-sm:hidden">{{ $starterPrompt['hint'] }}</span>
                                     </span>
                                 </button>
                             @endforeach
@@ -177,7 +181,8 @@
                         <svg class="hidden h-5 w-5 animate-spin group-aria-busy/send:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9" /></svg>
                     </button>
                 </div>
-                <p class="mt-2 px-2 text-[11px] font-medium text-slate-500">Maanyag only reads your records. Please don't type customer names, phone numbers or passwords; it may not catch them all.</p>
+                <p class="mt-2 px-2 text-[11px] font-medium text-slate-500 max-sm:hidden">Maanyag only reads your records. Please don't type customer names, phone numbers or passwords; it may not catch them all.</p>
+                <p class="mt-1.5 px-2 text-[11px] font-medium text-slate-500 sm:hidden">Don't type customer details or passwords.</p>
             </form>
         </section>
     </div>
