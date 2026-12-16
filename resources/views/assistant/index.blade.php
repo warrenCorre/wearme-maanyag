@@ -74,7 +74,9 @@
                     </span>
                     <h2 class="min-w-0 truncate text-base font-bold text-slate-900" data-assistant-title>{{ $conversation?->title ?? 'New chat' }}</h2>
                 </div>
-                <a class="flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-rose-200 bg-surface px-3 text-xs font-bold text-slate-900 transition hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500 xl:hidden" href="{{ route('assistant.index') }}"><x-icon name="plus" class="h-4 w-4 text-rose-500" />New</a>
+                <a class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-700 transition-colors hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500 xl:hidden" href="{{ route('assistant.index') }}" aria-label="New chat" title="New chat">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.375 2.625a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4Z" /></svg>
+                </a>
             </header>
 
             <div id="assistant-messages" class="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-5 py-6 sm:px-8" aria-live="polite">

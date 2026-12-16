@@ -11,6 +11,9 @@
 @section('header_actions')
     @if ($isOwner)
         <x-button variant="outline" icon="arrow-left" :href="route('sales')" aria-label="Back to sales">Back</x-button>
+    @else
+        {{-- Cashiers reach receipts from here; they have no separate menu item. --}}
+        <x-button variant="outline" icon="receipt" :href="route('receipts.index')">Receipts</x-button>
     @endif
 @endsection
 

@@ -683,6 +683,21 @@ class OwnerListFiltersTest extends TestCase
             ->assertSee('max-sm:w-full sm:flex sm:gap-3', false);
     }
 
+    public function test_cashiers_reach_receipts_from_their_sales_page_instead_of_the_menu(): void
+    {
+        $cashier = $this->makeUser('cashier', 'Cash One', 'c@example.test');
+
+        $this->actingAs($cashier)->get(route('sales.create'))
+            ->assertOk()
+            ->assertDontSee('data-tip="Receipt Generation"', false)
+            ->assertSee('href="'.route('receipts.index').'"', false);
+
+        $this->actingAs($cashier)->get(route('receipts.index'))
+            ->assertOk()
+            ->assertSee('aria-label="Back to sales"', false)
+            ->assertSeeInOrder(['href="'.route('sales.create').'" data-tip="Sales"', 'aria-current="page"', 'Unpaid sales'], false);
+    }
+
     public function test_owner_sidebar_shows_attention_badges(): void
     {
         $owner = $this->makeUser('store_owner', 'Owner One', 'o@example.test');

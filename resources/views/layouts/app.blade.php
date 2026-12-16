@@ -3,7 +3,7 @@
     $navigation = [
         ['label' => 'Dashboard', 'icon' => 'dashboard', 'route' => 'dashboard', 'pattern' => 'dashboard', 'owner' => true],
         ['label' => 'Products', 'icon' => 'products', 'route' => 'products.index', 'pattern' => 'products.*', 'owner' => true],
-        ['label' => 'Sales', 'icon' => 'sales', 'route' => $isOwner ? 'sales' : 'sales.create', 'pattern' => $isOwner ? 'sales' : 'sales.create', 'owner' => false],
+        ['label' => 'Sales', 'icon' => 'sales', 'route' => $isOwner ? 'sales' : 'sales.create', 'pattern' => $isOwner ? 'sales' : ['sales.create', 'receipts.*'], 'owner' => false],
         ['label' => 'Unpaid sales', 'icon' => 'unpaid', 'route' => 'unpaid.index', 'pattern' => 'unpaid.*', 'owner' => false],
         ['label' => 'Reports', 'icon' => 'reports', 'route' => 'reports.index', 'pattern' => 'reports.*', 'owner' => true],
         ['label' => 'Maanyag Assistant', 'icon' => 'assistant', 'route' => 'assistant.index', 'pattern' => 'assistant.*', 'owner' => true],
@@ -169,13 +169,6 @@
                         @endif
                     @endforeach
 
-                    @if (!$isOwner)
-                        @php($receiptActive = request()->routeIs('receipts.*'))
-                        <a class="group flex items-center gap-3.5 rounded-xl px-4 py-3 [@media(max-height:699px)]:py-2.5 text-sm font-semibold transition {{ $receiptActive ? 'bg-rose-100 text-rose-700' : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700' }}" href="{{ route('receipts.index') }}" data-tip="Receipt Generation" @if ($receiptActive) aria-current="page" @endif>
-                            <span class="{{ $receiptActive ? 'text-rose-600' : 'text-slate-400 group-hover:text-rose-600' }}">{!! $icon('receipt') !!}</span>
-                            <span class="rail-label">Receipt Generation</span>
-                        </a>
-                    @endif
                 </nav>
 
                 <div class="my-auto px-4 pb-4 pt-3" data-maanyag-slot="center" @if ($isOwner) data-tip="Ask Maanyag" @endif>
