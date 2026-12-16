@@ -1864,7 +1864,15 @@ body:has(dialog[open]) {
         left: 0;
         border-top: 1px solid var(--color-rose-200);
         opacity: 0;
-        transition: opacity 160ms var(--ease-standard);
+        scale: 0 1;
+        transition: opacity 120ms var(--ease-standard), scale 0s linear 120ms;
+    }
+
+    /* Drawn out from the middle while the rail folds, once the logo has moved down out of its way. */
+    :root:is([data-sidebar='collapsing'], [data-sidebar='collapsed']) .sidebar-brand::before {
+        opacity: 1;
+        scale: 1 1;
+        transition: opacity 120ms var(--ease-standard) 160ms, scale 360ms var(--rail-ease) 160ms;
     }
 
     .rail-label {
@@ -1917,6 +1925,7 @@ body:has(dialog[open]) {
 
         & .sidebar-head {
             padding-inline: 0.75rem;
+            padding-bottom: var(--rail-pad);
         }
 
         /* Button on top, then the logo centred between the two lines: the area grows or shrinks a little, and everything below follows. */
@@ -1938,8 +1947,11 @@ body:has(dialog[open]) {
             height: var(--rail-logo);
         }
 
+        /* The photo centred between the line under the logo and its own, like the logo. */
         & .sidebar-profile {
+            margin-top: 0;
             margin-inline: 0.75rem;
+            padding-bottom: var(--rail-pad);
         }
 
         & .sidebar-profile > a {
@@ -1984,10 +1996,6 @@ body:has(dialog[open]) {
         & #app-sidebar {
             z-index: 30;
             overflow: visible;
-        }
-
-        & .sidebar-brand::before {
-            opacity: 1;
         }
 
         /* On hover or keyboard focus, beside the icon. One colour pair that reads in Light and Dark. */
