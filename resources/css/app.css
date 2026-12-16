@@ -2024,6 +2024,13 @@ body:has(dialog[open]) {
             overflow: visible;
         }
 
+        /* Settled on the rail, Maanyag's card is a true square, centred. */
+        & .maanyag-card {
+            width: 3.25rem;
+            height: 3.25rem;
+            margin-inline: auto;
+        }
+
         /* On hover or keyboard focus, beside the icon. One colour pair that reads in Light and Dark. */
         & #app-sidebar [data-tip] {
             position: relative;
@@ -2158,5 +2165,88 @@ body:has(dialog[open]) {
 @media (max-width: 639.98px) {
     body:has(.phone-submit-bar) main {
         padding-bottom: 5.5rem;
+    }
+}
+
+/*
+ * Ask Maanyag below laptop width: a full-screen chat like a phone chat app. Only the messages scroll, the
+ * message box stays at the bottom, and the saved chats slide in from the left as a drawer (a popover, ui in
+ * assistant/index.blade.php).
+ */
+@media (max-width: 1279.98px) {
+    [data-assistant-layout] {
+        grid-template-rows: minmax(0, 1fr);
+    }
+
+    [data-assistant-chats][popover] {
+        position: fixed;
+        inset: 0 auto 0 0;
+        width: min(20rem, 86vw);
+        height: 100dvh;
+        max-height: none;
+        margin: 0;
+        padding: 0 0 env(safe-area-inset-bottom);
+        border: 0;
+        border-right: 1px solid var(--color-rose-100);
+        border-radius: 0 1.5rem 1.5rem 0;
+        background: var(--color-surface);
+        color: var(--color-slate-900);
+        box-shadow: var(--shadow-lift);
+        translate: 0 0;
+        transition: translate 320ms var(--ease-out-expo), display 320ms allow-discrete, overlay 320ms allow-discrete;
+    }
+
+    [data-assistant-chats][popover]:not(:popover-open) {
+        display: none;
+        translate: -100% 0;
+    }
+
+    @starting-style {
+        [data-assistant-chats][popover]:popover-open {
+            translate: -100% 0;
+        }
+    }
+
+    [data-assistant-chats][popover]::backdrop {
+        background: rgb(13 7 10 / 0.4);
+    }
+
+    /* Before the script makes it a drawer, keep the list out of the way. */
+    [data-assistant-chats]:not([popover]) {
+        display: none;
+    }
+}
+
+@media (max-width: 1023.98px) {
+    [data-assistant-layout] {
+        height: max(24rem, calc(100dvh - var(--assistant-top-exact, 4rem)));
+        border-bottom: 0;
+        border-bottom-right-radius: 0;
+        border-bottom-left-radius: 0;
+    }
+
+    main:has([data-assistant-layout]) > div {
+        padding-bottom: 0;
+    }
+
+    main:has([data-assistant-layout]) #page-header {
+        padding-bottom: 0;
+    }
+}
+
+@media (max-width: 639.98px) {
+    [data-assistant-layout] {
+        margin-inline: -1rem;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+    }
+
+    main:has([data-assistant-layout]) > div {
+        padding-top: 0;
+    }
+
+    main:has([data-assistant-layout]) .page-enter {
+        margin-top: 0;
     }
 }

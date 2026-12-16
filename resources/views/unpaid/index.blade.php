@@ -210,7 +210,7 @@
                                 $itemRows = $transaction->items->map(fn ($item) => [
                                     'name' => $item->product?->product_name ?? 'Product unavailable',
                                     'code' => $item->product?->product_code,
-                                    'image' => $item->product?->image ? asset('storage/'.$item->product->image) : null,
+                                    'image' => $item->product?->imageUrl(),
                                     'quantity' => (int) $item->quantity,
                                     'unit_price' => number_format((float) $item->unit_price, 2),
                                     'subtotal' => number_format((float) $item->subtotal, 2),

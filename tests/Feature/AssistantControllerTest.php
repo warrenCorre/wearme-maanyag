@@ -2518,7 +2518,7 @@ class AssistantControllerTest extends TestCase
         $response = $this->actingAs($owner)->get(route('assistant.index'));
 
         $response->assertOk()
-            ->assertSee('hidden items-center justify-between gap-4 border-b border-slate-100', false)
+            ->assertSee('hidden items-center justify-between gap-3 border-b border-slate-100 px-3 py-2 max-xl:flex', false)
             ->assertSee('id="assistant-welcome"', false)
             ->assertSee('Saved chats')
             ->assertSee('data-assistant-send', false)

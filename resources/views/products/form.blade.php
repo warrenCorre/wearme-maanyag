@@ -83,7 +83,7 @@
                     <span class="text-sm font-bold text-slate-700">Product image {{ $product->exists ? '(optional)' : '' }}</span>
                     <label class="group relative mt-2 flex cursor-pointer flex-col items-center gap-4 rounded-2xl border-2 border-dashed border-rose-200 bg-rose-50/40 p-5 text-center transition hover:border-rose-400 hover:bg-rose-50 focus-within:border-rose-500 focus-within:ring-4 focus-within:ring-rose-100 data-[dragging]:border-rose-500 data-[dragging]:bg-rose-100/60 sm:flex-row sm:text-left" for="image" data-image-drop>
                         <span class="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-rose-200 bg-surface text-rose-400 shadow-sm">
-                            <img class="{{ $product->image ? '' : 'hidden' }} h-full w-full object-cover" src="{{ $product->image ? asset('storage/'.$product->image) : '' }}" alt="" data-image-preview>
+                            <img class="{{ $product->image ? '' : 'hidden' }} h-full w-full object-cover" src="{{ $product->imageUrl() ?? '' }}" alt="" data-image-preview>
                             <x-icon name="products" class="{{ $product->image ? 'hidden' : '' }} h-9 w-9" data-image-placeholder />
                         </span>
                         <span class="min-w-0">

@@ -4,6 +4,10 @@
 @section('page_title', 'Receipt Generation')
 @section('page_description', 'Select a completed transaction, preview its receipt, then print or download it.')
 
+@section('header_actions')
+    <x-button variant="outline" icon="arrow-left" :href="auth()->user()->role === 'store_owner' ? route('sales') : route('sales.create')" aria-label="Back to sales">Back</x-button>
+@endsection
+
 @section('content')
     <section class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.9fr)]">
         <div class="rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6">

@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Storage;
 
 class User extends Authenticatable
 {
@@ -58,7 +59,7 @@ class User extends Authenticatable
 
     public function photoUrl(): ?string
     {
-        return $this->photoPath() === null ? null : asset('storage/'.$this->photoPath());
+        return $this->photoPath() === null ? null : Storage::disk('public')->url($this->photoPath());
     }
 
     public function preference(string $key): string|bool

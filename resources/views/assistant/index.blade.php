@@ -4,7 +4,9 @@
 @section('page_title')
     Your smart assistant, <span class="text-rose-600">Maanyag!</span>
 @endsection
-@section('bar_title', 'Maanyag')
+@section('bar_title')
+    <span class="text-[15px] sm:text-lg">Your smart assistant, <span class="text-rose-600">Maanyag</span></span>
+@endsection
 
 @section('content')
     @php
@@ -29,9 +31,13 @@
     @endphp
 
     {{-- overflow-clip, not hidden: it rounds the corners without stopping the message box from sticking on phones. --}}
-    <div class="grid grid-cols-1 overflow-clip rounded-3xl border border-rose-200 bg-surface shadow-card xl:h-[max(32rem,calc(100dvh-var(--assistant-panel-top,2rem)-1rem))] xl:grid-cols-[17rem_minmax(0,1fr)]" data-assistant-layout>
-        <aside class="order-2 flex min-h-0 flex-col border-t border-rose-100 bg-rose-50/50 xl:order-1 xl:border-r xl:border-t-0" aria-label="Maanyag chats">
-            <div class="px-4 pb-2 pt-5">
+    {{-- Laptops: chats beside the conversation. Below that, a full-screen chat like a phone app; the chats slide in from the side (see app.css). --}}
+    <div class="grid grid-cols-1 overflow-clip rounded-3xl border border-rose-200 bg-surface shadow-card lg:h-[max(32rem,calc(100dvh-var(--assistant-panel-top,2rem)-1rem))] xl:grid-cols-[17rem_minmax(0,1fr)]" data-assistant-layout>
+        <aside id="assistant-chats" class="order-2 flex min-h-0 flex-col border-t border-rose-100 bg-rose-50/50 xl:order-1 xl:border-r xl:border-t-0" aria-label="Maanyag chats" data-assistant-chats>
+            <div class="relative px-4 pb-2 pt-5">
+                <button class="absolute right-3 top-3.5 flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-2 focus-visible:outline-rose-500 xl:hidden" type="button" popovertarget="assistant-chats" popovertargetaction="hide" aria-label="Close chats">
+                    <x-icon name="x" class="h-5 w-5" />
+                </button>
                 <p class="text-center font-display text-lg font-extrabold uppercase tracking-[0.22em] text-slate-900">Maanyag</p>
                 <a class="group/new mt-4 flex items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-sm font-bold text-slate-800 transition-colors hover:border-rose-200 hover:bg-surface hover:text-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" href="{{ route('assistant.index') }}" data-assistant-new-chat>
                     <svg class="h-5 w-5 shrink-0 text-slate-700 transition-colors group-hover/new:text-rose-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.375 2.625a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4Z" /></svg>
@@ -56,17 +62,23 @@
 
         </aside>
 
-        <section class="order-1 flex min-h-[34rem] min-w-0 flex-col xl:order-2 xl:min-h-0" data-assistant-panel aria-label="Assistant conversation">
-            <header class="{{ $hasMessages ? 'flex' : 'hidden' }} items-center justify-between gap-4 border-b border-slate-100 px-5 py-3 sm:px-7" data-assistant-header>
-                <div class="flex min-w-0 items-center gap-3">
-                    <span class="relative block h-10 w-10 shrink-0" data-assistant-avatar aria-hidden="true">
+        <section class="order-1 flex min-h-0 min-w-0 flex-col xl:order-2" data-assistant-panel aria-label="Assistant conversation">
+            <header class="{{ $hasMessages ? 'flex' : 'hidden' }} items-center justify-between gap-3 border-b border-slate-100 px-3 py-2 max-xl:flex sm:px-5 xl:gap-4 xl:px-7 xl:py-3" data-assistant-header>
+                {{-- Below laptop width the saved chats open from here, like a phone chat app. --}}
+                <button class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-rose-400 transition-colors hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-2 focus-visible:outline-rose-500 xl:hidden" type="button" popovertarget="assistant-chats" aria-label="Chats" title="Chats" data-assistant-chats-open>
+                    <x-icon name="chats" class="h-6 w-6" />
+                </button>
+                <div class="flex min-w-0 flex-1 items-center gap-3">
+                    <span class="relative block h-10 w-10 shrink-0 max-xl:hidden" data-assistant-avatar aria-hidden="true">
                         @foreach (['idle', 'waving', 'thinking', 'talking', 'happy', 'concerned', 'caring', 'sleeping'] as $headerMood)
                             <x-maanyag-avatar :class="$headerMood === 'idle' ? 'h-full w-full' : 'hidden h-full w-full'" data-mood-variant="{{ $headerMood }}" :mood="$headerMood" size="40" framed />
                         @endforeach
                     </span>
                     <h2 class="min-w-0 truncate text-base font-bold text-slate-900" data-assistant-title>{{ $conversation?->title ?? 'New chat' }}</h2>
                 </div>
-                <a class="shrink-0 rounded-xl border border-rose-200 bg-surface px-3 py-2 text-xs font-bold text-slate-900 transition hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500 xl:hidden" href="{{ route('assistant.index') }}">New Chat</a>
+                <a class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-700 transition-colors hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500 xl:hidden" href="{{ route('assistant.index') }}" aria-label="New chat" title="New chat">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.375 2.625a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4Z" /></svg>
+                </a>
             </header>
 
             <div id="assistant-messages" class="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-5 py-6 sm:px-8" aria-live="polite">
@@ -88,7 +100,9 @@
                         <div class="flex flex-1 flex-col items-center justify-center text-center">
                             <x-maanyag-avatar mood="waving" size="80" framed aria-hidden="true" />
                             <h3 class="mt-4 text-2xl font-bold tracking-tight text-slate-900">Hi! How can I help you today?</h3>
-                            <p class="mt-2 max-w-md text-sm font-medium leading-relaxed text-slate-600">Just ask the way you normally talk. I can check your sales, stock, prices and unpaid balances, or show you where things are.</p>
+                            {{-- Phones get the short version, so the starters fit on one screen. --}}
+                            <p class="mt-2 max-w-md text-sm font-medium leading-relaxed text-slate-600 max-sm:hidden">Just ask the way you normally talk. I can check your sales, stock, prices and unpaid balances, or show you where things are.</p>
+                            <p class="mt-2 max-w-xs text-sm font-medium leading-relaxed text-slate-600 sm:hidden">Ask about your sales, stock, prices or unpaid balances.</p>
                             @if (! config('services.gemini.allow_store_data', false))
                                 <p class="mt-3 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">Store numbers are paused right now, but you can still chat with me.</p>
                             @endif
@@ -97,11 +111,11 @@
                             @csrf
                             <input type="hidden" name="conversation" value="{{ $activeConversationId }}" data-assistant-conversation-input>
                             @foreach ($starterPrompts as $starterPrompt)
-                                <button class="group/starter flex items-center gap-3 rounded-2xl border border-rose-200 bg-surface px-4 py-3 text-left transition hover:border-rose-400 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" type="submit" name="question" value="{{ $starterPrompt['question'] }}">
+                                <button class="group/starter flex items-center gap-3 rounded-2xl border border-rose-200 bg-surface px-4 py-3 text-left {{ $loop->index >= 4 ? 'max-sm:hidden' : '' }} transition hover:border-rose-400 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" type="submit" name="question" value="{{ $starterPrompt['question'] }}">
                                     <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 transition group-hover/starter:bg-surface"><x-icon :name="$starterPrompt['icon']" class="h-[18px] w-[18px]" /></span>
                                     <span class="min-w-0">
                                         <span class="block text-sm font-bold text-slate-900">{{ $starterPrompt['label'] }}</span>
-                                        <span class="block text-xs font-medium text-slate-500">{{ $starterPrompt['hint'] }}</span>
+                                        <span class="block text-xs font-medium text-slate-500 max-sm:hidden">{{ $starterPrompt['hint'] }}</span>
                                     </span>
                                 </button>
                             @endforeach
@@ -148,8 +162,7 @@
                 <x-assistant.chat-item :active="true" />
             </template>
 
-            {{-- Below laptop width the conversation scrolls with the page, so the message box stays pinned to the bottom of the screen. --}}
-            <form method="POST" action="{{ route('assistant.ask') }}" class="px-5 pb-4 pt-2 max-xl:sticky max-xl:bottom-0 max-xl:z-20 max-xl:border-t max-xl:border-rose-100 max-xl:bg-surface/95 max-xl:pb-[calc(1rem+env(safe-area-inset-bottom))] max-xl:pt-3 max-xl:backdrop-blur sm:px-8" data-assistant-question-form>
+            <form method="POST" action="{{ route('assistant.ask') }}" class="px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2 sm:px-8 sm:pb-4" data-assistant-question-form>
                 @csrf
                 <input type="hidden" name="conversation" value="{{ $activeConversationId }}" data-assistant-conversation-input>
                 <label class="sr-only" for="question">Ask Maanyag</label>
@@ -168,7 +181,8 @@
                         <svg class="hidden h-5 w-5 animate-spin group-aria-busy/send:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9" /></svg>
                     </button>
                 </div>
-                <p class="mt-2 px-2 text-[11px] font-medium text-slate-500">Maanyag only reads your records. Please don't type customer names, phone numbers or passwords; it may not catch them all.</p>
+                <p class="mt-2 px-2 text-[11px] font-medium text-slate-500 max-sm:hidden">Maanyag only reads your records. Please don't type customer names, phone numbers or passwords; it may not catch them all.</p>
+                <p class="mt-1.5 px-2 text-[11px] font-medium text-slate-500 sm:hidden">Don't type customer details or passwords.</p>
             </form>
         </section>
     </div>
@@ -233,9 +247,39 @@
             }
 
             assistantLayout.style.setProperty('--assistant-panel-top', `${Math.round(top + Math.max(0, pagePadding - 16))}px`);
+            // Phones and tablets: the chat runs to the bottom edge of the screen.
+            assistantLayout.style.setProperty('--assistant-top-exact', `${Math.round(top)}px`);
         };
         fitAssistantPanel();
         window.addEventListener('resize', fitAssistantPanel);
+
+        /**
+         * Below laptop width the saved chats become a drawer: a native popover, so a tap outside or Escape closes
+         * it. On laptops it is the ordinary column again.
+         */
+        const assistantChats = document.querySelector('[data-assistant-chats]');
+        const chatsAsDrawer = window.matchMedia('(max-width: 1279.98px)');
+        const syncAssistantChats = () => {
+            if (!assistantChats || typeof assistantChats.showPopover !== 'function') {
+                return;
+            }
+
+            if (chatsAsDrawer.matches) {
+                assistantChats.setAttribute('popover', '');
+            } else {
+                if (assistantChats.matches(':popover-open')) {
+                    assistantChats.hidePopover();
+                }
+                assistantChats.removeAttribute('popover');
+            }
+        };
+        syncAssistantChats();
+        chatsAsDrawer.addEventListener('change', syncAssistantChats);
+        assistantChats?.addEventListener('click', (event) => {
+            if (event.target.closest('a[href]') && assistantChats.matches(':popover-open')) {
+                assistantChats.hidePopover();
+            }
+        });
 
         /** Grow the message box with its text, up to its max height. */
         const growAssistantQuestion = () => {

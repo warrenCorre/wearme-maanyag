@@ -671,7 +671,31 @@ class OwnerListFiltersTest extends TestCase
 
         $this->actingAs($owner)->get(route('assistant.index'))
             ->assertOk()
-            ->assertSee('aria-hidden="true"> Maanyag </p>', false);
+            ->assertSee('Your smart assistant, <span class="text-rose-600">Maanyag</span></span>', false)
+            ->assertSeeInOrder([
+                'id="assistant-chats"',
+                'popovertarget="assistant-chats" popovertargetaction="hide" aria-label="Close chats"',
+                'popovertarget="assistant-chats" aria-label="Chats"',
+            ], false);
+
+        $this->actingAs($owner)->get(route('sales.create'))
+            ->assertOk()
+            ->assertSee('max-sm:w-full sm:flex sm:gap-3', false);
+    }
+
+    public function test_cashiers_reach_receipts_from_their_sales_page_instead_of_the_menu(): void
+    {
+        $cashier = $this->makeUser('cashier', 'Cash One', 'c@example.test');
+
+        $this->actingAs($cashier)->get(route('sales.create'))
+            ->assertOk()
+            ->assertDontSee('data-tip="Receipt Generation"', false)
+            ->assertSee('href="'.route('receipts.index').'"', false);
+
+        $this->actingAs($cashier)->get(route('receipts.index'))
+            ->assertOk()
+            ->assertSee('aria-label="Back to sales"', false)
+            ->assertSeeInOrder(['href="'.route('sales.create').'" data-tip="Sales"', 'aria-current="page"', 'Unpaid sales'], false);
     }
 
     public function test_owner_sidebar_shows_attention_badges(): void

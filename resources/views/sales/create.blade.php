@@ -11,6 +11,9 @@
 @section('header_actions')
     @if ($isOwner)
         <x-button variant="outline" icon="arrow-left" :href="route('sales')" aria-label="Back to sales">Back</x-button>
+    @else
+        {{-- Cashiers reach receipts from here; they have no separate menu item. --}}
+        <x-button variant="outline" icon="receipt" :href="route('receipts.index')">Receipts</x-button>
     @endif
 @endsection
 
@@ -26,13 +29,16 @@
         <section class="rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6">
             <fieldset class="flex flex-wrap items-center gap-3">
                 <legend class="sr-only">Sales type</legend>
-                <span class="text-xs font-bold uppercase tracking-wide text-slate-500" aria-hidden="true">Sales type:</span>
-                @foreach (['walk_in' => 'Walk-in sales', 'online' => 'Online sales'] as $value => $label)
-                    <label class="inline-flex h-10 cursor-pointer items-center rounded-full border border-rose-200 bg-surface px-5 text-sm font-bold text-slate-700 transition hover:border-rose-300 has-[:checked]:border-rose-600 has-[:checked]:bg-rose-600 has-[:checked]:text-white has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-rose-100">
-                        <input class="sr-only" type="radio" name="sale_type" value="{{ $value }}" @checked($value === 'online' ? $isOnline : ! $isOnline)>
-                        {{ $label }}
-                    </label>
-                @endforeach
+                <span class="text-xs font-bold uppercase tracking-wide text-slate-500 max-sm:w-full" aria-hidden="true">Sales type:</span>
+                {{-- Phones: one even two-part switch, so neither choice drops onto its own line. --}}
+                <div class="grid grid-cols-2 gap-1 rounded-full border border-rose-200 bg-rose-50/60 p-1 max-sm:w-full sm:flex sm:gap-3 sm:border-0 sm:bg-transparent sm:p-0">
+                    @foreach (['walk_in' => 'Walk-in sales', 'online' => 'Online sales'] as $value => $label)
+                        <label class="inline-flex h-10 cursor-pointer items-center justify-center whitespace-nowrap rounded-full border border-rose-200 bg-surface px-5 text-sm font-bold text-slate-700 transition hover:border-rose-300 has-[:checked]:border-rose-600 has-[:checked]:bg-rose-600 has-[:checked]:text-white has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-rose-100 max-sm:border-transparent max-sm:bg-transparent max-sm:px-3">
+                            <input class="sr-only" type="radio" name="sale_type" value="{{ $value }}" @checked($value === 'online' ? $isOnline : ! $isOnline)>
+                            {{ $label }}
+                        </label>
+                    @endforeach
+                </div>
             </fieldset>
 
             <div id="online-fields" class="mt-6 space-y-6 border-t border-rose-100 pt-6 {{ $isOnline ? '' : 'hidden' }}">
