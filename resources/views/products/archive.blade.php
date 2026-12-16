@@ -32,7 +32,7 @@
                     <x-list-row :sheet="'archive-sheet-'.$product->id">
                         <x-slot:media>
                             @if ($product->image)
-                                <img class="h-11 w-11 shrink-0 rounded-xl border border-slate-200 object-cover opacity-80 grayscale-[35%]" src="{{ asset('storage/'.$product->image) }}" alt="" loading="lazy">
+                                <img class="h-11 w-11 shrink-0 rounded-xl border border-slate-200 object-cover opacity-80 grayscale-[35%]" src="{{ $product->imageUrl() }}" alt="" loading="lazy">
                             @else
                                 <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-500"><x-icon name="archive" /></span>
                             @endif
@@ -77,7 +77,7 @@
                                 <td data-label="Product" class="px-3 py-4">
                                     <div class="flex items-center gap-3">
                                         @if ($product->image)
-                                            <img class="h-11 w-11 shrink-0 rounded-xl border border-slate-200 object-cover opacity-80 grayscale-[35%]" src="{{ asset('storage/'.$product->image) }}" alt="" loading="lazy">
+                                            <img class="h-11 w-11 shrink-0 rounded-xl border border-slate-200 object-cover opacity-80 grayscale-[35%]" src="{{ $product->imageUrl() }}" alt="" loading="lazy">
                                         @endif
                                         <div class="min-w-0">
                                             <p class="font-bold text-slate-900">{{ $product->product_name }}</p>

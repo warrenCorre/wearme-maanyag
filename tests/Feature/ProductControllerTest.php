@@ -385,6 +385,47 @@ class ProductControllerTest extends TestCase
             ->assertOk()->assertSee('Dec 03, 2026 12:30 AM');
     }
 
+    public function test_photos_use_the_public_disk_address_on_this_computer_and_in_a_cloud_bucket(): void
+    {
+        $owner = $this->createOwner();
+        $owner->forceFill(['profile_image' => 'profile-photos/owner.webp'])->save();
+        $category = Category::query()->create(['category_name' => 'Tops', 'status' => 'active']);
+        $product = Product::query()->create([
+            'product_code' => 'SYN-PHOTO',
+            'product_name' => 'Synthetic Top',
+            'description' => 'Synthetic product.',
+            'category_id' => $category->id,
+            'price' => 100,
+            'quantity' => 2,
+            'low_stock_threshold' => 1,
+            'image' => 'products/top.jpg',
+            'status' => 'active',
+            'created_by' => $owner->id,
+            'updated_by' => $owner->id,
+        ]);
+
+        $this->assertSame('/storage/products/top.jpg', $product->imageUrl());
+        $this->assertSame('/storage/profile-photos/owner.webp', $owner->photoUrl());
+
+        config(['filesystems.disks.public' => [
+            'driver' => 's3',
+            'key' => 'fake-key',
+            'secret' => 'fake-secret',
+            'bucket' => 'wearme-photos',
+            'url' => 'https://photos.example.test',
+            'endpoint' => 'https://bucket.example.test',
+            'region' => 'auto',
+        ]]);
+        Storage::forgetDisk('public');
+
+        $this->assertSame('https://photos.example.test/products/top.jpg', $product->imageUrl());
+        $this->actingAs($owner)->get(route('products.index'))->assertOk()
+            ->assertSee('src="https://photos.example.test/products/top.jpg"', false)
+            ->assertSee('https://photos.example.test/profile-photos/owner.webp', false);
+
+        $this->assertNull($product->replicate()->fill(['image' => ''])->imageUrl());
+    }
+
     private function createOwner(): User
     {
         return User::query()->create([

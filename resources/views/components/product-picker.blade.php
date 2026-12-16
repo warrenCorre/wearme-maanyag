@@ -52,7 +52,7 @@
                         <td class="px-4 py-3 xl:max-2xl:px-3">
                             <div class="flex items-center gap-3 xl:max-2xl:gap-2">
                                 @if ($product->image)
-                                    <img class="hidden h-10 w-10 shrink-0 rounded-lg border border-slate-200 object-cover sm:block" src="{{ asset('storage/'.$product->image) }}" alt="" width="40" height="40" loading="lazy">
+                                    <img class="hidden h-10 w-10 shrink-0 rounded-lg border border-slate-200 object-cover sm:block" src="{{ $product->imageUrl() }}" alt="" width="40" height="40" loading="lazy">
                                 @endif
                                 <div class="min-w-0">
                                     <p class="font-bold text-slate-900">{{ $product->product_name }}</p>

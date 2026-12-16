@@ -98,7 +98,7 @@
                     <x-list-row :sheet="'product-sheet-'.$product->id">
                         <x-slot:media>
                             @if ($product->image)
-                                <img class="h-11 w-11 shrink-0 rounded-xl border border-slate-200 object-cover" src="{{ asset('storage/'.$product->image) }}" alt="" loading="lazy">
+                                <img class="h-11 w-11 shrink-0 rounded-xl border border-slate-200 object-cover" src="{{ $product->imageUrl() }}" alt="" loading="lazy">
                             @else
                                 <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-500"><x-icon name="products" /></span>
                             @endif
@@ -150,7 +150,7 @@
                             <tr class="transition hover:bg-rose-50/40">
                                 <td data-label="Photo" class="px-3 py-4">
                                     @if ($product->image)
-                                        <img class="h-11 w-11 rounded-xl border border-slate-200 object-cover" src="{{ asset('storage/' . $product->image) }}" alt="{{ $product->product_name }}">
+                                        <img class="h-11 w-11 rounded-xl border border-slate-200 object-cover" src="{{ $product->imageUrl() }}" alt="{{ $product->product_name }}">
                                     @else
                                         <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-xs font-bold text-slate-500">N/A</div>
                                     @endif

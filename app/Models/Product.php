@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Storage;
 
 class Product extends Model
 {
@@ -37,6 +38,12 @@ class Product extends Model
             'low_stock_threshold' => 'integer',
             'deleted_at' => 'datetime',
         ];
+    }
+
+    /** The photo's web address on the public disk (local storage or a Cloud bucket), or null when there is none. */
+    public function imageUrl(): ?string
+    {
+        return blank($this->image) ? null : Storage::disk('public')->url($this->image);
     }
 
     public function category(): BelongsTo
