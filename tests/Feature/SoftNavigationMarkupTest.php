@@ -51,6 +51,19 @@ class SoftNavigationMarkupTest extends TestCase
             ->assertSee('data-tip="Products"', false);
     }
 
+    public function test_phones_get_a_bar_with_the_sidebar_button_and_the_page_name(): void
+    {
+        $this->actingAs($this->owner())->get(route('products.index'))
+            ->assertOk()
+            ->assertSeeInOrder([
+                'data-app-bar',
+                'data-sidebar-open aria-controls="app-sidebar" aria-expanded="false" aria-label="Open menu"',
+                '> Products </p>',
+            ], false)
+            ->assertSee('aria-label="Close menu"', false)
+            ->assertDontSee('>Menu</button>', false);
+    }
+
     public function test_the_theme_choice_shows_icons_with_their_names_kept(): void
     {
         $this->actingAs($this->owner())->get(route('profile.settings.edit'))

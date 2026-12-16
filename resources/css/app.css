@@ -59,6 +59,19 @@
  * Never pure black or pure white, and the button pink keeps white text above 4.5:1.
  * Screen only: printing (receipts, reports) always uses the light colours, which suit paper.
  */
+/*
+ * Dark: the button pink (rose-600) is too faint as text on dark panels (3.8:1), so text in that pink uses the
+ * brighter one (5.2:1). Same weight as the utility, written after it, so hover and other states still win;
+ * receipts keep their paper colours.
+ */
+@layer utilities {
+    @media screen {
+        :where(:root[data-scheme='dark']) .text-rose-600:where(:not(.receipt-print-area *)) {
+            color: var(--color-rose-500);
+        }
+    }
+}
+
 @media screen {
     :root[data-scheme='dark'] {
         color-scheme: dark;
@@ -447,6 +460,32 @@ dialog[open]::backdrop {
 
 body:has(dialog[open]) {
     overflow: hidden;
+}
+
+/* Phones: windows marked .sheet-dialog rise from the bottom edge, where a thumb can reach them. */
+@media (max-width: 639.98px) {
+    dialog.sheet-dialog {
+        width: 100%;
+        max-width: none;
+        max-height: 92dvh;
+        margin: auto 0 0;
+        padding-bottom: env(safe-area-inset-bottom);
+        border-bottom: 0;
+        border-radius: 1.5rem 1.5rem 0 0;
+    }
+
+    dialog.sheet-dialog[open] {
+        animation: sheet-up 340ms var(--ease-out-expo) both;
+    }
+
+    dialog.sheet-dialog > .sheet-dialog__panel {
+        border-bottom: 0;
+        border-radius: 1.5rem 1.5rem 0 0;
+    }
+}
+
+@keyframes sheet-up {
+    from { transform: translateY(100%); }
 }
 
 @keyframes dialog-in {
@@ -1802,6 +1841,7 @@ body:has(dialog[open]) {
         --toggle: 1.75rem;
         --rail-logo: 2.5rem;
         --rail-gap: 0.875rem;
+        --rail-pad: 0.75rem;
         overflow-x: hidden;
         transition: width var(--rail-time) var(--rail-ease);
     }
@@ -1850,7 +1890,15 @@ body:has(dialog[open]) {
         left: 0;
         border-top: 1px solid var(--color-rose-200);
         opacity: 0;
-        transition: opacity 160ms var(--ease-standard);
+        scale: 0 1;
+        transition: opacity 120ms var(--ease-standard), scale 0s linear 120ms;
+    }
+
+    /* Drawn out from the middle while the rail folds, once the logo has moved down out of its way. */
+    :root:is([data-sidebar='collapsing'], [data-sidebar='collapsed']) .sidebar-brand::before {
+        opacity: 1;
+        scale: 1 1;
+        transition: opacity 120ms var(--ease-standard) 160ms, scale 360ms var(--rail-ease) 160ms;
     }
 
     .rail-label {
@@ -1903,11 +1951,13 @@ body:has(dialog[open]) {
 
         & .sidebar-head {
             padding-inline: 0.75rem;
+            padding-bottom: var(--rail-pad);
         }
 
-        /* Button on top, then the logo: the area grows or shrinks a little, and everything below follows. */
+        /* Button on top, then the logo centred between the two lines: the area grows or shrinks a little, and everything below follows. */
         & .sidebar-brand {
-            height: calc(var(--toggle) + var(--rail-gap) + var(--rail-logo));
+            height: calc(var(--toggle) + var(--rail-gap) / 2 + 1px + var(--rail-pad) + var(--rail-logo));
+            padding-bottom: var(--rail-pad);
         }
 
         /* Centred on the rail's middle (42px: 12px padding + 30px), a fixed point, so nothing swings out and back. */
@@ -1917,14 +1967,17 @@ body:has(dialog[open]) {
         }
 
         & .sidebar-brand > .logo-refresh {
-            top: calc(var(--toggle) + var(--rail-gap));
+            top: calc(var(--toggle) + var(--rail-gap) / 2 + 1px + var(--rail-pad));
             left: calc(1.875rem - var(--rail-logo) / 2);
             width: var(--rail-logo);
             height: var(--rail-logo);
         }
 
+        /* The photo centred between the line under the logo and its own, like the logo. */
         & .sidebar-profile {
+            margin-top: 0;
             margin-inline: 0.75rem;
+            padding-bottom: var(--rail-pad);
         }
 
         & .sidebar-profile > a {
@@ -1969,10 +2022,6 @@ body:has(dialog[open]) {
         & #app-sidebar {
             z-index: 30;
             overflow: visible;
-        }
-
-        & .sidebar-brand::before {
-            opacity: 1;
         }
 
         /* On hover or keyboard focus, beside the icon. One colour pair that reads in Light and Dark. */
@@ -2026,5 +2075,88 @@ body:has(dialog[open]) {
     #app-sidebar {
         --brand-size: 5rem;
         --rail-logo: 2.75rem;
+    }
+}
+
+/*
+ * Action sheets (x-action-sheet): a row's actions slide up from the bottom on phones and float just above
+ * it on wider screens. Native popovers, so the page behind dims and a tap outside closes them.
+ */
+.action-sheet {
+    position: fixed;
+    inset: auto 0 0;
+    width: min(100%, 30rem);
+    max-height: 85dvh;
+    margin: 0 auto;
+    padding: 0 0 env(safe-area-inset-bottom);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--color-rose-100);
+    border-bottom: 0;
+    border-radius: 1.5rem 1.5rem 0 0;
+    background: var(--color-surface);
+    color: var(--color-slate-900);
+    box-shadow: var(--shadow-lift);
+    translate: 0 0;
+    transition: translate 340ms var(--ease-out-expo), display 340ms allow-discrete, overlay 340ms allow-discrete;
+}
+
+.action-sheet:not(:popover-open) {
+    translate: 0 110%;
+}
+
+@starting-style {
+    .action-sheet:popover-open {
+        translate: 0 110%;
+    }
+}
+
+.action-sheet::backdrop {
+    background: rgb(13 7 10 / 0);
+    transition: background-color 340ms var(--ease-standard), display 340ms allow-discrete, overlay 340ms allow-discrete;
+}
+
+.action-sheet:popover-open::backdrop {
+    background: rgb(13 7 10 / 0.4);
+}
+
+@starting-style {
+    .action-sheet:popover-open::backdrop {
+        background: rgb(13 7 10 / 0);
+    }
+}
+
+@media (min-width: 640px) {
+    .action-sheet {
+        bottom: 1.5rem;
+        border-bottom: 1px solid var(--color-rose-100);
+        border-radius: 1.5rem;
+    }
+}
+
+/* Filter chips on phones: one line that scrolls sideways instead of wrapping into a block. */
+.chip-row {
+    scrollbar-width: none;
+}
+
+.chip-row::-webkit-scrollbar {
+    display: none;
+}
+
+/* Phone submit bars slide away while the form's own button is on screen (see ui.js). */
+.phone-submit-bar {
+    transition: translate 260ms var(--ease-out-expo), opacity 200ms var(--ease-standard);
+}
+
+.phone-submit-bar.is-away {
+    translate: 0 110%;
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* Keep the end of the page clear of the bar. */
+@media (max-width: 639.98px) {
+    body:has(.phone-submit-bar) main {
+        padding-bottom: 5.5rem;
     }
 }

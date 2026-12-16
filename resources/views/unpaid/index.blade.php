@@ -23,7 +23,7 @@
         $activeType = $filters['type'] ?? 'all';
         $isCustomRange = ($filters['range'] ?? null) === 'custom' || ! empty($filters['from']) || ! empty($filters['to']);
         $baseQuery = ['tab' => $isCancelled ? 'cancelled' : ($isHistory ? 'history' : 'transactions')];
-        $pillBase = 'rounded-full border border-rose-200 px-4 py-1.5 text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2';
+        $pillBase = 'shrink-0 whitespace-nowrap rounded-full border border-rose-200 px-4 py-1.5 text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2';
         $pillOn = 'bg-rose-600 text-white';
         $pillOff = 'bg-surface text-slate-800 hover:bg-slate-100';
         $mainTabBase = 'inline-flex h-11 items-center rounded-full border px-3.5 text-sm sm:px-6 font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2';
@@ -32,7 +32,19 @@
     @endphp
 
     @if ($isOwner)
-        <section class="mb-6 grid grid-cols-2 gap-3 sm:gap-4">
+        {{-- Phones: the two figures as small tiles instead of tall cards. --}}
+        <section class="mb-4 grid grid-cols-2 gap-2 sm:hidden" aria-label="Unpaid summary">
+            <div class="rounded-2xl border border-rose-100 bg-surface px-3 py-2.5 shadow-card">
+                <span class="block font-display text-lg font-extrabold tabular-nums text-slate-900">{{ $pendingCount }}</span>
+                <span class="block text-[11px] font-semibold text-slate-500">Unpaid sales</span>
+            </div>
+            <div class="rounded-2xl border border-rose-100 bg-surface px-3 py-2.5 shadow-card">
+                <span class="block font-display text-lg font-extrabold tabular-nums text-rose-700">₱{{ number_format($pendingBalance, 2) }}</span>
+                <span class="block text-[11px] font-semibold text-slate-500">Outstanding balance</span>
+            </div>
+        </section>
+
+        <section class="mb-6 grid grid-cols-2 gap-3 max-sm:hidden sm:gap-4">
             <x-stat-card label="Unpaid sales" compact :value="$pendingCount" icon="clock" :index="0" />
             <x-stat-card label="Outstanding balance" compact :value="'₱'.number_format($pendingBalance, 2)" icon="unpaid" tone="alert" :index="1" />
         </section>
@@ -69,10 +81,12 @@
             <input type="hidden" name="tab" value="{{ $baseQuery['tab'] }}">
 
             <div class="flex flex-wrap items-center gap-2">
+                <div class="chip-row flex items-center gap-2 max-sm:-mx-5 max-sm:w-[calc(100%+2.5rem)] max-sm:overflow-x-auto max-sm:px-5 sm:contents">
                 <a class="{{ $pillBase }} {{ $activeType === 'all' && ! $isCustomRange ? $pillOn : $pillOff }}" href="{{ route('unpaid.index', $baseQuery) }}">All</a>
                 <a class="{{ $pillBase }} {{ $activeType === 'online' ? $pillOn : $pillOff }}" href="{{ route('unpaid.index', $baseQuery + ['type' => 'online']) }}">Online orders</a>
                 <a class="{{ $pillBase }} {{ $activeType === 'walk_in' ? $pillOn : $pillOff }}" href="{{ route('unpaid.index', $baseQuery + ['type' => 'walk_in']) }}">Walk-in</a>
                 <a class="{{ $pillBase }} {{ $isCustomRange ? $pillOn : $pillOff }}" href="{{ route('unpaid.index', $baseQuery + ['type' => $activeType, 'range' => 'custom']) }}">Custom range</a>
+                </div>
 
                 <input type="hidden" name="type" value="{{ $activeType }}">
                 @if ($isCustomRange)
@@ -116,7 +130,59 @@
                 </x-empty-state>
             @endif
         @else
-            <div class="mt-6 overflow-x-auto">
+            {{-- Phones, tablets and small laptops: compact rows. A row opens the same Update or receipt window as the table's button. --}}
+            <ul class="mt-4 divide-y divide-rose-100 xl:hidden" aria-label="{{ $isCancelled ? 'Cancelled sales' : ($isHistory ? 'Settled transactions' : 'Customer balances') }}">
+                @foreach ($transactions as $transaction)
+                    @php
+                        $payment = $transaction->unpaidPayment;
+                        $rowName = $isOwner ? ($transaction->customer_name ?? 'Unknown Customer') : $shortName($transaction->customer_name);
+                        $rowBalance = (float) ($payment?->balance ?? 0);
+                        $rowType = $transaction->sale_type === 'online' ? 'Online' : 'Walk-in';
+                        $recordedAt = $transaction->transaction_date?->copy()?->setTimezone('Asia/Manila');
+                        $cancelledAt = $payment?->cancelled_at?->copy()?->setTimezone('Asia/Manila');
+                        $settledAt = ($payment?->payment_date ?? $transaction->transaction_date)?->copy()?->setTimezone('Asia/Manila');
+                        $cancelReason = \App\Models\SalesTransaction::CANCEL_REASONS[$payment?->cancel_reason] ?? 'No reason';
+                    @endphp
+                    @if ($isCancelled)
+                        <x-list-row :sheet="'unpaid-sheet-'.$transaction->id">
+                            {{ $rowName }}
+                            <x-slot:subtitle>Cancelled {{ $cancelledAt?->format('M d') ?? '—' }} · {{ $cancelReason }}</x-slot:subtitle>
+                            <x-slot:aside><span class="text-sm font-extrabold tabular-nums text-slate-500 line-through">₱{{ number_format((float) $transaction->total_amount, 2) }}</span></x-slot:aside>
+                            <x-slot:sheet_content>
+                                <x-action-sheet :id="'unpaid-sheet-'.$transaction->id" :title="$rowName" :subtitle="$transaction->transaction_no">
+                                    <x-slot:details>
+                                        <div><dt class="text-xs font-semibold text-slate-500">Amount</dt><dd class="font-bold text-slate-800">₱{{ number_format((float) $transaction->total_amount, 2) }}</dd></div>
+                                        <div><dt class="text-xs font-semibold text-slate-500">Sale type</dt><dd class="font-bold text-slate-800">{{ $rowType }}</dd></div>
+                                        <div><dt class="text-xs font-semibold text-slate-500">Cancelled</dt><dd class="font-bold text-slate-800">{{ $cancelledAt?->format('M d, Y g:i A') ?? '—' }}<span class="block text-xs font-medium text-slate-500">{{ $cancelReason }} · {{ $payment?->cancelledBy?->name ?? 'Unknown' }}</span></dd></div>
+                                        <div><dt class="text-xs font-semibold text-slate-500">Recorded</dt><dd class="font-bold text-slate-800">{{ $recordedAt?->format('M d, Y g:i A') ?? '—' }}</dd></div>
+                                    </x-slot:details>
+                                    <p class="text-center text-xs font-semibold text-slate-500">Its items went back into stock.</p>
+                                </x-action-sheet>
+                            </x-slot:sheet_content>
+                        </x-list-row>
+                    @elseif ($isHistory)
+                        <x-list-row :press="'unpaid-receipt-'.$transaction->id">
+                            {{ $rowName }}
+                            <x-slot:subtitle>Settled {{ $settledAt?->format('M d, Y') ?? '—' }} · {{ $rowType }}</x-slot:subtitle>
+                            <x-slot:aside>
+                                <span class="text-sm font-extrabold tabular-nums text-slate-900">₱{{ number_format((float) $transaction->total_amount, 2) }}</span>
+                                <span class="text-[11px] font-bold text-emerald-700">Paid</span>
+                            </x-slot:aside>
+                        </x-list-row>
+                    @else
+                        <x-list-row :press="'unpaid-update-'.$transaction->id">
+                            {{ $rowName }}
+                            <x-slot:subtitle>{{ $rowType }}@if ($transaction->online_platform) ({{ $transaction->online_platform }})@endif · {{ $recordedAt?->format('M d') ?? '—' }}</x-slot:subtitle>
+                            <x-slot:aside>
+                                <span class="text-sm font-extrabold tabular-nums text-rose-700">₱{{ number_format($rowBalance, 2) }}</span>
+                                <span class="text-[11px] font-semibold text-slate-500">of ₱{{ number_format((float) $transaction->total_amount, 2) }}</span>
+                            </x-slot:aside>
+                        </x-list-row>
+                    @endif
+                @endforeach
+            </ul>
+
+            <div class="mt-6 overflow-x-auto max-xl:hidden">
                 <table class="stack-table w-full min-w-[940px] text-left text-sm">
                     <thead class="border-b border-rose-200 bg-rose-50/60 text-xs font-semibold text-rose-800/80">
                         <tr>
@@ -256,6 +322,7 @@
                                             icon="eye"
                                             label="View receipt"
                                             :context="$transaction->transaction_no"
+                                            :id="'unpaid-receipt-'.$transaction->id"
                                             data-receipt-open
                                             :data-receipt-url="route('unpaid.receipt', $transaction)"
                                             :data-receipt-pdf-url="route('unpaid.receipt.pdf', $transaction)"
@@ -267,6 +334,7 @@
                                         variant="outline"
                                         size="sm"
                                         icon="pencil"
+                                        :id="'unpaid-update-'.$transaction->id"
                                         data-transaction-open
                                         :data-transaction-url="route('unpaid.transaction.update', $transaction)"
                                         :data-customer-name="$isOwner ? $customerName : ''"
@@ -296,7 +364,7 @@
 
     @if ($isOwner && ! $isHistory && ! $isCancelled && $transactions->isNotEmpty())
         <dialog
-            class="m-auto w-full max-w-md rounded-3xl border border-rose-100 bg-surface p-0 shadow-lift backdrop:bg-slate-950/70"
+            class="sheet-dialog m-auto w-full max-w-md rounded-3xl border border-rose-100 bg-surface p-0 shadow-lift backdrop:bg-slate-950/70"
             data-cancel-modal
             aria-labelledby="cancel-modal-title"
         >
@@ -343,7 +411,7 @@
 
     @if (! $isHistory && ! $isCancelled && $transactions->isNotEmpty())
         <dialog
-            class="m-auto max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-rose-100 bg-surface p-0 shadow-lift backdrop:bg-slate-950/70"
+            class="sheet-dialog m-auto max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-rose-100 bg-surface p-0 shadow-lift backdrop:bg-slate-950/70"
             data-transaction-modal
             aria-labelledby="transaction-modal-title"
         >
@@ -753,7 +821,7 @@
         </style>
 
         <dialog
-            class="m-auto w-full max-w-md rounded-3xl border border-rose-100 bg-surface p-0 shadow-lift backdrop:bg-slate-950/70"
+            class="sheet-dialog m-auto w-full max-w-md rounded-3xl border border-rose-100 bg-surface p-0 shadow-lift backdrop:bg-slate-950/70"
             data-receipt-modal
             aria-labelledby="receipt-modal-title"
         >
