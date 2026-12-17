@@ -36,7 +36,7 @@ class AssistantChatFileMaker
     {
         return [
             'type' => 'function', 'name' => self::NAME,
-            'description' => 'Prepare one report file for the Owner to open with the button under your reply. Reports: '
+            'description' => 'Prepare one report file for the Owner to open from the card under your reply. Reports: '
                 .'"sales" ('.self::CONTENTS['sales'].'; one day, week, month or year; needs period), '
                 .'"stock" ('.self::CONTENTS['stock'].', so use it with a period for best sellers or products sold in a period), '
                 .'"overview" ('.self::CONTENTS['overview'].'; PDF only), '
@@ -53,7 +53,7 @@ class AssistantChatFileMaker
 
     /**
      * @param  array<string, mixed>  $arguments
-     * @return array{facts: array<string, mixed>, file: array{url: string, label: string}|null}
+     * @return array{facts: array<string, mixed>, file: array{url: string, name: string, type: string}|null}
      */
     public function make(array $arguments, CarbonImmutable $now): array
     {
@@ -83,7 +83,7 @@ class AssistantChatFileMaker
         return [
             'facts' => ['file_ready' => true, 'report' => $report, 'format' => $format === 'pdf' ? 'PDF' : 'Excel',
                 ...(isset(self::CONTENTS[$report]) ? ['contains' => self::CONTENTS[$report]] : []), ...$facts],
-            'file' => ['url' => $url, 'label' => $format === 'pdf' ? 'Get PDF' : 'Get Excel'],
+            'file' => ['url' => $url, 'name' => $this->name($report, $arguments['period'] ?? null, $now), 'type' => $format === 'pdf' ? 'PDF' : 'Excel'],
         ];
     }
 
@@ -146,6 +146,26 @@ class AssistantChatFileMaker
             ], absolute: false),
             ['sections' => $spec->sections],
         ];
+    }
+
+    /** "Sales report, November 2026": what the Owner sees on the file. */
+    private function name(string $report, mixed $period, CarbonImmutable $now): string
+    {
+        $title = ['sales' => 'Sales report', 'stock' => 'Stock report', 'overview' => 'Store overview', 'custom' => 'Store report'][$report];
+
+        if ($period === null || ! in_array($report, ['sales', 'stock'], true)) {
+            return $title.', '.$now->format('M j, Y');
+        }
+
+        $range = $this->range($period, $now);
+        $start = CarbonImmutable::parse($range['date'], 'Asia/Manila');
+
+        return $title.', '.match ($range['period']) {
+            'daily' => $start->format('M j, Y'),
+            'weekly' => $start->format('M j').' to '.$start->addDays(6)->format('M j, Y'),
+            'yearly' => $start->format('Y'),
+            default => $start->format('F Y'),
+        };
     }
 
     /**

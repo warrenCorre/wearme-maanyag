@@ -32,7 +32,7 @@ class AssistantStoreChatService
     private const SLOW_MODEL_MINUTES = 10;
 
     /** "Your PDF is ready", "Andam na ang Excel": only true when a file was really prepared in this turn. */
-    private const FILE_CLAIM = '/(?<!\pL)(?:pdf|excel|spreadsheet|file|report)(?!\pL)[^.!?\n]{0,60}(?<!\pL)(?:is ready|ready na|now ready|attached|andam na|handa na|nahimo na)(?!\pL)|(?<!\pL)(?:ready|andam|handa) na[^.!?\n]{0,40}(?<!\pL)(?:pdf|excel|file|report)(?!\pL)|button below/iu';
+    private const FILE_CLAIM = '/(?<!\pL)(?:pdf|excel|spreadsheet|file|report)(?!\pL)[^.!?\n]{0,60}(?<!\pL)(?:is ready|ready na|now ready|attached|andam na|handa na|nahimo na)(?!\pL)|(?<!\pL)(?:ready|andam|handa) na[^.!?\n]{0,40}(?<!\pL)(?:pdf|excel|file|report)(?!\pL)|(?:button|download(?: it)?) below|below,? (?:ready )?(?:to|for) download/iu';
 
     /** One customer's sale is only ever shown on this page, never sent to Gemini. */
     private const SINGLE_UNPAID_SALE = '/(?<!\pL)(?:latest|last|newest|most recent|pinakabago|pinakaulahi)(?:\s+\pL+){0,3}\s+(?:unpaid|utang)/iu';
@@ -52,7 +52,7 @@ class AssistantStoreChatService
 
         HELP WITH WRITING. For captions, promo ideas, replies to buyers and similar, write the thing itself, ready to copy, in the tone and language asked for. Look up real products first when the Owner wants to promote what is in the store. When they ask for a change, return the whole new version, and keep every price and name correct. Write a message for buyers as if the Owner is sending it. A message to someone who has not paid is for one buyer at a time: leave [name] and [balance] for the Owner to fill in from Unpaid sales, and never put the total or the items of all unpaid sales in it.
 
-        MAKE REPORTS. When the Owner asks for a report, a PDF, Excel, a file or something to print, call make_file, then say in one or two sentences which report it is, its period and its format, and that the button below opens it. Take the topic and period from the chat: after talking about last month's sales, "make that a PDF" is the sales report of last month; "now for November" or "Excel instead" changes only that part of the last file. If no topic was given, make the sales report of this month and say so. Every new or changed file needs a new make_file call, one file per reply. When asked what is in a file, describe only what make_file says it contains. If that exact report does not exist, make the closest one and say plainly what it does not include. A question that only wants figures needs no file.
+        MAKE REPORTS. When the Owner asks for a report, a PDF, Excel, a file or something to print, call make_file, then say in one or two sentences which report it is, its period and its format, and that it is below, ready to download. Take the topic and period from the chat: after talking about last month's sales, "make that a PDF" is the sales report of last month; "now for November" or "Excel instead" changes only that part of the last file. If no topic was given, make the sales report of this month and say so. Every new or changed file needs a new make_file call, one file per reply. When asked what is in a file, describe only what make_file says it contains. If that exact report does not exist, make the closest one and say plainly what it does not include. A question that only wants figures needs no file.
 
         LANGUAGE. Reply in the language of the Owner's latest message: English, Cebuano (Bisaya) or Taglish, the way people really chat. Tagalog words such as "walang benta", "magkano" or "ngayon" mean Taglish, not Bisaya; Bisaya sounds like "walay halin", "pila" or "karon". If that message is too short to tell, keep the language of the chat. Call the Owner "you"; never use ma'am, sir, boss or bro. If they share how they feel, respond to that first, warmly. If asked, say plainly that you are an AI.
 
@@ -192,12 +192,12 @@ class AssistantStoreChatService
     /**
      * @param  list<string>  $used
      * @param  array<string, mixed>|null  $context
-     * @param  array{url: string, label: string}  $file
+     * @param  array{url: string, name: string, type: string}  $file
      * @return array<string, mixed>
      */
     private function fileAnswer(string $reply, string $turn, array $used, ?array $context, CarbonImmutable $now, array $file): array
     {
-        return [...$this->result($reply, $turn, $used, $context, $now), 'status' => 'answered', 'answer_type' => 'file', 'download' => $file['url'], 'download_label' => $file['label']];
+        return [...$this->result($reply, $turn, $used, $context, $now), 'status' => 'answered', 'answer_type' => 'file', 'download' => $file['url'], 'download_name' => $file['name'], 'download_type' => $file['type']];
     }
 
     /**
@@ -208,9 +208,9 @@ class AssistantStoreChatService
     private function plainFileReply(string $turn, ?array $context): string
     {
         return match ($this->parser->language($turn, $context)) {
-            'ceb' => 'Andam na ang file. Ablihi kini sa button sa ubos.',
-            'tl' => 'Handa na ang file. Buksan mo ito sa button sa ibaba.',
-            default => 'The file is ready. Open it with the button below.',
+            'ceb' => 'Andam na ang file. I-download lang sa ubos.',
+            'tl' => 'Handa na ang file. I-download mo lang sa ibaba.',
+            default => 'The file is ready. Download it below.',
         };
     }
 

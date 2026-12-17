@@ -4,7 +4,8 @@
     'mood' => null,
     'sources' => [],
     'download' => null,
-    'downloadLabel' => null,
+    'downloadName' => null,
+    'downloadType' => null,
     'link' => null,
     'suggestions' => [],
     'conversation' => null,
@@ -70,18 +71,18 @@
                 @endif
             @endforeach
         </div>
+        @if ($downloadIsSafe)
+            <x-assistant.file :url="$download" :name="$downloadName ?? (str_starts_with($download, '/assistant/store-overview.pdf?') ? 'Store overview' : 'Report')" :type="$downloadType ?? 'PDF'" />
+        @endif
         @if ($status === 'answered' && is_array($sources))
             @foreach ($sources as $source)
                 <p class="mt-3 text-xs font-medium text-slate-500">Source: {{ $source['label'] ?? '' }} · As of {{ $source['as_of'] ?? '' }}</p>
             @endforeach
         @endif
-        @if ($downloadIsSafe)
-            <a class="mt-3 inline-flex rounded-full border border-rose-300 bg-surface px-4 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" href="{{ $download }}" target="_blank" rel="noopener noreferrer">{{ $downloadLabel ?? (str_starts_with($download, '/assistant/report?') ? 'Open Maanyag report' : (str_starts_with($download, '/assistant/store-overview.pdf?') ? 'Open store overview PDF' : 'Open sales PDF')) }}</a>
-        @endif
         @if ($linkIsSafe)
             <a class="mt-3 inline-flex items-center gap-1.5 rounded-full border border-rose-300 bg-surface px-4 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" href="{{ $link['url'] }}">{{ $link['label'] ?? 'Open page' }} <span aria-hidden="true">→</span></a>
         @endif
-        @if (in_array($status, ['answered', 'general_chat'], true))
+        @if (! $downloadIsSafe && in_array($status, ['answered', 'general_chat'], true))
             <button class="-ml-1.5 mt-2 inline-flex min-h-8 items-center gap-1.5 rounded-lg px-1.5 text-xs font-semibold text-slate-500 transition hover:text-rose-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" type="button" data-assistant-copy><x-icon name="copy" class="h-3.5 w-3.5" /><span aria-live="polite">Copy</span></button>
         @endif
         @if ($suggestions !== [])

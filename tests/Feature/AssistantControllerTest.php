@@ -2550,12 +2550,14 @@ class AssistantControllerTest extends TestCase
         $response->assertSee('Your chats will show up here.');
         $response->assertSee('name="conversation" value=""', false);
         $response->assertSee('Just ask the way you normally talk. I can check your sales, stock, prices and unpaid balances, or show you where things are.');
-        $response->assertSee('value="How is the store doing?"', false);
-        $response->assertSee('value="Compare sales this month with last month"', false);
-        $response->assertSee('value="What should I restock first?"', false);
-        $response->assertSee('value="How do I record an unpaid sale?"', false);
+        $response->assertSeeInOrder([
+            'Hi! How can I help you today?',
+            'value="Make a PDF sales report for this month"', 'Generate report',
+            'value="How is my inventory?"', 'Check inventory',
+            'value="How are sales this month?"', 'Sales insights',
+            'name="question"',
+        ], false);
         $response->assertDontSee('Supported questions');
-        $response->assertDontSee('Generate Report');
         $response->assertViewMissing('result');
     }
 

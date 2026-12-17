@@ -256,14 +256,15 @@ class AssistantStoreChatTest extends TestCase
         $this->gemini([[$this->looksUp('make_file', ['report' => 'sales', 'format' => 'excel', 'period' => 'last_month'], 'a')], $this->says('Your sales report for last month is ready as Excel. The button below opens it.')]);
 
         $reply = $this->postJson(route('assistant.ask'), ['question' => 'now make that for last month in excel'])->assertOk()
-            ->assertJsonPath('result.download_label', 'Get Excel')
+            ->assertJsonPath('result.download_name', 'Sales report, November 2026')
+            ->assertJsonPath('result.download_type', 'Excel')
             ->assertJsonPath('result.sources.0.type', 'sales');
         $url = $reply->json('result.download');
 
         $this->assertSame('/reports/sales/export?format=excel&period=monthly&date=2026-11-01', $url);
         $this->get($url)->assertOk()->assertDownload('sales-report-monthly-2026-11-01.xlsx');
         $this->assertStringNotContainsString('/reports/', Http::recorded()[1][0]->body());
-        $this->get(route('assistant.chats.show', $reply->json('conversation.id')))->assertOk()->assertSee(e($url), false)->assertSee('Get Excel');
+        $this->get(route('assistant.chats.show', $reply->json('conversation.id')))->assertOk()->assertSee(e($url), false)->assertSee('Sales report, November 2026')->assertSee('download aria-label', false);
     }
 
     #[DataProvider('files')]
@@ -318,7 +319,7 @@ class AssistantStoreChatTest extends TestCase
         $this->gemini([[$this->looksUp('make_file', ['report' => 'stock', 'format' => 'excel'], 'a')]]);
         $answer = $this->ask('can I have the stocks in excel?');
 
-        $this->assertSame(['answered', 'The file is ready. Open it with the button below.', 'Get Excel'], [$answer['status'], $answer['message'], $answer['download_label']]);
+        $this->assertSame(['answered', 'The file is ready. Download it below.', 'Stock report, Dec 14, 2026'], [$answer['status'], $answer['message'], $answer['download_name']]);
     }
 
     public function test_a_file_is_never_promised_without_one(): void

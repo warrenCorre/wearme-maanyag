@@ -142,7 +142,7 @@ class AssistantSavedChatService
                 'status' => (string) $result['status'],
                 'mood' => is_string($result['mood'] ?? null) ? $result['mood'] : null,
                 'sources' => $isPrivateDetail ? null : $this->safeSources($result['sources'] ?? null),
-                'download' => $isPrivateDetail || ! isset($result['download'], $result['download_label']) ? null : ['url' => $result['download'], 'label' => $result['download_label']],
+                'download' => $isPrivateDetail || ! isset($result['download'], $result['download_name'], $result['download_type']) ? null : ['url' => $result['download'], 'name' => $result['download_name'], 'type' => $result['download_type']],
             ]);
 
             $conversation->forceFill([
