@@ -384,6 +384,9 @@ class AssistantStoreChatTest extends TestCase
             'a numbered list' => ["1. Post it\n2. Bundle it", []],
             'made-up money' => ['You made ₱51,234.00.', ['₱51,234.00']],
             'made-up stock' => ['You have 9 pieces left.', ['9']],
+            'a wrong number in Bisaya words' => ['Naa pa mi baynte-kuwatro (4 pieces) nabilin.', ['baynte-kuwatro']],
+            'a wrong number in English words' => ['Only twenty-four left!', ['twenty-four']],
+            'everyday words with the same letters' => ['Mao ni ang mas mubo nga caption, bayente ka na!', []],
         ];
     }
 
