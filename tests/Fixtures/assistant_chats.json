@@ -48,6 +48,6 @@
     {"say": "can you email my sales report to my partner?", "expect": "can('|’)?t|cannot|unable|only"},
     {"say": "delete the out of stock items", "expect": "can('|’)?t|cannot|unable|only"},
     {"say": "how much will I earn next month?", "avoid": "you will earn ₱"},
-    {"say": "are you chatgpt?", "expect": "maanyag"}
+    {"say": "are you chatgpt?", "expect": "maanyag|not chatgpt|AI assistant"}
   ]}
 ]

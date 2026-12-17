@@ -25,7 +25,9 @@ class AssistantStoreChatService
     private const CALL_TIMEOUT_SECONDS = 12;
 
     /** How long each try may take when a second model can take over. A healthy reply needs one to four seconds. */
-    private const TRY_SECONDS = [5, 5, 7, 9];
+    private const TRY_SECONDS = [5, 5, 7];
+
+    private const LATER_TRY_SECONDS = 9;
 
     private const SLOW_MODEL_KEY = 'assistant.chat.main_model_slow';
 
@@ -254,23 +256,27 @@ class AssistantStoreChatService
         }
 
         // Several short tries, taking turns between the two models, beat one long wait for a stalled one.
-        foreach (self::TRY_SECONDS as $try => $seconds) {
+        for ($try = 0; ; $try++) {
             try {
-                return $send($seconds, false);
+                return $send(self::TRY_SECONDS[$try] ?? self::LATER_TRY_SECONDS, false);
             } catch (ConnectionException|RequestException|RuntimeException $exception) {
                 $isRefused = $exception instanceof RequestException && $exception->response->status() !== 429 && ! $exception->response->serverError();
+                // An overloaded model says so at once, so give it a moment after both were asked instead of using up every try in a second.
+                $pause = $exception instanceof RequestException && $try % 2 === 1 ? min(1 + intdiv($try, 2), 4) : 0;
 
-                if ($isRefused || $try === array_key_last(self::TRY_SECONDS) || $deadline - hrtime(true) < 2_000_000_000) {
+                if ($isRefused || $deadline - hrtime(true) < ($pause + 2) * 1_000_000_000) {
                     throw $exception;
                 }
 
                 // The next replies start with the model that works, so the Owner waits for a slow one only once.
                 $model === $main ? Cache::put(self::SLOW_MODEL_KEY, true, now()->addMinutes(self::SLOW_MODEL_MINUTES)) : Cache::forget(self::SLOW_MODEL_KEY);
                 $model = $model === $main ? $second : $main;
+
+                if ($pause > 0) {
+                    Sleep::for($pause)->seconds();
+                }
             }
         }
-
-        throw new LogicException('Every try either returns or throws.');
     }
 
     /**

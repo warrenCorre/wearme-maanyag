@@ -196,11 +196,24 @@ class AssistantStoreChatTest extends TestCase
 
     public function test_the_models_take_turns_while_google_is_overloaded(): void
     {
+        Sleep::fake();
         config(['services.gemini.model' => 'main-model', 'services.gemini.fallback_model' => 'second-model']);
         Http::fake(['*' => Http::sequence()->push([], 503)->push([], 503)->push([], 503)->push(['status' => 'completed', 'steps' => $this->says('Here now.')])]);
 
         $this->assertSame('Here now.', $this->ask('so, is my shop alive?')['message']);
         $this->assertSame(['main-model', 'second-model', 'main-model', 'second-model'], Http::recorded()->map(fn (array $pair): string => $pair[0]['model'])->all());
+    }
+
+    public function test_an_instant_refusal_from_both_models_is_waited_out(): void
+    {
+        Sleep::fake();
+        config(['services.gemini.model' => 'main-model', 'services.gemini.fallback_model' => 'second-model']);
+        $sequence = Http::sequence();
+        collect(range(1, 6))->each(fn () => $sequence->push([], 503));
+        Http::fake(['*' => $sequence->push(['status' => 'completed', 'steps' => $this->says('Back again.')])]);
+
+        $this->assertSame('Back again.', $this->ask('so, is my shop alive?')['message']);
+        Sleep::assertSleptTimes(3);
     }
 
     public function test_the_replayed_chats_report_what_went_wrong(): void
