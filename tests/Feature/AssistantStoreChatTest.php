@@ -185,6 +185,32 @@ class AssistantStoreChatTest extends TestCase
 
         $this->assertSame('Nothing is unpaid.', $this->ask('so, is my shop alive?')['message']);
         $this->assertSame(['main-model', 'second-model', 'second-model'], Http::recorded()->map(fn (array $pair): string => $pair[0]['model'])->all());
+
+        // The next reply does not wait for the slow model again, until ten minutes have passed.
+        $this->gemini([$this->says('Hi again.'), $this->says('Hi once more.')]);
+        $this->ask('so, how are you?');
+        $this->travel(11)->minutes();
+        $this->ask('so, how are you?');
+        $this->assertSame(['second-model', 'main-model'], Http::recorded()->map(fn (array $pair): string => $pair[0]['model'])->all());
+    }
+
+    public function test_the_models_take_turns_while_google_is_overloaded(): void
+    {
+        config(['services.gemini.model' => 'main-model', 'services.gemini.fallback_model' => 'second-model']);
+        Http::fake(['*' => Http::sequence()->push([], 503)->push([], 503)->push([], 503)->push(['status' => 'completed', 'steps' => $this->says('Here now.')])]);
+
+        $this->assertSame('Here now.', $this->ask('so, is my shop alive?')['message']);
+        $this->assertSame(['main-model', 'second-model', 'main-model', 'second-model'], Http::recorded()->map(fn (array $pair): string => $pair[0]['model'])->all());
+    }
+
+    public function test_the_replayed_chats_report_what_went_wrong(): void
+    {
+        Sleep::fake();
+        Http::fake(['*' => Http::response(['status' => 'completed', 'steps' => $this->says('Okay.')])]);
+
+        $this->artisan('assistant:chats', ['--only' => 'reports'])->expectsOutputToContain('wrong or missing file')->assertFailed();
+        $this->artisan('assistant:chats', ['--only' => 'no such chat'])->assertFailed();
+        $this->assertSame(0, AssistantConversation::query()->count());
     }
 
     public function test_a_reminder_for_one_buyer_does_not_carry_everyones_total(): void

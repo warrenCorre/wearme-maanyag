@@ -51,7 +51,7 @@
     <x-maanyag-avatar :mood="$mood" size="36" :animated="false" />
     <div class="min-w-0 max-w-3xl flex-1 pt-0.5">
         <p class="text-sm font-bold text-slate-900">Maanyag<span class="ml-1 text-xs font-semibold {{ $noteClasses }}">{{ $note === null ? '' : '· '.$note }}</span></p>
-        <div class="mt-1.5 space-y-2.5 wrap-break-word text-[15px] font-medium leading-7 text-slate-800">
+        <div data-assistant-answer class="mt-1.5 space-y-2.5 wrap-break-word text-[15px] font-medium leading-7 text-slate-800">
             @foreach ($blocks as $block)
                 @if ($block['type'] === 'p')
                     <p>{!! $bold($block['items'][0]) !!}</p>
@@ -80,6 +80,9 @@
         @endif
         @if ($linkIsSafe)
             <a class="mt-3 inline-flex items-center gap-1.5 rounded-full border border-rose-300 bg-surface px-4 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" href="{{ $link['url'] }}">{{ $link['label'] ?? 'Open page' }} <span aria-hidden="true">→</span></a>
+        @endif
+        @if (in_array($status, ['answered', 'general_chat'], true))
+            <button class="-ml-1.5 mt-2 inline-flex min-h-8 items-center gap-1.5 rounded-lg px-1.5 text-xs font-semibold text-slate-500 transition hover:text-rose-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" type="button" data-assistant-copy><x-icon name="copy" class="h-3.5 w-3.5" /><span aria-live="polite">Copy</span></button>
         @endif
         @if ($suggestions !== [])
             <form class="mt-4 flex flex-wrap gap-2" method="POST" action="{{ route('assistant.ask') }}" data-assistant-question-form data-assistant-suggestions aria-label="Suggested questions">

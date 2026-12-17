@@ -5,6 +5,7 @@ namespace App\Services;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Sleep;
 use LogicException;
@@ -23,8 +24,12 @@ class AssistantStoreChatService
 
     private const CALL_TIMEOUT_SECONDS = 12;
 
-    /** With a second model ready, a stalled call is not worth a longer wait. */
-    private const SWITCH_AFTER_SECONDS = 8;
+    /** How long each try may take when a second model can take over. A healthy reply needs one to four seconds. */
+    private const TRY_SECONDS = [5, 5, 7, 9];
+
+    private const SLOW_MODEL_KEY = 'assistant.chat.main_model_slow';
+
+    private const SLOW_MODEL_MINUTES = 10;
 
     /** "Your PDF is ready", "Andam na ang Excel": only true when a file was really prepared in this turn. */
     private const FILE_CLAIM = '/(?<!\pL)(?:pdf|excel|spreadsheet|file|report)(?!\pL)[^.!?\n]{0,60}(?<!\pL)(?:is ready|ready na|now ready|attached|andam na|handa na|nahimo na)(?!\pL)|(?<!\pL)(?:ready|andam|handa) na[^.!?\n]{0,40}(?<!\pL)(?:pdf|excel|file|report)(?!\pL)|button below/iu';
@@ -211,42 +216,61 @@ class AssistantStoreChatService
 
     /**
      * @param  list<array<string, mixed>>  $input
-     * @param  string|null  $model  Null for the main model. Set to the second one once the main one failed, for the rest of this turn.
+     * @param  string|null  $model  The model of this turn: chosen at the first call, and changed when that model fails.
      * @return list<array<string, mixed>>
      */
     private function ask(array $input, string $instruction, bool $allowLookups, int $deadline, ?string &$model): array
     {
-        $fallback = config('services.gemini.fallback_model') ?: null;
-        $canSwitch = $model === null && $fallback !== null;
-        $remaining = intdiv($deadline - hrtime(true), 1_000_000_000);
-
-        if ($remaining < 2) {
-            throw new RuntimeException('No time left for this reply.');
-        }
-
-        $send = fn (int $seconds, bool $retries, ?string $model): array => $this->geminiClient->interactWithTools(
-            $input, [...$this->tools->declarations(), $this->files->declaration()], $instruction, $allowLookups, $seconds, retryTransient: $retries, model: $model,
-        );
-
-        try {
-            return $canSwitch ? $send(min($remaining, self::SWITCH_AFTER_SECONDS), false, $model) : $send(min($remaining, self::CALL_TIMEOUT_SECONDS), true, $model);
-        } catch (ConnectionException|RequestException|RuntimeException $exception) {
-            $canSwitch = $canSwitch && (! $exception instanceof RequestException || $exception->response->status() === 429 || $exception->response->serverError());
-            $wait = $canSwitch ? 0 : $this->secondsToWait($exception);
+        $main = config('services.gemini.model');
+        $second = config('services.gemini.fallback_model') ?: null;
+        $model ??= $second !== null && Cache::has(self::SLOW_MODEL_KEY) ? $second : $main;
+        $send = function (int $seconds, bool $retries) use ($input, $instruction, $allowLookups, $deadline, &$model): array {
             $remaining = intdiv($deadline - hrtime(true), 1_000_000_000);
 
-            if ($wait === null || $remaining - $wait < 4) {
-                throw $exception;
+            if ($remaining < 2) {
+                throw new RuntimeException('No time left for this reply.');
             }
 
-            if ($canSwitch) {
-                $model = $fallback;
-            } elseif ($wait > 0) {
+            return $this->geminiClient->interactWithTools(
+                $input, [...$this->tools->declarations(), $this->files->declaration()], $instruction, $allowLookups,
+                min($remaining, $seconds), retryTransient: $retries, model: $model,
+            );
+        };
+
+        if ($second === null) {
+            try {
+                return $send(self::CALL_TIMEOUT_SECONDS, true);
+            } catch (ConnectionException|RequestException|RuntimeException $exception) {
+                $wait = $this->secondsToWait($exception);
+
+                if ($wait === null || intdiv($deadline - hrtime(true), 1_000_000_000) - $wait < 4) {
+                    throw $exception;
+                }
+
                 Sleep::for($wait)->seconds();
-            }
 
-            return $send(min($remaining - $wait, self::CALL_TIMEOUT_SECONDS), true, $model);
+                return $send(self::CALL_TIMEOUT_SECONDS, true);
+            }
         }
+
+        // Several short tries, taking turns between the two models, beat one long wait for a stalled one.
+        foreach (self::TRY_SECONDS as $try => $seconds) {
+            try {
+                return $send($seconds, false);
+            } catch (ConnectionException|RequestException|RuntimeException $exception) {
+                $isRefused = $exception instanceof RequestException && $exception->response->status() !== 429 && ! $exception->response->serverError();
+
+                if ($isRefused || $try === array_key_last(self::TRY_SECONDS) || $deadline - hrtime(true) < 2_000_000_000) {
+                    throw $exception;
+                }
+
+                // The next replies start with the model that works, so the Owner waits for a slow one only once.
+                $model === $main ? Cache::put(self::SLOW_MODEL_KEY, true, now()->addMinutes(self::SLOW_MODEL_MINUTES)) : Cache::forget(self::SLOW_MODEL_KEY);
+                $model = $model === $main ? $second : $main;
+            }
+        }
+
+        throw new LogicException('Every try either returns or throws.');
     }
 
     /**

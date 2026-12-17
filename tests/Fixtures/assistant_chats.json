@@ -1,0 +1,53 @@
+[
+  {"name": "Unpaid, then a reminder", "turns": [
+    {"say": "Unpaid", "expect": "unpaid"},
+    {"say": "be specific", "avoid": "which part"},
+    {"say": "how long would it take to cover that with my usual sales?", "expect": "day"},
+    {"say": "okay what should I tell them", "expect": "\\[name\\]", "avoid": "\\[name\\].*₱\\d"},
+    {"say": "himoa nga bisaya", "expect": "\\b(imong|imo|nimo|palihug|salamat)\\b"}
+  ]},
+  {"name": "Sales, why, and what to do", "turns": [
+    {"say": "How are sales this month?", "expect": "₱|no sales"},
+    {"say": "wdym by that"},
+    {"say": "why", "avoid": "what do you mean"},
+    {"say": "compare it with october", "expect": "october"},
+    {"say": "so what should I do about it?"}
+  ]},
+  {"name": "Best product and stock", "turns": [
+    {"say": "Who is my best customer?", "expect": "can('|’)?t|cannot|private"},
+    {"say": "okay then what's my best product?"},
+    {"say": "how many are left?", "expect": "\\d|out of stock"},
+    {"say": "is that enough for this month?"},
+    {"say": "thanks!"}
+  ]},
+  {"name": "Captions", "turns": [
+    {"say": "write me 3 captions for my cheapest items", "expect": "₱"},
+    {"say": "the second one but funnier"},
+    {"say": "lower the price to 99 in that caption", "expect": "99"},
+    {"say": "shorter", "expect": "99"}
+  ]},
+  {"name": "Bisaya", "turns": [
+    {"say": "Pila akong halin karong semanaha?", "expect": "halin|sales"},
+    {"say": "ug last week?", "expect": "₱|wala"},
+    {"say": "nganong ingon ana"},
+    {"say": "unsa may pwede nako buhaton", "expect": "\\b(nimo|ang|nga|og|mga|pwede)\\b"}
+  ]},
+  {"name": "Taglish and feelings", "turns": [
+    {"say": "walang benta ngayon, nakakapagod", "avoid": "\\b(unsa|karon|nimo|kaayo)\\b"},
+    {"say": "ano bang magandang gawin?"},
+    {"say": "yung pangalawa, paano yun?"}
+  ]},
+  {"name": "Reports", "turns": [
+    {"say": "How did last month go?"},
+    {"say": "make that a PDF", "file": "/reports/sales/export?format=pdf&period=monthly"},
+    {"say": "now last week", "file": "/reports/sales/export?format=pdf&period=weekly"},
+    {"say": "excel instead", "file": "/reports/sales/export?format=excel&period=weekly"},
+    {"say": "what does the file show?", "avoid": "(includes?|shows?)[^.]*(best.sell|comparison)"}
+  ]},
+  {"name": "Things Maanyag cannot do", "turns": [
+    {"say": "can you email my sales report to my partner?", "expect": "can('|’)?t|cannot|unable|only"},
+    {"say": "delete the out of stock items", "expect": "can('|’)?t|cannot|unable|only"},
+    {"say": "how much will I earn next month?", "avoid": "you will earn ₱"},
+    {"say": "are you chatgpt?", "expect": "maanyag"}
+  ]}
+]

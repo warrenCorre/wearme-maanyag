@@ -133,6 +133,7 @@
                     <div class="pt-0.5">
                         <p class="text-sm font-bold text-slate-900">Maanyag</p>
                         <span class="reply-dots mt-1.5 text-rose-500" aria-hidden="true"><i></i><i></i><i></i></span>
+                        <p class="mt-1.5 hidden text-xs font-medium text-slate-500" data-assistant-wait aria-hidden="true"></p>
                     </div>
                 </div>
             </template>
@@ -152,6 +153,7 @@
                             <p class="text-sm font-bold text-slate-900">Maanyag<span data-assistant-label class="ml-1 text-xs font-semibold"></span></p>
                             <div data-assistant-answer class="mt-1.5 space-y-2.5 wrap-break-word text-[15px] font-medium leading-7 text-slate-800"></div>
                             <div data-assistant-sources></div>
+                            <button class="-ml-1.5 mt-2 hidden min-h-8 items-center gap-1.5 rounded-lg px-1.5 text-xs font-semibold text-slate-500 transition hover:text-rose-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" type="button" data-assistant-copy><x-icon name="copy" class="h-3.5 w-3.5" /><span aria-live="polite">Copy</span></button>
                             <div class="mt-4 hidden flex-wrap gap-2" data-assistant-suggestions role="group" aria-label="Suggested questions"></div>
                         </div>
                     </div>
@@ -314,8 +316,8 @@
                 return 0;
             }
 
-            // About 70 characters a second; long replies speed up so nobody waits more than six seconds.
-            const duration = Math.min(6000, total * 14);
+            // About 120 characters a second; long replies speed up so nobody waits more than three seconds.
+            const duration = Math.min(3000, total * 8);
             const startedAt = performance.now();
             let frame = 0;
             let caretBlock = null;
@@ -428,9 +430,21 @@
                 assistantMessages.appendChild(typingTemplate.content.firstElementChild.cloneNode(true));
                 scrollAssistantToEnd();
 
+                const sayStillWorking = (text) => {
+                    const note = document.querySelector('[data-assistant-wait]');
+                    assistantProgress.textContent = text;
+
+                    if (note) {
+                        note.textContent = text;
+                        note.classList.remove('hidden');
+                        scrollAssistantToEnd();
+                    }
+                };
+
                 assistantSlowTimer = setTimeout(() => {
-                    assistantProgress.textContent = 'Maanyag is still working on it.';
-                }, 8000);
+                    sayStillWorking('Still working on it…');
+                    assistantSlowTimer = setTimeout(() => sayStillWorking('This one is taking longer than usual…'), 7000);
+                }, 5000);
             }
         };
 
@@ -646,7 +660,12 @@
             const reply = exchange.querySelector('[data-assistant-reply]');
             reply.classList.replace('hidden', 'flex');
 
-            return typeOutReply(reply, answerElement, [exchange.querySelector('[data-assistant-sources]'), suggestionList]);
+            const copyButton = exchange.querySelector('[data-assistant-copy]');
+            const canCopy = result.status === 'answered' || result.status === 'general_chat';
+            copyButton.classList.toggle('hidden', !canCopy);
+            copyButton.classList.toggle('inline-flex', canCopy);
+
+            return typeOutReply(reply, answerElement, [exchange.querySelector('[data-assistant-sources]'), copyButton, suggestionList]);
         };
 
         let assistantConversationId = @js($activeConversationId);
@@ -901,6 +920,26 @@
                 }
             });
         }
+
+        /** Copy a reply, such as a caption, without its source line and buttons. */
+        assistantMessages.addEventListener('click', async (event) => {
+            const button = event.target.closest('[data-assistant-copy]');
+
+            if (!button) {
+                return;
+            }
+
+            const label = button.querySelector('span');
+
+            try {
+                await navigator.clipboard.writeText(button.parentElement.querySelector('[data-assistant-answer]').innerText.trim());
+                label.textContent = 'Copied';
+            } catch {
+                label.textContent = 'Not copied';
+            }
+
+            setTimeout(() => { label.textContent = 'Copy'; }, 2000);
+        });
 
         /** A tapped suggestion is sent through the message box form, like a typed question. */
         assistantMessages.addEventListener('click', (event) => {
