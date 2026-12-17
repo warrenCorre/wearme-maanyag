@@ -86,13 +86,13 @@
                     @if ($savedMessage->role === 'owner')
                         <x-assistant.question>{{ $savedMessage->body }}</x-assistant.question>
                     @else
-                        <x-assistant.reply :status="$savedMessage->status ?? 'answered'" :message="$savedMessage->body" :mood="$savedMessage->mood" :sources="$savedMessage->sources ?? []" />
+                        <x-assistant.reply :status="$savedMessage->status ?? 'answered'" :message="$savedMessage->body" :mood="$savedMessage->mood" :sources="$savedMessage->sources ?? []" :download="$savedMessage->download['url'] ?? null" :download-label="$savedMessage->download['label'] ?? null" />
                     @endif
                 @endforeach
 
                 @isset($result)
                     <x-assistant.question>{{ $question }}</x-assistant.question>
-                    <x-assistant.reply :status="$result['status']" :message="$result['message']" :mood="$result['mood'] ?? 'happy'" :sources="$result['sources'] ?? []" :download="$result['download'] ?? null" :link="$result['link'] ?? null" :suggestions="$result['suggestions'] ?? []" :conversation="$activeConversationId" />
+                    <x-assistant.reply :status="$result['status']" :message="$result['message']" :mood="$result['mood'] ?? 'happy'" :sources="$result['sources'] ?? []" :download="$result['download'] ?? null" :download-label="$result['download_label'] ?? null" :link="$result['link'] ?? null" :suggestions="$result['suggestions'] ?? []" :conversation="$activeConversationId" />
                 @endisset
 
                 @unless ($hasMessages)
@@ -603,15 +603,17 @@
             if (result.status === 'answered' && typeof result.download === 'string'
                 && (result.download.startsWith('/assistant/sales-report.pdf?')
                     || result.download.startsWith('/assistant/store-overview.pdf?')
-                    || result.download.startsWith('/assistant/report?'))) {
+                    || result.download.startsWith('/assistant/report?')
+                    || result.download.startsWith('/reports/sales/export?')
+                    || result.download.startsWith('/reports/inventory/export?'))) {
                 const link = document.createElement('a');
                 link.className = 'mt-3 inline-flex rounded-full border border-rose-300 bg-surface px-4 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500';
                 link.href = result.download;
                 link.target = '_blank';
                 link.rel = 'noopener noreferrer';
-                link.textContent = result.download.startsWith('/assistant/report?')
+                link.textContent = result.download_label ?? (result.download.startsWith('/assistant/report?')
                     ? 'Open Maanyag report' : (result.download.startsWith('/assistant/store-overview.pdf?')
-                        ? 'Open store overview PDF' : 'Open sales PDF');
+                        ? 'Open store overview PDF' : 'Open sales PDF'));
                 exchange.querySelector('[data-assistant-sources]').appendChild(link);
             }
 

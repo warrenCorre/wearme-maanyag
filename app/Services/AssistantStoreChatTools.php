@@ -254,6 +254,16 @@ class AssistantStoreChatTools
         return ['unpaid_sales' => $unpaid['count'], 'total_balance' => $unpaid['balance'], 'items_in_those_sales' => $this->facts->unpaidItems(), 'note' => 'These sales may belong to different buyers. Who has which item and balance is only on the Unpaid sales page, so do not address these items or this total to one buyer.'];
     }
 
+    /**
+     * @return array{start: CarbonImmutable, end: CarbonImmutable, running: bool}
+     *
+     * @throws InvalidArgumentException When the period is unknown or in the future.
+     */
+    public function windowFor(mixed $period, CarbonImmutable $now): array
+    {
+        return $this->facts->window($this->period($period, $now), $now);
+    }
+
     private function period(mixed $period, CarbonImmutable $now): string
     {
         $today = $now->setTimezone('Asia/Manila')->startOfDay();

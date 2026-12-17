@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\AssistantAgenticTurnService;
+use App\Services\AssistantChatFileMaker;
 use App\Services\AssistantFigureCheck;
 use App\Services\AssistantSafeChatService;
 use App\Services\AssistantSavedChatService;
@@ -224,6 +225,88 @@ class AssistantStoreChatTest extends TestCase
         ];
     }
 
+    public function test_a_report_can_be_asked_for_and_its_button_stays_in_the_saved_chat(): void
+    {
+        $this->gemini([[$this->looksUp('make_file', ['report' => 'sales', 'format' => 'excel', 'period' => 'last_month'], 'a')], $this->says('Your sales report for last month is ready as Excel. The button below opens it.')]);
+
+        $reply = $this->postJson(route('assistant.ask'), ['question' => 'now make that for last month in excel'])->assertOk()
+            ->assertJsonPath('result.download_label', 'Get Excel')
+            ->assertJsonPath('result.sources.0.type', 'sales');
+        $url = $reply->json('result.download');
+
+        $this->assertSame('/reports/sales/export?format=excel&period=monthly&date=2026-11-01', $url);
+        $this->get($url)->assertOk()->assertDownload('sales-report-monthly-2026-11-01.xlsx');
+        $this->assertStringNotContainsString('/reports/', Http::recorded()[1][0]->body());
+        $this->get(route('assistant.chats.show', $reply->json('conversation.id')))->assertOk()->assertSee(e($url), false)->assertSee('Get Excel');
+    }
+
+    #[DataProvider('files')]
+    public function test_each_report_opens(array $arguments, string $path): void
+    {
+        $made = app(AssistantChatFileMaker::class)->make($arguments, CarbonImmutable::now('Asia/Manila'));
+
+        $this->assertStringStartsWith($path, $made['file']['url']);
+        $this->get($made['file']['url'])->assertOk();
+    }
+
+    /** @return array<string, array{array<string, mixed>, string}> */
+    public static function files(): array
+    {
+        return [
+            'one day' => [['report' => 'sales', 'format' => 'pdf', 'period' => 'day:2026-12-10'], '/reports/sales/export?format=pdf&period=daily&date=2026-12-10'],
+            'last week' => [['report' => 'sales', 'format' => 'pdf', 'period' => 'last_week'], '/reports/sales/export?format=pdf&period=weekly&date=2026-12-07'],
+            'named month' => [['report' => 'sales', 'format' => 'pdf', 'period' => 'month:2026-10'], '/reports/sales/export?format=pdf&period=monthly&date=2026-10-01'],
+            'this year' => [['report' => 'sales', 'format' => 'excel', 'period' => 'this_year'], '/reports/sales/export?format=excel&period=yearly&date=2026-01-01'],
+            'stock' => [['report' => 'stock', 'format' => 'excel'], '/reports/inventory/export?format=excel'],
+            'stock with pieces sold' => [['report' => 'stock', 'format' => 'pdf', 'period' => 'last_month'], '/reports/inventory/export?format=pdf&period=monthly&date=2026-11-01'],
+            'overview' => [['report' => 'overview', 'format' => 'pdf'], '/assistant/store-overview.pdf?'],
+            'chosen sections' => [['report' => 'custom', 'format' => 'pdf', 'sections' => ['low_stock', 'best_sellers']], '/assistant/report?'],
+        ];
+    }
+
+    #[DataProvider('refusedFiles')]
+    public function test_a_file_that_does_not_exist_is_explained_instead(array $arguments): void
+    {
+        $made = app(AssistantChatFileMaker::class)->make($arguments, CarbonImmutable::now('Asia/Manila'));
+
+        $this->assertNull($made['file']);
+        $this->assertArrayHasKey('error', $made['facts']);
+    }
+
+    /** @return array<string, array{array<string, mixed>}> */
+    public static function refusedFiles(): array
+    {
+        return [
+            'Word' => [['report' => 'sales', 'format' => 'docx', 'period' => 'today']],
+            'no period' => [['report' => 'sales', 'format' => 'pdf']],
+            'future month' => [['report' => 'sales', 'format' => 'pdf', 'period' => 'month:2027-01']],
+            'rolling days' => [['report' => 'sales', 'format' => 'pdf', 'period' => 'last_30_days']],
+            'customers' => [['report' => 'customers', 'format' => 'pdf']],
+            'unknown section' => [['report' => 'custom', 'format' => 'pdf', 'sections' => ['customers']]],
+            'overview in Excel' => [['report' => 'overview', 'format' => 'excel']],
+        ];
+    }
+
+    public function test_a_finished_file_is_still_given_when_the_reply_breaks_off(): void
+    {
+        $this->gemini([[$this->looksUp('make_file', ['report' => 'stock', 'format' => 'excel'], 'a')]]);
+        $answer = $this->ask('can I have the stocks in excel?');
+
+        $this->assertSame(['answered', 'The file is ready. Open it with the button below.', 'Get Excel'], [$answer['status'], $answer['message'], $answer['download_label']]);
+    }
+
+    public function test_a_file_is_never_promised_without_one(): void
+    {
+        $promise = $this->says('Your sales PDF is ready! Just open it.');
+        $this->gemini([$promise, [$this->looksUp('make_file', ['report' => 'sales', 'format' => 'pdf', 'period' => 'this_month'], 'a')], $promise]);
+        $this->assertStringContainsString('period=monthly&date=2026-12-01', $this->ask('so can I have that on paper?')['download']);
+
+        $this->gemini([$promise, $promise]);
+        $answer = $this->ask('so can I have that on paper?');
+        $this->assertSame('unavailable', $answer['status']);
+        $this->assertArrayNotHasKey('download', $answer);
+    }
+
     #[DataProvider('refusedLookups')]
     public function test_a_lookup_refuses_what_it_cannot_read(string $name, array $arguments): void
     {
@@ -278,7 +361,7 @@ class AssistantStoreChatTest extends TestCase
     {
         Http::swap(new HttpFactory);
         Http::preventStrayRequests();
-        $sequence = Http::sequence();
+        $sequence = Http::sequence()->whenEmpty(Http::response([], 400));
 
         foreach ($replies as $steps) {
             $sequence->push(['status' => collect($steps)->contains('type', 'function_call') ? 'requires_action' : 'completed', 'steps' => $steps]);

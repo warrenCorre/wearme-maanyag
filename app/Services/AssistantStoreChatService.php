@@ -26,8 +26,8 @@ class AssistantStoreChatService
     /** With a second model ready, a stalled call is not worth a longer wait. */
     private const SWITCH_AFTER_SECONDS = 8;
 
-    /** A request for a file keeps its own checked flow. */
-    private const FILE_REQUEST = '/(?<![\pL\pN])(?:pdf|docx|xlsx|csv|excel|file|download|export)(?![\pL\pN])|(?:make|create|generate|himo|himoi|gawa|gumawa)(?:\s+\pL+){0,4}\s+reports?(?!\pL)/iu';
+    /** "Your PDF is ready", "Andam na ang Excel": only true when a file was really prepared in this turn. */
+    private const FILE_CLAIM = '/(?<!\pL)(?:pdf|excel|spreadsheet|file|report)(?!\pL)[^.!?\n]{0,60}(?<!\pL)(?:is ready|ready na|now ready|attached|andam na|handa na|nahimo na)(?!\pL)|(?<!\pL)(?:ready|andam|handa) na[^.!?\n]{0,40}(?<!\pL)(?:pdf|excel|file|report)(?!\pL)|button below/iu';
 
     /** One customer's sale is only ever shown on this page, never sent to Gemini. */
     private const SINGLE_UNPAID_SALE = '/(?<!\pL)(?:latest|last|newest|most recent|pinakabago|pinakaulahi)(?:\s+\pL+){0,3}\s+(?:unpaid|utang)/iu';
@@ -41,11 +41,13 @@ class AssistantStoreChatService
 
         LOOK THINGS UP. For anything about the store, call the lookups first, as many as the question needs, then answer from the results. Look up again when a figure could have changed, instead of reusing an old one from the chat. For advice ("what should I restock?", "how do I sell more?", "should I run a sale?") look at the real records first, then give your honest view with the reason. If a word is ambiguous, choose the most likely meaning, answer it, and mention what you assumed. Ask a question only when you truly cannot tell, and then ask just one short question.
 
-        BE TRUTHFUL. Every store figure must come from a lookup or from this chat. Never guess or estimate one. If a lookup returns nothing, say so plainly. The app keeps customer details private from you, so you cannot see customers, who owes what, single sales, staff results, product costs or profit, colors, sizes or brands, and you cannot predict the future. You may work something out from looked-up figures, such as how long a balance takes to cover at the usual sales per day, when you say it is a rough estimate. You only read records: you cannot add, change, delete, print or send anything. If asked for one of these, say so in one sentence and offer the closest thing you can do or the page to open: Products, Sales, Unpaid sales, Reports or Cashiers. Do not suggest a peso amount of your own; talk about percentages or compare with the recorded prices instead.
+        BE TRUTHFUL. Every store figure must come from a lookup or from this chat. Never guess or estimate one. If a lookup returns nothing, say so plainly. The app keeps customer details private from you, so you cannot see customers, who owes what, single sales, staff results, product costs or profit, colors, sizes or brands, and you cannot predict the future. You may work something out from looked-up figures, such as how long a balance takes to cover at the usual sales per day, when you say it is a rough estimate. You only read records: you cannot add, change, delete, print or send anything, but you can prepare report files. If asked for one of these, say so in one sentence and offer the closest thing you can do or the page to open: Products, Sales, Unpaid sales, Reports or Cashiers. Do not suggest a peso amount of your own; talk about percentages or compare with the recorded prices instead.
 
         WRITE NATURALLY. Answer first, in the first sentence. Usually one to four short sentences. Use a short list, each item on its own line starting with "- ", only for three or more things. Put key figures and product names in **double asterisks**. Write money like ₱1,250.00. No headings, tables, links or emoji strings. Use everyday words; never say record set, metric, measure, aggregate, query, tool, lookup or function. Do not open with filler such as "Sure!" or "Great question", do not repeat the question back, and do not end every reply with an offer to help.
 
         HELP WITH WRITING. For captions, promo ideas, replies to buyers and similar, write the thing itself, ready to copy, in the tone and language asked for. Look up real products first when the Owner wants to promote what is in the store. When they ask for a change, return the whole new version, and keep every price and name correct. Write a message for buyers as if the Owner is sending it. A message to someone who has not paid is for one buyer at a time: leave [name] and [balance] for the Owner to fill in from Unpaid sales, and never put the total or the items of all unpaid sales in it.
+
+        MAKE REPORTS. When the Owner asks for a report, a PDF, Excel, a file or something to print, call make_file, then say in one or two sentences which report it is, its period and its format, and that the button below opens it. Take the topic and period from the chat: after talking about last month's sales, "make that a PDF" is the sales report of last month; "now for November" or "Excel instead" changes only that part of the last file. If no topic was given, make the sales report of this month and say so. Every new or changed file needs a new make_file call, one file per reply. When asked what is in a file, describe only what make_file says it contains. If that exact report does not exist, make the closest one and say plainly what it does not include. A question that only wants figures needs no file.
 
         LANGUAGE. Reply in the language of the Owner's latest message: English, Cebuano (Bisaya) or Taglish, the way people really chat. Tagalog words such as "walang benta", "magkano" or "ngayon" mean Taglish, not Bisaya; Bisaya sounds like "walay halin", "pila" or "karon". If that message is too short to tell, keep the language of the chat. Call the Owner "you"; never use ma'am, sir, boss or bro. If they share how they feel, respond to that first, warmly. If asked, say plainly that you are an AI.
 
@@ -54,6 +56,7 @@ class AssistantStoreChatService
 
     public function __construct(
         private AssistantStoreChatTools $tools,
+        private AssistantChatFileMaker $files,
         private AssistantFigureCheck $figureCheck,
         private AssistantPrivacyFilter $privacyFilter,
         private AssistantQuickIntentParser $parser,
@@ -71,13 +74,13 @@ class AssistantStoreChatService
     }
 
     /**
-     * Whether this turn belongs to a normal conversation, not to a file, a single sale or a past snapshot.
+     * Whether this turn belongs to a normal conversation, not to a single sale or a past snapshot.
      *
      * @param  array<string, mixed>|null  $context
      */
     public function handles(string $turn, ?array $context): bool
     {
-        if (! $this->isEnabled() || preg_match(self::FILE_REQUEST, $turn) === 1 || preg_match(self::SINGLE_UNPAID_SALE, $turn) === 1
+        if (! $this->isEnabled() || preg_match(self::SINGLE_UNPAID_SALE, $turn) === 1
             || in_array($context['pending'] ?? null, ['latest_pending_sale_confirmation', 'offered_tool', 'historical_date'], true)) {
             return false;
         }
@@ -104,6 +107,8 @@ class AssistantStoreChatService
         $known = [...array_column($chat, 'text'), $turn, $now->format('Y n j')];
         $facts = [];
         $used = [];
+        $file = null;
+        $isReminded = false;
         $model = null;
         $startedAt = hrtime(true);
 
@@ -111,6 +116,13 @@ class AssistantStoreChatService
             for ($round = 0; ; $round++) {
                 $steps = $this->ask($input, $instruction, $round < self::LOOKUP_ROUNDS, $deadline, $model);
                 $calls = array_values(array_filter($steps, fn (array $step): bool => $step['type'] === 'function_call'));
+
+                if ($calls === [] && $round < self::LOOKUP_ROUNDS && $file === null && ! $isReminded && $this->claimsFile($this->textFrom($steps))) {
+                    $isReminded = true;
+                    $input = [...$input, $this->message('maanyag', $this->textFrom($steps)), $this->message('owner', '[App check, not from the Owner] No file was prepared. Call make_file now if the Owner wants one. Otherwise write your last reply again without saying that a file is ready. Do not mention this check.')];
+
+                    continue;
+                }
 
                 if ($calls === [] || $round >= self::LOOKUP_ROUNDS) {
                     break;
@@ -121,12 +133,21 @@ class AssistantStoreChatService
 
                 foreach (array_slice($calls, 0, 6) as $call) {
                     $name = is_string($call['name'] ?? null) ? $call['name'] : '';
-                    $result = $this->tools->execute($name, is_array($call['arguments'] ?? null) ? $call['arguments'] : [], $now);
+                    $arguments = is_array($call['arguments'] ?? null) ? $call['arguments'] : [];
+
+                    if ($name === AssistantChatFileMaker::NAME && $file !== null) {
+                        $result = ['error' => 'One file per reply. The first one is ready; offer the other one next.'];
+                    } elseif ($name === AssistantChatFileMaker::NAME) {
+                        ['facts' => $result, 'file' => $file] = $this->files->make($arguments, $now);
+                    } else {
+                        $result = $this->tools->execute($name, $arguments, $now);
+                    }
+
                     $input[] = ['type' => 'function_result', 'name' => $name, 'call_id' => (string) ($call['id'] ?? ''), 'result' => [['type' => 'text', 'text' => json_encode($result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)]]];
 
                     if (! isset($result['error'])) {
                         $facts[] = $result;
-                        $used[] = $name;
+                        $used[] = $name === AssistantChatFileMaker::NAME && ($result['report'] ?? null) === 'sales' ? 'get_sales' : $name;
                     }
                 }
             }
@@ -143,8 +164,13 @@ class AssistantStoreChatService
                 if (! $this->isPresentable($reply) || $this->figureCheck->unsupported($reply, $facts, $known) !== []) {
                     Log::warning('Assistant chat reply withheld', ['lookups' => $used]);
 
-                    return null;
+                    return $file === null ? null : $this->fileAnswer($this->plainFileReply($turn, $context), $turn, $used, $context, $now, $file);
                 }
+            }
+            if ($file === null && $this->claimsFile($reply)) {
+                Log::warning('Assistant chat reply withheld', ['lookups' => $used, 'reason' => 'no_file']);
+
+                return null;
             }
         } catch (ConnectionException|RequestException|RuntimeException|LogicException $exception) {
             Log::warning('Assistant chat unavailable', [
@@ -152,10 +178,35 @@ class AssistantStoreChatService
                 'lookups' => count($used), 'elapsed_ms' => intdiv(hrtime(true) - $startedAt, 1_000_000),
             ]);
 
-            return null;
+            return $file === null ? null : $this->fileAnswer($this->plainFileReply($turn, $context), $turn, $used, $context, $now, $file);
         }
 
-        return $this->result($reply, $turn, $used, $context, $now);
+        return $file === null ? $this->result($reply, $turn, $used, $context, $now) : $this->fileAnswer($reply, $turn, $used, $context, $now, $file);
+    }
+
+    /**
+     * @param  list<string>  $used
+     * @param  array<string, mixed>|null  $context
+     * @param  array{url: string, label: string}  $file
+     * @return array<string, mixed>
+     */
+    private function fileAnswer(string $reply, string $turn, array $used, ?array $context, CarbonImmutable $now, array $file): array
+    {
+        return [...$this->result($reply, $turn, $used, $context, $now), 'status' => 'answered', 'answer_type' => 'file', 'download' => $file['url'], 'download_label' => $file['label']];
+    }
+
+    /**
+     * The file was made but Gemini could not finish the sentence about it.
+     *
+     * @param  array<string, mixed>|null  $context
+     */
+    private function plainFileReply(string $turn, ?array $context): string
+    {
+        return match ($this->parser->language($turn, $context)) {
+            'ceb' => 'Andam na ang file. Ablihi kini sa button sa ubos.',
+            'tl' => 'Handa na ang file. Buksan mo ito sa button sa ibaba.',
+            default => 'The file is ready. Open it with the button below.',
+        };
     }
 
     /**
@@ -174,13 +225,13 @@ class AssistantStoreChatService
         }
 
         $send = fn (int $seconds, bool $retries, ?string $model): array => $this->geminiClient->interactWithTools(
-            $input, $this->tools->declarations(), $instruction, $allowLookups, $seconds, retryTransient: $retries, model: $model,
+            $input, [...$this->tools->declarations(), $this->files->declaration()], $instruction, $allowLookups, $seconds, retryTransient: $retries, model: $model,
         );
 
         try {
             return $canSwitch ? $send(min($remaining, self::SWITCH_AFTER_SECONDS), false, $model) : $send(min($remaining, self::CALL_TIMEOUT_SECONDS), true, $model);
-        } catch (ConnectionException|RequestException $exception) {
-            $canSwitch = $canSwitch && ($exception instanceof ConnectionException || $exception->response->status() === 429 || $exception->response->serverError());
+        } catch (ConnectionException|RequestException|RuntimeException $exception) {
+            $canSwitch = $canSwitch && (! $exception instanceof RequestException || $exception->response->status() === 429 || $exception->response->serverError());
             $wait = $canSwitch ? 0 : $this->secondsToWait($exception);
             $remaining = intdiv($deadline - hrtime(true), 1_000_000_000);
 
@@ -201,12 +252,12 @@ class AssistantStoreChatService
     /**
      * How long to wait before one more try, or null when trying again cannot help.
      *
-     * Gemini usually answers in two seconds, so a stalled call is started again at once. When too many
+     * Gemini usually answers in two seconds, so a stalled call or an unfinished reply is started again at once. When too many
      * questions came in one minute, Gemini says how long to wait.
      */
-    private function secondsToWait(ConnectionException|RequestException $exception): ?int
+    private function secondsToWait(ConnectionException|RequestException|RuntimeException $exception): ?int
     {
-        if ($exception instanceof ConnectionException) {
+        if (! $exception instanceof RequestException) {
             return 0;
         }
 
@@ -269,6 +320,11 @@ class AssistantStoreChatService
         }
 
         return mb_substr($reply, 0, $start).preg_replace('/((?:balance|balanse|utang|unpaid)[^₱\n]{0,25}?)\*{0,2}₱\s?[\d,]+(?:\.\d+)?\*{0,2}/iu', '$1[balance]', mb_substr($reply, $start));
+    }
+
+    private function claimsFile(string $reply): bool
+    {
+        return preg_match(self::FILE_CLAIM, $reply) === 1;
     }
 
     private function isPresentable(string $reply): bool
