@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Product;
 use App\Models\SalesTransaction;
+use App\Models\SalesTransactionItem;
 use App\Models\UnpaidPayment;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -364,6 +365,25 @@ class AssistantStoreFactsService
     }
 
     /**
+     * Products in the sales that still have a balance, without the customers who bought them.
+     *
+     * @return list<array{name: string, quantity: int}>
+     */
+    public function unpaidItems(): array
+    {
+        return SalesTransactionItem::query()
+            ->join('tbl_products', 'tbl_products.id', '=', 'tbl_sales_transaction_items.product_id')
+            ->whereIn('tbl_sales_transaction_items.transaction_id', UnpaidPayment::query()->where('status', 'pending')->select('transaction_id'))
+            ->groupBy('tbl_products.id', 'tbl_products.product_name')
+            ->orderByRaw('SUM(tbl_sales_transaction_items.quantity) DESC')
+            ->orderBy('tbl_products.product_name')
+            ->selectRaw('tbl_products.product_name as name, SUM(tbl_sales_transaction_items.quantity) as units')
+            ->toBase()->get()
+            ->map(fn (object $row): array => ['name' => (string) $row->name, 'quantity' => (int) $row->units])
+            ->all();
+    }
+
+    /**
      * Active products whose name, code or category contains every given word.
      *
      * @param  list<string>  $words
@@ -413,7 +433,7 @@ class AssistantStoreFactsService
     }
 
     /** @return array<int, int> product id => units sold in the last 30 days */
-    private function unitsSoldRecently(CarbonImmutable $now): array
+    public function unitsSoldRecently(CarbonImmutable $now): array
     {
         return $this->soldItems($this->window('last_30_days', $now))
             ->groupBy('items.product_id')

@@ -187,6 +187,12 @@ class AssistantQuickReplyWriter
      */
     public function comparison(string $period, array $window, array $sales, array $otherWindow, array $other, ?array $whole = null): string
     {
+        if ($sales['count'] === 0 && $other['count'] === 0 && $whole === null) {
+            $ranges = [$this->range($window), $this->range($otherWindow)];
+
+            return $this->say("No {$this->salesNoun} are recorded for **{$ranges[0]}** or **{$ranges[1]}**, so there's nothing to compare yet.", "Walay {$this->salesNoun} nga narekord sa **{$ranges[0]}** o **{$ranges[1]}**, mao nga wala pay ikakumpara.", "Walang {$this->salesNoun} na naitala sa **{$ranges[0]}** o **{$ranges[1]}**, kaya wala pang maikukumpara.");
+        }
+
         $lines = "\n- **".$this->range($window).'**: '.$this->amountAndCount($sales)."\n- **".$this->range($otherWindow).'**: '.$this->amountAndCount($other);
         $difference = round($sales['total'] - $other['total'], 2);
 
@@ -439,6 +445,23 @@ class AssistantQuickReplyWriter
         )."\n".$this->productLines($products->take(8)).$this->more($count - 8);
     }
 
+    /**
+     * @param  list<array{name: string, quantity: int}>  $items
+     * @param  array{count: int, balance: float}  $unpaid
+     */
+    public function unpaidItems(array $items, array $unpaid): string
+    {
+        if ($items === [] || $unpaid['count'] === 0) {
+            return $this->unpaid($unpaid);
+        }
+
+        $lines = array_map(fn (array $item): string => '- **'.$this->name($item['name']).'** × '.$item['quantity'], array_slice($items, 0, 10));
+
+        return $this->say("These items are in sales that aren't fully paid yet:", 'Kini nga mga item naa sa sales nga wala pa mabayri og tibuok:', 'Ito ang mga item sa sales na hindi pa bayad nang buo:')
+            ."\n".implode("\n", $lines).$this->more(count($items) - 10)."\n\n".$this->unpaid($unpaid).' '
+            .$this->say("To see each customer's balance, open **Unpaid sales**.", 'Para sa balanse sa matag customer, ablihi ang **Unpaid sales**.', 'Para sa balanse ng bawat customer, buksan ang **Unpaid sales**.');
+    }
+
     /** Maanyag gives the total only; the date and customer of each balance stay on the Unpaid sales page. */
     public function unpaidDates(): string
     {
@@ -453,6 +476,13 @@ class AssistantQuickReplyWriter
             'Pasensya, wala pa koy tubag niana karon. Palihog sulayi pag-usab unya. Ang mga pangutana sa ubos matubag nako dayon.',
             'Pasensya, wala pa akong sagot diyan ngayon. Pakisubukan ulit mamaya. Masasagot ko agad ang mga tanong sa ibaba.',
         );
+    }
+
+    public function askWhatTheyMean(bool $namedPeriod): string
+    {
+        return $namedPeriod
+            ? $this->say('What would you like to know for those days: total sales, best sellers, or something else?', 'Unsa ang gusto nimong mahibaloan ana nga mga adlaw: total sales, pinakamahalin, o uban pa?', 'Ano ang gusto mong malaman sa mga araw na iyon: total sales, pinakamabenta, o iba pa?')
+            : $this->say('Do you mean your sales, your stock or your unpaid balances?', 'Ang sales ba, ang stock o ang wala pa mabayri ang imong gipasabot?', 'Ang sales ba, ang stock o ang hindi pa bayad ang ibig mong sabihin?');
     }
 
     public function askWhatToCheck(): string
@@ -879,7 +909,9 @@ class AssistantQuickReplyWriter
             'slow_advice' => ['best', 'low', 'month'],
             'low_stock' => ['best', 'slow', 'inventory'],
             'inventory' => ['low', 'slow', 'best'],
-            'unpaid' => ['month', 'overview', 'low'],
+            'unpaid' => ['unpaid_items', 'month', 'overview'],
+            'unpaid_items' => ['month', 'overview', 'low'],
+            'unpaid_choices' => ['unpaid_items', 'unpaid', 'overview'],
             'product', 'product_sales' => ['low', 'best', 'overview'],
             'overview', 'combined' => ['tips', 'low', 'compare_month'],
             'advice' => ['low', 'slow', 'month'],
@@ -907,11 +939,16 @@ class AssistantQuickReplyWriter
             'sales' => 'month', 'units_sold' => 'month', 'forecast' => 'month', 'compare' => 'compare_month', 'best_day' => 'best_day', 'worst_day' => 'best_day',
             'busy_days' => 'busy_days', 'busy_hours' => 'busy_hours', 'average_sale' => 'average', 'sales_reasons' => 'tips',
             'best_sellers' => 'best', 'sold_list' => 'best', 'top_earners' => 'earners', 'top_categories' => 'categories', 'slow_movers' => 'slow', 'discount_ideas' => 'move',
-            'low_stock' => 'low', 'out_of_stock' => 'low', 'inventory' => 'inventory', 'new_products' => 'newest', 'unpaid' => 'unpaid',
+            'low_stock' => 'low', 'out_of_stock' => 'low', 'inventory' => 'inventory', 'new_products' => 'newest', 'unpaid' => 'unpaid', 'unpaid_items' => 'unpaid_items',
         ];
         $keys = array_filter(array_map(fn (string $topic): ?string => $close[$topic] ?? null, $topics));
 
         return $this->questions(array_slice(array_values(array_unique([...$keys, 'overview', 'low', 'month'])), 0, 3));
+    }
+
+    public function isSuggestion(string $turn): bool
+    {
+        return in_array(trim($turn), array_merge(...array_values($this->questionTexts())), true);
     }
 
     /**
@@ -920,7 +957,15 @@ class AssistantQuickReplyWriter
      */
     private function questions(array $keys): array
     {
-        $ask = [
+        $ask = $this->questionTexts();
+
+        return array_map(fn (string $key): string => $this->say(...$ask[$key]), $keys);
+    }
+
+    /** @return array<string, array{string, string, string}> Each suggested question in English, Cebuano and Taglish. */
+    private function questionTexts(): array
+    {
+        return [
             'overview' => ['How is the store doing?', 'Kumusta ang tindahan?', 'Kumusta ang store natin?'],
             'today' => ['Sales today', 'Pila ang halin karong adlawa?', 'Magkano ang benta ngayong araw?'],
             'week' => ['Sales this week', 'Pila ang halin karong semanaha?', 'Magkano ang benta ngayong linggo?'],
@@ -931,6 +976,7 @@ class AssistantQuickReplyWriter
             'slow' => ["What isn't selling?", 'Unsa ang wala mahalin?', 'Ano ang hindi mabenta?'],
             'low' => ['What should I restock first?', 'Unsa ang hapit na mahurot?', 'Ano ang paubos na?'],
             'unpaid' => ['How much is still unpaid?', 'Pila pa ang wala mabayri?', 'Magkano pa ang hindi bayad?'],
+            'unpaid_items' => ['Which items are unpaid?', 'Unsang mga item ang wala pa mabayri?', 'Anong mga item ang hindi pa bayad?'],
             'best_day' => ['What was my best day this month?', 'Unsang adlawa ang pinakadako nga halin karong bulana?', 'Anong araw ang pinakamalakas na benta ngayong buwan?'],
             'busy_days' => ['Which day of the week sells best?', 'Unsang adlaw sa semana ang pinakakusog ang halin?', 'Anong araw ng linggo ang pinakamalakas ang benta?'],
             'busy_hours' => ['What time do people buy the most?', 'Unsang orasa ang pinakakusog ang halin?', 'Anong oras ang pinakamalakas ang benta?'],
@@ -942,8 +988,6 @@ class AssistantQuickReplyWriter
             'categories' => ['Which category sells best?', 'Unsang category ang kusog mahalin?', 'Anong category ang mabenta?'],
             'inventory' => ['How much stock do we have?', 'Pila tanan ang stock?', 'Ilan lahat ng stock natin?'],
         ];
-
-        return array_map(fn (string $key): string => $this->say(...$ask[$key]), $keys);
     }
 
     private function changeSentence(float $current, float $previous, string $previousLabel, ?string $subject = null): string

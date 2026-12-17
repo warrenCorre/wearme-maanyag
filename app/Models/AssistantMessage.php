@@ -26,6 +26,7 @@ class AssistantMessage extends Model
         'status',
         'mood',
         'sources',
+        'download',
     ];
 
     /**
@@ -35,6 +36,7 @@ class AssistantMessage extends Model
     {
         return [
             'sources' => 'array',
+            'download' => 'array',
         ];
     }
 

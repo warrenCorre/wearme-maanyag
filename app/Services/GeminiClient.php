@@ -84,10 +84,10 @@ class GeminiClient
      * @param  list<array<string, mixed>>  $tools
      * @return list<array<string, mixed>>
      */
-    public function interactWithTools(array $input, array $tools, string $systemInstruction, bool $allowTools = true, ?int $timeoutSeconds = null, bool $retryTransient = false, bool $requireToolCall = false): array
+    public function interactWithTools(array $input, array $tools, string $systemInstruction, bool $allowTools = true, ?int $timeoutSeconds = null, bool $retryTransient = false, bool $requireToolCall = false, ?string $model = null): array
     {
         $payload = [
-            'model' => config('services.gemini.model'),
+            'model' => $model ?? config('services.gemini.model'),
             'input' => $input,
             'store' => false,
             'system_instruction' => $systemInstruction,

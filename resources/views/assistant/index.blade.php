@@ -11,12 +11,15 @@
 @section('content')
     @php
         $starterPrompts = [
-            ['label' => 'How is the store doing?', 'hint' => 'Today, this month, unpaid and low stock', 'question' => 'How is the store doing?', 'icon' => 'activity'],
-            ['label' => 'Compare with last month', 'hint' => 'Same number of days, side by side', 'question' => 'Compare sales this month with last month', 'icon' => 'trend'],
-            ['label' => 'What should I restock first?', 'hint' => 'Low items that are still selling', 'question' => 'What should I restock first?', 'icon' => 'package'],
-            ['label' => "What isn't selling?", 'hint' => 'No sales in the last 30 days', 'question' => "What isn't selling?", 'icon' => 'tag'],
-            ['label' => 'Any tips to sell more?', 'hint' => 'Ideas based on your own records', 'question' => 'Any tips to sell more?', 'icon' => 'sales'],
-            ['label' => 'How do I record an unpaid sale?', 'hint' => 'Steps and a link to the page', 'question' => 'How do I record an unpaid sale?', 'icon' => 'receipt'],
+            ['label' => 'Generate report', 'question' => 'Make a PDF sales report for this month', 'icon' => 'file-text'],
+            ['label' => 'Check inventory', 'question' => 'How is my inventory?', 'icon' => 'package'],
+            ['label' => 'Sales insights', 'question' => 'How are sales this month?', 'icon' => 'peso'],
+            ['label' => 'Unpaid sales', 'question' => 'How much is still unpaid?', 'icon' => 'unpaid'],
+            ['label' => 'Restock first', 'question' => 'What should I restock first?', 'icon' => 'trend'],
+            ['label' => 'Best sellers', 'question' => 'What sells best?', 'icon' => 'tag'],
+            ['label' => 'Slow items', 'question' => "What isn't selling?", 'icon' => 'clock'],
+            ['label' => 'Sales tips', 'question' => 'Any tips to sell more?', 'icon' => 'activity'],
+            ['label' => 'Write caption', 'question' => 'Write a short caption for my best seller', 'icon' => 'pencil'],
         ];
         $conversation ??= null;
         $savedMessages ??= collect();
@@ -86,13 +89,13 @@
                     @if ($savedMessage->role === 'owner')
                         <x-assistant.question>{{ $savedMessage->body }}</x-assistant.question>
                     @else
-                        <x-assistant.reply :status="$savedMessage->status ?? 'answered'" :message="$savedMessage->body" :mood="$savedMessage->mood" :sources="$savedMessage->sources ?? []" />
+                        <x-assistant.reply :status="$savedMessage->status ?? 'answered'" :message="$savedMessage->body" :mood="$savedMessage->mood" :sources="$savedMessage->sources ?? []" :download="$savedMessage->download['url'] ?? null" :download-name="$savedMessage->download['name'] ?? null" :download-type="$savedMessage->download['type'] ?? null" />
                     @endif
                 @endforeach
 
                 @isset($result)
                     <x-assistant.question>{{ $question }}</x-assistant.question>
-                    <x-assistant.reply :status="$result['status']" :message="$result['message']" :mood="$result['mood'] ?? 'happy'" :sources="$result['sources'] ?? []" :download="$result['download'] ?? null" :link="$result['link'] ?? null" :suggestions="$result['suggestions'] ?? []" :conversation="$activeConversationId" />
+                    <x-assistant.reply :status="$result['status']" :message="$result['message']" :mood="$result['mood'] ?? 'happy'" :sources="$result['sources'] ?? []" :download="$result['download'] ?? null" :download-name="$result['download_name'] ?? null" :download-type="$result['download_type'] ?? null" :link="$result['link'] ?? null" :suggestions="$result['suggestions'] ?? []" :conversation="$activeConversationId" />
                 @endisset
 
                 @unless ($hasMessages)
@@ -107,16 +110,14 @@
                                 <p class="mt-3 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">Store numbers are paused right now, but you can still chat with me.</p>
                             @endif
                         </div>
-                        <form class="mt-6 grid gap-2.5 sm:grid-cols-2 2xl:grid-cols-3" method="POST" action="{{ route('assistant.ask') }}" data-assistant-question-form>
+                        {{-- Always three by three and equally wide: the icon sits beside the label, or above it on phones. --}}
+                        <form class="mx-auto mt-6 grid w-full max-w-2xl grid-cols-3 gap-2 sm:gap-2.5" method="POST" action="{{ route('assistant.ask') }}" data-assistant-question-form aria-label="Suggested questions">
                             @csrf
                             <input type="hidden" name="conversation" value="{{ $activeConversationId }}" data-assistant-conversation-input>
                             @foreach ($starterPrompts as $starterPrompt)
-                                <button class="group/starter flex items-center gap-3 rounded-2xl border border-rose-200 bg-surface px-4 py-3 text-left {{ $loop->index >= 4 ? 'max-sm:hidden' : '' }} transition hover:border-rose-400 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" type="submit" name="question" value="{{ $starterPrompt['question'] }}">
-                                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 transition group-hover/starter:bg-surface"><x-icon :name="$starterPrompt['icon']" class="h-[18px] w-[18px]" /></span>
-                                    <span class="min-w-0">
-                                        <span class="block text-sm font-bold text-slate-900">{{ $starterPrompt['label'] }}</span>
-                                        <span class="block text-xs font-medium text-slate-500 max-sm:hidden">{{ $starterPrompt['hint'] }}</span>
-                                    </span>
+                                <button class="flex min-h-11 items-center justify-center gap-2 rounded-full border border-rose-300 bg-surface px-4 text-sm font-bold text-rose-700 max-sm:flex-col max-sm:gap-1.5 max-sm:rounded-2xl max-sm:px-1 max-sm:py-3 max-sm:text-xs transition hover:border-rose-400 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" type="submit" name="question" value="{{ $starterPrompt['question'] }}">
+                                    <x-icon :name="$starterPrompt['icon']" class="h-4 w-4" />
+                                    {{ $starterPrompt['label'] }}
                                 </button>
                             @endforeach
                         </form>
@@ -133,6 +134,7 @@
                     <div class="pt-0.5">
                         <p class="text-sm font-bold text-slate-900">Maanyag</p>
                         <span class="reply-dots mt-1.5 text-rose-500" aria-hidden="true"><i></i><i></i><i></i></span>
+                        <p class="mt-1.5 hidden text-xs font-medium text-slate-500" data-assistant-wait aria-hidden="true"></p>
                     </div>
                 </div>
             </template>
@@ -151,11 +153,17 @@
                         <div data-assistant-result class="min-w-0 max-w-3xl flex-1 pt-0.5">
                             <p class="text-sm font-bold text-slate-900">Maanyag<span data-assistant-label class="ml-1 text-xs font-semibold"></span></p>
                             <div data-assistant-answer class="mt-1.5 space-y-2.5 wrap-break-word text-[15px] font-medium leading-7 text-slate-800"></div>
+                            <div data-assistant-files></div>
                             <div data-assistant-sources></div>
+                            <button class="-ml-1.5 mt-2 hidden min-h-8 items-center gap-1.5 rounded-lg px-1.5 text-xs font-semibold text-slate-500 transition hover:text-rose-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" type="button" data-assistant-copy><x-icon name="copy" class="h-3.5 w-3.5" /><span aria-live="polite">Copy</span></button>
                             <div class="mt-4 hidden flex-wrap gap-2" data-assistant-suggestions role="group" aria-label="Suggested questions"></div>
                         </div>
                     </div>
                 </div>
+            </template>
+
+            <template id="assistant-file-template">
+                <x-assistant.file />
             </template>
 
             <template id="assistant-chat-item-template">
@@ -314,8 +322,8 @@
                 return 0;
             }
 
-            // About 70 characters a second; long replies speed up so nobody waits more than six seconds.
-            const duration = Math.min(6000, total * 14);
+            // About 120 characters a second; long replies speed up so nobody waits more than three seconds.
+            const duration = Math.min(3000, total * 8);
             const startedAt = performance.now();
             let frame = 0;
             let caretBlock = null;
@@ -428,9 +436,21 @@
                 assistantMessages.appendChild(typingTemplate.content.firstElementChild.cloneNode(true));
                 scrollAssistantToEnd();
 
+                const sayStillWorking = (text) => {
+                    const note = document.querySelector('[data-assistant-wait]');
+                    assistantProgress.textContent = text;
+
+                    if (note) {
+                        note.textContent = text;
+                        note.classList.remove('hidden');
+                        scrollAssistantToEnd();
+                    }
+                };
+
                 assistantSlowTimer = setTimeout(() => {
-                    assistantProgress.textContent = 'Maanyag is still working on it.';
-                }, 8000);
+                    sayStillWorking('Still working on it…');
+                    assistantSlowTimer = setTimeout(() => sayStillWorking('This one is taking longer than usual…'), 7000);
+                }, 5000);
             }
         };
 
@@ -600,19 +620,24 @@
                 }
             }
 
-            if (result.status === 'answered' && typeof result.download === 'string'
+            const hasFile = result.status === 'answered' && typeof result.download === 'string'
                 && (result.download.startsWith('/assistant/sales-report.pdf?')
                     || result.download.startsWith('/assistant/store-overview.pdf?')
-                    || result.download.startsWith('/assistant/report?'))) {
-                const link = document.createElement('a');
-                link.className = 'mt-3 inline-flex rounded-full border border-rose-300 bg-surface px-4 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500';
+                    || result.download.startsWith('/assistant/report?')
+                    || result.download.startsWith('/reports/sales/export?')
+                    || result.download.startsWith('/reports/inventory/export?'));
+
+            if (hasFile) {
+                const card = document.getElementById('assistant-file-template').content.firstElementChild.cloneNode(true);
+                const name = result.download_name ?? (result.download.startsWith('/assistant/store-overview.pdf?') ? 'Store overview' : 'Report');
+                const type = result.download_type ?? 'PDF';
+                const link = card.querySelector('[data-file-link]');
+                card.querySelector('[data-file-name]').textContent = name;
+                card.querySelector('[data-file-type]').textContent = type;
+                card.querySelectorAll('[data-file-icon]').forEach((icon) => icon.classList.toggle('hidden', icon.dataset.fileIcon !== type));
                 link.href = result.download;
-                link.target = '_blank';
-                link.rel = 'noopener noreferrer';
-                link.textContent = result.download.startsWith('/assistant/report?')
-                    ? 'Open Maanyag report' : (result.download.startsWith('/assistant/store-overview.pdf?')
-                        ? 'Open store overview PDF' : 'Open sales PDF');
-                exchange.querySelector('[data-assistant-sources]').appendChild(link);
+                link.setAttribute('aria-label', `Download ${name}, ${type}`);
+                exchange.querySelector('[data-assistant-files]').appendChild(card);
             }
 
             if (typeof result.link?.url === 'string' && /^\/(?!\/)/.test(result.link.url)) {
@@ -644,7 +669,12 @@
             const reply = exchange.querySelector('[data-assistant-reply]');
             reply.classList.replace('hidden', 'flex');
 
-            return typeOutReply(reply, answerElement, [exchange.querySelector('[data-assistant-sources]'), suggestionList]);
+            const copyButton = exchange.querySelector('[data-assistant-copy]');
+            const canCopy = !hasFile && (result.status === 'answered' || result.status === 'general_chat');
+            copyButton.classList.toggle('hidden', !canCopy);
+            copyButton.classList.toggle('inline-flex', canCopy);
+
+            return typeOutReply(reply, answerElement, [exchange.querySelector('[data-assistant-files]'), exchange.querySelector('[data-assistant-sources]'), copyButton, suggestionList]);
         };
 
         let assistantConversationId = @js($activeConversationId);
@@ -899,6 +929,26 @@
                 }
             });
         }
+
+        /** Copy a reply, such as a caption, without its source line and buttons. */
+        assistantMessages.addEventListener('click', async (event) => {
+            const button = event.target.closest('[data-assistant-copy]');
+
+            if (!button) {
+                return;
+            }
+
+            const label = button.querySelector('span');
+
+            try {
+                await navigator.clipboard.writeText(button.parentElement.querySelector('[data-assistant-answer]').innerText.trim());
+                label.textContent = 'Copied';
+            } catch {
+                label.textContent = 'Not copied';
+            }
+
+            setTimeout(() => { label.textContent = 'Copy'; }, 2000);
+        });
 
         /** A tapped suggestion is sent through the message box form, like a typed question. */
         assistantMessages.addEventListener('click', (event) => {

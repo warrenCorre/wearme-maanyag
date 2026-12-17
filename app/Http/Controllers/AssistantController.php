@@ -10,6 +10,7 @@ use App\Services\AssistantQuickAnswerService;
 use App\Services\AssistantSafeChatService;
 use App\Services\AssistantSalesCalendarDate;
 use App\Services\AssistantSavedChatService;
+use App\Services\AssistantStoreChatService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -44,7 +45,7 @@ class AssistantController extends Controller
         ]);
     }
 
-    public function ask(AssistantRequest $request, AssistantAnswerService $answerService, AssistantSalesCalendarDate $salesCalendarDate, AssistantMoodService $moodService, AssistantSavedChatService $savedChats, AssistantQuickAnswerService $quickAnswers): View|JsonResponse
+    public function ask(AssistantRequest $request, AssistantAnswerService $answerService, AssistantSalesCalendarDate $salesCalendarDate, AssistantMoodService $moodService, AssistantSavedChatService $savedChats, AssistantQuickAnswerService $quickAnswers, AssistantStoreChatService $storeChat): View|JsonResponse
     {
         /** @var array{question: string, conversation?: int|string|null} $validated */
         $validated = $request->validated();
@@ -74,6 +75,10 @@ class AssistantController extends Controller
             if (in_array($trustedPublicChat['recent_language'] ?? null, ['en', 'ceb', 'mixed'], true)) {
                 $context['recent_language'] = $trustedPublicChat['recent_language'];
             }
+        }
+
+        if ($conversation !== null && $storeChat->isEnabled()) {
+            $context['transcript'] = $savedChats->transcriptFor($conversation);
         }
 
         $result = $answerService->answer(
@@ -198,6 +203,10 @@ class AssistantController extends Controller
         if ($result['status'] === 'unavailable' && config('assistant.quick_answers', true) && config('services.gemini.allow_store_data', false)
             && $result['message'] === AssistantSafeChatService::TEMPORARY_UNAVAILABLE_MESSAGE) {
             $result['message'] = $quickAnswers->unavailableMessage($validated['question'], $context);
+        }
+
+        if ($result['status'] === 'clarification' && config('assistant.quick_answers', true)) {
+            $result['message'] = $quickAnswers->plainQuestion($validated['question'], $result['message'], $context);
         }
 
         if (config('assistant.quick_answers', true) && ! isset($result['suggestions'])
