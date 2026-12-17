@@ -146,6 +146,7 @@ class AssistantAgenticTurnService
         private AssistantLocalRefusalGuard $localRefusalGuard,
         private AssistantQuickAnswerService $quickAnswers,
         private AssistantQuickIntentParser $languageReader,
+        private AssistantStoreChatService $storeChat,
     ) {}
 
     /** @param array<string, mixed>|null $visitContext
@@ -178,14 +179,24 @@ class AssistantAgenticTurnService
         }
 
         // Everyday questions that are fully understood are answered from the database at once.
-        if (! $routingOnly && $screen['status'] === 'safe' && config('assistant.quick_answers', true)
-            && config('services.gemini.allow_store_data', false)) {
-            $quickAnswer = $this->quickAnswers->answer(
+        if (! $routingOnly && config('assistant.quick_answers', true) && config('services.gemini.allow_store_data', false)
+            && ($screen['status'] === 'safe' || $this->storeChat->isEnabled())) {
+            $quickAnswer = $screen['status'] !== 'safe' ? null : $this->quickAnswers->answer(
                 $screen['text'], $referenceDate === null ? null : CarbonImmutable::instance($referenceDate), $visitContext,
             );
 
-            if ($quickAnswer !== null) {
+            $converses = $this->storeChat->handles($screen['text'], $visitContext);
+
+            if ($quickAnswer !== null && (! $converses || ! $this->quickAnswers->leavesToChat($screen['text'], $quickAnswer, $visitContext))) {
                 return $quickAnswer;
+            }
+
+            if ($converses) {
+                $now = $referenceDate === null ? CarbonImmutable::now('Asia/Manila') : CarbonImmutable::instance($referenceDate);
+
+                // When the online chat cannot answer, a question the app understands by itself is still answered.
+                return $this->storeChat->reply($screen['text'], $visitContext, $now, $deadline) ?? $quickAnswer
+                    ?? ['status' => 'unavailable', 'message' => AssistantSafeChatService::TEMPORARY_UNAVAILABLE_MESSAGE];
             }
         }
 

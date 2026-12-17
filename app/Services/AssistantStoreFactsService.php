@@ -433,7 +433,7 @@ class AssistantStoreFactsService
     }
 
     /** @return array<int, int> product id => units sold in the last 30 days */
-    private function unitsSoldRecently(CarbonImmutable $now): array
+    public function unitsSoldRecently(CarbonImmutable $now): array
     {
         return $this->soldItems($this->window('last_30_days', $now))
             ->groupBy('items.product_id')

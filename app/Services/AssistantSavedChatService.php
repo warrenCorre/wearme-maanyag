@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\AssistantConversation;
+use App\Models\AssistantMessage;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +20,11 @@ class AssistantSavedChatService
     public const PRIVATE_DETAIL_PLACEHOLDER = 'Latest unpaid sale details were shown here. Saved chats do not keep customer details, so ask again to see the current record.';
 
     public const HIDDEN_QUESTION_PLACEHOLDER = '[Hidden: this message looked like a password, key, or token.]';
+
+    /** How much of a chat Maanyag reads back: the latest messages, within a total length. */
+    private const TRANSCRIPT_MESSAGES = 40;
+
+    private const TRANSCRIPT_CHARACTERS = 14000;
 
     /** Results that are not worth keeping because the turn did not finish. */
     private const UNSAVED_STATUSES = ['unavailable', 'invalid', 'evaluation'];
@@ -68,6 +74,40 @@ class AssistantSavedChatService
             ->where('user_id', $owner->id)
             ->where('last_message_at', '>=', now()->subDays(AssistantConversation::retentionDays()))
             ->first();
+    }
+
+    /**
+     * What was said in this chat so far, oldest first, so Maanyag can follow it.
+     *
+     * Only text that is already saved is used: questions were screened before saving, and a reply with
+     * customer details was never kept. Such a turn is left out together with its question.
+     *
+     * @return list<array{role: 'owner'|'maanyag', text: string}>
+     */
+    public function transcriptFor(AssistantConversation $conversation): array
+    {
+        $turns = $conversation->messages()->reorder()->orderByDesc('id')->limit(self::TRANSCRIPT_MESSAGES)->get(['id', 'role', 'body'])
+            ->reverse()->values()->chunkWhile(fn (AssistantMessage $message): bool => $message->role !== 'owner');
+        $kept = [];
+        $length = 0;
+
+        foreach ($turns->reverse() as $turn) {
+            $texts = $turn->pluck('body');
+
+            if ($turn->first()->role !== 'owner' || $texts->contains(self::PRIVATE_DETAIL_PLACEHOLDER) || $texts->contains(self::HIDDEN_QUESTION_PLACEHOLDER)) {
+                continue;
+            }
+
+            $length += $texts->sum(fn (string $text): int => mb_strlen($text));
+
+            if ($kept !== [] && $length > self::TRANSCRIPT_CHARACTERS) {
+                break;
+            }
+
+            array_unshift($kept, ...$turn->map(fn (AssistantMessage $message): array => ['role' => $message->role, 'text' => $message->body])->values()->all());
+        }
+
+        return $kept;
     }
 
     /**

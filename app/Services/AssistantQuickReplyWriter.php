@@ -946,13 +946,26 @@ class AssistantQuickReplyWriter
         return $this->questions(array_slice(array_values(array_unique([...$keys, 'overview', 'low', 'month'])), 0, 3));
     }
 
+    public function isSuggestion(string $turn): bool
+    {
+        return in_array(trim($turn), array_merge(...array_values($this->questionTexts())), true);
+    }
+
     /**
      * @param  list<string>  $keys
      * @return list<string>
      */
     private function questions(array $keys): array
     {
-        $ask = [
+        $ask = $this->questionTexts();
+
+        return array_map(fn (string $key): string => $this->say(...$ask[$key]), $keys);
+    }
+
+    /** @return array<string, array{string, string, string}> Each suggested question in English, Cebuano and Taglish. */
+    private function questionTexts(): array
+    {
+        return [
             'overview' => ['How is the store doing?', 'Kumusta ang tindahan?', 'Kumusta ang store natin?'],
             'today' => ['Sales today', 'Pila ang halin karong adlawa?', 'Magkano ang benta ngayong araw?'],
             'week' => ['Sales this week', 'Pila ang halin karong semanaha?', 'Magkano ang benta ngayong linggo?'],
@@ -975,8 +988,6 @@ class AssistantQuickReplyWriter
             'categories' => ['Which category sells best?', 'Unsang category ang kusog mahalin?', 'Anong category ang mabenta?'],
             'inventory' => ['How much stock do we have?', 'Pila tanan ang stock?', 'Ilan lahat ng stock natin?'],
         ];
-
-        return array_map(fn (string $key): string => $this->say(...$ask[$key]), $keys);
     }
 
     private function changeSentence(float $current, float $previous, string $previousLabel, ?string $subject = null): string

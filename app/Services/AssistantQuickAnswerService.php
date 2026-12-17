@@ -119,6 +119,21 @@ class AssistantQuickAnswerService
     }
 
     /**
+     * In a chat that is already going, only Gemini knows what "how many are left?" refers to, so a quick
+     * answer is kept just for a suggested question, app steps, and records that never leave this server.
+     *
+     * @param  array<string, mixed>  $answer
+     * @param  array<string, mixed>|null  $context
+     */
+    public function leavesToChat(string $turn, array $answer, ?array $context): bool
+    {
+        $isGuide = isset($answer['link']) && $answer['status'] !== 'answered';
+        $staysLocal = in_array($answer['visit_context']['intent'] ?? null, ['current_activity', 'stock_adjustments', 'damaged_adjustments'], true);
+
+        return ($context['transcript'] ?? []) !== [] && ! $isGuide && ! $staysLocal && ! $this->writer->isSuggestion($turn);
+    }
+
+    /**
      * Turn the recognized words, plus the previous topic for short follow-ups, into one request.
      *
      * @param  array{topics: list<string>, periods: list<string>, language: string, residue: list<string>, text: string, advice: bool, wants_price: bool, channel: ?string, price: array{min: ?int, max: ?int}|null}  $parsed
