@@ -450,11 +450,7 @@
                 // The period form stays on screen across swaps, so match it to the report shown (Back included) and wire it once.
                 document.querySelectorAll('[data-period-switch] input[name="period"]').forEach(function (radio) {
                     radio.checked = radio.value === window.maanyagReportData.period;
-
-                    if (!radio.dataset.autoSubmit) {
-                        radio.dataset.autoSubmit = 'on';
-                        radio.addEventListener('change', function () { radio.form.requestSubmit(); });
-                    }
+                    radio.onchange = function () { radio.form.requestSubmit(); };
                 });
                 document.getElementById('date').value = window.maanyagReportData.date;
             };

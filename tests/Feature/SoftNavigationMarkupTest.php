@@ -21,6 +21,7 @@ class SoftNavigationMarkupTest extends TestCase
             'sales' => ['sales'],
             'unpaid' => ['unpaid.index'],
             'reports' => ['reports.index'],
+            'receipts' => ['receipts.index'],
         ];
     }
 
@@ -30,7 +31,8 @@ class SoftNavigationMarkupTest extends TestCase
         $this->actingAs($this->owner())->get(route($routeName))
             ->assertOk()
             ->assertSee('data-soft-nav', false)
-            ->assertSee('data-soft-region', false);
+            ->assertSee('data-soft-region', false)
+            ->assertSeeInOrder(['window.pageListeners.begin();', 'window.pageListeners.end();'], false);
     }
 
     public function test_the_sidebar_logo_is_written_into_the_page_so_it_never_reloads(): void

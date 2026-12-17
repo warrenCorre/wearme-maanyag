@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Adjust Stock - Wear Me Maanyag')
+@section('soft_nav', 'on')
 @section('page_title', 'Adjust stock')
 @section('page_description', 'Record a non-sales stock change and keep its history.')
 

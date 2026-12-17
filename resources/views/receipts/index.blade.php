@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Receipt Generation - Wear Me Maanyag')
+@section('soft_nav', route('receipts.index', absolute: false))
 @section('page_title', 'Receipt Generation')
 @section('page_description', 'Select a completed transaction, preview its receipt, then print or download it.')
 

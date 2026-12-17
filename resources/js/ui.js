@@ -1,3 +1,5 @@
+import { patchChildren } from './patch';
+
 /**
  * Progressive enhancement for shared UI: auto-dismissing toasts and a styled
  * confirmation dialog for forms marked with data-confirm. Without JavaScript the
@@ -5,7 +7,8 @@
  */
 
 function initToasts() {
-    document.querySelectorAll('[data-toast]').forEach((toast) => {
+    document.querySelectorAll('[data-toast]:not([data-toast-ready])').forEach((toast) => {
+        toast.dataset.toastReady = '';
         let timer = null;
         const remaining = Math.min(12000, 5000 + (toast.textContent ?? '').length * 40);
         const progress = toast.querySelector('[data-toast-progress]');
@@ -195,6 +198,8 @@ function initUnsavedGuard() {
 
         if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
             || link.target === '_blank' || link.hasAttribute('download') || link.getAttribute('href').startsWith('#')
+            // Paging a list on this page changes only the list; the form stays as it is.
+            || link.matches('[data-soft-nav] nav[role="navigation"] a')
             || typeof HTMLDialogElement === 'undefined' || !hasUnsavedWork()) {
             return;
         }
@@ -430,10 +435,12 @@ function initNavigationFeedback() {
 }
 
 /**
- * In-page filters, tabs, search and pagination on opted-in pages ([data-soft-nav]) swap only the page
- * content instead of reloading everything: scroll and focus stay put and the back button still works.
+ * In-page filters, tabs, search and pagination on opted-in pages ([data-soft-nav]) change only what is
+ * different (see patch.js) instead of reloading everything: the rest of the page, the scroll position and
+ * the focus stay put, and the back button still works. Pointing at a filter already starts loading it, and
+ * the search box searches while the Owner types.
  * Anything unexpected (redirects, other pages, external scripts, errors) falls back to a normal page load.
- * A page can mark the parts that dim while loading ([data-soft-busy]; the whole content otherwise) and
+ * A page can mark the parts that dim when loading is slow ([data-soft-busy]; what follows the filters otherwise) and
  * keep live elements such as charts across the swap ([data-soft-keep] with an id) so they can animate to
  * the new data instead of being rebuilt.
  */
@@ -445,8 +452,19 @@ function initSoftNavigation(feedback) {
     const regionSelector = '[data-soft-region]';
     let controller = null;
 
-    const isSameDocumentPath = (url) => url.origin === window.location.origin && url.pathname === window.location.pathname;
-    const fallback = (url) => window.location.assign(url.href);
+    // A page whose address ends in the chosen item (/receipt-generation/12) names its base path in data-soft-nav.
+    const basePath = document.querySelector('[data-soft-nav]').dataset.softNav;
+    const isOnBasePath = (path) => basePath.startsWith('/') && (path === basePath || (path.startsWith(`${basePath}/`) && !path.slice(basePath.length + 1).includes('/')));
+    const isSameDocumentPath = (url) => url.origin === window.location.origin
+        && (url.pathname === window.location.pathname || (isOnBasePath(url.pathname) && isOnBasePath(window.location.pathname)));
+    // Leaving the page interrupts a request that is still running; that must not pull the Owner back here.
+    let leftAt = -Infinity;
+    window.addEventListener('beforeunload', () => { leftAt = performance.now(); });
+    const fallback = (url) => {
+        if (performance.now() - leftAt > 3000) {
+            window.location.assign(url.href);
+        }
+    };
 
     const focusKeyOf = (element) => {
         if (!(element instanceof HTMLElement)) {
@@ -498,34 +516,40 @@ function initSoftNavigation(feedback) {
     };
 
     const runInlineScripts = (region) => {
-        region.querySelectorAll('script:not([type="application/json"])').forEach((original) => {
+        // Listeners these scripts added for the previous content go first, so nothing answers twice.
+        window.pageListeners?.begin();
+        region.querySelectorAll('script:not([type="application/json"], [data-soft-once])').forEach((original) => {
             const script = document.createElement('script');
             script.textContent = `(() => {\n${original.textContent}\n})();`;
             original.replaceWith(script);
         });
+        window.pageListeners?.end();
     };
 
-    const swap = (incoming, title, url, push) => {
+    const swap = (incoming, title, url, history) => {
         const region = document.querySelector(regionSelector);
         // Only keyboard users get their focus put back; after a mouse click a ring around the pill is just noise.
         const focusKey = region.contains(document.activeElement) && document.activeElement.matches(':focus-visible')
             ? focusKeyOf(document.activeElement) : null;
 
-        const content = document.createDocumentFragment();
+        // The styled confirmation already removed this on the live page, so an unchanged row still compares as equal.
+        incoming.querySelectorAll('form[data-confirm]').forEach((form) => form.removeAttribute('onsubmit'));
+        region.querySelectorAll('[aria-busy]').forEach((part) => part.removeAttribute('aria-busy'));
+        patchChildren(region, incoming, (id) => region.querySelector(`[data-soft-keep]#${CSS.escape(id)}`));
 
-        content.append(...Array.from(incoming.childNodes, (node) => document.importNode(node, true)));
-        content.querySelectorAll('[data-soft-keep][id]').forEach((node) => {
-            const live = region.querySelector(`[data-soft-keep]#${CSS.escape(node.id)}`);
-
-            if (live) {
-                node.replaceWith(live);
-            }
-        });
-        region.replaceChildren(content);
+        // While typing, the box is ahead of the page; after a filter or Back it shows what the list was searched by.
+        if (history !== 'typing') {
+            region.querySelectorAll('form[method="GET"] input[type="search"]').forEach((field) => {
+                field.value = field.getAttribute('value') ?? '';
+            });
+        }
 
         // The address first, so the page's own scripts read the new one.
-        if (push) {
+        if (history === 'push') {
             window.history.pushState({ soft: true }, '', url.href);
+        } else if (history === 'typing') {
+            // One step back leaves the search, not every letter of it.
+            window.history[window.history.state?.typing ? 'replaceState' : 'pushState']({ soft: true, typing: true }, '', url.href);
         }
 
         runInlineScripts(region);
@@ -538,54 +562,102 @@ function initSoftNavigation(feedback) {
         document.documentElement.setAttribute('data-soft-swapped', '');
         initToasts();
         refreshConfirmations();
-        restoreFocus(focusKey);
+
+        if (!region.contains(document.activeElement)) {
+            restoreFocus(focusKey);
+        }
     };
 
-    const load = async (url, { push }) => {
+    /** Pages asked for a moment ago, because the pointer was already on their link. */
+    const prepared = new Map();
+    const preparedForMs = 8000;
+
+    const request = async (url, signal) => {
+        const response = await fetch(url.href, {
+            credentials: 'same-origin',
+            headers: { Accept: 'text/html', 'X-Requested-With': 'XMLHttpRequest' },
+            signal,
+        });
+
+        return { ok: response.ok, url: new URL(response.url), type: response.headers.get('content-type') ?? '', text: await response.text() };
+    };
+
+    const prepare = (url) => {
+        const known = prepared.get(url.href);
+
+        if (known && performance.now() - known.at < preparedForMs) {
+            return;
+        }
+
+        const page = request(url);
+        // A failed early request is simply made again on the click.
+        page.catch(() => prepared.delete(url.href));
+        prepared.set(url.href, { at: performance.now(), page });
+    };
+
+    const takePrepared = (url) => {
+        const known = prepared.get(url.href);
+        prepared.delete(url.href);
+
+        return known && performance.now() - known.at < preparedForMs ? known.page : null;
+    };
+
+    const slowParts = (region) => {
+        const marked = region.querySelectorAll('[data-soft-busy]');
+
+        return Array.from(marked.length > 0 ? marked : region.querySelectorAll('form[method="GET"] ~ *'));
+    };
+
+    let typingTimer = null;
+
+    const load = async (url, { history = null } = {}) => {
+        window.clearTimeout(typingTimer);
         controller?.abort();
         controller = new AbortController();
         const current = controller;
-        const region = document.querySelector(regionSelector);
-        const busyParts = region.querySelectorAll('[data-soft-busy]');
-        const busy = busyParts.length > 0 ? Array.from(busyParts) : [region];
-        const busyTimer = window.setTimeout(() => busy.forEach((part) => part.setAttribute('aria-busy', 'true')), 120);
+        const busyTimer = window.setTimeout(() => {
+            slowParts(document.querySelector(regionSelector)).forEach((part) => part.setAttribute('aria-busy', 'true'));
+        }, 350);
 
-        // The page-load bar would make an in-place swap feel like a reload, so it waits for slow responses only.
-        feedback.start(600);
+        // The page-load bar would make an in-place change feel like a reload, so it waits for slow responses only.
+        feedback.start(800);
 
         try {
-            const response = await fetch(url.href, {
-                credentials: 'same-origin',
-                headers: { Accept: 'text/html', 'X-Requested-With': 'XMLHttpRequest' },
-                signal: current.signal,
-            });
-            const finalUrl = new URL(response.url);
+            const page = await (takePrepared(url)?.catch(() => request(url, current.signal)) ?? request(url, current.signal));
 
-            if (!response.ok || !(response.headers.get('content-type') ?? '').includes('text/html') || !isSameDocumentPath(finalUrl)) {
-                fallback(url);
-
-                return;
+            if (current !== controller) {
+                return false;
             }
 
-            const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+            if (!page.ok || !page.type.includes('text/html') || !isSameDocumentPath(page.url)) {
+                fallback(url);
+
+                return false;
+            }
+
+            const doc = new DOMParser().parseFromString(page.text, 'text/html');
             const incoming = doc.querySelector(regionSelector);
 
             if (!incoming || !doc.querySelector('[data-soft-nav]') || incoming.querySelector('script[src]')) {
                 fallback(url);
 
-                return;
+                return false;
             }
 
-            swap(incoming, doc.title, finalUrl, push);
+            swap(incoming, doc.title, page.url, history);
+
+            return true;
         } catch (error) {
             if (error?.name !== 'AbortError') {
                 fallback(url);
             }
+
+            return false;
         } finally {
             window.clearTimeout(busyTimer);
 
             if (current === controller) {
-                busy.forEach((part) => part.removeAttribute('aria-busy'));
+                document.querySelectorAll(`${regionSelector} [aria-busy]`).forEach((part) => part.removeAttribute('aria-busy'));
                 feedback.reset();
             }
         }
@@ -608,52 +680,92 @@ function initSoftNavigation(feedback) {
         current.className = offClass;
     };
 
-    document.addEventListener('click', (event) => {
-        const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+    /** The address a link in the content leads to when it only changes this same page, otherwise null. */
+    const inPageUrl = (target) => {
+        const link = target instanceof Element ? target.closest('a[href]') : null;
 
-        if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
-            || link.target === '_blank' || link.hasAttribute('download') || link.hasAttribute('data-no-soft')
-            || !link.closest(regionSelector)) {
-            return;
+        if (!link || link.target === '_blank' || link.hasAttribute('download') || link.hasAttribute('data-no-soft') || !link.closest(regionSelector)) {
+            return null;
         }
 
         const url = new URL(link.href);
 
-        if (!isSameDocumentPath(url) || (url.hash !== '' && url.search === window.location.search)) {
+        return isSameDocumentPath(url) && !(url.hash !== '' && url.search === window.location.search) ? url : null;
+    };
+
+    let hoverTimer = null;
+    const prepareFrom = (event, delay) => {
+        const url = inPageUrl(event.target);
+        window.clearTimeout(hoverTimer);
+
+        if (url && url.href !== window.location.href) {
+            hoverTimer = window.setTimeout(() => prepare(url), delay);
+        }
+    };
+
+    // Resting on a filter, or pressing it, is enough to start loading it.
+    document.addEventListener('pointerover', (event) => event.pointerType === 'mouse' && prepareFrom(event, 70));
+    document.addEventListener('pointerdown', (event) => event.button === 0 && prepareFrom(event, 0));
+
+    document.addEventListener('click', async (event) => {
+        const url = event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
+            ? null : inPageUrl(event.target);
+
+        if (!url) {
             return;
         }
 
+        const link = event.target.closest('a[href]');
+        const pagedList = link.closest('nav[role="navigation"]')?.closest('section');
         event.preventDefault();
+        window.clearTimeout(hoverTimer);
         activatePill(link);
-        load(url, { push: true });
+
+        // A new page of a list is read from its top.
+        if (await load(url, { history: 'push' }) && pagedList?.isConnected && pagedList.getBoundingClientRect().top < 0) {
+            window.scrollTo({ top: window.scrollY + pagedList.getBoundingClientRect().top - 80, behavior: window.prefersReducedMotion() ? 'auto' : 'smooth' });
+        }
     });
 
-    document.addEventListener('submit', (event) => {
-        const form = event.target;
-
-        if (event.defaultPrevented || !(form instanceof HTMLFormElement) || !form.closest(regionSelector)
-            || (form.getAttribute('method') ?? 'get').toLowerCase() !== 'get' || form.target || form.hasAttribute('data-no-soft')) {
-            return;
-        }
-
-        const url = new URL(form.action || window.location.href, window.location.href);
-
-        if (!isSameDocumentPath(url)) {
-            return;
-        }
-
+    const filterUrl = (form, submitter = null) => {
+        const url = new URL(form.getAttribute('action') || window.location.href, window.location.href);
         const params = new URLSearchParams(new FormData(form));
 
-        if (event.submitter?.name) {
-            params.set(event.submitter.name, event.submitter.value);
+        if (submitter?.name) {
+            params.set(submitter.name, submitter.value);
         }
 
         url.search = params.toString();
-        event.preventDefault();
-        load(url, { push: true });
+
+        return url;
+    };
+
+    const isFilterForm = (form) => form instanceof HTMLFormElement && form.closest(regionSelector)
+        && (form.getAttribute('method') ?? 'get').toLowerCase() === 'get' && !form.target && !form.hasAttribute('data-no-soft')
+        && isSameDocumentPath(new URL(form.getAttribute('action') || window.location.href, window.location.href));
+
+    // Search while typing; the Search button and Enter still work and do not wait.
+    document.addEventListener('input', (event) => {
+        const field = event.target;
+
+        if (!(field instanceof HTMLInputElement) || field.type !== 'search' || event.isComposing || !isFilterForm(field.form)) {
+            return;
+        }
+
+        window.clearTimeout(typingTimer);
+        typingTimer = window.setTimeout(() => load(filterUrl(field.form), { history: 'typing' }), 300);
     });
 
-    window.addEventListener('popstate', () => load(new URL(window.location.href), { push: false }));
+    document.addEventListener('submit', (event) => {
+        if (event.defaultPrevented || !isFilterForm(event.target)) {
+            return;
+        }
+
+        event.preventDefault();
+        load(filterUrl(event.target, event.submitter), { history: 'push' });
+    });
+
+    window.addEventListener('popstate', () => load(new URL(window.location.href)));
 }
 
 /**

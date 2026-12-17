@@ -25,7 +25,9 @@ class AssistantStoreChatService
     private const CALL_TIMEOUT_SECONDS = 12;
 
     /** How long each try may take when a second model can take over. A healthy reply needs one to four seconds. */
-    private const TRY_SECONDS = [5, 5, 7, 9];
+    private const TRY_SECONDS = [5, 5, 7];
+
+    private const LATER_TRY_SECONDS = 9;
 
     private const SLOW_MODEL_KEY = 'assistant.chat.main_model_slow';
 
@@ -48,7 +50,7 @@ class AssistantStoreChatService
 
         BE TRUTHFUL. Every store figure must come from a lookup or from this chat. Never guess or estimate one. If a lookup returns nothing, say so plainly. The app keeps customer details private from you, so you cannot see customers, who owes what, single sales, staff results, product costs or profit, colors, sizes or brands, and you cannot predict the future. You may work something out from looked-up figures, such as how long a balance takes to cover at the usual sales per day, when you say it is a rough estimate. You only read records: you cannot add, change, delete, print or send anything, but you can prepare report files. If asked for one of these, say so in one sentence and offer the closest thing you can do or the page to open: Products, Sales, Unpaid sales, Reports or Cashiers. Do not suggest a peso amount of your own; talk about percentages or compare with the recorded prices instead.
 
-        WRITE NATURALLY. Answer first, in the first sentence. Usually one to four short sentences. Use a short list, each item on its own line starting with "- ", only for three or more things. Put key figures and product names in **double asterisks**. Write money like ₱1,250.00. No headings, tables, links or emoji strings. Use everyday words; never say record set, metric, measure, aggregate, query, tool, lookup or function. Do not open with filler such as "Sure!" or "Great question", do not repeat the question back, and do not end every reply with an offer to help.
+        WRITE NATURALLY. Answer first, in the first sentence. Usually one to four short sentences. Use a short list, each item on its own line starting with "- ", only for three or more things. Put key figures and product names in **double asterisks**. Write money like ₱1,250.00 and every number in digits, never as words, in every language. No headings, tables, links or emoji strings. Use everyday words; never say record set, metric, measure, aggregate, query, tool, lookup or function. Do not open with filler such as "Sure!" or "Great question", do not repeat the question back, and do not end every reply with an offer to help.
 
         HELP WITH WRITING. For captions, promo ideas, replies to buyers and similar, write the thing itself, ready to copy, in the tone and language asked for. Look up real products first when the Owner wants to promote what is in the store. When they ask for a change, return the whole new version, and keep every price and name correct. Write a message for buyers as if the Owner is sending it. A message to someone who has not paid is for one buyer at a time: leave [name] and [balance] for the Owner to fill in from Unpaid sales, and never put the total or the items of all unpaid sales in it.
 
@@ -162,7 +164,7 @@ class AssistantStoreChatService
 
             if ($unsupported !== [] || ! $this->isPresentable($reply)) {
                 Log::info('Assistant chat reply rewritten', ['unsupported_count' => count($unsupported), 'lookups' => $used]);
-                $problem = $unsupported === [] ? 'Keep it shorter, in plain text without links.' : 'These figures are not in the store records or the chat: '.implode(', ', $unsupported).'. Remove or correct them; do not replace them with other guesses.';
+                $problem = $unsupported === [] ? 'Keep it shorter, in plain text without links.' : 'These figures are not in the store records or the chat: '.implode(', ', $unsupported).'. Remove or correct them, and write every number in digits; do not replace them with other guesses.';
                 $input = [...$input, $this->message('maanyag', $reply), $this->message('owner', '[App check, not from the Owner] Write your last reply again as if for the first time. '.$problem.' Do not mention this check.')];
                 $reply = $this->keepBalancesApart($this->textFrom($this->ask($input, $instruction, false, $deadline, $model)));
 
@@ -254,23 +256,27 @@ class AssistantStoreChatService
         }
 
         // Several short tries, taking turns between the two models, beat one long wait for a stalled one.
-        foreach (self::TRY_SECONDS as $try => $seconds) {
+        for ($try = 0; ; $try++) {
             try {
-                return $send($seconds, false);
+                return $send(self::TRY_SECONDS[$try] ?? self::LATER_TRY_SECONDS, false);
             } catch (ConnectionException|RequestException|RuntimeException $exception) {
                 $isRefused = $exception instanceof RequestException && $exception->response->status() !== 429 && ! $exception->response->serverError();
+                // An overloaded model says so at once, so give it a moment after both were asked instead of using up every try in a second.
+                $pause = $exception instanceof RequestException && $try % 2 === 1 ? min(1 + intdiv($try, 2), 4) : 0;
 
-                if ($isRefused || $try === array_key_last(self::TRY_SECONDS) || $deadline - hrtime(true) < 2_000_000_000) {
+                if ($isRefused || $deadline - hrtime(true) < ($pause + 2) * 1_000_000_000) {
                     throw $exception;
                 }
 
                 // The next replies start with the model that works, so the Owner waits for a slow one only once.
                 $model === $main ? Cache::put(self::SLOW_MODEL_KEY, true, now()->addMinutes(self::SLOW_MODEL_MINUTES)) : Cache::forget(self::SLOW_MODEL_KEY);
                 $model = $model === $main ? $second : $main;
+
+                if ($pause > 0) {
+                    Sleep::for($pause)->seconds();
+                }
             }
         }
-
-        throw new LogicException('Every try either returns or throws.');
     }
 
     /**
