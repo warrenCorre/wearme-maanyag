@@ -200,6 +200,10 @@ class AssistantController extends Controller
             $result['message'] = $quickAnswers->unavailableMessage($validated['question'], $context);
         }
 
+        if ($result['status'] === 'clarification' && config('assistant.quick_answers', true)) {
+            $result['message'] = $quickAnswers->plainQuestion($validated['question'], $result['message'], $context);
+        }
+
         if (config('assistant.quick_answers', true) && ! isset($result['suggestions'])
             && ($nextQuestions = $quickAnswers->nextQuestions($validated['question'], $result, $context)) !== []) {
             $result['suggestions'] = $nextQuestions;

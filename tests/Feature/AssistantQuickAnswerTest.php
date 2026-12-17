@@ -400,6 +400,171 @@ class AssistantQuickAnswerTest extends TestCase
         $this->assertStringNotContainsString('Synthetic Unpaid Top', $message);
     }
 
+    #[DataProvider('unpaidItemsProvider')]
+    public function test_items_in_unpaid_sales_are_listed_without_customers(string $question, string $expected): void
+    {
+        $this->unpaidSales();
+
+        $answer = $this->ask($question);
+
+        $this->assertSame('answered', $answer['status']);
+        $this->assertStringContainsString($expected, $answer['message']);
+        $this->assertStringContainsString('**Synthetic Backpack** × 3', $answer['message']);
+        $this->assertStringContainsString('**Synthetic Scarf** × 1', $answer['message']);
+        $this->assertStringContainsString('₱600.00', $answer['message']);
+        $this->assertStringNotContainsString('Synthetic Paid Top', $answer['message']);
+        $this->assertStringNotContainsString('Synthetic Settled Cap', $answer['message']);
+        $this->assertStringNotContainsString('Fictional Buyer', $answer['message']);
+        $this->assertStringNotContainsString('in stock', $answer['message']);
+        $this->get($answer['link']['url'])->assertOk();
+        Http::assertNothingSent();
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function unpaidItemsProvider(): iterable
+    {
+        foreach ([
+            'What items are unpaid', 'What product is unpaid', 'Which items are unpaid?', 'Have specific details about unpaid', 'List unpaid items',
+            'what products are in my unpaid sales', 'items not yet paid', 'unpaid sales items', 'Can I ask which items are still unpaid?',
+            'Can you not specifically say what product is unpaid, u just said the total amount that are unpaid',
+        ] as $question) {
+            yield $question => [$question, "aren't fully paid yet"];
+        }
+
+        yield 'Cebuano' => ['Unsang mga item ang wala pa mabayri?', 'wala pa mabayri og tibuok'];
+        yield 'Taglish' => ['Anong mga item ang hindi pa bayad?', 'hindi pa bayad nang buo'];
+    }
+
+    public function test_asking_to_be_specific_after_an_unpaid_answer_lists_the_items(): void
+    {
+        $this->unpaidSales();
+        $total = $this->ask('Unpaid');
+
+        $this->assertStringNotContainsString('Synthetic Backpack', $total['message']);
+
+        foreach (['Be specific', 'what items?', 'You just say 600, so what items in 600', 'more details please'] as $followUp) {
+            $this->assertStringContainsString('Synthetic Backpack', $this->ask($followUp, $total)['message'], $followUp);
+        }
+
+        $this->assertNull($this->quick('Be specific'));
+        $this->assertStringNotContainsString('Synthetic Backpack', $this->ask('how many products do we have', $total)['message']);
+    }
+
+    public function test_unpaid_item_wording_does_not_take_over_other_questions(): void
+    {
+        $this->unpaidSales();
+
+        $this->assertStringNotContainsString('aren\'t fully paid', $this->ask('How much is still unpaid?')['message']);
+        $combined = $this->ask('unpaid and inventory')['message'];
+        $this->assertStringContainsString('₱600.00', $combined);
+        $this->assertStringContainsString('in stock', $combined);
+
+        foreach (['What unpaid items does Juan have?', 'What items are unpaid since October?', 'Which unpaid items are from TikTok?'] as $question) {
+            $answer = $this->quick($question);
+            $this->assertStringNotContainsString('Synthetic Backpack', $answer['message'] ?? '', $question);
+        }
+    }
+
+    public function test_no_unpaid_items_gives_the_good_news(): void
+    {
+        $this->assertStringContainsString('no unpaid balances', $this->ask('What items are unpaid?')['message']);
+    }
+
+    public function test_low_sales_compares_with_the_period_before(): void
+    {
+        $jacket = $this->product('Synthetic Denim Jacket', 100, 20);
+        $this->sale('2026-12-14 09:00', [[$jacket, 1]]);
+        $this->sale('2026-12-07 09:00', [[$jacket, 3]]);
+
+        foreach (['Low sales this week', 'Are sales low this week?', 'mahina ang benta ngayong linggo', 'hinay ang halin karong semanaha'] as $question) {
+            $message = $this->ask($question)['message'];
+            $this->assertStringContainsString('₱100.00', $message, $question);
+            $this->assertStringContainsString('₱300.00', $message, $question);
+        }
+
+        $this->assertStringContainsString('running low', $this->ask('low stock')['message']);
+    }
+
+    public function test_yes_after_an_online_unpaid_total_shows_the_items(): void
+    {
+        $this->unpaidSales();
+        $online = ['visit_context' => ['intent' => 'unpaid_summary']];
+
+        foreach (['yes', 'yes please', 'sige', 'show me'] as $reply) {
+            $this->assertStringContainsString('Synthetic Backpack', $this->ask($reply, $online)['message'], $reply);
+        }
+
+        $this->assertStringNotContainsString('Synthetic Backpack', $this->quick('ok thanks', $online)['message'] ?? '');
+    }
+
+    public function test_a_follow_up_question_uses_everyday_words(): void
+    {
+        $service = app(AssistantQuickAnswerService::class);
+
+        $this->assertStringContainsString('total sales, best sellers', $service->plainQuestion('check the numbers for this week', 'What specific store measure would you like to check for this week?'));
+        $this->assertSame('Do you mean your sales, your stock or your unpaid balances?', $service->plainQuestion('wdym', 'Which store area would you like?'));
+        $this->assertStringContainsString('hindi pa bayad', $service->plainQuestion('ano naman po', 'Which metric do you mean?'));
+
+        foreach (['Which month did you mean?', 'I can\'t filter by color. Which measure would you like instead?'] as $kept) {
+            $this->assertSame($kept, $service->plainQuestion('anything', $kept));
+        }
+    }
+
+    public function test_an_answer_to_a_follow_up_question_keeps_the_period_already_given(): void
+    {
+        $jacket = $this->product('Synthetic Denim Jacket', 100, 20);
+        $this->sale('2026-12-14 09:00', [[$jacket, 1]]);
+        $this->sale('2026-12-03 09:00', [[$jacket, 5]]);
+        $asked = ['visit_context' => ['pending' => 'store_goal', 'period' => 'this_week']];
+
+        $message = $this->ask('total sales', $asked)['message'];
+
+        $this->assertStringContainsString('₱100.00', $message);
+        $this->assertStringNotContainsString('₱600.00', $message);
+        $this->assertSame('last_month', $this->ask('sales last month', $asked)['visit_context']['quick']['period']);
+    }
+
+    public function test_a_follow_up_question_about_unpaid_sales_suggests_the_items(): void
+    {
+        $service = app(AssistantQuickAnswerService::class);
+        $result = fn (string $message): array => ['status' => 'clarification', 'message' => $message, 'visit_context' => []];
+
+        $this->assertContains('Which items are unpaid?', $service->nextQuestions('the stuff they took home', $result('Which unpaid sales do you mean?')));
+        $this->assertNotContains('Which items are unpaid?', $service->nextQuestions('the stuff', $result('What would you like to know?')));
+    }
+
+    public function test_two_periods_without_sales_say_there_is_nothing_to_compare(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-18 15:00:00', 'Asia/Manila'));
+
+        $this->assertStringContainsString('nothing to compare yet', $this->ask('Low sales this week')['message']);
+    }
+
+    public function test_polite_phrasing_is_the_same_question(): void
+    {
+        $this->sale('2026-12-08 09:00', [[$this->product('Synthetic Denim Jacket', 100, 20), 2]]);
+
+        $this->assertSame($this->ask('Sales last week')['message'], $this->ask('Can I ask about the sales last week?')['message']);
+    }
+
+    #[DataProvider('receiptRequestProvider')]
+    public function test_a_receipt_request_gives_the_steps_and_the_receipts_page(string $question): void
+    {
+        $answer = $this->ask($question);
+
+        $this->assertStringContainsString('**Print** or **Download**', $answer['message']);
+        $this->assertSame(route('receipts.index', absolute: false), $answer['link']['url']);
+        $this->get($answer['link']['url'])->assertOk();
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function receiptRequestProvider(): iterable
+    {
+        foreach (['Generate receipt for the recent transactions', 'can you make me a receipt', 'I need a receipt', 'give me the receipt for the unpaid sale', 'Print receipt'] as $question) {
+            yield $question => [$question];
+        }
+    }
+
     #[DataProvider('languageProvider')]
     public function test_replies_use_the_language_of_the_question(string $question, string $expected): void
     {
@@ -595,6 +760,27 @@ class AssistantQuickAnswerTest extends TestCase
                 'transaction_id' => $id, 'product_id' => $product->id, 'quantity' => $quantity, 'unit_price' => $product->price, 'subtotal' => (float) $product->price * $quantity,
             ]);
         }
+    }
+
+    /** Two sales with a balance (₱600.00 in all), one settled and one paid from the start. */
+    private function unpaidSales(): void
+    {
+        $backpack = $this->product('Synthetic Backpack', 100, 9);
+        $scarf = $this->product('Synthetic Scarf', 100, 9);
+        $this->sale('2026-12-10 09:00', [[$backpack, 2], [$scarf, 1]], 'partially_paid');
+        $this->balance(350, 'pending');
+        $this->sale('2026-12-11 09:00', [[$backpack, 1]], 'unpaid');
+        $this->balance(250, 'pending');
+        $this->sale('2026-12-12 09:00', [[$this->product('Synthetic Settled Cap', 100, 9), 1]]);
+        $this->balance(0, 'settled');
+        $this->sale('2026-12-13 09:00', [[$this->product('Synthetic Paid Top', 100, 9), 1]]);
+    }
+
+    private function balance(float $balance, string $status): void
+    {
+        $sale = DB::table('tbl_sales_transactions')->orderByDesc('id')->first();
+        DB::table('tbl_sales_transactions')->where('id', $sale->id)->update(['customer_name' => 'Fictional Buyer']);
+        DB::table('tbl_unpaid_payments')->insert(['transaction_id' => $sale->id, 'amount_paid' => max(0, $sale->total_amount - $balance), 'balance' => $balance, 'status' => $status, 'updated_by' => $this->owner->id]);
     }
 
     private function user(string $role): User

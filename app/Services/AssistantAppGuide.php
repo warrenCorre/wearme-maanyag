@@ -14,6 +14,9 @@ class AssistantAppGuide
 
     private const COMMAND = '/^(?: (?:please|pls|can|could|would|will|you|maanyag|hey|pwede|puwede|bang|ba|nimo|mo|paki|palihug|palihog|kindly|go|ahead|and|i|want|need|to))* (?:add|create|record|change|update|edit|set|mark|delete|remove|archive|restore|cancel|adjust|deactivate|activate|reset|print|export|idugang|dugangi|usba|ilisi|papasa|tangtanga|palitan|baguhin|burahin|idagdag|itala|irekord)(?: |$)/u';
 
+    /** "Generate a receipt" is a request to make one, so it gets the receipt steps. */
+    private const RECEIPT_REQUEST = '/^(?: (?:please|pls|can|could|would|will|you|maanyag|hey|pwede|puwede|bang|ba|nimo|mo|paki|palihug|palihog|kindly|i|want|need|to|me|us|a|an|the|my))* (?:generate|make|give|send|get|issue|want|need|himo|himoi|hatagi|gawa|gumawa|bigyan)(?: \pL+){0,3} (?:receipts?|resibo) /u';
+
     /**
      * Topics in matching order. `all` lists word groups that must every one appear in the turn.
      *
@@ -107,6 +110,10 @@ class AssistantAppGuide
         $asksHow = preg_match(self::HOW_TO, $text) === 1;
         $command = ! $asksHow && preg_match(self::COMMAND, $text) === 1;
 
+        if (preg_match(self::RECEIPT_REQUEST, $text) === 1) {
+            return $this->entry('print_receipt', true, $language);
+        }
+
         // "How much", "how many" and "how are sales" ask for a figure, not for steps.
         if ((! $asksHow && ! $command) || preg_match('/ how (?:much|many|is|are|was|were|s|has|have|did|about|long|come)(?: |$)| hows /u', $text) === 1) {
             return null;
@@ -124,14 +131,25 @@ class AssistantAppGuide
                 }
             }
 
-            return [
-                'topic' => $topic,
-                'command' => $command,
-                'message' => self::LEADS[$command ? 'command' : 'how'][$language]."\n\n".$entry['steps'],
-                'link' => ['label' => $entry['link']['label'], 'url' => route($entry['link']['route'], absolute: false)],
-            ];
+            return $this->entry($topic, $command, $language);
         }
 
         return null;
+    }
+
+    /**
+     * @param  'en'|'ceb'|'tl'  $language
+     * @return array{topic: string, command: bool, message: string, link: array{label: string, url: string}}
+     */
+    private function entry(string $topic, bool $command, string $language): array
+    {
+        $entry = self::TOPICS[$topic];
+
+        return [
+            'topic' => $topic,
+            'command' => $command,
+            'message' => self::LEADS[$command ? 'command' : 'how'][$language]."\n\n".$entry['steps'],
+            'link' => ['label' => $entry['link']['label'], 'url' => route($entry['link']['route'], absolute: false)],
+        ];
     }
 }

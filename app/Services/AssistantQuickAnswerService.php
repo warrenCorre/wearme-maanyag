@@ -24,17 +24,26 @@ class AssistantQuickAnswerService
     private const ACCEPTS = '/^(?:(?:yes|yeah|yep|yup|sure|ok|okay|please|go ahead|go|do it|do|check it|check|show me|show it|that|it|would help|great|good idea|thanks?|oo|opo|sige|cge|palihug|palihog|paki|nga|lang|na|po|ana|tan awa|tingnan mo) ?)+$/u';
 
     /** Topics that only exist as "right now", so a past period cannot be answered from them. */
-    private const CURRENT_ONLY = ['price_extremes', 'out_of_stock', 'discount_ideas', 'inventory', 'low_stock', 'unpaid', 'slow_movers', 'overview', 'activity'];
+    private const CURRENT_ONLY = ['price_extremes', 'out_of_stock', 'discount_ideas', 'inventory', 'low_stock', 'unpaid', 'unpaid_items', 'slow_movers', 'overview', 'activity'];
 
     /** Rankings can also cover everything recorded so far. */
     private const RANKINGS = ['best_sellers', 'top_earners', 'top_categories'];
 
     /** What a casual reply may offer to look up. */
-    private const OFFERABLE = ['best_sellers', 'top_earners', 'top_categories', 'slow_movers', 'low_stock', 'unpaid', 'compare', 'sales', 'inventory'];
+    private const OFFERABLE = ['best_sellers', 'top_earners', 'top_categories', 'slow_movers', 'low_stock', 'unpaid_items', 'unpaid', 'compare', 'sales', 'inventory'];
 
     private const COMBINABLE = ['sales', 'inventory', 'low_stock', 'unpaid', 'best_sellers'];
 
     private const REGISTRY_PERIODS = ['today', 'yesterday', 'this_week', 'last_week', 'this_month', 'last_month', 'this_year', 'last_year'];
+
+    /** Words that ask for more detail about the unpaid sales without naming a customer, date or other filter. */
+    private const DETAIL_WORDS = ['list', 'specific', 'specifically', 'exact', 'exactly', 'detail', 'details', 'detailed', 'breakdown', 'not', 'u', 'said', 'saying', 'told'];
+
+    /** "Be specific" or "what items in 600?" right after an unpaid answer. */
+    private const ASKS_FOR_ITEMS = '/^(?:(?:you|u|just|say|said|so|and|but|ok|okay|please|pls|can|could|be|more|show|tell|give|me|the|a|bit|\d+|pesos?) )*(?:specific|specifically|details?|detailed|breakdown|(?:what|which|unsa|unsang|unsay|ano|anong|alin|aling) (?:(?:are|is|the|mga|nga|na|ang|ba) )*(?:items?|products?|produkto|butang|paninda))(?: (?:please|pls|are|is|they|those|that|it|them|in|of|for|on|the|there|\d+|pesos?|man|ba|ana|iyon|yan|total))*$/u';
+
+    /** "Low sales this week" asks how the period compares with the one before it. */
+    private const WEAK_SALES = ['low', 'slow', 'weak', 'bad', 'poor', 'hinay', 'gamay', 'mahina', 'matumal', 'mababa'];
 
     private ?string $channel = null;
 
@@ -81,6 +90,12 @@ class AssistantQuickAnswerService
             if (preg_match(self::ACCEPTS, $fullText) === 1) {
                 return $this->compose([...$offer, 'other_period' => null], $parsed, $now, $language);
             }
+        }
+
+        // The online chat ends an unpaid total by offering its items; "yes" accepts that.
+        if (! isset($context['quick']) && ($context['intent'] ?? null) === 'unpaid_summary' && preg_match(self::ACCEPTS, $fullText) === 1
+            && preg_match('/(?:^| )(?:yes|yeah|yep|yup|sure|go ahead|show|oo|opo|sige|cge)(?: |$)/u', $fullText) === 1) {
+            return $this->compose(['topic' => 'unpaid_items', 'period' => null, 'other_period' => null], $parsed, $now, $language);
         }
 
         // "Sure, check it" with nothing said before has nothing to refer to.
@@ -160,6 +175,14 @@ class AssistantQuickAnswerService
             return ['topic' => 'unpaid_dates', 'period' => null, 'other_period' => null];
         }
 
+        if ($this->asksForUnpaidItems($parsed, $previous)) {
+            return ['topic' => 'unpaid_items', 'period' => null, 'other_period' => null];
+        }
+
+        if ($topics === ['sales'] && $parsed['residue'] !== [] && array_diff($parsed['residue'], self::WEAK_SALES) === [] && ! $parsed['advice'] && $otherPeriod === null && $period !== 'all_time') {
+            return ['topic' => 'compare', 'period' => $period ?? 'this_month', 'other_period' => null];
+        }
+
         if ($parsed['residue'] !== []) {
             return $this->resolveProducts($parsed, $turn, $period, $otherPeriod);
         }
@@ -222,6 +245,11 @@ class AssistantQuickAnswerService
             return ['topic' => 'product_sales', 'period' => $period ?? 'last_30_days', 'other_period' => null, 'products' => $previous['products']];
         }
 
+        // "Total sales" in reply to "what would you like to know for this week?" is about this week.
+        if ($previous['topic'] === 'store' && $period === null && $previous['period'] !== null && in_array($topic, ['sales', 'units_sold', 'sold_list', 'best_day', 'worst_day', 'average_sale', ...self::RANKINGS], true)) {
+            $period = $previous['period'];
+        }
+
         // "Just the totals" after a sales answer keeps the period that was being discussed.
         if ($topic === 'sales' && $period === null && $this->asksForTotals($parsed['text']) && in_array($previous['topic'], self::SALES_TOPICS, true)) {
             $period = $previous['period'];
@@ -253,6 +281,27 @@ class AssistantQuickAnswerService
         }
 
         return ['topic' => $topic, 'period' => $period, 'other_period' => $otherPeriod];
+    }
+
+    /**
+     * The products in unpaid sales, asked for directly or as "be specific" after an unpaid answer.
+     *
+     * @param  array{topics: list<string>, periods: list<string>, residue: list<string>, text: string, channel: ?string}  $parsed
+     * @param  array{topic: ?string, period: ?string, products: ?Collection<int, Product>}  $previous
+     */
+    private function asksForUnpaidItems(array $parsed, array $previous): bool
+    {
+        if (array_diff($parsed['periods'], ['today']) !== [] || $parsed['channel'] !== null) {
+            return false;
+        }
+
+        $isDetail = array_diff($parsed['residue'], self::DETAIL_WORDS) === [];
+
+        return match (true) {
+            in_array('unpaid_items', $parsed['topics'], true) => $isDetail && array_diff($parsed['topics'], ['unpaid_items', 'unpaid']) === [],
+            $parsed['topics'] === ['unpaid'] => $isDetail && $parsed['residue'] !== [],
+            default => in_array($previous['topic'], ['unpaid', 'unpaid_items', 'unpaid_dates'], true) && preg_match(self::ASKS_FOR_ITEMS, $parsed['text']) === 1,
+        };
     }
 
     /**
@@ -399,6 +448,7 @@ class AssistantQuickAnswerService
             'low_stock' => [$this->writer->lowStock($this->facts->lowStock($now, $intent['products'] ?? null), $intent['name'] ?? null), 'products'],
             'inventory' => [$this->writer->inventory($this->facts->inventory(), count($this->facts->lowStock($now))), 'products'],
             'unpaid' => [$this->writer->unpaid($this->facts->unpaid()), 'unpaid'],
+            'unpaid_items' => [$this->writer->unpaidItems($this->facts->unpaidItems(), $this->facts->unpaid()), 'unpaid'],
             'product' => [$this->writer->products($intent['products'], $parsed['wants_price']), 'products'],
             'product_sales' => [$this->writer->productSales($intent['products'], $intent['name'] ?? null, $period, $this->facts->window($period, $now), $this->facts->productSales($intent['products'], $this->facts->window($period, $now))), 'sales'],
             'overview' => [$this->overviewMessage($now), 'overview'],
@@ -425,7 +475,7 @@ class AssistantQuickAnswerService
             suggestions: $this->writer->suggestions(['discount_ideas' => 'slow_advice', 'unpaid_dates' => 'unpaid'][$topic] ?? $topic, $period),
             link: match ($topic) {
                 'staff_sales' => ['label' => 'Open Cashiers', 'url' => route('cashiers.index', absolute: false)],
-                'unpaid_dates' => ['label' => 'Open Unpaid sales', 'url' => route('unpaid.index', absolute: false)],
+                'unpaid_dates', 'unpaid_items' => ['label' => 'Open Unpaid sales', 'url' => route('unpaid.index', absolute: false)],
                 default => null,
             },
         );
@@ -448,9 +498,32 @@ class AssistantQuickAnswerService
             ($result['status'] ?? null) === 'general_chat' && $this->offeredTopic($result['message'] ?? '') !== null => $this->writer->confirmation(),
             in_array($pending, ['sales_goal', 'sales_period'], true) => $this->writer->suggestions('sales_choices', null),
             ($result['status'] ?? null) === 'unavailable' => $this->writer->relatedQuestions($this->parser->parse($turn, $context)['topics']),
-            in_array($result['status'] ?? null, ['clarification', 'declined', 'refused', 'invalid'], true) => $this->writer->suggestions('fallback', null),
+            in_array($result['status'] ?? null, ['clarification', 'declined', 'refused', 'invalid'], true) => $this->writer->suggestions(
+                array_intersect($this->parser->parse($turn, $context)['topics'], ['unpaid', 'unpaid_items']) === []
+                    && preg_match('/unpaid|utang|bayad|bayr/iu', $result['message'] ?? '') !== 1 ? 'fallback' : 'unpaid_choices', null,
+            ),
             default => [],
         };
+    }
+
+    /**
+     * A follow-up question without the app's own jargon: "Which store measure?" becomes a question a shop owner can answer.
+     *
+     * @param  array<string, mixed>|null  $context
+     */
+    public function plainQuestion(string $turn, string $question, ?array $context = null): string
+    {
+        $jargon = '/\b(?:(?:store|specific|sales) )*(?:areas?|measures?|metrics?|signals?)\b|\belapsed days\b|\baggregate\b/iu';
+
+        // Only a lone question is replaced; a longer reply may also explain what is not possible.
+        if (preg_match($jargon, $question) !== 1 || preg_match('/^[^.!?\n]+\?$/u', trim($question)) !== 1) {
+            return $question;
+        }
+
+        $parsed = $this->parser->parse($turn, $context);
+        $this->writer->speak($parsed['language'], CarbonImmutable::now('Asia/Manila'));
+
+        return $this->writer->askWhatTheyMean($parsed['periods'] !== []);
     }
 
     /**
@@ -641,7 +714,7 @@ class AssistantQuickAnswerService
                 'sales', 'compare', 'average_sale', 'best_day', 'worst_day', 'busy_days', 'busy_hours', 'sold_list', 'forecast', 'product_sales' => 'sales_summary',
                 'out_of_stock' => 'low_stock',
                 'inventory', 'low_stock', 'best_sellers' => $topic === 'inventory' ? 'inventory_summary' : $topic,
-                'unpaid', 'unpaid_dates' => 'unpaid_summary',
+                'unpaid', 'unpaid_dates', 'unpaid_items' => 'unpaid_summary',
                 'sales_reasons' => 'store_signals',
                 default => 'quick_'.$topic,
             };
@@ -689,6 +762,7 @@ class AssistantQuickAnswerService
         $topic = is_string($quick['topic'] ?? null) ? $quick['topic'] : match ($context['intent'] ?? null) {
             'sales_summary' => 'sales',
             'best_sellers' => 'best_sellers',
+            'unpaid_summary' => 'unpaid',
             default => null,
         };
 
