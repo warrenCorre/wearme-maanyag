@@ -199,9 +199,8 @@
         animation-delay: calc(min(var(--i, 0), 5) * 35ms);
     }
 
-    /* In-page filter and tab changes swap the content area without a page load (see ui.js). */
-    [data-soft-region][aria-busy='true'],
-    [data-soft-busy][aria-busy='true'] {
+    /* In-page filter and tab changes update the list without a page load (see ui.js); it dims only when that is slow. */
+    [data-soft-region] [aria-busy='true'] {
         opacity: 0.6;
         transition: opacity 120ms linear;
     }
