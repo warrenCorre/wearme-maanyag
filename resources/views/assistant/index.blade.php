@@ -14,6 +14,12 @@
             ['label' => 'Generate report', 'question' => 'Make a PDF sales report for this month', 'icon' => 'file-text'],
             ['label' => 'Check inventory', 'question' => 'How is my inventory?', 'icon' => 'package'],
             ['label' => 'Sales insights', 'question' => 'How are sales this month?', 'icon' => 'peso'],
+            ['label' => 'Unpaid sales', 'question' => 'How much is still unpaid?', 'icon' => 'unpaid'],
+            ['label' => 'Restock first', 'question' => 'What should I restock first?', 'icon' => 'trend'],
+            ['label' => 'Best sellers', 'question' => 'What sells best?', 'icon' => 'tag'],
+            ['label' => 'Slow items', 'question' => "What isn't selling?", 'icon' => 'clock'],
+            ['label' => 'Sales tips', 'question' => 'Any tips to sell more?', 'icon' => 'activity'],
+            ['label' => 'Write caption', 'question' => 'Write a short caption for my best seller', 'icon' => 'pencil'],
         ];
         $conversation ??= null;
         $savedMessages ??= collect();
@@ -104,11 +110,12 @@
                                 <p class="mt-3 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">Store numbers are paused right now, but you can still chat with me.</p>
                             @endif
                         </div>
-                        <form class="mt-6 flex flex-col items-start gap-2.5" method="POST" action="{{ route('assistant.ask') }}" data-assistant-question-form aria-label="Suggested questions">
+                        {{-- Always three by three and equally wide: the icon sits beside the label, or above it on phones. --}}
+                        <form class="mx-auto mt-6 grid w-full max-w-2xl grid-cols-3 gap-2 sm:gap-2.5" method="POST" action="{{ route('assistant.ask') }}" data-assistant-question-form aria-label="Suggested questions">
                             @csrf
                             <input type="hidden" name="conversation" value="{{ $activeConversationId }}" data-assistant-conversation-input>
                             @foreach ($starterPrompts as $starterPrompt)
-                                <button class="inline-flex min-h-11 items-center gap-2 rounded-full border border-rose-300 bg-surface px-4 text-sm font-bold text-rose-700 transition hover:border-rose-400 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" type="submit" name="question" value="{{ $starterPrompt['question'] }}">
+                                <button class="flex min-h-11 items-center justify-center gap-2 rounded-full border border-rose-300 bg-surface px-4 text-sm font-bold text-rose-700 max-sm:flex-col max-sm:gap-1.5 max-sm:rounded-2xl max-sm:px-1 max-sm:py-3 max-sm:text-xs transition hover:border-rose-400 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" type="submit" name="question" value="{{ $starterPrompt['question'] }}">
                                     <x-icon :name="$starterPrompt['icon']" class="h-4 w-4" />
                                     {{ $starterPrompt['label'] }}
                                 </button>

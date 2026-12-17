@@ -2555,6 +2555,12 @@ class AssistantControllerTest extends TestCase
             'value="Make a PDF sales report for this month"', 'Generate report',
             'value="How is my inventory?"', 'Check inventory',
             'value="How are sales this month?"', 'Sales insights',
+            'value="How much is still unpaid?"', 'Unpaid sales',
+            'value="What should I restock first?"', 'Restock first',
+            'value="What sells best?"', 'Best sellers',
+            'value="What isn&#039;t selling?"', 'Slow items',
+            'value="Any tips to sell more?"', 'Sales tips',
+            'value="Write a short caption for my best seller"', 'Write caption',
             'name="question"',
         ], false);
         $response->assertDontSee('Supported questions');
