@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @php($isOnline = old('sale_type') === 'online')
-@php($fieldClass = 'mt-2 w-full rounded-xl border border-rose-200 bg-surface px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100')
+@php($fieldClass = 'mt-2 w-full rounded-xl border border-rose-200 bg-surface px-4 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100')
 
 @section('title', 'Record Unpaid Sale - Wear Me Maanyag')
 @section('page_title', 'Record unpaid sale')
@@ -19,40 +19,46 @@
     <form class="space-y-6" method="POST" action="{{ route('unpaid.store') }}" data-guard-unsaved>
         @csrf
 
-        <section class="rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6">
-            <fieldset class="flex flex-wrap items-center gap-3">
-                <legend class="sr-only">Sales type</legend>
-                <span class="text-xs font-bold uppercase tracking-wide text-slate-500 max-sm:w-full" aria-hidden="true">Sales type:</span>
-                {{-- Phones: one even two-part switch, so neither choice drops onto its own line. --}}
-                <div class="grid grid-cols-2 gap-1 rounded-full border border-rose-200 bg-rose-50/60 p-1 max-sm:w-full sm:flex sm:gap-3 sm:border-0 sm:bg-transparent sm:p-0">
-                    @foreach (['walk_in' => 'Walk-in sales', 'online' => 'Online sales'] as $value => $label)
-                        <label class="inline-flex h-10 cursor-pointer items-center justify-center whitespace-nowrap rounded-full border border-rose-200 bg-surface px-5 text-sm font-bold text-slate-700 transition hover:border-rose-300 has-[:checked]:border-rose-600 has-[:checked]:bg-rose-600 has-[:checked]:text-white has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-rose-100 max-sm:border-transparent max-sm:bg-transparent max-sm:px-3">
-                            <input class="sr-only" type="radio" name="sale_type" value="{{ $value }}" @checked($value === 'online' ? $isOnline : ! $isOnline)>
-                            {{ $label }}
-                        </label>
-                    @endforeach
-                </div>
-            </fieldset>
+        <section class="rounded-3xl border border-rose-100 bg-surface px-5 py-4 shadow-card sm:px-6">
+            {{-- One row on wide screens, so the products start high on the page. --}}
+            <div class="flex flex-wrap items-center gap-x-8 gap-y-3">
+                <fieldset class="flex flex-wrap items-center gap-3">
+                    <legend class="sr-only">Sales type</legend>
+                    <span class="text-xs font-bold uppercase tracking-wide text-slate-500 max-sm:w-full" aria-hidden="true">Sales type:</span>
+                    {{-- Phones: one even two-part switch, so neither choice drops onto its own line. --}}
+                    <div class="grid grid-cols-2 gap-1 rounded-full border border-rose-200 bg-rose-50/60 p-1 max-sm:w-full sm:flex sm:gap-3 sm:border-0 sm:bg-transparent sm:p-0">
+                        @foreach (['walk_in' => 'Walk-in sales', 'online' => 'Online sales'] as $value => $label)
+                            <label class="inline-flex h-10 cursor-pointer items-center justify-center whitespace-nowrap rounded-full border border-rose-200 bg-surface px-5 text-sm font-bold text-slate-700 transition hover:border-rose-300 has-[:checked]:border-rose-600 has-[:checked]:bg-rose-600 has-[:checked]:text-white has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-rose-100 max-sm:border-transparent max-sm:bg-transparent max-sm:px-3">
+                                <input class="sr-only" type="radio" name="sale_type" value="{{ $value }}" @checked($value === 'online' ? $isOnline : ! $isOnline)>
+                                {{ $label }}
+                            </label>
+                        @endforeach
+                    </div>
+                </fieldset>
 
-            <fieldset id="online-platform-field" class="mt-6 border-t border-rose-100 pt-6 {{ $isOnline ? '' : 'hidden' }}">
-                <legend class="float-left w-full text-sm font-bold text-slate-700">Source of transaction</legend>
-                <div class="clear-both grid gap-3 pt-3 sm:grid-cols-3">
-                    @foreach (['Facebook', 'TikTok', 'Messenger'] as $platform)
-                        <label class="flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-xl border border-rose-200 bg-surface px-4 text-sm font-bold text-slate-700 transition hover:border-rose-300 has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50 has-[:checked]:text-rose-700 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-rose-100">
-                            {{ $platform }}
-                            <input class="h-4 w-4 accent-rose-600" type="radio" name="online_platform" value="{{ $platform }}" data-online-input @checked(old('online_platform') === $platform) @required($isOnline) @disabled(! $isOnline)>
-                        </label>
-                    @endforeach
-                </div>
-                @error('online_platform')
-                    <p class="mt-2 text-xs font-semibold text-rose-700">{{ $message }}</p>
-                @enderror
-            </fieldset>
+                <fieldset data-online-section class="min-w-0 {{ $isOnline ? '' : 'hidden' }} max-sm:w-full">
+                    <legend class="sr-only">Source of transaction</legend>
+                    <div class="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
+                        <span class="text-xs font-bold uppercase tracking-wide text-slate-500 max-sm:col-span-3" aria-hidden="true">Source:</span>
+                        @foreach (['Facebook', 'TikTok', 'Messenger'] as $platform)
+                            <label class="flex h-10 cursor-pointer items-center justify-between gap-2.5 rounded-full border border-rose-200 bg-surface px-4 text-sm font-bold text-slate-700 transition hover:border-rose-300 has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50 has-[:checked]:text-rose-700 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-rose-100 max-sm:justify-center max-sm:px-2">
+                                {{ $platform }}
+                                <input class="h-4 w-4 accent-rose-600 max-sm:sr-only" type="radio" name="online_platform" value="{{ $platform }}" data-online-input @checked(old('online_platform') === $platform) @required($isOnline) @disabled(! $isOnline)>
+                            </label>
+                        @endforeach
+                    </div>
+                    @error('online_platform')
+                        <p class="mt-2 text-xs font-semibold text-rose-700">{{ $message }}</p>
+                    @enderror
+                </fieldset>
+            </div>
 
-            <div class="mt-6 border-t border-rose-100 pt-6">
-                <h2 class="text-lg font-bold">Customer details</h2>
-                <p class="mt-1 max-w-3xl text-xs font-medium text-slate-500" data-privacy-notice>Tell the customer: we keep their name and contact number only to follow up this balance. Only the store owner sees their contact details, and we clear them after the balance is settled and no longer needed.</p>
-                <div class="mt-4 grid gap-4 md:grid-cols-2">
+            <div class="mt-4 border-t border-rose-100 pt-4">
+                <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <h2 class="text-sm font-bold text-slate-700">Customer details</h2>
+                    <p class=" text-xs font-medium text-slate-500" data-privacy-notice>Tell the customer: we keep their name and contact number only to follow up this balance. Only the store owner sees their contact details, and we clear them after the balance is settled and no longer needed.</p>
+                </div>
+                <div class="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)]">
                     <div>
                         <label class="text-sm font-bold text-slate-700" for="customer_name">Customer name</label>
                         <input class="{{ $fieldClass }}" id="customer_name" name="customer_name" type="text" maxlength="150" value="{{ old('customer_name') }}" autocomplete="off" required>
@@ -61,7 +67,7 @@
                         <label class="text-sm font-bold text-slate-700" for="customer_contact">Contact number</label>
                         <input class="{{ $fieldClass }}" id="customer_contact" name="customer_contact" type="text" inputmode="tel" maxlength="20" value="{{ old('customer_contact') }}" autocomplete="off" required>
                     </div>
-                    <div class="md:col-span-2">
+                    <div class="md:col-span-2 xl:col-span-1">
                         <label class="text-sm font-bold text-slate-700" for="delivery_address">Delivery address <span class="font-medium text-slate-500">(optional)</span></label>
                         <input class="{{ $fieldClass }}" id="delivery_address" name="delivery_address" type="text" maxlength="255" value="{{ old('delivery_address') }}" autocomplete="off">
                     </div>
@@ -75,7 +81,7 @@
             <aside class="min-w-0 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6 xl:sticky xl:top-6" aria-labelledby="summary-heading">
                 <h2 class="text-lg font-bold" id="summary-heading">Transaction summary</h2>
 
-                <ul class="mt-4 space-y-2 text-sm" data-summary-lines aria-live="polite"></ul>
+                <ul class="mt-4 space-y-2 text-sm xl:max-h-[max(6rem,calc(100dvh-34rem))] xl:overflow-y-auto" data-summary-lines aria-live="polite"></ul>
                 <p class="mt-4 text-sm font-medium text-slate-500" data-summary-empty>No products added yet. Use + to add items.</p>
 
                 <div class="mt-4 flex items-baseline justify-between border-t border-rose-100 pt-4">
@@ -106,7 +112,7 @@
 
     <script>
         (() => {
-            const platformField = document.getElementById('online-platform-field');
+            const platformField = document.querySelector('[data-online-section]');
             const amountPaid = document.getElementById('amount_paid');
             const balance = document.querySelector('[data-summary-balance]');
             const warning = document.querySelector('[data-summary-warning]');
