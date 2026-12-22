@@ -75,16 +75,16 @@
             </div>
         </section>
 
-        <div class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem] 2xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div class="grid items-start gap-6 xl:items-stretch xl:grid-cols-[minmax(0,1fr)_20rem] 2xl:grid-cols-[minmax(0,1fr)_22rem]">
             <x-product-picker :products="$products" :categories="$categories" name="products" />
 
-            <aside class="min-w-0 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6 xl:sticky xl:top-6" aria-labelledby="summary-heading">
+            <aside class="min-w-0 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6 xl:flex xl:flex-col" aria-labelledby="summary-heading">
                 <h2 class="text-lg font-bold" id="summary-heading">Transaction summary</h2>
 
                 <ul class="relative mt-4 space-y-2 text-sm xl:max-h-[max(6rem,calc(100dvh-34rem))] xl:overflow-y-auto" data-summary-lines aria-live="polite"></ul>
                 <p class="mt-4 text-sm font-medium text-slate-500" data-summary-empty>No products added yet. Use + to add items.</p>
 
-                <div class="mt-4 flex items-baseline justify-between border-t border-rose-100 pt-4">
+                <div class="mt-4 flex items-baseline justify-between xl:mt-auto border-t border-rose-100 pt-4">
                     <span class="text-sm font-bold text-slate-700">Sale total <span class="font-medium text-slate-500" data-summary-count>(0 items)</span></span>
                     <span class="font-display text-xl font-extrabold tabular-nums text-slate-900" data-summary-total>₱0.00</span>
                 </div>

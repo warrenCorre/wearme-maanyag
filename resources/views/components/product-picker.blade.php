@@ -8,7 +8,7 @@
 @php($oldItems = collect(old($name, [])))
 @php($fieldClass = 'w-full rounded-xl border border-rose-200 bg-surface px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100')
 
-<section class="min-w-0 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6" aria-labelledby="select-products-heading" data-product-picker>
+<section class="min-w-0 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6 xl:flex xl:flex-col xl:min-h-[max(29rem,calc(100dvh-16rem))] xl:[form:has([value=online]:checked)_&]:min-h-[max(29rem,calc(100dvh-23rem))]" aria-labelledby="select-products-heading" data-product-picker>
     <h2 class="text-lg font-bold" id="select-products-heading">Select products</h2>
 
     <div class="mt-4 flex flex-wrap gap-3">
@@ -35,7 +35,7 @@
         </div>
     @endif
 
-    <div class="relative mt-4 max-h-[28rem] overflow-y-auto xl:max-h-[max(18rem,calc(100dvh-26rem))] xl:[form:has([value=online]:checked)_&]:max-h-[max(14rem,calc(100dvh-33rem))] rounded-2xl border border-rose-100">
+    <div class="relative mt-4 max-h-[28rem] overflow-y-auto xl:max-h-none xl:min-h-48 xl:grow xl:basis-0 rounded-2xl border border-rose-100">
         <table class="w-full text-left text-sm">
             <thead class="sticky top-0 z-10 bg-rose-50 text-xs font-bold uppercase tracking-wide text-slate-500">
                 <tr>
