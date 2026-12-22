@@ -12,11 +12,12 @@ use PhpOffice\PhpSpreadsheet\Cell\Cell;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Cell\DefaultValueBinder;
-use PhpOffice\PhpSpreadsheet\Worksheet\PageSetup;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 class AssistantReportSheet extends DefaultValueBinder implements FromArray, WithColumnWidths, WithCustomValueBinder, WithStrictNullComparison, WithStyles, WithTitle
 {
+    use BrandedSheet;
+
     private const NUMBER_FORMATS = [
         'money' => '"₱"#,##0.00', 'count' => '#,##0', 'percent' => '0"%"',
         'money_change' => '+"₱"#,##0.00;-"₱"#,##0.00;"₱"0.00', 'count_change' => '+#,##0;-#,##0;0', 'percent_change' => '+0"%";-0"%";0"%"',
@@ -111,29 +112,21 @@ class AssistantReportSheet extends DefaultValueBinder implements FromArray, With
         $sheet->getStyle('A3')->getAlignment()->setWrapText(true)->setVertical('top');
         $sheet->getRowDimension(3)->setRowHeight(32);
         $sheet->getRowDimension(self::HEADING_ROW)->setRowHeight(20);
-        $sheet->getStyle('A'.self::HEADING_ROW.':'.$tableEnd.$lastRow)->applyFromArray([
-            'borders' => ['horizontal' => ['borderStyle' => 'thin', 'color' => ['rgb' => 'F6E2EA']], 'bottom' => ['borderStyle' => 'thin', 'color' => ['rgb' => 'F6E2EA']]],
-            'alignment' => ['vertical' => 'center'],
-        ]);
-        $sheet->getStyle('A'.self::HEADING_ROW.':'.$tableEnd.self::HEADING_ROW)->applyFromArray([
-            'font' => ['bold' => true, 'color' => ['rgb' => '6B1A3A']], 'fill' => ['fillType' => 'solid', 'startColor' => ['rgb' => 'FFE7EF']],
-        ]);
+        $table = 'A'.self::HEADING_ROW.':'.$tableEnd;
+        $this->rowLines($sheet, $table.$lastRow);
+        $sheet->getStyle($table.$lastRow)->getAlignment()->setVertical('center');
+        $sheet->getStyle($table.self::HEADING_ROW)->applyFromArray($this->headingStyle());
 
         if ($hasTotal) {
-            $sheet->getStyle('A'.$lastRow.':'.$tableEnd.$lastRow)->applyFromArray([
-                'font' => ['bold' => true], 'fill' => ['fillType' => 'solid', 'startColor' => ['rgb' => 'FFF6F9']],
-                'borders' => ['top' => ['borderStyle' => 'medium', 'color' => ['rgb' => 'CC2A64']]],
-            ]);
+            $sheet->getStyle('A'.$lastRow.':'.$tableEnd.$lastRow)->applyFromArray($this->totalStyle());
         }
 
+        $this->brandPage($sheet);
         $sheet->freezePane('A'.(self::HEADING_ROW + 1));
-        $sheet->setShowGridlines(false);
-        $sheet->getTabColor()->setRGB('CC2A64');
-        $sheet->getPageSetup()->setPaperSize(PageSetup::PAPERSIZE_A4)->setOrientation(PageSetup::ORIENTATION_LANDSCAPE)
-            ->setFitToWidth(1)->setFitToHeight(0)->setRowsToRepeatAtTopByStartAndEnd(self::HEADING_ROW, self::HEADING_ROW);
+        $sheet->getPageSetup()->setRowsToRepeatAtTopByStartAndEnd(self::HEADING_ROW, self::HEADING_ROW);
 
         return [
-            1 => ['font' => ['bold' => true, 'size' => 11, 'color' => ['rgb' => 'CC2A64']]],
+            1 => $this->titleStyle(11),
             2 => ['font' => ['bold' => true, 'size' => 15, 'color' => ['rgb' => '24151D']]],
             3 => ['font' => ['size' => 10, 'color' => ['rgb' => '7B6674']]],
         ];

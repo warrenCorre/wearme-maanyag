@@ -30,14 +30,14 @@ class AssistantReportPdfRenderer
 
         return Pdf::loadView('reports.exports.assistant-report', [
             'date' => $report['date'], 'sections' => $sections, 'generatedAt' => now('Asia/Manila'),
-        ])->stream('maanyag-report-'.$report['date'].'.'.$spec->format);
+        ])->setOption('isFontSubsettingEnabled', true)->stream('maanyag-report-'.$report['date'].'.'.$spec->format);
     }
 
     private function display(mixed $value, string $format): string
     {
         return match ($format) {
             'count' => number_format((int) $value),
-            'currency' => 'PHP '.number_format((float) $value, 2),
+            'currency' => '₱'.number_format((float) $value, 2),
             'date' => $value === null ? 'Not recorded' : (string) $value,
             default => (string) $value,
         };

@@ -207,7 +207,7 @@ class ReportController extends Controller
             }
 
             $response = Pdf::loadView('reports.exports.custom-report', [
-                'report' => $report, 'charts' => $charts, 'logo' => $chartImage->logo(), 'generatedAt' => $now,
+                'report' => $report, 'charts' => $charts, 'generatedAt' => $now,
             ])->setOption('isFontSubsettingEnabled', true)->stream($filename.'.pdf');
         }
 
