@@ -118,7 +118,7 @@ class AssistantReportBuilder
      */
     public function title(array $spec, CarbonImmutable $now): string
     {
-        $names = array_map(fn (string $section): string => self::SECTIONS[$section][0], $spec['sections']);
+        $names = array_map(fn (string $section): string => $section === 'sales_by_day' && $this->isMonthly($spec['window']) ? 'Sales by month' : self::SECTIONS[$section][0], $spec['sections']);
         $title = count($names) <= 2 ? $names[0].(isset($names[1]) ? ' and '.lcfirst($names[1]) : '') : 'Store report';
         $filter = $this->filter($spec);
 
@@ -129,40 +129,43 @@ class AssistantReportBuilder
 
     /**
      * @param  Spec  $spec
-     * @return array{title: string, period: string|null, compared_with: string|null, filter: string|null, sections: list<array<string, mixed>>}
+     * @return array{title: string, period: string|null, compared_with: string|null, filter: string|null, points: list<string>, sections: list<array<string, mixed>>}
      */
     public function build(array $spec, CarbonImmutable $now): array
     {
         $only = $spec['words'] === [] ? null : $this->facts->findProducts($spec['words'], everSold: true);
+
+        $sections = array_map(function (string $name) use ($spec, $only, $now): array {
+            $section = match ($name) {
+                'sales_totals' => $this->salesTotals($spec, $only),
+                'sales_by_day' => $this->salesByDay($spec, $only),
+                'sales_by_channel' => $this->salesByChannel($spec, $only),
+                'sales_by_category' => $this->sold('category', $spec, $only),
+                'products_sold' => $this->sold('product', $spec, $only),
+                'busy_days' => $this->busyDays($spec),
+                'products_not_sold' => $this->notSold($spec, $only, $now),
+                'low_stock' => $this->lowStock($only, $now),
+                'stock_list' => $this->stockList($only, $now),
+                'unpaid' => $this->unpaid(),
+            };
+
+            return ['name' => $name, 'title' => self::SECTIONS[$name][0], ...$section, 'scope' => $section['scope'].$this->unusedFilter($name, $spec)];
+        }, $spec['sections']);
 
         return [
             'title' => $this->title($spec, $now),
             'period' => $spec['window'] === null ? null : $this->dates($spec['window']),
             'compared_with' => $spec['compare'] === null ? null : $this->dates($spec['compare']),
             'filter' => $this->filter($spec) ?: null,
-            'sections' => array_map(function (string $name) use ($spec, $only, $now): array {
-                $section = match ($name) {
-                    'sales_totals' => $this->salesTotals($spec, $only),
-                    'sales_by_day' => $this->salesByDay($spec, $only),
-                    'sales_by_channel' => $this->salesByChannel($spec, $only),
-                    'sales_by_category' => $this->sold('category', $spec, $only),
-                    'products_sold' => $this->sold('product', $spec, $only),
-                    'busy_days' => $this->busyDays($spec),
-                    'products_not_sold' => $this->notSold($spec, $only, $now),
-                    'low_stock' => $this->lowStock($only, $now),
-                    'stock_list' => $this->stockList($only, $now),
-                    'unpaid' => $this->unpaid(),
-                };
-
-                return ['name' => $name, 'title' => self::SECTIONS[$name][0], ...$section, 'scope' => $section['scope'].$this->unusedFilter($name, $spec)];
-            }, $spec['sections']),
+            'points' => $this->points($spec, array_column($sections, null, 'name')),
+            'sections' => $sections,
         ];
     }
 
     /**
      * What Maanyag may say about the file: its real contents, without single sales.
      *
-     * @param  array{title: string, period: string|null, compared_with: string|null, filter: string|null, sections: list<array<string, mixed>>}  $report
+     * @param  array{title: string, period: string|null, compared_with: string|null, filter: string|null, points: list<string>, sections: list<array<string, mixed>>}  $report
      * @return array<string, mixed>
      */
     public function describe(array $report): array
@@ -171,6 +174,7 @@ class AssistantReportBuilder
             'title' => $report['title'], 'period' => $report['period'],
             'compared_with' => $report['compared_with'] ?? 'Nothing. This file has no comparison, so do not say it compares anything.',
             'limited_to' => $report['filter'] ?? 'Nothing. It covers all products and channels.',
+            'main_points_in_the_file' => $report['points'],
             'contains' => array_map(fn (array $section): array => array_filter([
                 'section' => $section['title'], 'covers' => $section['scope'], 'rows' => count($section['rows']),
                 'empty' => $section['rows'] === [] ? $section['empty'] : null,
@@ -211,7 +215,7 @@ class AssistantReportBuilder
     private function salesByDay(array $spec, ?Collection $only): array
     {
         $days = $this->facts->salesPerDay($spec['window'], $spec['channel'], $only);
-        $isMonthly = $spec['window']['start']->diffInDays($spec['window']['end']) > self::LONGEST_DAILY_LIST;
+        $isMonthly = $this->isMonthly($spec['window']);
         $all = [];
 
         for ($date = $spec['window']['start']; $date->lessThan($spec['window']['end']); $date = $date->addDay()) {
@@ -225,6 +229,7 @@ class AssistantReportBuilder
         $sold = array_filter($all, fn (array $entry): bool => $entry['count'] > 0);
 
         return [
+            'title' => $isMonthly ? 'Sales by month' : 'Sales by day',
             'scope' => ($isMonthly ? 'One row per month' : 'One row per day').' with a sale, including unpaid sales.',
             'columns' => [$isMonthly ? 'Month' : 'Day', 'Sales', 'Total'],
             'rows' => array_values(array_map(fn (array $entry): array => [[$entry['label'], 'text'], [$entry['count'], 'count'], [$entry['total'], 'money']], $sold)),
@@ -405,6 +410,76 @@ class AssistantReportBuilder
         ];
     }
 
+    /**
+     * The short summary at the top of the file, read from the finished sections so it always agrees with them.
+     *
+     * @param  Spec  $spec
+     * @param  array<string, array<string, mixed>>  $sections
+     * @return list<string>
+     */
+    private function points(array $spec, array $sections): array
+    {
+        $rows = fn (string $name): array => array_map(fn (array $row): array => array_column($row, 0), $sections[$name]['rows'] ?? []);
+        $money = fn (float|int $amount): string => '₱'.number_format($amount, 2);
+        $count = fn (int $number, string $one, string $many): string => number_format($number).' '.($number === 1 ? $one : $many);
+        $points = [];
+
+        if (($totals = $rows('sales_totals')) !== []) {
+            $points[] = $totals[1][1] === 0 ? 'Nothing was sold in this period.'
+                : 'Total sales: '.$money($totals[0][1]).' from '.$count($totals[1][1], 'sale', 'sales').' ('.$count($totals[3][1], 'piece', 'pieces').').';
+
+            if ($spec['compare'] !== null) {
+                $change = $totals[0][3];
+                $length = fn (array $window): int => (int) round($window['start']->diffInDays($window['end']));
+                [$days, $before] = [$length($spec['window']), $length($spec['compare'])];
+                $points[] = ($change == 0 ? 'The same total as ' : $money(abs($change)).($change > 0 ? ' more' : ' less').(is_numeric($totals[0][4]) ? ' ('.abs($totals[0][4]).'%)' : '').' than ')
+                    .$this->dates($spec['compare']).($days === $before ? '.' : ', but the periods are not equally long: '.$days.' and '.$count($before, 'day', 'days').'.');
+            }
+        }
+
+        if (count($days = $rows('sales_by_day')) > 1) {
+            $best = max(array_column($days, 2));
+            $names = array_column(array_filter($days, fn (array $day): bool => $day[2] === $best), 0);
+            $unit = strtolower($sections['sales_by_day']['columns'][0]);
+            $points[] = count($names) > 3 ? count($names).' '.$unit.'s tie for the strongest, with '.$money($best).' each.'
+                : 'Strongest '.$unit.(count($names) > 1 ? 's' : '').': '.implode(' and ', $names).', with '.$money($best).(count($names) > 1 ? ' each.' : '.');
+        }
+
+        if ($spec['channel'] === null && ($channel = collect($rows('sales_by_channel'))->sortByDesc(2)->first()) !== null && $channel[2] > 0) {
+            $points[] = $channel[0].' brought in the most: '.$money($channel[2]).', '.$channel[3].'% of sales.';
+        }
+
+        foreach (['products_sold' => ['Best seller', 2], 'sales_by_category' => ['Top category', 1]] as $name => [$label, $pieces]) {
+            $sold = $rows($name);
+
+            if (count($sold) > 1 && $sold[0][$pieces] > 0) {
+                $top = array_column(array_filter($sold, fn (array $row): bool => $row[$pieces] === $sold[0][$pieces]), 0);
+                $points[] = count($top) > 3 ? count($top).' '.($name === 'products_sold' ? 'products' : 'categories').' tie for first place, with '.$count($sold[0][$pieces], 'piece', 'pieces').' each.'
+                    : $label.': '.implode(' and ', $top).', '.$count($sold[0][$pieces], 'piece', 'pieces').(count($top) > 1 ? ' each.' : '.');
+            }
+        }
+
+        if (($unsold = $rows('products_not_sold')) !== []) {
+            $points[] = $count(count($unsold), 'product', 'products').' in stock had no sale, worth '.$money(array_sum(array_column($unsold, 4))).' at selling price.';
+        }
+
+        if (($low = $rows('low_stock')) !== []) {
+            $out = count(array_filter($low, fn (array $row): bool => $row[2] <= 0));
+            $points[] = $count(count($low), 'product is', 'products are').' low on stock'.($out === 0 ? '.' : ', '.$out.' of them sold out.');
+        }
+
+        if (isset($sections['stock_list']) && $sections['stock_list']['rows'] !== []) {
+            $total = array_column($sections['stock_list']['total'], 0);
+            $points[] = $count(count($sections['stock_list']['rows']), 'active product', 'active products').', '.$count($total[2], 'piece', 'pieces').' in stock, worth '.$money($total[4]).' at selling price.';
+        }
+
+        if (($unpaid = $rows('unpaid')) !== []) {
+            $points[] = $money(array_sum(array_column($unpaid, 5))).' is still unpaid, from '.$count(count($unpaid), 'sale', 'sales').'.';
+        }
+
+        return $points;
+    }
+
     /** @return list<array{float|int|string, string}> The change and its percentage. */
     private function change(float|int $now, float|int $then, string $format): array
     {
@@ -420,6 +495,12 @@ class AssistantReportBuilder
         return Product::query()->with('category')->where('status', 'active')
             ->when($only !== null, fn ($query) => $query->whereIn('id', $only->pluck('id')))
             ->orderBy('product_name')->get();
+    }
+
+    /** @param Window $window */
+    private function isMonthly(array $window): bool
+    {
+        return $window['start']->diffInDays($window['end']) > self::LONGEST_DAILY_LIST;
     }
 
     private function follows(string $section, string $option): bool

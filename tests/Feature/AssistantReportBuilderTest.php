@@ -129,6 +129,45 @@ class AssistantReportBuilderTest extends TestCase
         $this->assertSame('get_unpaid', $made['lookup']);
     }
 
+    public function test_the_main_points_agree_with_the_sections(): void
+    {
+        $points = $this->report([
+            'sections' => ['sales_totals', 'sales_by_day', 'sales_by_channel', 'products_sold', 'products_not_sold', 'low_stock', 'unpaid'],
+            'period' => 'this_month', 'compare_with' => 'last_month',
+        ])['points'];
+
+        $this->assertSame([
+            'Total sales: ₱500.00 from 3 sales (7 pieces).',
+            '₱400.00 more (400%) than November 2026, but the periods are not equally long: 14 and 30 days.',
+            'Strongest day: Thu, Dec 3, with ₱250.00.',
+            'Walk-in brought in the most: ₱250.00, 50% of sales.',
+            'Best seller: Synthetic Tote, 4 pieces.',
+            '1 product in stock had no sale, worth ₱120.00 at selling price.',
+            '1 product is low on stock.',
+            '₱100.00 is still unpaid, from 1 sale.',
+        ], $points);
+        $this->assertSame(['Nothing was sold in this period.'], $this->report(['sections' => ['sales_totals', 'products_sold'], 'period' => 'month:2025-02'])['points']);
+    }
+
+    public function test_ties_name_every_winner_and_long_periods_are_grouped_by_month(): void
+    {
+        $this->sale('2026-10-05 02:00:00', 'walk_in', '', [[$this->dress, 1]]);
+        $report = $this->report(['sections' => ['sales_by_day'], 'period' => '2026-09-01 to 2026-11-30']);
+
+        $this->assertSame('Sales by month, Sep 1 to Nov 30, 2026', $report['title']);
+        $this->assertSame('Sales by month', $report['sections'][0]['title']);
+        $this->assertSame(['Strongest months: Oct 2026 and Nov 2026, with ₱100.00 each.'], $report['points']);
+    }
+
+    public function test_a_longer_excel_report_starts_with_its_main_points(): void
+    {
+        $sheets = (new AssistantReportExport($this->report(['sections' => ['low_stock', 'unpaid']])))->sheets();
+
+        $this->assertSame(['Main points', 'Low stock', 'Unpaid sales'], array_map(fn ($sheet): string => $sheet->title(), $sheets));
+        $this->assertSame(['1 product is low on stock.'], $sheets[0]->array()[5]);
+        $this->assertCount(1, (new AssistantReportExport($this->report(['sections' => ['low_stock']])))->sheets());
+    }
+
     public function test_the_card_and_the_reply_facts_come_from_the_finished_file(): void
     {
         $made = $this->make(['sections' => ['products_sold'], 'period' => 'this_month', 'words' => ['dress']]);

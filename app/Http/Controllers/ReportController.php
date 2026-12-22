@@ -202,11 +202,13 @@ class ReportController extends Controller
 
             foreach ($report['sections'] as $section) {
                 if (isset($section['chart']) && count($section['chart']['labels']) > 1) {
-                    $charts[$section['name']] = $chartImage->verticalBars($section['chart']['labels'], $section['chart']['values'], 'PHP');
+                    $charts[$section['name']] = $chartImage->brandBars($section['chart']['labels'], $section['chart']['values']);
                 }
             }
 
-            $response = Pdf::loadView('reports.exports.custom-report', ['report' => $report, 'charts' => $charts, 'generatedAt' => $now])->stream($filename.'.pdf');
+            $response = Pdf::loadView('reports.exports.custom-report', [
+                'report' => $report, 'charts' => $charts, 'logo' => $chartImage->logo(), 'generatedAt' => $now,
+            ])->setOption('isFontSubsettingEnabled', true)->stream($filename.'.pdf');
         }
 
         $response->headers->set('Cache-Control', 'private, no-store');
