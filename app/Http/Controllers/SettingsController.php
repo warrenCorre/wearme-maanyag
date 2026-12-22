@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\AccountSessionService;
 use App\Services\AssistantSavedChatService;
+use App\Services\RecordsBackupService;
 use App\Services\StoreActivityRecorder;
 use App\Services\StoreSettingsService;
 use Illuminate\Http\RedirectResponse;
@@ -17,7 +18,7 @@ use Illuminate\View\View;
  */
 class SettingsController extends Controller
 {
-    public function edit(Request $request, AccountSessionService $sessions, AssistantSavedChatService $savedChats, StoreSettingsService $storeSettings): View
+    public function edit(Request $request, AccountSessionService $sessions, AssistantSavedChatService $savedChats, StoreSettingsService $storeSettings, RecordsBackupService $backups): View
     {
         $user = $request->user();
 
@@ -27,6 +28,9 @@ class SettingsController extends Controller
             'savedChatCount' => $user->isStoreOwner() ? $savedChats->countFor($user) : 0,
             'lowStockThreshold' => $storeSettings->defaultLowStockThreshold(),
             'receiptMessage' => $storeSettings->receiptMessage(),
+            'clearCustomerDetails' => $storeSettings->clearCustomerDetails(),
+            'backupMonths' => $user->isStoreOwner() ? $backups->months() : [],
+            'missingBackupMonth' => $user->isStoreOwner() ? $backups->missingMonth() : null,
         ]);
     }
 
@@ -46,6 +50,7 @@ class SettingsController extends Controller
             $storeRules = [
                 StoreSettingsService::LOW_STOCK_THRESHOLD => ['present', 'nullable', 'integer', 'min:0', 'max:100000'],
                 StoreSettingsService::RECEIPT_MESSAGE => ['present', 'nullable', 'string', 'max:100'],
+                StoreSettingsService::CLEAR_CUSTOMER_DETAILS => ['required', Rule::in(array_keys(StoreSettingsService::CUSTOMER_DETAILS_PERIODS))],
             ];
         }
 

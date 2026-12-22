@@ -15,10 +15,16 @@ class StoreSettingsService
 
     public const RECEIPT_MESSAGE = 'receipt_message';
 
+    public const CLEAR_CUSTOMER_DETAILS = 'clear_customer_details';
+
+    /** How long customer details stay on a finished sale: the number of months, or off to keep them. */
+    public const CUSTOMER_DETAILS_PERIODS = ['off' => 'Off', '6' => '6 months', '12' => '1 year', '24' => '2 years'];
+
     /** What the store uses until the Owner chooses something else. */
     public const DEFAULTS = [
         self::LOW_STOCK_THRESHOLD => null,
         self::RECEIPT_MESSAGE => 'Thank you for shopping with us!',
+        self::CLEAR_CUSTOMER_DETAILS => 'off',
     ];
 
     public function __construct(private StoreActivityRecorder $activities) {}
@@ -34,6 +40,19 @@ class StoreSettingsService
     public function receiptMessage(): string
     {
         return (string) $this->value(self::RECEIPT_MESSAGE);
+    }
+
+    public function clearCustomerDetails(): string
+    {
+        return (string) $this->value(self::CLEAR_CUSTOMER_DETAILS);
+    }
+
+    /** Null while customer details are kept, and for any value that is not one of the choices. */
+    public function clearCustomerDetailsAfterMonths(): ?int
+    {
+        $period = $this->clearCustomerDetails();
+
+        return $period !== 'off' && isset(self::CUSTOMER_DETAILS_PERIODS[$period]) ? (int) $period : null;
     }
 
     /**

@@ -51,7 +51,7 @@ class AssistantReportSheet extends DefaultValueBinder implements FromArray, With
         $widths = [];
 
         for ($column = 1; $column <= $this->lastColumn(); $column++) {
-            $widths[Coordinate::stringFromColumnIndex($column)] = match (true) {
+            $widths[Coordinate::stringFromColumnIndex($column)] = $this->section['widths'][$column - 1] ?? match (true) {
                 $column === 1 => 32,
                 ($this->section['columns'][$column - 1] ?? null) === 'Category' => 22,
                 default => 17,
@@ -123,6 +123,11 @@ class AssistantReportSheet extends DefaultValueBinder implements FromArray, With
         $this->rowLines($sheet, $table.$lastRow);
         $sheet->getStyle($table.$lastRow)->getAlignment()->setVertical('center');
         $sheet->getStyle($table.self::HEADING_ROW)->applyFromArray($this->headingStyle());
+
+        // A section that sets its own widths has long texts, such as addresses, that continue on a second line.
+        if ($rows !== [] && isset($this->section['widths'])) {
+            $sheet->getStyle('A'.(self::HEADING_ROW + 1).':'.$tableEnd.$lastRow)->getAlignment()->setWrapText(true);
+        }
 
         if ($hasTotal) {
             $sheet->getStyle('A'.$lastRow.':'.$tableEnd.$lastRow)->applyFromArray($this->totalStyle());

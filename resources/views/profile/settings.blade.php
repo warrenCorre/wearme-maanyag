@@ -19,7 +19,7 @@
     @endphp
 
     <div class="space-y-5">
-        <form class="reveal rounded-3xl border border-rose-100 bg-surface px-5 pb-5 shadow-card sm:px-6 sm:pb-6" method="POST" action="{{ route('profile.settings.update') }}" data-guard-unsaved>
+        <form class="reveal rounded-3xl border border-rose-100 bg-surface px-5 pb-5 shadow-card sm:px-6 sm:pb-6" method="POST" action="{{ route('profile.settings.update') }}" data-guard-unsaved @if ($isOwner) data-confirm="Names, contact numbers and addresses on finished sales older than the time you chose will be erased tonight, and every night after. This cannot be undone. Sales and totals stay." data-confirm-title="Clear old customer details?" data-confirm-label="Turn on" data-confirm-choice="clear_customer_details" data-confirm-saved="{{ $clearCustomerDetails }}" @endif>
             @csrf
             @method('PATCH')
 
@@ -50,6 +50,8 @@
                             <input class="{{ $inputClass }}" type="text" id="receipt_message" name="receipt_message" value="{{ old('receipt_message', $receiptMessage) }}" maxlength="100" aria-describedby="receipt_message_hint">
                         </div>
                     </div>
+
+                    <x-choice-group class="py-5" name="clear_customer_details" label="Clear customer details" hint="On finished sales after this long. Sales and totals stay." :options="\App\Services\StoreSettingsService::CUSTOMER_DETAILS_PERIODS" :selected="$clearCustomerDetails" />
                 @endif
             </div>
 
@@ -101,6 +103,27 @@
                             <x-button type="submit" size="sm" variant="caution" aria-label="Delete all saved chats">Delete all</x-button>
                         </form>
                     @endif
+                </div>
+
+                <div id="records-backup" class="scroll-mt-8 {{ $rowClass }}">
+                    <div class="min-w-0">
+                        <label class="text-sm font-bold text-slate-900" for="backup_month">Records backup</label>
+                        @if ($missingBackupMonth)
+                            <p class="mt-1 text-xs font-semibold text-amber-700" id="backup_month_hint">{{ $missingBackupMonth }} is not downloaded yet.</p>
+                        @else
+                            <p class="mt-1 text-xs font-medium text-slate-500" id="backup_month_hint">Sales, items, payments and customer details. Keep the file private.</p>
+                        @endif
+                    </div>
+                    <form class="flex flex-wrap items-center gap-2 sm:shrink-0" method="POST" action="{{ route('profile.settings.backup') }}" data-download>
+                        @csrf
+                        <select class="{{ $inputClass }} sm:w-44" id="backup_month" name="month" aria-describedby="backup_month_hint">
+                            @foreach ($backupMonths as $value => $label)
+                                <option value="{{ $value }}" @selected(old('month', $missingBackupMonth === null ? null : array_search($missingBackupMonth, $backupMonths, true)) === $value)>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                        <x-button class="flex-1 sm:flex-none" type="submit" name="format" value="excel" size="sm" variant="outline" icon="sheet" aria-label="Download records backup in Excel">Excel</x-button>
+                        <x-button class="flex-1 sm:flex-none" type="submit" name="format" value="pdf" size="sm" variant="outline" icon="file-text" aria-label="Download records backup in PDF">PDF</x-button>
+                    </form>
                 </div>
             @endif
         </section>

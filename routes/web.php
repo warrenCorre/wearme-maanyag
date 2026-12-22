@@ -13,6 +13,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProfilePhotoController;
 use App\Http\Controllers\ProfileVerificationController;
 use App\Http\Controllers\ReceiptController;
+use App\Http\Controllers\RecordsBackupController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SalesTransactionController;
 use App\Http\Controllers\SettingsController;
@@ -89,6 +90,10 @@ Route::get('/profile/settings', [SettingsController::class, 'edit'])
 Route::patch('/profile/settings', [SettingsController::class, 'update'])
     ->middleware(['auth', 'role:store_owner,cashier'])
     ->name('profile.settings.update');
+
+Route::post('/profile/settings/backup', RecordsBackupController::class)
+    ->middleware(['auth', 'role:store_owner', 'throttle:20,1'])
+    ->name('profile.settings.backup');
 
 Route::delete('/profile/sessions', [SettingsController::class, 'endOtherSessions'])
     ->middleware(['auth', 'role:store_owner,cashier', 'throttle:10,1'])

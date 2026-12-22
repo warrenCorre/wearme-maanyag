@@ -170,6 +170,8 @@ class AssistantCurrentActivityService
             'password_reset' => 'Password reset',
             'store_setting_changed' => 'Store setting changed',
             'other_sessions_ended' => 'Other devices logged out',
+            'records_backup_downloaded' => 'Records backup downloaded',
+            'customer_details_cleared' => 'Old customer details cleared',
             default => 'Store record changed',
         };
     }

@@ -65,7 +65,7 @@
                 <table class="report">
                     <thead><tr>
                         @foreach ($section['columns'] as $index => $column)
-                            <th class="{{ $section['rows'][0][$index][1] === 'text' && ! str_ends_with($column, '%') ? '' : 'num' }}" @if ($index === 0) width="26%" @endif>{{ $column }}</th>
+                            <th class="{{ $section['rows'][0][$index][1] === 'text' && ! str_ends_with($column, '%') ? '' : 'num' }}" @if (isset($section['widths'])) width="{{ round($section['widths'][$index] / array_sum($section['widths']) * 100) }}%" @elseif ($index === 0) width="26%" @endif>{{ $column }}</th>
                         @endforeach
                     </tr></thead>
                     <tbody>

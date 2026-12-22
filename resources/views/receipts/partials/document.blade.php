@@ -38,7 +38,7 @@
 
     @if ($transaction->unpaidPayment)
         <div class="mt-3 space-y-1 text-xs" style="font-size: 0.75rem; margin-top: 0.75rem;">
-            <div class="flex justify-between gap-4" style="display: flex; justify-content: space-between; gap: 1rem;"><span class="font-bold text-slate-500" style="color: #64748b; font-weight: 700;">Customer</span><span class="font-bold" style="font-weight: 700;">{{ $transaction->customer_name }}</span></div>
+            <div class="flex justify-between gap-4" style="display: flex; justify-content: space-between; gap: 1rem;"><span class="font-bold text-slate-500" style="color: #64748b; font-weight: 700;">Customer</span><span class="font-bold" style="font-weight: 700;">{{ $transaction->customer_name ?? '-' }}</span></div>
             <div class="flex justify-between gap-4" style="display: flex; justify-content: space-between; gap: 1rem;"><span class="font-bold text-slate-500" style="color: #64748b; font-weight: 700;">Paid</span><span class="font-bold" style="font-weight: 700;">₱{{ number_format((float) $transaction->unpaidPayment->amount_paid, 2) }}</span></div>
             <div class="flex justify-between gap-4" style="display: flex; justify-content: space-between; gap: 1rem;"><span class="font-bold text-slate-500" style="color: #64748b; font-weight: 700;">Balance</span><span class="font-bold" style="font-weight: 700;">₱{{ number_format((float) $transaction->unpaidPayment->balance, 2) }}</span></div>
         </div>

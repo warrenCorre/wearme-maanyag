@@ -152,6 +152,13 @@ function initConfirmations() {
             return;
         }
 
+        // data-confirm-choice names a setting that needs the question only when it is turned on or changed.
+        const choice = form.dataset.confirmChoice;
+
+        if (choice && ['off', form.dataset.confirmSaved].includes(new FormData(form).get(choice))) {
+            return;
+        }
+
         event.preventDefault();
 
         const losesWork = form.hasAttribute('data-confirm-unsaved') && hasUnsavedWork();
@@ -222,6 +229,11 @@ function initUnsavedGuard() {
     document.addEventListener('submit', (event) => {
         if (!event.defaultPrevented) {
             leaving = true;
+
+            // A download starts like a page change, but this page and its unsaved work stay.
+            if (event.target.hasAttribute('data-download')) {
+                window.setTimeout(() => { leaving = false; }, 8000);
+            }
         }
     });
 
@@ -424,7 +436,7 @@ function initNavigationFeedback() {
     });
 
     document.addEventListener('submit', (event) => {
-        if (event.target instanceof HTMLFormElement && !event.target.target) {
+        if (event.target instanceof HTMLFormElement && !event.target.target && !event.target.hasAttribute('data-download')) {
             startUnlessHandled(event);
         }
     });

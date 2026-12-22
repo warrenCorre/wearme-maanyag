@@ -20,3 +20,9 @@ Schedule::command('model:prune', ['--model' => [AssistantConversation::class]])
     ->timezone('Asia/Manila')
     ->withoutOverlapping(10)
     ->onOneServer();
+
+Schedule::command('customers:clear-details')
+    ->dailyAt('00:30')
+    ->timezone('Asia/Manila')
+    ->withoutOverlapping(10)
+    ->onOneServer();
