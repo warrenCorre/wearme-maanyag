@@ -57,6 +57,8 @@
 <html lang="en" data-theme="{{ auth()->user()->preference('theme') }}" @unless (auth()->user()->preference('theme') === 'device') data-scheme="{{ auth()->user()->preference('theme') }}" @endunless @if (auth()->user()->preference('text_size') === 'large') data-text-size="large" @endif @if (auth()->user()->preference('reduce_motion')) data-motion="reduce" @endif>
 <head>
     <meta charset="UTF-8">
+    {{-- The sign-in page has no account to read, so this computer remembers the last theme used here. --}}
+    <script>try { localStorage.setItem('wm.theme', document.documentElement.dataset.theme); } catch (error) {}</script>
     {{-- Before anything is drawn: "Device" follows the phone or computer's light or dark setting, and keeps following it if that changes. --}}
     {{-- A page change the browser cuts short rejects its transition steps; nothing waits on them, so keep them out of the console. --}}
     <script>(() => { const quiet = (event) => { const transition = event.viewTransition; if (transition) { [transition.ready, transition.finished, transition.updateCallbackDone].forEach((step) => step.catch(() => {})); } }; addEventListener('pageswap', quiet); addEventListener('pagereveal', quiet); })();</script>
