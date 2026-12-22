@@ -151,7 +151,7 @@
                 <p class="mt-6 rounded-xl border border-dashed border-rose-200 bg-rose-50/40 px-4 py-3 text-sm font-semibold text-slate-600">No sales recorded for this period.</p>
             @else
                 {{-- Three short columns fit any phone, so this one stays a table everywhere. --}}
-                <div class="mt-4 overflow-x-auto">
+                <div class="relative mt-4 overflow-x-auto">
                     <table class="w-full text-left text-sm">
                         <thead>
                             <tr class="border-b border-rose-200 text-xs font-bold text-slate-500">
@@ -240,7 +240,7 @@
                     @endforeach
                 </ul>
 
-                <div class="mt-4 overflow-x-auto max-xl:hidden">
+                <div class="relative mt-4 overflow-x-auto max-xl:hidden">
                     <table class="stack-table w-full text-left text-sm">
                         <thead>
                             <tr class="border-b border-rose-200 text-xs font-bold text-slate-500">
@@ -299,7 +299,7 @@
                     @endforeach
                 </ul>
 
-                <div class="mt-4 overflow-x-auto max-xl:hidden">
+                <div class="relative mt-4 overflow-x-auto max-xl:hidden">
                     <table class="stack-table w-full min-w-[800px] text-left text-sm">
                         <thead class="border-b border-rose-200 bg-rose-50/60 text-xs font-semibold text-rose-800/80">
                             <tr>

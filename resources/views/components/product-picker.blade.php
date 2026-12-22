@@ -35,7 +35,7 @@
         </div>
     @endif
 
-    <div class="mt-4 max-h-[28rem] overflow-y-auto xl:max-h-[max(18rem,calc(100dvh-26rem))] xl:[form:has([value=online]:checked)_&]:max-h-[max(14rem,calc(100dvh-33rem))] rounded-2xl border border-rose-100">
+    <div class="relative mt-4 max-h-[28rem] overflow-y-auto xl:max-h-[max(18rem,calc(100dvh-26rem))] xl:[form:has([value=online]:checked)_&]:max-h-[max(14rem,calc(100dvh-33rem))] rounded-2xl border border-rose-100">
         <table class="w-full text-left text-sm">
             <thead class="sticky top-0 z-10 bg-rose-50 text-xs font-bold uppercase tracking-wide text-slate-500">
                 <tr>
