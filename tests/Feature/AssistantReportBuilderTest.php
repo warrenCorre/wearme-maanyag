@@ -173,6 +173,81 @@ class AssistantReportBuilderTest extends TestCase
         }
     }
 
+    /**
+     * @param  array<string, mixed>  $first
+     * @param  array<string, mixed>  $changes
+     * @param  array<string, mixed>  $expected
+     */
+    #[DataProvider('changes')]
+    public function test_a_change_keeps_everything_that_was_not_named(array $first, array $changes, string $title, array $expected): void
+    {
+        $file = $this->make($first)['file'];
+        $made = app(AssistantChatFileMaker::class)->change($file, $changes, CarbonImmutable::now('Asia/Manila'));
+
+        $this->assertSame($title, $made['file']['name']);
+        $this->assertSame($expected, array_intersect_key($made['file']['options'], $expected));
+        $this->assertStringContainsString($file['name'], $made['facts']['changed_from']);
+        $this->get($made['file']['url'])->assertOk();
+    }
+
+    /** @return array<string, array{array<string, mixed>, array<string, mixed>, string, array<string, mixed>}> */
+    public static function changes(): array
+    {
+        $compared = ['sections' => ['sales_totals', 'products_sold'], 'period' => 'this_month', 'compare_with' => 'last_month'];
+
+        return [
+            'only the format' => [$compared, ['format' => 'excel'], 'Sales summary and best sellers, Dec 1 to 14, 2026 vs November 2026', ['format' => 'excel', 'sections' => ['sales_totals', 'products_sold']]],
+            'one more part' => [['sections' => ['low_stock']], ['add_sections' => ['products_sold']], 'Low stock and best sellers, Dec 1 to 14, 2026', ['sections' => ['low_stock', 'products_sold']]],
+            'one part less' => [$compared, ['remove_sections' => ['sales_totals']], 'Best sellers, Dec 1 to 14, 2026 vs November 2026', ['sections' => ['products_sold'], 'compare_with' => 'last_month']],
+            'another period keeps comparing' => [$compared, ['period' => 'last_month'], 'Sales summary and best sellers, November 2026 vs October 2026', ['period' => 'last_month', 'compare_with' => 'previous']],
+            'one category' => [['sections' => ['products_sold']], ['words' => ['dress']], 'Best sellers (dress), Dec 1 to 14, 2026', ['words' => ['dress']]],
+            'all products again' => [['sections' => ['products_sold'], 'words' => ['dress'], 'channel' => 'walk_in'], ['words' => [], 'channel' => 'all'], 'Best sellers, Dec 1 to 14, 2026', ['words' => [], 'channel' => null]],
+            'the plain sales report stays itself' => [['report' => 'sales', 'period' => 'this_month'], ['period' => 'last_month'], 'Sales report, November 2026', ['report' => 'sales', 'period' => 'last_month']],
+            'the plain sales report with more in it' => [['report' => 'sales', 'period' => 'last_month'], ['add_sections' => ['low_stock']], 'Store report, November 2026', ['report' => 'custom', 'sections' => ['sales_totals', 'sales_by_day', 'products_sold', 'low_stock'], 'period' => 'last_month']],
+            'the overview in Excel' => [['report' => 'overview'], ['format' => 'excel'], 'Store report, Dec 14, 2026', ['format' => 'excel', 'period' => 'today']],
+        ];
+    }
+
+    /** @param array<string, mixed> $changes */
+    #[DataProvider('refusedChanges')]
+    public function test_a_change_that_cannot_be_made_is_said_plainly(array $changes, string $reason): void
+    {
+        $file = $this->make(['sections' => ['low_stock']])['file'];
+        $made = app(AssistantChatFileMaker::class)->change($file, $changes, CarbonImmutable::now('Asia/Manila'));
+
+        $this->assertNull($made['file']);
+        $this->assertStringContainsString($reason, $made['facts']['error']);
+    }
+
+    /** @return array<string, array{array<string, mixed>, string}> */
+    public static function refusedChanges(): array
+    {
+        return [
+            'nothing' => [['format' => 'pdf'], 'changes nothing'],
+            'a period for stock now' => [['period' => 'last_month'], 'right now'],
+            'no part left' => [['remove_sections' => ['low_stock']], 'at least one part'],
+            'an unknown part' => [['add_sections' => ['customers']], 'Choose sections'],
+            'an unknown format' => [['format' => 'word'], 'PDF or Excel'],
+        ];
+    }
+
+    public function test_notes_stay_when_the_figures_stay_and_are_written_again_when_they_change(): void
+    {
+        $notes = ['Synthetic Tote sold 4 pieces, so restock it first.', 'Show Synthetic Tote first in your posts.'];
+        $file = $this->make(['sections' => ['products_sold'], 'period' => 'this_month', 'with_notes' => true, 'notes' => $notes])['file'];
+        $change = fn (array $changes): array => app(AssistantChatFileMaker::class)->change($file, $changes, CarbonImmutable::now('Asia/Manila'));
+
+        $this->assertSame($notes, $change(['format' => 'excel'])['facts']['notes_in_the_file']);
+
+        $lastMonth = $change(['period' => 'last_month']);
+        $this->assertTrue($lastMonth['needs_notes']);
+        $this->assertStringContainsString('Call change_last_file again', $lastMonth['facts']['notes_in_the_file']);
+
+        $without = $change(['with_notes' => false]);
+        $this->assertFalse($without['lacks_notes']);
+        $this->assertStringNotContainsString('notes=', $without['file']['url']);
+    }
+
     /** @param list<mixed> $notes */
     #[DataProvider('refusedNotes')]
     public function test_notes_that_cannot_be_trusted_stay_out_of_the_file(array $notes, string $reason): void

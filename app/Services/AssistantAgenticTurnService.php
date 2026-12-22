@@ -187,7 +187,7 @@ class AssistantAgenticTurnService
 
             $converses = $this->storeChat->handles($screen['text'], $visitContext);
 
-            if ($quickAnswer !== null && (! $converses || ! $this->quickAnswers->leavesToChat($screen['text'], $quickAnswer, $visitContext))) {
+            if ($quickAnswer !== null && (! $converses || ! $this->storeChat->changesLastFile($screen['text'], $visitContext)) && (! $converses || ! $this->quickAnswers->leavesToChat($screen['text'], $quickAnswer, $visitContext))) {
                 return $quickAnswer;
             }
 

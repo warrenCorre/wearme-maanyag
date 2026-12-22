@@ -27,8 +27,10 @@ class AssistantChatFileMaker
         'overview' => "today's sales and activity, current stock and low stock, unpaid totals, all-time best sellers, and collection dates",
     ];
 
-    /** Only the custom report can hold notes, so these take the place of the fixed reports when notes are asked for. */
-    private const SECTIONS_WITH_NOTES = [
+    public const CHANGE = 'change_last_file';
+
+    /** Only the custom report can hold notes or be changed part by part, so these take the place of the fixed reports. */
+    private const FIXED_AS_SECTIONS = [
         'sales' => ['sales_totals', 'sales_by_day', 'products_sold'],
         'stock' => ['low_stock', 'stock_list'],
         'overview' => ['sales_totals', 'low_stock', 'unpaid'],
@@ -36,7 +38,7 @@ class AssistantChatFileMaker
 
     private const NO_NOTES = 'None. The file has figures only, so do not say it holds insights or advice.';
 
-    private const NOTES_GUIDE = 'Write 2 to 4 notes for the Owner, each one or two short sentences: name the exact product, channel or day with its figure from this result, then say one concrete thing to do about it. '
+    public const NOTES_GUIDE = 'Write 2 to 4 notes for the Owner, each one or two short sentences: name the exact product, channel or day with its figure from this result, then say one concrete thing to do about it. '
         .'Copy figures exactly, in digits, and use no other number at all: no sums, no discount sizes, no restock amounts, no numbers in words. Do not repeat the main points, do not guess causes, do not say what happened before this period unless the result shows it, and do not mention profit, cost or customers. Use the language the Owner used.';
 
     public function __construct(private AssistantStoreChatTools $tools, private AssistantReportBuilder $builder, private AssistantFigureCheck $figureCheck) {}
@@ -61,18 +63,165 @@ class AssistantChatFileMaker
                 'words' => ['type' => 'array', 'items' => ['type' => 'string'], 'maxItems' => 4, 'description' => 'Custom only. Limits the report to one category or product, such as ["dress"]. Every word must match.'],
                 'channel' => ['type' => 'string', 'enum' => array_keys(AssistantReportBuilder::CHANNELS), 'description' => 'Custom only. Limits the report to one channel. To compare channels, use sales_by_channel without this.'],
                 'compare_with' => ['type' => 'string', 'description' => 'Always decide this. "none" when no comparison was asked. When the Owner says compare, versus, or "with last month", give that period, such as last_month, or "previous" for the same number of days before. Only the custom report can compare.'],
-                'with_notes' => ['type' => 'boolean', 'description' => 'Always decide this. True when the Owner asks for insights, advice, recommendations, suggestions or an analysis with the report, in any language (tambag, sugyot, payo, mungkahi). Otherwise false. The first call returns the figures; then call again with the same options and notes.'],
+                'with_notes' => ['type' => 'boolean', 'description' => 'Always decide this. True when the Owner asks for insights, advice, recommendations, suggestions or an analysis with the report, in any language (tambag, sugyot, payo, mungkahi). Otherwise false. The first call returns the figures, so look nothing up before it; then call again with the same options and notes.'],
                 'notes' => ['type' => 'array', 'items' => ['type' => 'string'], 'maxItems' => 4, 'description' => 'Your written notes. Leave this out of the first call: notes written before the figures came back are refused.'],
             ], 'required' => ['report', 'format', 'compare_with', 'with_notes']],
         ];
     }
 
     /**
+     * The tool that changes the last file of this chat. It only exists while there is such a file.
+     *
+     * @param  array{name: string, type: string, options: array<string, mixed>}  $last
+     * @return array<string, mixed>
+     */
+    public function changeDeclaration(array $last): array
+    {
+        $options = [...$last['options'], 'has_advice' => $last['options']['with_notes'] ?? false];
+        unset($options['notes'], $options['with_notes'], $options['language']);
+
+        return [
+            'type' => 'function', 'name' => self::CHANGE,
+            'description' => 'Change the last file of this chat, "'.$last['name'].'" ('.$last['type'].'), and prepare it again. Its options now: '.json_encode($options, JSON_UNESCAPED_UNICODE)
+                .'. Give only what the Owner wants different; everything you leave out stays the same. Use this and not make_file for short changes such as "make it Excel", "add best sellers", "take out the unpaid part", "same but last month", "only dresses" or "add your advice". For a report about something else use make_file.',
+            'parameters' => ['type' => 'object', 'properties' => [
+                'format' => ['type' => 'string', 'enum' => ['pdf', 'excel']],
+                'period' => ['type' => 'string', 'description' => 'The new period, written as in make_file: this_month, last_month, last_week, month:YYYY-MM, or YYYY-MM-DD to YYYY-MM-DD.'],
+                'add_sections' => ['type' => 'array', 'items' => ['type' => 'string', 'enum' => array_keys(AssistantReportBuilder::SECTIONS)], 'description' => 'Parts to add. products_sold is the best sellers.'],
+                'remove_sections' => ['type' => 'array', 'items' => ['type' => 'string', 'enum' => array_keys(AssistantReportBuilder::SECTIONS)], 'description' => 'Parts to take out.'],
+                'words' => ['type' => 'array', 'items' => ['type' => 'string'], 'maxItems' => 4, 'description' => 'Limit it to one category or product. An empty list means all products again.'],
+                'channel' => ['type' => 'string', 'enum' => [...array_keys(AssistantReportBuilder::CHANNELS), 'all'], 'description' => 'Limit it to one channel, or "all".'],
+                'compare_with' => ['type' => 'string', 'description' => 'A period to compare with, "previous" for the same number of days before, or "none" to stop comparing.'],
+                'with_notes' => ['type' => 'boolean', 'description' => 'True to add your written advice, false to take it out. Leave it out otherwise. This function returns the figures for the notes, so look nothing up first.'],
+                'notes' => ['type' => 'array', 'items' => ['type' => 'string'], 'maxItems' => 4, 'description' => 'Your written notes. Leave this out of the first call.'],
+            ]],
+        ];
+    }
+
+    /**
+     * The last file again with only the named parts changed. What was left out is kept here, not by Gemini.
+     *
+     * @param  array{name: string, type: string, options: array<string, mixed>}  $last
+     * @param  array<string, mixed>  $changes
+     * @return array{facts: array<string, mixed>, file: array{url: string, name: string, type: string, options: array<string, mixed>}|null, lookup: string|null, lacks_notes: bool, needs_notes: bool}
+     */
+    public function change(array $last, array $changes, CarbonImmutable $now, bool $canWriteNotes = true): array
+    {
+        $before = array_diff_key($last['options'], ['notes' => 0, 'with_notes' => 0, 'language' => 0]);
+        $hadNotes = ($last['options']['with_notes'] ?? false) === true;
+        $wantsNotes = is_bool($changes['with_notes'] ?? null) ? $changes['with_notes'] : $hadNotes;
+        $notes = is_array($changes['notes'] ?? null) ? $changes['notes'] : [];
+
+        try {
+            $options = $this->changed($before, $changes, $now);
+
+            if ($options == $before && $wantsNotes === $hadNotes && ! ($changes['with_notes'] ?? false) && $notes === []) {
+                throw new InvalidArgumentException('That changes nothing: the last file is already like that. Tell the Owner, or ask what should be different.');
+            }
+        } catch (InvalidArgumentException $exception) {
+            return $this->failure($exception);
+        }
+
+        // The old notes stay when the same figures only get another format or other parts. They are checked again.
+        $isSameData = array_diff_key($options, ['format' => 0, 'sections' => 0]) == array_diff_key($before, ['format' => 0, 'sections' => 0]);
+
+        if ($notes === [] && $wantsNotes && $isSameData && ! ($changes['with_notes'] ?? false)) {
+            $notes = $last['options']['notes'] ?? [];
+        }
+
+        $made = $this->make([...$options, 'with_notes' => $wantsNotes, 'notes' => $wantsNotes ? $notes : []], $now, $canWriteNotes, self::CHANGE);
+
+        return $made['file'] === null ? $made : [...$made, 'facts' => [...$made['facts'], 'changed_from' => $last['name'].' ('.$last['type'].')']];
+    }
+
+    /**
+     * @param  array<string, mixed>  $options
+     * @param  array<string, mixed>  $changes
+     * @return array<string, mixed>
+     */
+    private function changed(array $options, array $changes, CarbonImmutable $now): array
+    {
+        $names = fn (string $key): array => array_values(array_filter(is_array($changes[$key] ?? null) ? $changes[$key] : [], is_string(...)));
+        [$added, $removed, $words] = [$names('add_sections'), $names('remove_sections'), $names('words')];
+        $period = is_string($changes['period'] ?? null) && $changes['period'] !== '' ? $changes['period'] : null;
+        $channel = $changes['channel'] ?? null;
+        $compare = $changes['compare_with'] ?? null;
+        $options['format'] = $changes['format'] ?? $options['format'];
+
+        if ($options['report'] !== 'custom') {
+            $isFixedPeriod = $period === null || preg_match('/^(?:today|yesterday|(?:this|last)_(?:week|month|year)|month:|day:)/', $period) === 1;
+            $isLimited = $added !== [] || $removed !== [] || $words !== [] || ! in_array($channel, [null, 'all'], true) || ! in_array($compare, [null, 'none'], true);
+
+            if (! $isLimited && $isFixedPeriod && ($options['report'] !== 'overview' || ($period === null && $options['format'] === 'pdf'))) {
+                return $period === null ? $options : [...$options, 'period' => $period];
+            }
+
+            $options = [
+                'report' => 'custom', 'format' => $options['format'], 'sections' => self::FIXED_AS_SECTIONS[$options['report']],
+                'period' => $options['period'] ?? ($options['report'] === 'overview' ? 'today' : null), 'words' => [], 'channel' => null, 'compare_with' => 'none',
+            ];
+        }
+
+        $options['sections'] = array_values(array_unique([...array_diff($options['sections'], $removed), ...$added]));
+
+        if ($options['sections'] === []) {
+            throw new InvalidArgumentException('The file must keep at least one part. Ask the Owner which part should stay.');
+        }
+
+        if ($period !== null) {
+            if (! $this->builder->followsPeriod($options['sections'])) {
+                throw new InvalidArgumentException('These parts show the store right now, so another period changes nothing. Tell the Owner.');
+            }
+
+            // "Same but last month" keeps comparing, with the days before the new period.
+            $options['compare_with'] = $options['compare_with'] === 'none' || $period === $options['period'] ? $options['compare_with'] : 'previous';
+            $options['period'] = $period;
+        }
+
+        if (is_array($changes['words'] ?? null)) {
+            $options['words'] = $words;
+        }
+
+        if ($channel !== null) {
+            $options['channel'] = $channel === 'all' ? null : $channel;
+        }
+
+        if (is_string($compare) && $compare !== '') {
+            $options['compare_with'] = $compare;
+        }
+
+        // The options as the finished file would keep them, so "nothing changed" is noticed.
+        return $this->builder->optionsFrom($this->builder->specFrom($options, $now), $options);
+    }
+
+    /** @return array{facts: array<string, mixed>, file: null, lookup: null, lacks_notes: false, needs_notes: false} */
+    private function failure(InvalidArgumentException $exception): array
+    {
+        return ['facts' => ['error' => $exception->getMessage()], 'file' => null, 'lookup' => null, 'lacks_notes' => false, 'needs_notes' => false];
+    }
+
+    /**
+     * "Best sellers (dress), this month, with advice": the saved report, whatever the date is.
+     *
+     * @param  array<string, mixed>  $options
+     */
+    public function savedName(array $options, CarbonImmutable $now): string
+    {
+        $period = $options['period'] ?? null;
+
+        return ($options['report'] === 'custom' ? $this->builder->savedTitle($options, $now)
+            : ['sales' => 'Sales report', 'stock' => 'Stock report', 'overview' => 'Store overview'][$options['report']]
+                .($period === null ? '' : ', '.(AssistantReportBuilder::movingPeriod($period) ?? explode(', ', $this->name('sales', $period, $now), 2)[1])))
+            .(($options['with_notes'] ?? false) ? ', with advice' : '');
+    }
+
+    /**
      * @param  array<string, mixed>  $arguments
      * @param  bool  $canWriteNotes  Whether another call can still follow with the notes.
-     * @return array{facts: array<string, mixed>, file: array{url: string, name: string, type: string}|null, lookup: string|null, lacks_notes: bool, needs_notes: bool} The lookup names the records the file reads.
+     * @param  string  $tool  The tool Gemini used, and must use again for the notes.
+     * @return array{facts: array<string, mixed>, file: array{url: string, name: string, type: string, options: array<string, mixed>}|null, lookup: string|null, lacks_notes: bool, needs_notes: bool} The lookup names the records the file reads.
      */
-    public function make(array $arguments, CarbonImmutable $now, bool $canWriteNotes = true): array
+    public function make(array $arguments, CarbonImmutable $now, bool $canWriteNotes = true, string $tool = self::NAME): array
     {
         try {
             $format = $arguments['format'] ?? 'pdf';
@@ -82,8 +231,8 @@ class AssistantChatFileMaker
                 throw new InvalidArgumentException('Files can only be PDF or Excel.');
             }
 
-            if (($arguments['with_notes'] ?? false) === true && isset(self::SECTIONS_WITH_NOTES[$report])) {
-                $arguments = [...$arguments, 'sections' => self::SECTIONS_WITH_NOTES[$report], ...($report === 'overview' ? ['period' => 'today'] : [])];
+            if (($arguments['with_notes'] ?? false) === true && isset(self::FIXED_AS_SECTIONS[$report])) {
+                $arguments = [...$arguments, 'sections' => self::FIXED_AS_SECTIONS[$report], ...($report === 'overview' ? ['period' => 'today'] : [])];
                 $report = 'custom';
             }
 
@@ -92,7 +241,7 @@ class AssistantChatFileMaker
             }
 
             if ($report === 'custom') {
-                return $this->custom($arguments, $format, $now, $canWriteNotes);
+                return $this->custom($arguments, $format, $now, $canWriteNotes, $tool);
             }
 
             [$url, $facts] = match ($report) {
@@ -102,13 +251,14 @@ class AssistantChatFileMaker
                 default => throw new InvalidArgumentException('Choose a report: custom, sales, stock or overview.'),
             };
         } catch (InvalidArgumentException $exception) {
-            return ['facts' => ['error' => $exception->getMessage()], 'file' => null, 'lookup' => null, 'lacks_notes' => false, 'needs_notes' => false];
+            return $this->failure($exception);
         }
 
         return [
             'facts' => ['file_ready' => true, 'report' => $report, 'format' => $format === 'pdf' ? 'PDF' : 'Excel',
                 ...(isset(self::CONTENTS[$report]) ? ['contains' => self::CONTENTS[$report]] : []), ...$facts, 'notes_in_the_file' => self::NO_NOTES],
-            'file' => ['url' => $url, 'name' => $this->name($report, $arguments['period'] ?? null, $now), 'type' => $format === 'pdf' ? 'PDF' : 'Excel'],
+            'file' => ['url' => $url, 'name' => $this->name($report, $arguments['period'] ?? null, $now), 'type' => $format === 'pdf' ? 'PDF' : 'Excel',
+                'options' => ['report' => $report, 'format' => $format, 'period' => $report === 'overview' ? null : ($arguments['period'] ?? null)]],
             'lookup' => $report === 'sales' ? 'get_sales' : null, 'lacks_notes' => false, 'needs_notes' => false,
         ];
     }
@@ -156,9 +306,9 @@ class AssistantChatFileMaker
      * The name on the card and everything Maanyag is told come from the finished report itself.
      *
      * @param  array<string, mixed>  $arguments
-     * @return array{facts: array<string, mixed>, file: array{url: string, name: string, type: string}, lookup: string|null, lacks_notes: bool, needs_notes: bool}
+     * @return array{facts: array<string, mixed>, file: array{url: string, name: string, type: string, options: array<string, mixed>}, lookup: string|null, lacks_notes: bool, needs_notes: bool}
      */
-    private function custom(array $arguments, string $format, CarbonImmutable $now, bool $canWriteNotes): array
+    private function custom(array $arguments, string $format, CarbonImmutable $now, bool $canWriteNotes, string $tool): array
     {
         $spec = $this->builder->specFrom($arguments, $now);
         $report = $this->builder->build($spec, $now);
@@ -174,7 +324,7 @@ class AssistantChatFileMaker
         $about = match (true) {
             $notes !== [] => ['notes_in_the_file' => $notes],
             ! $isMissing => ['notes_in_the_file' => self::NO_NOTES],
-            $canWriteNotes => ['notes_in_the_file' => 'Not yet. Call make_file again now with exactly the same options plus notes. '.($problem === null ? '' : $problem.' ').self::NOTES_GUIDE],
+            $canWriteNotes => ['notes_in_the_file' => 'Not yet. Call '.$tool.' again now with exactly the same options plus notes. '.($problem === null ? '' : $problem.' ').self::NOTES_GUIDE],
             default => ['notes_in_the_file' => 'None. The notes could not be checked, so they were left out.'],
         };
 
@@ -185,6 +335,7 @@ class AssistantChatFileMaker
                     'format' => $format, ...$this->builder->toQuery($spec), ...($notes === [] ? [] : ['notes' => $this->builder->sealNotes($notes, $now)]), 'owner' => Auth::id(),
                 ], absolute: false),
                 'name' => $report['title'], 'type' => $type,
+                'options' => [...$this->builder->optionsFrom($spec, ['format' => $format, ...$arguments]), 'with_notes' => $notes !== [] || $isMissing, 'notes' => $notes],
             ],
             'lookup' => count($reads) === 1 ? $reads[0] : 'get_store_overview',
             'lacks_notes' => $isMissing,

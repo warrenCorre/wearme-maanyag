@@ -6,6 +6,8 @@
     'download' => null,
     'downloadName' => null,
     'downloadType' => null,
+    'reportMessage' => null,
+    'reportSaved' => false,
     'link' => null,
     'suggestions' => [],
     'conversation' => null,
@@ -72,7 +74,7 @@
             @endforeach
         </div>
         @if ($downloadIsSafe)
-            <x-assistant.file :url="$download" :name="$downloadName ?? (str_starts_with($download, '/assistant/store-overview.pdf?') ? 'Store overview' : 'Report')" :type="$downloadType ?? 'PDF'" />
+            <x-assistant.file :url="$download" :name="$downloadName ?? (str_starts_with($download, '/assistant/store-overview.pdf?') ? 'Store overview' : 'Report')" :type="$downloadType ?? 'PDF'" :message="$reportMessage" :saved="$reportSaved" />
         @endif
         @if ($status === 'answered' && is_array($sources))
             @foreach ($sources as $source)

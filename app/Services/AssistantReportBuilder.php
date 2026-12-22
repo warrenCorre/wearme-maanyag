@@ -73,8 +73,8 @@ class AssistantReportBuilder
         $period = $arguments['period'] ?? null;
         $window = $compare = null;
 
-        if (array_filter($sections, fn (string $section): bool => $this->follows($section, 'period')) !== []) {
-            $period = $this->period($period ?? ($sections === ['products_not_sold'] ? 'last_30_days' : 'this_month'), $now);
+        if ($this->followsPeriod($sections)) {
+            $period = $this->period($period ?? $this->usualPeriod($sections), $now);
             $window = $this->facts->window($period, $now);
             $compare = match ($arguments['compare_with'] ?? null) {
                 null, '', 'none' => null,
@@ -87,6 +87,54 @@ class AssistantReportBuilder
         }
 
         return ['sections' => $sections, 'window' => $window, 'compare' => $compare, 'words' => $words, 'channel' => $channel];
+    }
+
+    /**
+     * The options as they were asked, so "this month" is still this month when the report is made again later.
+     *
+     * @param  Spec  $spec
+     * @param  array<string, mixed>  $arguments
+     * @return array{report: 'custom', format: string, sections: list<string>, period: string|null, words: list<string>, channel: string|null, compare_with: string}
+     */
+    public function optionsFrom(array $spec, array $arguments): array
+    {
+        return [
+            'report' => 'custom', 'format' => $arguments['format'] ?? 'pdf', 'sections' => $spec['sections'],
+            'period' => $spec['window'] === null ? null : ($arguments['period'] ?? $this->usualPeriod($spec['sections'])),
+            'words' => $spec['words'], 'channel' => $spec['channel'], 'compare_with' => $spec['compare'] === null ? 'none' : $arguments['compare_with'],
+        ];
+    }
+
+    /** @param list<string> $sections */
+    public function followsPeriod(array $sections): bool
+    {
+        return array_filter($sections, fn (string $section): bool => $this->follows($section, 'period')) !== [];
+    }
+
+    /** @param array<string, mixed> $options */
+    public function savedTitle(array $options, CarbonImmutable $now): string
+    {
+        $spec = $this->specFrom($options, $now);
+
+        return $this->heading($spec)
+            .($spec['window'] === null ? '' : ', '.(self::movingPeriod($options['period'] ?? $this->usualPeriod($spec['sections'])) ?? $this->dates($spec['window'])))
+            .match (true) {
+                $spec['compare'] === null => '',
+                $options['compare_with'] === 'previous' => ' vs the period before',
+                default => ' vs '.(self::movingPeriod($options['compare_with']) ?? $this->dates($spec['compare'])),
+            };
+    }
+
+    /** "this month" and "last 30 days" move with the calendar; "November 2026" does not. */
+    public static function movingPeriod(string $period): ?string
+    {
+        return preg_match('/^(?:today|yesterday|(?:this|last)_\w+)$/', $period) === 1 ? str_replace('_', ' ', $period) : null;
+    }
+
+    /** @param list<string> $sections */
+    private function usualPeriod(array $sections): string
+    {
+        return $sections === ['products_not_sold'] ? 'last_30_days' : 'this_month';
     }
 
     /**
@@ -123,13 +171,19 @@ class AssistantReportBuilder
      */
     public function title(array $spec, CarbonImmutable $now): string
     {
+        return $this->heading($spec).', '
+            .($spec['window'] === null ? $now->setTimezone('Asia/Manila')->format('M j, Y') : $this->dates($spec['window']))
+            .($spec['compare'] === null ? '' : ' vs '.$this->dates($spec['compare']));
+    }
+
+    /** @param Spec $spec */
+    private function heading(array $spec): string
+    {
         $names = array_map(fn (string $section): string => $section === 'sales_by_day' && $this->isMonthly($spec['window']) ? 'Sales by month' : self::SECTIONS[$section][0], $spec['sections']);
         $title = count($names) <= 2 ? $names[0].(isset($names[1]) ? ' and '.lcfirst($names[1]) : '') : 'Store report';
         $filter = $this->filter($spec);
 
-        return $title.($filter === '' ? '' : ' ('.$filter.')').', '
-            .($spec['window'] === null ? $now->setTimezone('Asia/Manila')->format('M j, Y') : $this->dates($spec['window']))
-            .($spec['compare'] === null ? '' : ' vs '.$this->dates($spec['compare']));
+        return $title.($filter === '' ? '' : ' ('.$filter.')');
     }
 
     /**

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AssistantController;
 use App\Http\Controllers\AssistantConversationController;
+use App\Http\Controllers\AssistantSavedReportController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CashierController;
 use App\Http\Controllers\CategoryController;
@@ -195,6 +196,15 @@ Route::delete('/assistant/chats/{conversation}', [AssistantConversationControlle
 Route::delete('/assistant/chats', [AssistantConversationController::class, 'clear'])
     ->middleware(['auth', 'role:store_owner'])
     ->name('assistant.chats.clear');
+
+Route::post('/assistant/saved-reports', [AssistantSavedReportController::class, 'store'])
+    ->middleware(['auth', 'role:store_owner'])
+    ->name('assistant.saved-reports.store');
+
+Route::delete('/assistant/saved-reports/{savedReport}', [AssistantSavedReportController::class, 'destroy'])
+    ->middleware(['auth', 'role:store_owner'])
+    ->whereNumber('savedReport')
+    ->name('assistant.saved-reports.destroy');
 
 Route::get('/assistant/sales-report.pdf', [ReportController::class, 'assistantSalesPdf'])
     ->middleware(['auth', 'role:store_owner', 'signed:relative'])

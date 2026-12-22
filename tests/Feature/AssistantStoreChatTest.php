@@ -9,8 +9,10 @@ use App\Models\User;
 use App\Services\AssistantAgenticTurnService;
 use App\Services\AssistantChatFileMaker;
 use App\Services\AssistantFigureCheck;
+use App\Services\AssistantQuickIntentParser;
 use App\Services\AssistantSafeChatService;
 use App\Services\AssistantSavedChatService;
+use App\Services\AssistantStoreChatService;
 use App\Services\AssistantStoreChatTools;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterval;
@@ -372,6 +374,95 @@ class AssistantStoreChatTest extends TestCase
         $this->assertStringContainsString('77', Http::recorded()[2][0]->body());
     }
 
+    public function test_a_first_change_is_not_lost_when_the_notes_follow(): void
+    {
+        $this->product('Synthetic Tote', 280, 1);
+        $file = app(AssistantChatFileMaker::class)->make(['report' => 'custom', 'format' => 'pdf', 'sections' => ['low_stock', 'unpaid']], CarbonImmutable::now('Asia/Manila'))['file'];
+        $this->gemini([
+            [$this->looksUp('change_last_file', ['remove_sections' => ['unpaid'], 'with_notes' => true], 'a')],
+            [$this->looksUp('change_last_file', ['notes' => ['Synthetic Tote has 1 piece left, so restock it.', 'Show Synthetic Tote first in your posts.']], 'b')],
+            $this->says('It is below with my advice.'),
+        ]);
+
+        $options = app(AssistantAgenticTurnService::class)->answer('take out the unpaid part and add your advice', null, ['transcript' => [['role' => 'owner', 'text' => 'low stock pdf']], 'last_file' => [...$file, 'is_latest' => true]])['download_options'];
+
+        $this->assertSame(['low_stock'], $options['sections']);
+        $this->assertCount(2, $options['notes']);
+    }
+
+    public function test_short_bisaya_changes_are_answered_in_bisaya(): void
+    {
+        foreach (['apila ang best sellers', 'himoa og excel', 'butangi og low stock', 'tangtanga ang unpaid'] as $message) {
+            $this->assertSame('ceb', app(AssistantQuickIntentParser::class)->language($message));
+        }
+    }
+
+    #[DataProvider('formatChanges')]
+    public function test_another_format_needs_no_gemini(string $message, bool $isLocal): void
+    {
+        $this->product('Synthetic Tote', 280, 1);
+        $file = app(AssistantChatFileMaker::class)->make(['report' => 'custom', 'format' => 'pdf', 'sections' => ['low_stock']], CarbonImmutable::now('Asia/Manila'))['file'];
+        $this->gemini([$this->says('Sure.')]);
+
+        $answer = app(AssistantAgenticTurnService::class)->answer($message, null, ['transcript' => [['role' => 'owner', 'text' => 'low stock pdf']], 'last_file' => [...$file, 'is_latest' => true]]);
+
+        $this->assertSame($isLocal ? 'Excel' : null, $answer['download_type'] ?? null);
+        Http::assertSentCount($isLocal ? 0 : 1);
+    }
+
+    /** @return array<string, array{string, bool}> */
+    public static function formatChanges(): array
+    {
+        return [
+            'English' => ['make it Excel', true],
+            'polite' => ['Can you make it in Excel instead, please?', true],
+            'Bisaya' => ['himoa og excel', true],
+            'Taglish' => ['gawin mong Excel', true],
+            'with more in it' => ['make it Excel and add best sellers', false],
+            'the same format' => ['make it a PDF', false],
+        ];
+    }
+
+    #[DataProvider('messagesAfterAFile')]
+    public function test_only_a_change_of_the_file_skips_the_app_steps(string $message, bool $isLatest, bool $isChange): void
+    {
+        $this->assertSame($isChange, app(AssistantStoreChatService::class)->changesLastFile($message, ['last_file' => ['is_latest' => $isLatest]]));
+    }
+
+    /** @return array<string, array{string, bool, bool}> */
+    public static function messagesAfterAFile(): array
+    {
+        return [
+            'another part' => ['add low stock too', true, true],
+            'another part in Bisaya' => ['apila ang low stock', true, true],
+            'a part less in Taglish' => ['tanggalin mo yung unpaid', true, true],
+            'long after the file' => ['add low stock too', false, false],
+            'pieces of stock' => ['add 5 stock to the tote', true, false],
+            'how to do it' => ['how do I add stock?', true, false],
+            'something else' => ['what sells best?', true, false],
+        ];
+    }
+
+    public function test_the_last_file_of_a_chat_can_be_changed_by_chatting(): void
+    {
+        $this->product('Synthetic Tote', 280, 1);
+        $this->gemini([
+            [$this->looksUp('make_file', ['report' => 'custom', 'format' => 'pdf', 'sections' => ['low_stock'], 'compare_with' => 'none', 'with_notes' => false], 'a')],
+            $this->says('Your low stock report is below.'),
+            [$this->looksUp('change_last_file', ['format' => 'excel', 'add_sections' => ['products_sold']], 'b')],
+            $this->says('It is below in Excel, with best sellers.'),
+        ]);
+
+        $this->postJson(route('assistant.ask'), ['question' => 'make a low stock report please'])->assertOk()->assertJsonMissingPath('result.download_options');
+        $chat = AssistantConversation::query()->sole();
+        $this->postJson(route('assistant.ask'), ['question' => 'put it in excel and add best sellers', 'conversation' => $chat->id])
+            ->assertOk()->assertJsonPath('result.download_type', 'Excel')->assertJsonPath('result.download_name', 'Low stock and best sellers, Dec 1 to 14, 2026');
+
+        $this->assertStringNotContainsString('change_last_file', json_encode(Http::recorded()[0][0]['tools']));
+        $this->assertStringContainsString('Low stock, Dec 14, 2026', json_encode(Http::recorded()[2][0]['tools']));
+        $this->assertSame(['low_stock', 'products_sold'], app(AssistantSavedChatService::class)->lastFileFor($chat)['options']['sections']);
+    }
+
     #[DataProvider('adviceRequests')]
     public function test_the_owners_words_decide_whether_a_file_gets_advice(string $question, bool $isAsked): void
     {
@@ -398,6 +489,22 @@ class AssistantStoreChatTest extends TestCase
             'plain' => ['low stock report in PDF', false],
             'refused' => ['low stock report in PDF without your advice', false],
         ];
+    }
+
+    public function test_late_notes_are_asked_for_once_more_by_themselves(): void
+    {
+        $this->product('Synthetic Tote', 280, 1);
+        $options = ['report' => 'custom', 'format' => 'pdf', 'sections' => ['low_stock'], 'compare_with' => 'none', 'with_notes' => true];
+        $wrong = [...$options, 'notes' => ['Synthetic Tote has 77 pieces left.', 'Restock it.']];
+
+        $this->gemini([
+            [$this->looksUp('make_file', $options, 'a')], [$this->looksUp('make_file', $wrong, 'b')], [$this->looksUp('make_file', $wrong, 'c')],
+            $this->says("Synthetic Tote has 1 piece left, so restock it.\n- Show Synthetic Tote first in your posts."),
+        ]);
+        $answer = $this->ask('low stock report with your advice in the file');
+
+        $this->assertSame('The file is ready, with my advice inside. Download it below.', $answer['message']);
+        $this->assertStringContainsString('notes=', $answer['download']);
     }
 
     public function test_a_file_never_claims_notes_that_were_not_written(): void

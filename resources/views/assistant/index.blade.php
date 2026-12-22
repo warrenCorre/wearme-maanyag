@@ -24,6 +24,9 @@
         $conversation ??= null;
         $savedMessages ??= collect();
         $conversations ??= collect();
+        $savedReports ??= collect();
+        $isSavedReport ??= false;
+        $reportIsSaved = fn (?array $options): bool => $options !== null && $savedReports->contains(fn ($report): bool => $report->options == \Illuminate\Support\Arr::except($options, 'notes'));
         $activeConversationId = $conversation?->id;
         $hasMessages = isset($result) || $savedMessages->isNotEmpty();
         $todayInManila = now('Asia/Manila')->startOfDay();
@@ -50,6 +53,14 @@
             </div>
 
             <nav class="relative min-h-0 flex-1 overflow-y-auto px-2 pb-3 pt-2 [scrollbar-width:thin]" aria-label="Saved chats" data-chat-list>
+                <section class="{{ $savedReports->isEmpty() ? 'hidden' : '' }} mb-3" data-saved-reports>
+                    <h3 class="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">Saved reports</h3>
+                    <ul class="space-y-0.5" data-saved-report-list>
+                        @foreach ($savedReports as $savedReport)
+                            <x-assistant.saved-report :report="$savedReport" :conversation="$activeConversationId" />
+                        @endforeach
+                    </ul>
+                </section>
                 @foreach ($chatGroups as $groupLabel => $groupChats)
                     <section class="mb-3 last:mb-0" data-chat-group="{{ $groupLabel }}">
                         <h3 class="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">{{ $groupLabel }}</h3>
@@ -89,13 +100,13 @@
                     @if ($savedMessage->role === 'owner')
                         <x-assistant.question>{{ $savedMessage->body }}</x-assistant.question>
                     @else
-                        <x-assistant.reply :status="$savedMessage->status ?? 'answered'" :message="$savedMessage->body" :mood="$savedMessage->mood" :sources="$savedMessage->sources ?? []" :download="$savedMessage->download['url'] ?? null" :download-name="$savedMessage->download['name'] ?? null" :download-type="$savedMessage->download['type'] ?? null" />
+                        <x-assistant.reply :status="$savedMessage->status ?? 'answered'" :message="$savedMessage->body" :mood="$savedMessage->mood" :sources="$savedMessage->sources ?? []" :download="$savedMessage->download['url'] ?? null" :download-name="$savedMessage->download['name'] ?? null" :download-type="$savedMessage->download['type'] ?? null" :report-message="isset($savedMessage->download['options']) ? $savedMessage->id : null" :report-saved="$reportIsSaved($savedMessage->download['options'] ?? null)" />
                     @endif
                 @endforeach
 
                 @isset($result)
                     <x-assistant.question>{{ $question }}</x-assistant.question>
-                    <x-assistant.reply :status="$result['status']" :message="$result['message']" :mood="$result['mood'] ?? 'happy'" :sources="$result['sources'] ?? []" :download="$result['download'] ?? null" :download-name="$result['download_name'] ?? null" :download-type="$result['download_type'] ?? null" :link="$result['link'] ?? null" :suggestions="$result['suggestions'] ?? []" :conversation="$activeConversationId" />
+                    <x-assistant.reply :status="$result['status']" :message="$result['message']" :mood="$result['mood'] ?? 'happy'" :sources="$result['sources'] ?? []" :download="$result['download'] ?? null" :download-name="$result['download_name'] ?? null" :download-type="$result['download_type'] ?? null" :report-message="$reportMessageId ?? null" :report-saved="$isSavedReport" :link="$result['link'] ?? null" :suggestions="$result['suggestions'] ?? []" :conversation="$activeConversationId" />
                 @endisset
 
                 @unless ($hasMessages)
@@ -164,6 +175,10 @@
 
             <template id="assistant-file-template">
                 <x-assistant.file />
+            </template>
+
+            <template id="assistant-saved-report-template">
+                <x-assistant.saved-report />
             </template>
 
             <template id="assistant-chat-item-template">
@@ -579,6 +594,13 @@
             }
         };
 
+        const markReportSaved = (card) => {
+            const button = card.querySelector('[data-report-save] button');
+            button.disabled = true;
+            button.title = 'Saved';
+            button.setAttribute('aria-label', 'Report saved');
+        };
+
         const fillAssistantReply = (exchange, result) => {
             document.querySelector('[data-assistant-typing]')?.remove();
             const statuses = {
@@ -638,6 +660,17 @@
                 card.querySelectorAll('[data-file-icon]').forEach((icon) => icon.classList.toggle('hidden', icon.dataset.fileIcon !== type));
                 link.href = result.download;
                 link.setAttribute('aria-label', `Download ${name}, ${type}`);
+
+                if (result.report) {
+                    const saveForm = card.querySelector('[data-report-save]');
+                    saveForm.elements.message.value = result.report.message;
+                    saveForm.classList.remove('hidden');
+
+                    if (result.report.is_saved) {
+                        markReportSaved(card);
+                    }
+                }
+
                 exchange.querySelector('[data-assistant-files]').appendChild(card);
             }
 
@@ -738,7 +771,7 @@
                 group.className = 'mb-3 last:mb-0';
                 group.dataset.chatGroup = 'Today';
                 group.innerHTML = '<h3 class="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">Today</h3><ul class="space-y-0.5" data-chat-group-list></ul>';
-                chatList.prepend(group);
+                chatList.querySelector('[data-saved-reports]').after(group);
                 today = group.querySelector('[data-chat-group-list]');
             }
 
@@ -841,7 +874,7 @@
             }
         });
 
-        for (const form of assistantForms) {
+        const listenToQuestionForm = (form) => {
             form.addEventListener('submit', async (event) => {
                 if (!window.fetch) {
                     return;
@@ -875,6 +908,10 @@
                     }
                 };
 
+                if (assistantChats?.matches(':popover-open')) {
+                    assistantChats.hidePopover();
+                }
+
                 setAssistantBusy(true);
                 const exchange = startAssistantExchange(question);
 
@@ -899,14 +936,14 @@
                         throw new Error('Assistant request failed');
                     }
 
-                    const { result, conversation } = await response.json();
+                    const { result, conversation, report } = await response.json();
 
                     // Instant answers still get a short beat, so the reply does not appear before the question settles.
                     await new Promise((resolve) => setTimeout(resolve, Math.max(0, 450 - (performance.now() - askedAt))));
                     if (!result) {
                         throw new Error('Assistant reply missing');
                     }
-                    const typingFor = fillAssistantReply(exchange, result);
+                    const typingFor = fillAssistantReply(exchange, { ...result, report });
 
                     if (conversation) {
                         rememberAssistantConversation(conversation);
@@ -929,7 +966,66 @@
                     scrollAssistantToEnd();
                 }
             });
-        }
+        };
+        assistantForms.forEach(listenToQuestionForm);
+
+        /** Keep a report: the list beside the chat gets it at once, ready to be made again. */
+        assistantMessages.addEventListener('submit', async (event) => {
+            const form = event.target.closest('[data-report-save]');
+
+            if (!form || !window.fetch) {
+                return;
+            }
+
+            event.preventDefault();
+            const card = form.closest('[data-assistant-file]');
+            const note = card.querySelector('[data-report-note]');
+            const button = form.querySelector('button');
+            const say = (text) => {
+                note.textContent = text;
+                note.classList.remove('hidden');
+            };
+            button.disabled = true;
+
+            try {
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                    body: new FormData(form),
+                });
+                const body = await response.json();
+
+                if (!response.ok) {
+                    button.disabled = false;
+                    say(response.status === 422 ? body.message : 'Not saved. Please try again.');
+
+                    return;
+                }
+
+                const saved = body.saved_report;
+                const section = chatList.querySelector('[data-saved-reports]');
+
+                if (!section.querySelector(`[data-saved-report="${saved.id}"]`)) {
+                    const item = document.getElementById('assistant-saved-report-template').content.firstElementChild.cloneNode(true);
+                    const askForm = item.querySelector('[data-assistant-question-form]');
+                    item.dataset.savedReport = saved.id;
+                    item.querySelector('[data-saved-report-name]').textContent = saved.name;
+                    item.querySelector('button[name="question"]').value = saved.question;
+                    item.querySelector('[data-saved-report-delete]').action = saved.url;
+                    item.classList.add('chat-enter');
+                    listenToQuestionForm(askForm);
+                    section.querySelector('[data-saved-report-list]').append(item);
+                    section.classList.remove('hidden');
+                }
+
+                markReportSaved(card);
+                say('Saved. Find it under Saved reports.');
+            } catch {
+                button.disabled = false;
+                say('Not saved. Please try again.');
+            }
+        });
 
         /** Copy a reply, such as a caption, without its source line and buttons. */
         assistantMessages.addEventListener('click', async (event) => {

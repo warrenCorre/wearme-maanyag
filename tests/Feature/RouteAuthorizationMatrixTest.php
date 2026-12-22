@@ -72,6 +72,8 @@ class RouteAuthorizationMatrixTest extends TestCase
         'assistant.chats.destroy' => self::OWNER,
         'assistant.chats.clear' => self::OWNER,
         'assistant.sales.pdf' => self::OWNER,
+        'assistant.saved-reports.destroy' => self::OWNER,
+        'assistant.saved-reports.store' => self::OWNER,
         'assistant.store.pdf' => self::OWNER,
         'assistant.report' => self::OWNER,
         'assistant.report.custom' => self::OWNER,
