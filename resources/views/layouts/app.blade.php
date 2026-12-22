@@ -223,7 +223,7 @@
             </div>
         </aside>
 
-        <main class="min-w-0 flex-1" id="main-content" tabindex="-1" @hasSection('soft_nav') data-soft-nav @endif>
+        <main class="min-w-0 flex-1" id="main-content" tabindex="-1" @hasSection('soft_nav') data-soft-nav="@yield('soft_nav')" @endif>
             <div class="mx-auto max-w-7xl px-4 py-5 sm:px-8 lg:px-6 lg:py-8 xl:px-10" data-soft-region>
                 <header class="flex flex-col gap-5 pb-2 sm:flex-row sm:items-end sm:justify-between" id="page-header" data-soft-keep>
                     <div>
@@ -272,7 +272,36 @@
                 @endif
 
                 <div class="page-enter mt-6">
+                    @hasSection('soft_nav')
+                        {{-- Remembers the listeners the page's own scripts add, so an in-place change can remove them (see ui.js). --}}
+                        <script data-soft-once>
+                            (() => {
+                                const add = EventTarget.prototype.addEventListener;
+                                let controller = null;
+
+                                window.pageListeners = {
+                                    begin() {
+                                        controller?.abort();
+                                        controller = new AbortController();
+                                        const { signal } = controller;
+                                        EventTarget.prototype.addEventListener = function (type, listener, options) {
+                                            const settings = typeof options === 'object' && options !== null ? options : { capture: Boolean(options) };
+
+                                            return add.call(this ?? window, type, listener, settings.signal ? settings : { ...settings, signal });
+                                        };
+                                    },
+                                    end() {
+                                        EventTarget.prototype.addEventListener = add;
+                                    },
+                                };
+                                window.pageListeners.begin();
+                            })();
+                        </script>
+                    @endif
                     @yield('content')
+                    @hasSection('soft_nav')
+                        <script data-soft-once>window.pageListeners.end();</script>
+                    @endif
                 </div>
             </div>
         </main>

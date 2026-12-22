@@ -81,7 +81,7 @@
             <input type="hidden" name="tab" value="{{ $baseQuery['tab'] }}">
 
             <div class="flex flex-wrap items-center gap-2">
-                <div class="chip-row flex items-center gap-2 max-sm:-mx-5 max-sm:w-[calc(100%+2.5rem)] max-sm:overflow-x-auto max-sm:px-5 sm:contents">
+                <div class="max-sm:relative chip-row flex items-center gap-2 max-sm:-mx-5 max-sm:w-[calc(100%+2.5rem)] max-sm:overflow-x-auto max-sm:px-5 sm:contents">
                 <a class="{{ $pillBase }} {{ $activeType === 'all' && ! $isCustomRange ? $pillOn : $pillOff }}" href="{{ route('unpaid.index', $baseQuery) }}">All</a>
                 <a class="{{ $pillBase }} {{ $activeType === 'online' ? $pillOn : $pillOff }}" href="{{ route('unpaid.index', $baseQuery + ['type' => 'online']) }}">Online orders</a>
                 <a class="{{ $pillBase }} {{ $activeType === 'walk_in' ? $pillOn : $pillOff }}" href="{{ route('unpaid.index', $baseQuery + ['type' => 'walk_in']) }}">Walk-in</a>
@@ -182,7 +182,7 @@
                 @endforeach
             </ul>
 
-            <div class="mt-6 overflow-x-auto max-xl:hidden">
+            <div class="relative mt-6 overflow-x-auto max-xl:hidden">
                 <table class="stack-table w-full min-w-[940px] text-left text-sm">
                     <thead class="border-b border-rose-200 bg-rose-50/60 text-xs font-semibold text-rose-800/80">
                         <tr>
@@ -841,7 +841,7 @@
                     <label class="flex items-center gap-1.5"><input type="radio" name="receipt_width" value="58"> 58 mm</label>
                 </fieldset>
 
-                <div class="mt-4 max-h-[55vh] overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-2" data-receipt-body>
+                <div class="relative mt-4 max-h-[55vh] overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-2" data-receipt-body>
                     <p class="p-4 text-sm font-medium text-slate-500">Loading receipt...</p>
                 </div>
 

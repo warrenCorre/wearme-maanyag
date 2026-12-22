@@ -13,6 +13,12 @@ class AssistantFigureCheck
     /** Words that turn a small number into a claim about the store. */
     private const STORE_UNITS = 'left|sold|pieces?|pcs|units?|sales?|stocks?|items?|products?|transactions?|orders?|customers?|buyers?|unpaid|balances?|available|remaining|buok|nabilin|nahalin|nabenta|natira|natitira|piraso|produkto';
 
+    /**
+     * Numbers written as words ("baynte-kuwatro", "twenty-four") cannot be compared with the records, and the
+     * model gets them wrong in Cebuano and Tagalog, so they are sent back to be written in digits.
+     */
+    private const SPELLED_NUMBER = '/(?<!\pL)(?:b[ae][iy]?nte|tr[ae][iy]?nta|kwarenta|kuwarenta|singkwenta|singkuwenta|sais[ei]nta|set[ei]nta|uts[ei]nta|otsenta|nobenta|dalawampu|tatlumpu|apatnapu|limampu|kawhaan|katloan|kap-?atan|kalim-?an|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[\s-]*(?:y|\'t|t)?[\s-]*(?:uno|dos|tres|k[uw]+atro|kwatro|singko|sais|s[iy]+ete|otso|nuwebe|nueve|isa|dalawa|tatlo|apat|lima|anim|pito|walo|siyam|one|two|three|four|five|six|seven|eight|nine)(?!\pL))?/iu';
+
     private const PRICE_IDEA = '/(?:off|discount|discounted|less|markdown|mark down|promo|tawad|bawas)/iu';
 
     /**
@@ -52,7 +58,9 @@ class AssistantFigureCheck
             }
         }
 
-        return array_slice(array_values(array_unique($unsupported)), 0, 5);
+        preg_match_all(self::SPELLED_NUMBER, $text, $spelled);
+
+        return array_slice(array_values(array_unique([...$unsupported, ...array_map(trim(...), $spelled[0])])), 0, 5);
     }
 
     /** @return list<float> */

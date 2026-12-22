@@ -133,7 +133,7 @@ class SalesTransactionController extends Controller
     {
         $validated = $request->validate([
             'sale_type' => ['required', Rule::in(['walk_in', 'online'])],
-            'online_platform' => ['nullable', 'required_if:sale_type,online', 'string', 'max:50', Rule::in(['TikTok', 'Facebook', 'Messenger'])],
+            'online_platform' => ['nullable', 'required_if:sale_type,online', 'string', 'max:50', Rule::in(['TikTok', 'Facebook'])],
             'payment_status' => ['required', Rule::in(['paid'])],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => [

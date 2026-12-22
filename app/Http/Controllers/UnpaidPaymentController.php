@@ -173,7 +173,7 @@ class UnpaidPaymentController extends Controller
                 'required_if:sale_type,online',
                 'string',
                 'max:50',
-                Rule::in(['TikTok', 'Facebook', 'Messenger']),
+                Rule::in(['TikTok', 'Facebook']),
             ],
 
             'products' => ['required', 'array', 'min:1'],

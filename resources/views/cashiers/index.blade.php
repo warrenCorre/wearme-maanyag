@@ -105,7 +105,7 @@
                 @endforeach
             </ul>
 
-            <div class="mt-6 overflow-x-auto max-xl:hidden">
+            <div class="relative mt-6 overflow-x-auto max-xl:hidden">
                 <table class="stack-table w-full min-w-[760px] text-left text-sm">
                     <thead class="border-b border-rose-200 bg-rose-50/60 text-xs font-semibold text-rose-800/80">
                         <tr>

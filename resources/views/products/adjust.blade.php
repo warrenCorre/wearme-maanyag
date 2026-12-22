@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Adjust Stock - Wear Me Maanyag')
+@section('soft_nav', 'on')
 @section('page_title', 'Adjust stock')
 @section('page_description', 'Record a non-sales stock change and keep its history.')
 
@@ -82,7 +83,7 @@
                 @endforeach
             </ul>
 
-            <div class="mt-6 overflow-x-auto max-xl:hidden">
+            <div class="relative mt-6 overflow-x-auto max-xl:hidden">
                 <table class="stack-table w-full min-w-[800px] text-left text-sm">
                     <thead class="border-b border-rose-200 bg-rose-50/60 text-xs font-semibold text-rose-800/80">
                         <tr>

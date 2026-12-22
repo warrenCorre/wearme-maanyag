@@ -2,7 +2,7 @@
 
 @php($isOwner = auth()->user()->role === 'store_owner')
 @php($isOnline = old('sale_type') === 'online')
-@php($fieldClass = 'w-full rounded-xl border border-rose-200 bg-surface px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100')
+@php($fieldClass = 'w-full rounded-xl border border-rose-200 bg-surface px-4 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100')
 
 @section('title', ($isOwner ? 'New sale' : 'Sales Transaction').' - Wear Me Maanyag')
 @section('page_title', $isOwner ? 'New sale' : 'Sales Transaction')
@@ -26,29 +26,31 @@
         @csrf
         <input type="hidden" name="payment_status" value="paid">
 
-        <section class="rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6">
-            <fieldset class="flex flex-wrap items-center gap-3">
-                <legend class="sr-only">Sales type</legend>
-                <span class="text-xs font-bold uppercase tracking-wide text-slate-500 max-sm:w-full" aria-hidden="true">Sales type:</span>
-                {{-- Phones: one even two-part switch, so neither choice drops onto its own line. --}}
-                <div class="grid grid-cols-2 gap-1 rounded-full border border-rose-200 bg-rose-50/60 p-1 max-sm:w-full sm:flex sm:gap-3 sm:border-0 sm:bg-transparent sm:p-0">
-                    @foreach (['walk_in' => 'Walk-in sales', 'online' => 'Online sales'] as $value => $label)
-                        <label class="inline-flex h-10 cursor-pointer items-center justify-center whitespace-nowrap rounded-full border border-rose-200 bg-surface px-5 text-sm font-bold text-slate-700 transition hover:border-rose-300 has-[:checked]:border-rose-600 has-[:checked]:bg-rose-600 has-[:checked]:text-white has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-rose-100 max-sm:border-transparent max-sm:bg-transparent max-sm:px-3">
-                            <input class="sr-only" type="radio" name="sale_type" value="{{ $value }}" @checked($value === 'online' ? $isOnline : ! $isOnline)>
-                            {{ $label }}
-                        </label>
-                    @endforeach
-                </div>
-            </fieldset>
+        <section class="rounded-3xl border border-rose-100 bg-surface px-5 py-4 shadow-card sm:px-6">
+            {{-- One row on wide screens, so the products start high on the page. --}}
+            <div class="flex flex-wrap items-center gap-x-8 gap-y-3">
+                <fieldset class="flex flex-wrap items-center gap-3">
+                    <legend class="sr-only">Sales type</legend>
+                    <span class="text-xs font-bold uppercase tracking-wide text-slate-500 max-sm:w-full" aria-hidden="true">Sales type:</span>
+                    {{-- Phones: one even two-part switch, so neither choice drops onto its own line. --}}
+                    <div class="grid grid-cols-2 gap-1 rounded-full border border-rose-200 bg-rose-50/60 p-1 max-sm:w-full sm:flex sm:gap-3 sm:border-0 sm:bg-transparent sm:p-0">
+                        @foreach (['walk_in' => 'Walk-in sales', 'online' => 'Online sales'] as $value => $label)
+                            <label class="inline-flex h-10 cursor-pointer items-center justify-center whitespace-nowrap rounded-full border border-rose-200 bg-surface px-5 text-sm font-bold text-slate-700 transition hover:border-rose-300 has-[:checked]:border-rose-600 has-[:checked]:bg-rose-600 has-[:checked]:text-white has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-rose-100 max-sm:border-transparent max-sm:bg-transparent max-sm:px-3">
+                                <input class="sr-only" type="radio" name="sale_type" value="{{ $value }}" @checked($value === 'online' ? $isOnline : ! $isOnline)>
+                                {{ $label }}
+                            </label>
+                        @endforeach
+                    </div>
+                </fieldset>
 
-            <div id="online-fields" class="mt-6 space-y-6 border-t border-rose-100 pt-6 {{ $isOnline ? '' : 'hidden' }}">
-                <fieldset>
-                    <legend class="text-sm font-bold text-slate-700">Source of transaction</legend>
-                    <div class="mt-3 grid gap-3 sm:grid-cols-3">
-                        @foreach (['Facebook', 'TikTok', 'Messenger'] as $platform)
-                            <label class="flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-xl border border-rose-200 bg-surface px-4 text-sm font-bold text-slate-700 transition hover:border-rose-300 has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50 has-[:checked]:text-rose-700 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-rose-100">
-                                {{ $platform }}
-                                <input class="h-4 w-4 accent-rose-600" type="radio" name="online_platform" value="{{ $platform }}" data-online-input @checked(old('online_platform') === $platform) @required($isOnline) @disabled(! $isOnline)>
+                <fieldset data-online-section class="min-w-0 {{ $isOnline ? '' : 'hidden' }} max-sm:w-full">
+                    <legend class="sr-only">Source of transaction</legend>
+                    <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
+                        <span class="text-xs font-bold uppercase tracking-wide text-slate-500 max-sm:col-span-2" aria-hidden="true">Source:</span>
+                        @foreach (['Facebook', 'TikTok'] as $platform)
+                            <label class="flex h-10 cursor-pointer items-center justify-between gap-2.5 rounded-full border border-rose-200 bg-surface px-4 text-sm font-bold text-slate-700 transition hover:border-rose-300 has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50 has-[:checked]:text-rose-700 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-rose-100 max-sm:justify-center max-sm:px-2">
+                                <span class="flex items-center gap-2"><x-platform-logo :platform="$platform" />{{ $platform }}</span>
+                                <input class="h-4 w-4 accent-rose-600 max-sm:sr-only" type="radio" name="online_platform" value="{{ $platform }}" data-online-input @checked(old('online_platform') === $platform) @required($isOnline) @disabled(! $isOnline)>
                             </label>
                         @endforeach
                     </div>
@@ -56,38 +58,40 @@
                         <p class="mt-2 text-xs font-semibold text-rose-700">{{ $message }}</p>
                     @enderror
                 </fieldset>
+            </div>
 
-                <div>
+            <div data-online-section class="mt-4 border-t border-rose-100 pt-4 {{ $isOnline ? '' : 'hidden' }}">
+                <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                     <h2 class="text-sm font-bold text-slate-700">Customer details</h2>
-                    <p class="mt-1 text-xs font-medium text-slate-500">Needed to ship the order. Tell the customer: we keep these only to deliver this order, and only the store owner sees them.</p>
-                    <div class="mt-3 grid gap-4 md:grid-cols-2">
-                        <div>
-                            <label class="sr-only" for="customer_name">Customer name</label>
-                            <input class="{{ $fieldClass }}" id="customer_name" name="customer_name" type="text" maxlength="150" placeholder="Customer name" value="{{ old('customer_name') }}" data-online-input @required($isOnline) @disabled(! $isOnline)>
-                        </div>
-                        <div>
-                            <label class="sr-only" for="customer_contact">Contact number</label>
-                            <input class="{{ $fieldClass }}" id="customer_contact" name="customer_contact" type="text" maxlength="20" placeholder="Contact number" value="{{ old('customer_contact') }}" data-online-input @required($isOnline) @disabled(! $isOnline)>
-                        </div>
-                        <div class="md:col-span-2">
-                            <label class="sr-only" for="delivery_address">Delivery address</label>
-                            <input class="{{ $fieldClass }}" id="delivery_address" name="delivery_address" type="text" maxlength="255" placeholder="Delivery address" value="{{ old('delivery_address') }}" data-online-input @required($isOnline) @disabled(! $isOnline)>
-                        </div>
+                    <p class="text-xs font-medium text-slate-500">Needed to ship the order. Tell the customer: we keep these only to deliver this order, and only the store owner sees them.</p>
+                </div>
+                <div class="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)]">
+                    <div>
+                        <label class="sr-only" for="customer_name">Customer name</label>
+                        <input class="{{ $fieldClass }}" id="customer_name" name="customer_name" type="text" maxlength="150" placeholder="Customer name" value="{{ old('customer_name') }}" data-online-input @required($isOnline) @disabled(! $isOnline)>
+                    </div>
+                    <div>
+                        <label class="sr-only" for="customer_contact">Contact number</label>
+                        <input class="{{ $fieldClass }}" id="customer_contact" name="customer_contact" type="text" maxlength="20" placeholder="Contact number" value="{{ old('customer_contact') }}" data-online-input @required($isOnline) @disabled(! $isOnline)>
+                    </div>
+                    <div class="md:col-span-2 xl:col-span-1">
+                        <label class="sr-only" for="delivery_address">Delivery address</label>
+                        <input class="{{ $fieldClass }}" id="delivery_address" name="delivery_address" type="text" maxlength="255" placeholder="Delivery address" value="{{ old('delivery_address') }}" data-online-input @required($isOnline) @disabled(! $isOnline)>
                     </div>
                 </div>
             </div>
         </section>
 
-        <div class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem] 2xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div class="grid items-start gap-6 xl:items-stretch xl:grid-cols-[minmax(0,1fr)_20rem] 2xl:grid-cols-[minmax(0,1fr)_22rem]">
             <x-product-picker :products="$products" :categories="$categories" name="items" />
 
-            <aside class="rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6 xl:sticky xl:top-6" aria-labelledby="summary-heading">
+            <aside class="rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6 xl:flex xl:flex-col" aria-labelledby="summary-heading">
                 <h2 class="text-lg font-bold" id="summary-heading">Transaction summary</h2>
 
-                <ul class="mt-4 space-y-2 text-sm" data-summary-lines aria-live="polite"></ul>
+                <ul class="relative mt-4 space-y-2 text-sm xl:max-h-[max(6rem,calc(100dvh-34rem))] xl:overflow-y-auto" data-summary-lines aria-live="polite"></ul>
                 <p class="mt-4 text-sm font-medium text-slate-500" data-summary-empty>No products added yet. Use + to add items.</p>
 
-                <div class="mt-4 flex items-baseline justify-between border-t border-rose-100 pt-4">
+                <div class="mt-4 flex items-baseline justify-between xl:mt-auto border-t border-rose-100 pt-4">
                     <span class="text-sm font-bold text-slate-700">Total <span class="font-medium text-slate-500" data-summary-count>(0 items)</span></span>
                     <span class="font-display text-2xl font-extrabold tabular-nums text-rose-700" data-summary-total aria-live="polite">₱0.00</span>
                 </div>
@@ -95,19 +99,19 @@
                 <x-button class="mt-5 w-full" type="submit" size="lg" icon="check" data-record-sale :disabled="true">Record sale</x-button>
                 <p class="mt-2 text-xs font-medium text-slate-500">Prices and the total are checked again against the database when you record.</p>
 
-                <div class="mt-5 border-t border-rose-100 pt-4" @if ($recordedSale) data-recorded-sale @endif>
+                <div class="mt-4 border-t border-rose-100 pt-4" @if ($recordedSale) data-recorded-sale @endif>
                     <p class="text-xs font-bold uppercase tracking-wide text-slate-500">After recording</p>
                     @if ($recordedSale)
                         <div class="mt-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3">
                             <p class="text-sm font-bold text-emerald-800">Sale {{ $recordedSale->transaction_no }} recorded</p>
                             <p class="mt-0.5 font-display text-xl font-extrabold tabular-nums text-emerald-900">₱{{ number_format((float) $recordedSale->total_amount, 2) }}</p>
                         </div>
-                        <div class="mt-3 grid gap-2">
+                        <div class="mt-3 grid grid-cols-2 gap-2">
                             <x-button size="sm" icon="printer" :href="route('receipts.index', $recordedSale)" aria-label="Print receipt">Print</x-button>
                             <x-button size="sm" variant="outline" icon="download" :href="route('receipts.download', $recordedSale)" aria-label="Download receipt">Download</x-button>
                         </div>
                     @else
-                        <div class="mt-3 grid gap-2">
+                        <div class="mt-3 grid grid-cols-2 gap-2">
                             <x-button size="sm" variant="outline" icon="printer" :disabled="true" aria-label="Print receipt">Print</x-button>
                             <x-button size="sm" variant="outline" icon="download" :disabled="true" aria-label="Download receipt">Download</x-button>
                         </div>
@@ -120,17 +124,19 @@
 
     <script>
         (() => {
-            const onlineFields = document.getElementById('online-fields');
+            const onlineSections = document.querySelectorAll('[data-online-section]');
             document.querySelectorAll('input[name="sale_type"]').forEach((radio) => {
                 radio.addEventListener('change', () => {
                     const isOnline = radio.value === 'online' && radio.checked;
-                    onlineFields.classList.toggle('hidden', !isOnline);
-                    onlineFields.querySelectorAll('[data-online-input]').forEach((input) => {
-                        input.required = isOnline;
-                        input.disabled = !isOnline;
-                        if (!isOnline && input.type === 'radio') {
-                            input.checked = false;
-                        }
+                    onlineSections.forEach((section) => {
+                        section.classList.toggle('hidden', !isOnline);
+                        section.querySelectorAll('[data-online-input]').forEach((input) => {
+                            input.required = isOnline;
+                            input.disabled = !isOnline;
+                            if (!isOnline && input.type === 'radio') {
+                                input.checked = false;
+                            }
+                        });
                     });
                 });
             });

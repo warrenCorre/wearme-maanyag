@@ -49,7 +49,7 @@
                 <p class="mt-2 px-3 text-xs font-medium leading-relaxed text-slate-500">Your chats stay here for {{ $retentionDays }} days. Pick one to continue where you left off.</p>
             </div>
 
-            <nav class="min-h-0 flex-1 overflow-y-auto px-2 pb-3 pt-2 [scrollbar-width:thin]" aria-label="Saved chats" data-chat-list>
+            <nav class="relative min-h-0 flex-1 overflow-y-auto px-2 pb-3 pt-2 [scrollbar-width:thin]" aria-label="Saved chats" data-chat-list>
                 @foreach ($chatGroups as $groupLabel => $groupChats)
                     <section class="mb-3 last:mb-0" data-chat-group="{{ $groupLabel }}">
                         <h3 class="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">{{ $groupLabel }}</h3>
@@ -84,7 +84,7 @@
                 </a>
             </header>
 
-            <div id="assistant-messages" class="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-5 py-6 sm:px-8" aria-live="polite">
+            <div id="assistant-messages" class="relative flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-5 py-6 sm:px-8" aria-live="polite">
                 @foreach ($savedMessages as $savedMessage)
                     @if ($savedMessage->role === 'owner')
                         <x-assistant.question>{{ $savedMessage->body }}</x-assistant.question>

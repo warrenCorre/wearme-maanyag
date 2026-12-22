@@ -121,6 +121,22 @@ class SalesTransactionStoreTest extends TestCase
         $this->assertDatabaseHas('tbl_sales_transactions', ['sale_type' => 'walk_in', 'customer_name' => null]);
     }
 
+    public function test_online_sales_are_offered_only_through_facebook_and_tiktok(): void
+    {
+        [$cashier, $tee] = $this->setUpStore();
+
+        $this->actingAs($cashier)->from(route('sales.create'))->post(route('sales.store'), [
+            'sale_type' => 'online', 'online_platform' => 'Messenger', 'payment_status' => 'paid',
+            'customer_name' => 'Fictional Buyer', 'customer_contact' => '0000000002', 'delivery_address' => 'Fictional street',
+            'items' => [['product_id' => $tee->id, 'quantity' => 1]],
+        ])->assertSessionHasErrors('online_platform');
+        $this->assertDatabaseCount('tbl_sales_transactions', 0);
+
+        $this->actingAs($cashier)->get(route('sales.create'))
+            ->assertSeeInOrder(['value="Facebook"', 'value="TikTok"'], false)
+            ->assertDontSee('Messenger');
+    }
+
     public function test_cashier_lands_on_the_recording_page_and_gets_receipt_actions_after_recording(): void
     {
         [$cashier, $tee] = $this->setUpStore();
