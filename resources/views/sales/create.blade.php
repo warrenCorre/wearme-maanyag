@@ -45,11 +45,11 @@
 
                 <fieldset data-online-section class="min-w-0 {{ $isOnline ? '' : 'hidden' }} max-sm:w-full">
                     <legend class="sr-only">Source of transaction</legend>
-                    <div class="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
-                        <span class="text-xs font-bold uppercase tracking-wide text-slate-500 max-sm:col-span-3" aria-hidden="true">Source:</span>
-                        @foreach (['Facebook', 'TikTok', 'Messenger'] as $platform)
+                    <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
+                        <span class="text-xs font-bold uppercase tracking-wide text-slate-500 max-sm:col-span-2" aria-hidden="true">Source:</span>
+                        @foreach (['Facebook', 'TikTok'] as $platform)
                             <label class="flex h-10 cursor-pointer items-center justify-between gap-2.5 rounded-full border border-rose-200 bg-surface px-4 text-sm font-bold text-slate-700 transition hover:border-rose-300 has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50 has-[:checked]:text-rose-700 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-rose-100 max-sm:justify-center max-sm:px-2">
-                                {{ $platform }}
+                                <span class="flex items-center gap-2"><x-platform-logo :platform="$platform" />{{ $platform }}</span>
                                 <input class="h-4 w-4 accent-rose-600 max-sm:sr-only" type="radio" name="online_platform" value="{{ $platform }}" data-online-input @checked(old('online_platform') === $platform) @required($isOnline) @disabled(! $isOnline)>
                             </label>
                         @endforeach

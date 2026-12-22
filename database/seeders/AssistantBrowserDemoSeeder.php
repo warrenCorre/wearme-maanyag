@@ -157,7 +157,7 @@ class AssistantBrowserDemoSeeder extends Seeder
     {
         return [
             'sale_type' => $saleType,
-            'online_platform' => $saleType === 'online' ? 'Messenger' : '',
+            'online_platform' => $saleType === 'online' ? 'Facebook' : '',
             'products' => array_map(fn (array $item): array => [
                 'product_id' => $item[0]->id, 'quantity' => $item[1],
             ], $items),

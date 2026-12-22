@@ -148,7 +148,7 @@ class AssistantExpandedDemoSeeder extends Seeder
     {
         return [
             'sale_type' => $saleType,
-            'online_platform' => $saleType === 'online' ? 'Messenger' : '',
+            'online_platform' => $saleType === 'online' ? 'Facebook' : '',
             'products' => array_map(fn (array $item): array => ['product_id' => $products[$item[0]]->id, 'quantity' => $item[1]], $items),
             'customer_name' => 'DEMO Fictional '.$number,
             'customer_contact' => '0000000000',
