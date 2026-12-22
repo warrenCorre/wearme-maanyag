@@ -351,6 +351,87 @@ class AssistantStoreChatTest extends TestCase
             ->assertSee(e($reply->json('result.download')), false)->assertSee('download aria-label', false);
     }
 
+    public function test_notes_are_written_after_the_figures_and_corrected_once(): void
+    {
+        $this->product('Synthetic Tote', 280, 1);
+        $options = ['report' => 'custom', 'format' => 'pdf', 'sections' => ['low_stock'], 'compare_with' => 'none', 'with_notes' => true];
+        $wrong = ['Synthetic Tote has 77 pieces left, so restock it.', 'Set its alert higher than 2.'];
+        $right = ['Synthetic Tote has 1 piece left, so restock it.', 'Set its alert higher than 2.'];
+
+        $this->gemini([
+            [$this->looksUp('make_file', $options, 'a')],
+            [$this->looksUp('make_file', [...$options, 'notes' => $wrong], 'b')],
+            [$this->looksUp('make_file', [...$options, 'notes' => $right], 'c')],
+            $this->says('Your low stock report with my notes is below.'),
+        ]);
+        $answer = $this->ask('low stock report with your advice in the file');
+
+        $this->assertSame('Your low stock report with my notes is below.', $answer['message']);
+        $this->assertStringContainsString('notes=', $answer['download']);
+        $this->assertStringContainsString('Not yet. Call make_file again', Http::recorded()[1][0]->body());
+        $this->assertStringContainsString('77', Http::recorded()[2][0]->body());
+    }
+
+    #[DataProvider('adviceRequests')]
+    public function test_the_owners_words_decide_whether_a_file_gets_advice(string $question, bool $isAsked): void
+    {
+        $this->product('Synthetic Tote', 280, 1);
+        $options = ['report' => 'custom', 'format' => 'pdf', 'sections' => ['low_stock'], 'compare_with' => 'none', 'with_notes' => false];
+        $notes = ['Synthetic Tote has 1 piece left, so restock it.', 'Show Synthetic Tote first in your posts.'];
+
+        $this->gemini([
+            [$this->looksUp('make_file', $options, 'a')],
+            ...($isAsked ? [[$this->looksUp('make_file', [...$options, 'notes' => $notes], 'b')]] : []),
+            $this->says('Your low stock report is below.'),
+        ]);
+
+        $this->assertSame($isAsked, str_contains($this->ask($question)['download'], 'notes='));
+    }
+
+    /** @return array<string, array{string, bool}> */
+    public static function adviceRequests(): array
+    {
+        return [
+            'English' => ['low stock report in PDF with your advice inside', true],
+            'Bisaya' => ['himoi ko og PDF sa low stock, apil imong mga tambag', true],
+            'Taglish' => ['gawan mo ako ng PDF ng low stock na may payo mo', true],
+            'plain' => ['low stock report in PDF', false],
+            'refused' => ['low stock report in PDF without your advice', false],
+        ];
+    }
+
+    public function test_a_file_never_claims_notes_that_were_not_written(): void
+    {
+        $this->product('Synthetic Tote', 280, 1);
+        $options = ['report' => 'custom', 'format' => 'pdf', 'sections' => ['low_stock'], 'compare_with' => 'none', 'with_notes' => true];
+
+        $this->gemini([
+            [$this->looksUp('make_file', $options, 'a')],
+            $this->says('Your report with my advice is below.'),
+            $this->says('Your report with my advice is below.'),
+        ]);
+        $answer = $this->ask('low stock report with your advice in the file');
+
+        $this->assertStringContainsString('I left my written advice out', $answer['message']);
+        $this->assertStringNotContainsString('notes=', $answer['download']);
+    }
+
+    public function test_the_file_is_still_given_when_its_notes_never_pass(): void
+    {
+        $this->product('Synthetic Tote', 280, 1);
+        $options = ['report' => 'custom', 'format' => 'pdf', 'sections' => ['low_stock'], 'compare_with' => 'none', 'with_notes' => true];
+        $wrong = [...$options, 'notes' => ['Synthetic Tote has 77 pieces left.', 'Restock it.']];
+
+        $this->gemini([
+            [$this->looksUp('make_file', $options, 'a')], [$this->looksUp('make_file', $wrong, 'b')], [$this->looksUp('make_file', $wrong, 'c')],
+        ]);
+        $answer = $this->ask('low stock report with your advice in the file');
+
+        $this->assertStringContainsString('I left my written advice out', $answer['message']);
+        $this->assertStringStartsWith('/assistant/custom-report?', $answer['download']);
+        $this->assertStringNotContainsString('notes=', $answer['download']);
+    }
+
     public function test_a_file_is_never_promised_without_one(): void
     {
         $promise = $this->says('Your sales PDF is ready! Just open it.');

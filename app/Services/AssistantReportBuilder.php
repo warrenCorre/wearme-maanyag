@@ -5,7 +5,9 @@ namespace App\Services;
 use App\Models\Product;
 use App\Models\UnpaidPayment;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Crypt;
 use InvalidArgumentException;
 
 /**
@@ -79,6 +81,9 @@ class AssistantReportBuilder
                 'previous' => $this->facts->previousWindow($period, $now),
                 default => $this->facts->window($this->period($arguments['compare_with'], $now), $now),
             };
+
+            // A period compared with itself says nothing.
+            $compare = $compare == $window ? null : $compare;
         }
 
         return ['sections' => $sections, 'window' => $window, 'compare' => $compare, 'words' => $words, 'channel' => $channel];
@@ -184,6 +189,85 @@ class AssistantReportBuilder
                 'total' => isset($section['total']) ? array_filter(array_combine($section['columns'], array_column($section['total'], 0)), is_numeric(...)) : null,
             ], fn (mixed $value): bool => $value !== null && $value !== []), $report['sections']),
         ], fn (mixed $value): bool => $value !== null);
+    }
+
+    /**
+     * The figures one note may use. A note that names products, channels or days gets only their rows and the
+     * totals, so a real figure cannot be given to the wrong product. Single unpaid sales are never included.
+     *
+     * @param  array<string, mixed>  $report
+     */
+    public function figuresFor(array $report, string $note): string
+    {
+        $always = [$report['period'], $report['compared_with'] ?? '', $report['filter'] ?? ''];
+        $rows = [];
+
+        foreach ($report['sections'] as $section) {
+            // The headings hold figures too: "Sold in 30 days".
+            $always[] = implode(' | ', [...$section['columns'], ...array_column($section['total'] ?? [], 0)]);
+
+            foreach ($section['name'] === 'unpaid' ? [] : $section['rows'] as $row) {
+                $line = implode(' | ', array_column($row, 0));
+
+                if ($section['name'] === 'sales_totals') {
+                    $always[] = $line;
+                } else {
+                    $rows[] = ['label' => $this->label($row), 'line' => $line];
+                }
+            }
+        }
+
+        $named = array_filter($rows, fn (array $row): bool => $this->isIn($row['label'], $note));
+        $others = $named === [] ? [] : array_diff(array_column($rows, 'label'), array_column($named, 'label'));
+        $points = array_filter($report['points'], fn (string $point): bool => array_filter($others, fn (string $label): bool => $this->isIn($label, $point)) === []);
+
+        return implode("\n", [...$always, ...$points, ...array_column($named === [] ? $rows : $named, 'line')]);
+    }
+
+    /** @param array<string, mixed> $report */
+    public function isNamedIn(array $report, string $note): bool
+    {
+        return collect($report['sections'])->whereNotIn('name', ['sales_totals', 'unpaid'])->pluck('rows')->collapse()
+            ->contains(fn (array $row): bool => $this->isIn($this->label($row), $note));
+    }
+
+    /**
+     * "Thu, Dec 3" is also named by "Dec 3".
+     *
+     * @param  list<array{mixed, string}>  $row
+     */
+    private function label(array $row): string
+    {
+        return preg_replace('/^\pL{3}, /u', '', (string) $row[0][0]) ?? '';
+    }
+
+    private function isIn(string $label, string $text): bool
+    {
+        return $label !== '' && preg_match('/(?<![\pL\d])'.preg_quote($label, '/').'(?![\pL\d])/iu', $text) === 1;
+    }
+
+    /**
+     * The notes for the file's link: encrypted, because links end up in browser histories and server logs.
+     *
+     * @param  list<string>  $notes
+     */
+    public function sealNotes(array $notes, CarbonImmutable $now): string
+    {
+        return Crypt::encryptString(base64_encode(gzdeflate(json_encode(['items' => $notes, 'written' => $now->format('M j, Y, g:i A')], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), 9)));
+    }
+
+    /** @return array{items: list<string>, written: string}|null */
+    public function openNotes(?string $sealed): ?array
+    {
+        if ($sealed === null) {
+            return null;
+        }
+
+        try {
+            return json_decode((string) gzinflate((string) base64_decode(Crypt::decryptString($sealed), true)), true, 4, JSON_THROW_ON_ERROR);
+        } catch (DecryptException|\JsonException) {
+            throw new InvalidArgumentException('The notes of this report can no longer be read.');
+        }
     }
 
     /**

@@ -181,6 +181,7 @@ class ReportController extends Controller
             'compare_with' => ['nullable', 'string', 'max:30'],
             'words' => ['nullable', 'string', 'max:200'],
             'channel' => ['nullable', 'string', 'max:20'],
+            'notes' => ['nullable', 'string', 'max:6000'],
             'owner' => ['required', 'integer'],
         ]);
 
@@ -189,6 +190,7 @@ class ReportController extends Controller
 
         try {
             $report = $builder->build($builder->specFromQuery($validated, $now), $now);
+            $report['notes'] = $builder->openNotes($validated['notes'] ?? null);
         } catch (InvalidArgumentException $exception) {
             abort(422, $exception->getMessage());
         }

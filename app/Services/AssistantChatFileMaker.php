@@ -27,7 +27,19 @@ class AssistantChatFileMaker
         'overview' => "today's sales and activity, current stock and low stock, unpaid totals, all-time best sellers, and collection dates",
     ];
 
-    public function __construct(private AssistantStoreChatTools $tools, private AssistantReportBuilder $builder) {}
+    /** Only the custom report can hold notes, so these take the place of the fixed reports when notes are asked for. */
+    private const SECTIONS_WITH_NOTES = [
+        'sales' => ['sales_totals', 'sales_by_day', 'products_sold'],
+        'stock' => ['low_stock', 'stock_list'],
+        'overview' => ['sales_totals', 'low_stock', 'unpaid'],
+    ];
+
+    private const NO_NOTES = 'None. The file has figures only, so do not say it holds insights or advice.';
+
+    private const NOTES_GUIDE = 'Write 2 to 4 notes for the Owner, each one or two short sentences: name the exact product, channel or day with its figure from this result, then say one concrete thing to do about it. '
+        .'Copy figures exactly, in digits, and use no other number at all: no sums, no discount sizes, no restock amounts, no numbers in words. Do not repeat the main points, do not guess causes, do not say what happened before this period unless the result shows it, and do not mention profit, cost or customers. Use the language the Owner used.';
+
+    public function __construct(private AssistantStoreChatTools $tools, private AssistantReportBuilder $builder, private AssistantFigureCheck $figureCheck) {}
 
     /** @return array<string, mixed> */
     public function declaration(): array
@@ -39,7 +51,7 @@ class AssistantChatFileMaker
                 .'"sales" (the plain sales report of one whole day, week, month or year: '.self::CONTENTS['sales'].'; needs period), '
                 .'"stock" (the full stock file: '.self::CONTENTS['stock'].'), '
                 .'"overview" (only today and right now: '.self::CONTENTS['overview'].'; PDF only). '
-                .'There is no report of customers, staff, costs or profit. Files hold figures and tables, not written insights or advice: when those are asked for, say they are not in the file and give them in the chat from the figures you looked up.',
+                .'There is no report of customers, staff, costs or profit. Only the custom report can hold written insights: set with_notes when the Owner asks for insights, advice, recommendations or an analysis in the file.',
             'parameters' => ['type' => 'object', 'properties' => [
                 'report' => ['type' => 'string', 'enum' => ['custom', 'sales', 'stock', 'overview']],
                 'format' => ['type' => 'string', 'enum' => ['pdf', 'excel'], 'description' => 'Use pdf unless the Owner wants Excel, a spreadsheet or CSV.'],
@@ -49,15 +61,18 @@ class AssistantChatFileMaker
                 'words' => ['type' => 'array', 'items' => ['type' => 'string'], 'maxItems' => 4, 'description' => 'Custom only. Limits the report to one category or product, such as ["dress"]. Every word must match.'],
                 'channel' => ['type' => 'string', 'enum' => array_keys(AssistantReportBuilder::CHANNELS), 'description' => 'Custom only. Limits the report to one channel. To compare channels, use sales_by_channel without this.'],
                 'compare_with' => ['type' => 'string', 'description' => 'Always decide this. "none" when no comparison was asked. When the Owner says compare, versus, or "with last month", give that period, such as last_month, or "previous" for the same number of days before. Only the custom report can compare.'],
-            ], 'required' => ['report', 'format', 'compare_with']],
+                'with_notes' => ['type' => 'boolean', 'description' => 'Always decide this. True when the Owner asks for insights, advice, recommendations, suggestions or an analysis with the report, in any language (tambag, sugyot, payo, mungkahi). Otherwise false. The first call returns the figures; then call again with the same options and notes.'],
+                'notes' => ['type' => 'array', 'items' => ['type' => 'string'], 'maxItems' => 4, 'description' => 'Your written notes. Leave this out of the first call: notes written before the figures came back are refused.'],
+            ], 'required' => ['report', 'format', 'compare_with', 'with_notes']],
         ];
     }
 
     /**
      * @param  array<string, mixed>  $arguments
-     * @return array{facts: array<string, mixed>, file: array{url: string, name: string, type: string}|null, lookup: string|null} The lookup names the records the file reads.
+     * @param  bool  $canWriteNotes  Whether another call can still follow with the notes.
+     * @return array{facts: array<string, mixed>, file: array{url: string, name: string, type: string}|null, lookup: string|null, lacks_notes: bool, needs_notes: bool} The lookup names the records the file reads.
      */
-    public function make(array $arguments, CarbonImmutable $now): array
+    public function make(array $arguments, CarbonImmutable $now, bool $canWriteNotes = true): array
     {
         try {
             $format = $arguments['format'] ?? 'pdf';
@@ -67,12 +82,17 @@ class AssistantChatFileMaker
                 throw new InvalidArgumentException('Files can only be PDF or Excel.');
             }
 
+            if (($arguments['with_notes'] ?? false) === true && isset(self::SECTIONS_WITH_NOTES[$report])) {
+                $arguments = [...$arguments, 'sections' => self::SECTIONS_WITH_NOTES[$report], ...($report === 'overview' ? ['period' => 'today'] : [])];
+                $report = 'custom';
+            }
+
             if ($format === 'excel' && $report === 'overview') {
                 throw new InvalidArgumentException('That report is only available as a PDF. Excel works for the custom, sales and stock reports.');
             }
 
             if ($report === 'custom') {
-                return $this->custom($arguments, $format, $now);
+                return $this->custom($arguments, $format, $now, $canWriteNotes);
             }
 
             [$url, $facts] = match ($report) {
@@ -82,14 +102,14 @@ class AssistantChatFileMaker
                 default => throw new InvalidArgumentException('Choose a report: custom, sales, stock or overview.'),
             };
         } catch (InvalidArgumentException $exception) {
-            return ['facts' => ['error' => $exception->getMessage()], 'file' => null, 'lookup' => null];
+            return ['facts' => ['error' => $exception->getMessage()], 'file' => null, 'lookup' => null, 'lacks_notes' => false, 'needs_notes' => false];
         }
 
         return [
             'facts' => ['file_ready' => true, 'report' => $report, 'format' => $format === 'pdf' ? 'PDF' : 'Excel',
-                ...(isset(self::CONTENTS[$report]) ? ['contains' => self::CONTENTS[$report]] : []), ...$facts],
+                ...(isset(self::CONTENTS[$report]) ? ['contains' => self::CONTENTS[$report]] : []), ...$facts, 'notes_in_the_file' => self::NO_NOTES],
             'file' => ['url' => $url, 'name' => $this->name($report, $arguments['period'] ?? null, $now), 'type' => $format === 'pdf' ? 'PDF' : 'Excel'],
-            'lookup' => $report === 'sales' ? 'get_sales' : null,
+            'lookup' => $report === 'sales' ? 'get_sales' : null, 'lacks_notes' => false, 'needs_notes' => false,
         ];
     }
 
@@ -136,9 +156,9 @@ class AssistantChatFileMaker
      * The name on the card and everything Maanyag is told come from the finished report itself.
      *
      * @param  array<string, mixed>  $arguments
-     * @return array{facts: array<string, mixed>, file: array{url: string, name: string, type: string}, lookup: string|null}
+     * @return array{facts: array<string, mixed>, file: array{url: string, name: string, type: string}, lookup: string|null, lacks_notes: bool, needs_notes: bool}
      */
-    private function custom(array $arguments, string $format, CarbonImmutable $now): array
+    private function custom(array $arguments, string $format, CarbonImmutable $now, bool $canWriteNotes): array
     {
         $spec = $this->builder->specFrom($arguments, $now);
         $report = $this->builder->build($spec, $now);
@@ -148,17 +168,58 @@ class AssistantChatFileMaker
             in_array($section, ['low_stock', 'stock_list'], true) => 'find_products',
             default => 'get_sales',
         }, $spec['sections'])));
+        $given = is_array($arguments['notes'] ?? null) ? $arguments['notes'] : [];
+        [$notes, $problem] = $given === [] ? [[], null] : $this->checkedNotes($given, $report);
+        $isMissing = $notes === [] && ($given !== [] || ($arguments['with_notes'] ?? false) === true);
+        $about = match (true) {
+            $notes !== [] => ['notes_in_the_file' => $notes],
+            ! $isMissing => ['notes_in_the_file' => self::NO_NOTES],
+            $canWriteNotes => ['notes_in_the_file' => 'Not yet. Call make_file again now with exactly the same options plus notes. '.($problem === null ? '' : $problem.' ').self::NOTES_GUIDE],
+            default => ['notes_in_the_file' => 'None. The notes could not be checked, so they were left out.'],
+        };
 
         return [
-            'facts' => ['file_ready' => true, 'report' => 'custom', 'format' => $type, ...$this->builder->describe($report)],
+            'facts' => ['file_ready' => true, 'format' => $type, ...$this->builder->describe($report), ...$about],
             'file' => [
                 'url' => URL::temporarySignedRoute('assistant.report.custom', now()->addDays(self::LINK_DAYS), [
-                    'format' => $format, ...$this->builder->toQuery($spec), 'owner' => Auth::id(),
+                    'format' => $format, ...$this->builder->toQuery($spec), ...($notes === [] ? [] : ['notes' => $this->builder->sealNotes($notes, $now)]), 'owner' => Auth::id(),
                 ], absolute: false),
                 'name' => $report['title'], 'type' => $type,
             ],
             'lookup' => count($reads) === 1 ? $reads[0] : 'get_store_overview',
+            'lacks_notes' => $isMissing,
+            'needs_notes' => $isMissing && $canWriteNotes,
         ];
+    }
+
+    /**
+     * All notes go into the file or none do: every figure must stand in the report itself.
+     *
+     * @param  array<mixed>  $given
+     * @param  array<string, mixed>  $report
+     * @return array{list<string>, string|null} The notes, or why they were refused.
+     */
+    private function checkedNotes(array $given, array $report): array
+    {
+        $notes = collect($given)->filter(fn (mixed $note): bool => is_string($note))
+            ->map(fn (string $note): string => trim(preg_replace(['/\*\*|`/u', '/^\s*(?:[-*•]|\d+[.)])\s+/u', '/\bPHP\s?(?=\d)/u', '/\s+/u'], ['', '', '₱', ' '], $note) ?? ''))
+            ->filter()->take(4)->values()->all();
+
+        if (count($notes) < 2 || array_filter($notes, fn (string $note): bool => mb_strlen($note) > 280 || preg_match('/https?:|www\.|@|\p{Cc}/u', $note) === 1) !== []) {
+            return [[], 'Those notes were refused: give 2 to 4 notes in plain text, each under 280 characters.'];
+        }
+
+        if (preg_match('/(?<!\pL)(?:profits?|margins?|puhunan|ganansya)(?!\pL)/iu', implode(' ', $notes)) === 1) {
+            return [[], 'Those notes were refused: the records hold no cost or profit, so do not mention them.'];
+        }
+
+        if (array_filter($notes, fn (string $note): bool => preg_match('/\d/', $note) !== 1 && ! $this->builder->isNamedIn($report, $note)) !== []) {
+            return [[], 'Those notes were refused because at least one is too general: every note must name a product, channel, day or figure from this result.'];
+        }
+
+        $wrong = array_values(array_unique(array_merge(...array_map(fn (string $note): array => $this->figureCheck->notIn($note, $this->builder->figuresFor($report, $note)), $notes))));
+
+        return $wrong === [] ? [$notes, null] : [[], 'Those notes were refused because these figures do not belong to what the note names, or are not in the report: '.implode(', ', $wrong).'.'];
     }
 
     /** "Sales report, November 2026": what the Owner sees on the file. */

@@ -32,6 +32,18 @@
         </div>
     @endif
 
+    @if ($report['notes'] ?? null)
+        <div class="notes">
+            <p class="heading">Maanyag's notes</p>
+            <table>
+                @foreach ($report['notes']['items'] as $note)
+                    <tr><td class="dot">{{ $loop->iteration }}.</td><td>{{ $note }}</td></tr>
+                @endforeach
+            </table>
+            <p class="by">Written by AI from the figures in this file on {{ $report['notes']['written'] }}. Use your own judgement before acting on them.</p>
+        </div>
+    @endif
+
     @foreach ($report['sections'] as $section)
         {{-- Short parts stay on one page; long lists may continue on the next, with their headings repeated. --}}
         <div class="section{{ count($section['rows']) <= 16 ? ' together' : '' }}">

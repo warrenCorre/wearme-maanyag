@@ -19,6 +19,9 @@ class AssistantFigureCheck
      */
     private const SPELLED_NUMBER = '/(?<!\pL)(?:b[ae][iy]?nte|tr[ae][iy]?nta|kwarenta|kuwarenta|singkwenta|singkuwenta|sais[ei]nta|set[ei]nta|uts[ei]nta|otsenta|nobenta|dalawampu|tatlumpu|apatnapu|limampu|kawhaan|katloan|kap-?atan|kalim-?an|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[\s-]*(?:y|\'t|t)?[\s-]*(?:uno|dos|tres|k[uw]+atro|kwatro|singko|sais|s[iy]+ete|otso|nuwebe|nueve|isa|dalawa|tatlo|apat|lima|anim|pito|walo|siyam|one|two|three|four|five|six|seven|eight|nine)(?!\pL))?/iu';
 
+    /** Small numbers in words, which printed notes must also write in digits. */
+    private const SMALL_NUMBER_WORD = '/(?<!\pL)(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|duha|tulo|upat|lima|unom|pito|walo|siyam|napulo|dalawa(?:ng)?|tatlo(?:ng)?|apat|limang|anim|pitong|walong|sampu(?:ng)?)(?!\pL)/iu';
+
     private const PRICE_IDEA = '/(?:off|discount|discounted|less|markdown|mark down|promo|tawad|bawas)/iu';
 
     /**
@@ -61,6 +64,23 @@ class AssistantFigureCheck
         preg_match_all(self::SPELLED_NUMBER, $text, $spelled);
 
         return array_slice(array_values(array_unique([...$unsupported, ...array_map(trim(...), $spelled[0])])), 0, 5);
+    }
+
+    /**
+     * The strict check for text that is printed in a file: every number must stand in the given figures.
+     * No arithmetic, no rounding of amounts and no numbers of the writer's own.
+     *
+     * @return list<string>
+     */
+    public function notIn(string $text, string $figures): array
+    {
+        $known = $this->numbersIn($figures);
+        preg_match_all('/\d[\d,]*(?:\.\d+)?/u', $text, $matches);
+        preg_match_all(self::SPELLED_NUMBER, $text, $spelled);
+        preg_match_all(self::SMALL_NUMBER_WORD, $text, $small);
+        $wrong = array_filter($matches[0], fn (string $number): bool => ! $this->contains($known, (float) str_replace(',', '', $number)));
+
+        return array_slice(array_values(array_unique(array_map(fn (string $number): string => trim($number, ' ,'), [...$wrong, ...$spelled[0], ...$small[0]]))), 0, 5);
     }
 
     /** @return list<float> */

@@ -18,6 +18,12 @@
     .points td { padding: 2px 0; font-size: 10px; line-height: 1.4; vertical-align: top; }
     .points .dot { width: 12px; color: #cc2a64; }
 
+    .notes { margin-top: 10px; border: 1px solid #fccfdf; padding: 10px 14px; page-break-inside: avoid; }
+    .notes .heading { font-size: 10px; font-weight: bold; color: #a81f52; margin-bottom: 4px; }
+    .notes td { padding: 2px 0; font-size: 10px; line-height: 1.45; vertical-align: top; }
+    .notes .dot { width: 18px; color: #cc2a64; font-weight: bold; }
+    .notes .by { margin-top: 6px; font-size: 8px; color: #7b6674; }
+
     .section { margin-top: 20px; }
     .together { page-break-inside: avoid; }
     .section h2 { font-size: 12px; margin: 0; color: #a81f52; page-break-after: avoid; }

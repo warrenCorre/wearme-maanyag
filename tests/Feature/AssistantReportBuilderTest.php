@@ -129,6 +129,87 @@ class AssistantReportBuilderTest extends TestCase
         $this->assertSame('get_unpaid', $made['lookup']);
     }
 
+    public function test_checked_notes_are_printed_in_both_formats_and_hidden_in_the_link(): void
+    {
+        $notes = ['Synthetic Tote sold 4 pieces, so restock it first.', 'TikTok brought ₱150.00; post the Synthetic Floral there too.'];
+
+        foreach (['pdf', 'excel'] as $format) {
+            $made = $this->make(['sections' => ['products_sold', 'sales_by_channel'], 'period' => 'this_month', 'format' => $format, 'with_notes' => true, 'notes' => $notes]);
+            $this->assertFalse($made['needs_notes']);
+            $this->assertSame($notes, $made['facts']['notes_in_the_file']);
+            $this->assertStringNotContainsString('Tote', urldecode($made['file']['url']));
+            $this->get($made['file']['url'])->assertOk();
+        }
+
+        parse_str((string) parse_url($made['file']['url'], PHP_URL_QUERY), $query);
+        $builder = app(AssistantReportBuilder::class);
+        $report = [...$this->report(['sections' => ['low_stock']]), 'notes' => $builder->openNotes($query['notes'])];
+        $this->assertSame(['items' => $notes, 'written' => 'Dec 14, 2026, 3:00 PM'], $report['notes']);
+        $this->assertSame(['Notes by Maanyag', 'Low stock'], array_map(fn ($sheet): string => $sheet->title(), (new AssistantReportExport($report))->sheets()));
+
+        $html = view('reports.exports.custom-report', ['report' => $report, 'charts' => [], 'generatedAt' => CarbonImmutable::now('Asia/Manila')])->render();
+        $this->assertStringContainsString('Written by AI from the figures in this file on Dec 14, 2026, 3:00 PM', $html);
+        $this->assertStringContainsString(e($notes[0]), $html);
+    }
+
+    public function test_a_note_may_quote_a_heading_and_a_period_is_never_compared_with_itself(): void
+    {
+        $notes = ['Synthetic Tote sold 4 pieces in the last 30 days and has 1 left.', 'Show Synthetic Tote first in your posts.'];
+        $this->assertSame($notes, $this->make(['sections' => ['low_stock'], 'with_notes' => true, 'notes' => $notes])['facts']['notes_in_the_file']);
+
+        $this->assertNull($this->report(['sections' => ['sales_totals'], 'period' => 'last_month', 'compare_with' => 'last_month'])['compared_with']);
+    }
+
+    public function test_a_plain_report_asked_with_advice_becomes_one_that_can_hold_it(): void
+    {
+        foreach (['sales' => 'sales_by_day', 'stock' => 'stock_list', 'overview' => 'unpaid'] as $name => $section) {
+            $made = $this->make(['report' => $name, 'period' => 'this_month', 'with_notes' => true]);
+            $this->assertTrue($made['needs_notes']);
+            $this->assertStringContainsString($section, urldecode($made['file']['url']));
+
+            $plain = $this->make(['report' => $name, 'period' => 'this_month', 'with_notes' => false]);
+            $this->assertFalse($plain['needs_notes']);
+            $this->assertStringStartsWith('None.', $plain['facts']['notes_in_the_file']);
+        }
+    }
+
+    /** @param list<mixed> $notes */
+    #[DataProvider('refusedNotes')]
+    public function test_notes_that_cannot_be_trusted_stay_out_of_the_file(array $notes, string $reason): void
+    {
+        $arguments = ['sections' => ['products_sold', 'unpaid'], 'period' => 'this_month', 'with_notes' => true, 'notes' => $notes];
+        $made = $this->make($arguments);
+
+        $this->assertTrue($made['needs_notes']);
+        $this->assertStringContainsString($reason, $made['facts']['notes_in_the_file']);
+        $this->assertStringNotContainsString('notes=', $made['file']['url']);
+
+        $last = app(AssistantChatFileMaker::class)->make(['report' => 'custom', 'format' => 'pdf', ...$arguments], CarbonImmutable::now('Asia/Manila'), canWriteNotes: false);
+        $this->assertFalse($last['needs_notes']);
+        $this->assertStringContainsString('left out', $last['facts']['notes_in_the_file']);
+        $this->assertStringNotContainsString('notes=', $last['file']['url']);
+    }
+
+    /** @return array<string, array{list<mixed>, string}> */
+    public static function refusedNotes(): array
+    {
+        $good = 'Synthetic Tote sold 4 pieces, so restock it first.';
+
+        return [
+            'a wrong figure' => [[$good, 'Synthetic Floral sold 25 pieces.'], '25'],
+            'a wrong amount' => [[$good, 'Total sales reached ₱9,999.00.'], '9,999.00'],
+            'an amount only arithmetic reaches' => [[$good, 'Total sales reached ₱550.00.'], '550.00'],
+            'a figure of another product' => [[$good, 'Synthetic Floral brought ₱200.00.'], '200.00'],
+            'a small wrong count' => [[$good, 'Synthetic Floral: 6 sold.'], '6'],
+            'a number in words' => [[$good, 'Synthetic Floral sold three pieces.'], 'three'],
+            'advice for any store' => [[$good, 'Regularly audit your stock levels.'], 'too general'],
+            'a single note' => [[$good], '2 to 4 notes'],
+            'a link' => [[$good, 'See https://example.test for more.'], 'plain text'],
+            'profit' => [[$good, 'Your profit on the Tote is good.'], 'no cost or profit'],
+            'not text' => [[$good, ['x']], '2 to 4 notes'],
+        ];
+    }
+
     public function test_the_main_points_agree_with_the_sections(): void
     {
         $points = $this->report([

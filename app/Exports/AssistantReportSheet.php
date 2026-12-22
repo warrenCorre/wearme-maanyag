@@ -109,6 +109,13 @@ class AssistantReportSheet extends DefaultValueBinder implements FromArray, With
             $sheet->mergeCells('A'.$row.':'.$end.$row);
         }
 
+        // Merged cells do not grow by themselves, so a long sentence gets the lines it needs.
+        foreach ($isText ? $rows : [] as $index => [[$text]]) {
+            $row = self::HEADING_ROW + 1 + $index;
+            $sheet->getStyle('A'.$row)->getAlignment()->setWrapText(true);
+            $sheet->getRowDimension($row)->setRowHeight(16 * max(1, (int) ceil(mb_strlen($text) / 100)));
+        }
+
         $sheet->getStyle('A3')->getAlignment()->setWrapText(true)->setVertical('top');
         $sheet->getRowDimension(3)->setRowHeight(32);
         $sheet->getRowDimension(self::HEADING_ROW)->setRowHeight(20);
