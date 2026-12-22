@@ -65,9 +65,21 @@
         @endif
     </section>
 
-    <div class="mt-6 flex flex-wrap gap-3" role="tablist" aria-label="Report type">
-        <button class="report-tab {{ $tabClasses }}" id="sales-tab-button" type="button" role="tab" aria-selected="true" aria-controls="sales-report-panel">Sales</button>
-        <button class="report-tab {{ $tabClasses }}" id="inventory-tab-button" type="button" role="tab" aria-selected="false" tabindex="-1" aria-controls="inventory-report-panel">Inventory</button>
+    <div class="mt-6 flex flex-wrap items-center gap-3">
+        <div class="flex flex-wrap gap-3" role="tablist" aria-label="Report type">
+            <button class="report-tab {{ $tabClasses }}" id="sales-tab-button" type="button" role="tab" aria-selected="true" aria-controls="sales-report-panel">Sales Reports</button>
+            <button class="report-tab {{ $tabClasses }}" id="inventory-tab-button" type="button" role="tab" aria-selected="false" tabindex="-1" aria-controls="inventory-report-panel">Inventory Reports</button>
+        </div>
+        <div class="ml-auto flex items-center gap-2" data-report-exports="0">
+            <span class="text-xs font-bold text-slate-500">Export</span>
+            <x-button variant="outline" size="sm" icon="file-text" aria-label="Export PDF" :href="route('reports.sales.export', ['period' => $period, 'date' => $date, 'format' => 'pdf'])">PDF</x-button>
+            <x-button variant="outline" size="sm" icon="sheet" aria-label="Export Excel" :href="route('reports.sales.export', ['period' => $period, 'date' => $date, 'format' => 'excel'])">Excel</x-button>
+        </div>
+        <div class="ml-auto flex items-center gap-2 hidden" data-report-exports="1">
+            <span class="text-xs font-bold text-slate-500">Export</span>
+            <x-button variant="outline" size="sm" icon="file-text" aria-label="Export PDF" :href="route('reports.inventory.export', ['period' => $period, 'date' => $date, 'format' => 'pdf'])">PDF</x-button>
+            <x-button variant="outline" size="sm" icon="sheet" aria-label="Export Excel" :href="route('reports.inventory.export', ['period' => $period, 'date' => $date, 'format' => 'excel'])">Excel</x-button>
+        </div>
     </div>
 
     <div class="mt-5" id="sales-report-panel" role="tabpanel" aria-labelledby="sales-tab-button" data-soft-busy>
@@ -132,11 +144,7 @@
 
         <section class="mt-5 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6">
             <div class="flex flex-wrap items-center justify-between gap-3">
-                <div><h2 class="text-lg font-bold text-slate-900">Sales breakdown</h2><p class="mt-1 text-xs font-medium text-slate-500">{{ $rowHeading }}s with at least one sale. Exports follow the Period and Date chosen above.</p></div>
-                <div class="flex flex-wrap gap-2">
-                    <x-button variant="outline" size="sm" icon="file-text" aria-label="Export PDF" :href="route('reports.sales.export', ['period' => $period, 'date' => $date, 'format' => 'pdf'])">PDF</x-button>
-                    <x-button variant="outline" size="sm" icon="sheet" aria-label="Export Excel" :href="route('reports.sales.export', ['period' => $period, 'date' => $date, 'format' => 'excel'])">Excel</x-button>
-                </div>
+                <div><h2 class="text-lg font-bold text-slate-900">Sales breakdown</h2><p class="mt-1 text-xs font-medium text-slate-500">{{ $rowHeading }}s with at least one sale.</p></div>
             </div>
 
             @if (empty($report['rows']))
@@ -209,8 +217,6 @@
                     <p class="mt-1 text-sm font-medium text-slate-500">Full inventory list with reorder levels. Sold qty. follows the period and date chosen above.</p>
                 </div>
                 <div class="flex flex-wrap gap-2">
-                    <x-button variant="outline" size="sm" icon="file-text" aria-label="Export PDF" :href="route('reports.inventory.export', ['period' => $period, 'date' => $date, 'format' => 'pdf'])">PDF</x-button>
-                    <x-button variant="outline" size="sm" icon="sheet" aria-label="Export Excel" :href="route('reports.inventory.export', ['period' => $period, 'date' => $date, 'format' => 'excel'])">Excel</x-button>
                     <x-button variant="outline" size="sm" icon="products" :href="route('products.index')" aria-label="Manage products">Products</x-button>
                 </div>
             </div>
@@ -423,6 +429,9 @@
                         tab.panel.classList.toggle('hidden', position !== index);
                         tab.button.setAttribute('aria-selected', String(position === index));
                         tab.button.tabIndex = position === index ? 0 : -1;
+                    });
+                    document.querySelectorAll('[data-report-exports]').forEach(function (group) {
+                        group.classList.toggle('hidden', Number(group.dataset.reportExports) !== index);
                     });
                     window.maanyagReportTab = index;
 
