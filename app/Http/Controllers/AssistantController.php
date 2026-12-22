@@ -10,14 +10,16 @@ use App\Services\AssistantQuickAnswerService;
 use App\Services\AssistantSafeChatService;
 use App\Services\AssistantSalesCalendarDate;
 use App\Services\AssistantSavedChatService;
+use App\Services\AssistantSavedReportService;
 use App\Services\AssistantStoreChatService;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class AssistantController extends Controller
 {
-    public function index(Request $request, AssistantSavedChatService $savedChats): View
+    public function index(Request $request, AssistantSavedChatService $savedChats, AssistantSavedReportService $savedReports): View
     {
         $request->session()->cache()->forget('assistant.visit_context');
         $request->session()->cache()->forget('assistant.public_chat_history');
@@ -25,13 +27,14 @@ class AssistantController extends Controller
 
         return view('assistant.index', [
             'conversations' => $savedChats->recentFor($request->user()),
+            'savedReports' => $savedReports->listFor($request->user()),
         ]);
     }
 
     /**
      * Reopen a saved chat and continue it where the Owner left off.
      */
-    public function show(Request $request, AssistantConversation $conversation, AssistantSavedChatService $savedChats): View
+    public function show(Request $request, AssistantConversation $conversation, AssistantSavedChatService $savedChats, AssistantSavedReportService $savedReports): View
     {
         $savedConversation = $savedChats->findFor($request->user(), $conversation->id);
         abort_if($savedConversation === null, 404);
@@ -42,10 +45,11 @@ class AssistantController extends Controller
             'conversation' => $savedConversation,
             'savedMessages' => $savedConversation->messages()->get(),
             'conversations' => $savedChats->recentFor($request->user()),
+            'savedReports' => $savedReports->listFor($request->user()),
         ]);
     }
 
-    public function ask(AssistantRequest $request, AssistantAnswerService $answerService, AssistantSalesCalendarDate $salesCalendarDate, AssistantMoodService $moodService, AssistantSavedChatService $savedChats, AssistantQuickAnswerService $quickAnswers, AssistantStoreChatService $storeChat): View|JsonResponse
+    public function ask(AssistantRequest $request, AssistantAnswerService $answerService, AssistantSalesCalendarDate $salesCalendarDate, AssistantMoodService $moodService, AssistantSavedChatService $savedChats, AssistantQuickAnswerService $quickAnswers, AssistantStoreChatService $storeChat, AssistantSavedReportService $savedReports): View|JsonResponse
     {
         /** @var array{question: string, conversation?: int|string|null} $validated */
         $validated = $request->validated();
@@ -79,13 +83,17 @@ class AssistantController extends Controller
 
         if ($conversation !== null && $storeChat->isEnabled()) {
             $context['transcript'] = $savedChats->transcriptFor($conversation);
+            $context['last_file'] = $savedChats->lastFileFor($conversation);
         }
 
-        $result = $answerService->answer(
-            $validated['question'],
-            null,
-            $context === [] ? null : $context,
-        );
+        $savedReport = $savedReports->askedFor($request->user(), $validated['question']);
+        $result = $savedReport !== null
+            ? $storeChat->remake($savedReport->options, $validated['question'], $context === [] ? null : $context, CarbonImmutable::now('Asia/Manila'))
+            : $answerService->answer(
+                $validated['question'],
+                null,
+                $context === [] ? null : $context,
+            );
 
         $request->session()->cache()->forget('assistant.visit_context');
         $preferredLanguage = $result['visit_context']['preferred_language'] ?? $trustedPublicChat['preferred_language'] ?? null;
@@ -219,6 +227,9 @@ class AssistantController extends Controller
         $result['mood'] = $moodService->moodFor($validated['question'], $result);
 
         $conversation = $savedChats->record($request->user(), $conversation, $validated['question'], $result, $isPrivateDetail, $this->currentChatMemory($request));
+        $reportMessageId = $conversation !== null && isset($result['download_options']) ? $conversation->messages()->max('id') : null;
+        $isSavedReport = $reportMessageId !== null && $savedReports->holds($request->user(), $result['download_options']);
+        unset($result['download_options']);
 
         if ($conversation !== null) {
             $request->session()->cache()->put('assistant.active_conversation', [
@@ -230,6 +241,7 @@ class AssistantController extends Controller
         if ($request->expectsJson()) {
             return response()->json([
                 'result' => $result,
+                ...($reportMessageId !== null ? ['report' => ['message' => $reportMessageId, 'is_saved' => $isSavedReport]] : []),
                 ...($conversation !== null ? ['conversation' => [
                     'id' => $conversation->id,
                     'title' => $conversation->title,
@@ -241,8 +253,11 @@ class AssistantController extends Controller
         return view('assistant.index', [
             'question' => $validated['question'],
             'result' => $result,
+            'reportMessageId' => $reportMessageId,
+            'isSavedReport' => $isSavedReport,
             'conversation' => $conversation,
             'conversations' => $savedChats->recentFor($request->user()),
+            'savedReports' => $savedReports->listFor($request->user()),
         ]);
     }
 

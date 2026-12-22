@@ -111,6 +111,20 @@ class AssistantSavedChatService
     }
 
     /**
+     * The last file made in this chat, with the options needed to change it.
+     *
+     * @return array{name: string, type: string, options: array<string, mixed>, is_latest: bool}|null
+     */
+    public function lastFileFor(AssistantConversation $conversation): ?array
+    {
+        $message = $conversation->messages()->reorder()->orderByDesc('id')->where('role', 'maanyag')->whereNotNull('download')->first(['id', 'download']);
+        $file = $message?->download;
+
+        return is_array($file['options'] ?? null)
+            ? ['name' => $file['name'], 'type' => $file['type'], 'options' => $file['options'], 'is_latest' => $message->id === $conversation->messages()->max('id')] : null;
+    }
+
+    /**
      * Save one finished turn, starting a new chat when none is open.
      *
      * @param  array<string, mixed>  $result
@@ -142,7 +156,7 @@ class AssistantSavedChatService
                 'status' => (string) $result['status'],
                 'mood' => is_string($result['mood'] ?? null) ? $result['mood'] : null,
                 'sources' => $isPrivateDetail ? null : $this->safeSources($result['sources'] ?? null),
-                'download' => $isPrivateDetail || ! isset($result['download'], $result['download_name'], $result['download_type']) ? null : ['url' => $result['download'], 'name' => $result['download_name'], 'type' => $result['download_type']],
+                'download' => $isPrivateDetail || ! isset($result['download'], $result['download_name'], $result['download_type']) ? null : ['url' => $result['download'], 'name' => $result['download_name'], 'type' => $result['download_type'], 'options' => $result['download_options'] ?? null],
             ]);
 
             $conversation->forceFill([

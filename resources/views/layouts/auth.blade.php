@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="device">
+<html lang="en" data-theme="light" data-scheme="light">
 <head>
     <meta charset="UTF-8">
-    {{-- Nobody is signed in yet, so these pages follow the phone or computer's light or dark setting. --}}
-    <script>(() => { const root = document.documentElement; const dark = matchMedia('(prefers-color-scheme: dark)'); const apply = () => { root.dataset.scheme = dark.matches ? 'dark' : 'light'; }; apply(); dark.addEventListener('change', apply); })();</script>
+    {{-- Nobody is signed in yet: light, unless someone on this computer chose Dark or Device in Settings. --}}
+    <script>(() => { const root = document.documentElement; let theme = 'light'; try { theme = localStorage.getItem('wm.theme') || theme; } catch (error) {} root.dataset.theme = theme; if (theme !== 'device') { root.dataset.scheme = theme === 'dark' ? 'dark' : 'light'; return; } const dark = matchMedia('(prefers-color-scheme: dark)'); const apply = () => { root.dataset.scheme = dark.matches ? 'dark' : 'light'; }; apply(); dark.addEventListener('change', apply); })();</script>
     {{-- A page change the browser cuts short rejects its transition steps; nothing waits on them, so keep them out of the console. --}}
     <script>(() => { const quiet = (event) => { const transition = event.viewTransition; if (transition) { [transition.ready, transition.finished, transition.updateCallbackDone].forEach((step) => step.catch(() => {})); } }; addEventListener('pageswap', quiet); addEventListener('pagereveal', quiet); })();</script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">

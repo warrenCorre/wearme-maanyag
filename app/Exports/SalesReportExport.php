@@ -19,6 +19,8 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 class SalesReportExport implements FromCollection, WithCharts, WithColumnWidths, WithHeadings, WithStrictNullComparison, WithStyles, WithTitle
 {
+    use BrandedSheet;
+
     private ?Collection $exportRows = null;
 
     /** @var array<string, array{first: int, last: int, top: int}> */
@@ -37,7 +39,7 @@ class SalesReportExport implements FromCollection, WithCharts, WithColumnWidths,
 
         $rows = collect([
             ['Reference Date', $this->date],
-            ['Periods overlap: do not add the four totals together.'],
+            [count($this->reports) > 1 ? 'Periods overlap: do not add the four totals together.' : ''],
             [''],
         ]);
 
@@ -128,6 +130,7 @@ class SalesReportExport implements FromCollection, WithCharts, WithColumnWidths,
                 [new DataSeriesValues(DataSeriesValues::DATASERIES_TYPE_NUMBER, "'Sales Report'!\$F\${$first}:\$F\${$last}", null, $count)],
                 DataSeries::DIRECTION_COL,
             );
+            $series->getPlotValuesByIndex(0)->setFillColor('CC2A64');
 
             $chart = new Chart($period.'-sales', new Title(ucfirst($period).' Sales (PHP)'), null, new PlotArea(null, [$series]));
             $chart->setTopLeftPosition('H'.$section['top']);
@@ -140,20 +143,35 @@ class SalesReportExport implements FromCollection, WithCharts, WithColumnWidths,
 
     public function styles(Worksheet $sheet): array
     {
-        $styles = [
-            1 => ['font' => ['bold' => true, 'size' => 16, 'color' => ['rgb' => 'E11D48']]],
-        ];
+        $styles = [1 => $this->titleStyle()];
+        $this->brandPage($sheet);
+        $tableStart = null;
 
         foreach ($sheet->getRowIterator(2) as $row) {
             $rowNumber = $row->getRowIndex();
             $label = $sheet->getCell('A'.$rowNumber)->getValue();
 
-            if (in_array($label, ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY', 'Sales Breakdown', 'Time / Date', 'TOTAL'], true)) {
-                $styles[$rowNumber] = ['font' => ['bold' => true, 'color' => ['rgb' => '0F172A']], 'fill' => [
-                    'fillType' => 'solid', 'startColor' => ['rgb' => 'FFE4E6'],
-                ]];
+            if (in_array($label, ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'], true)) {
+                $sheet->getStyle('A'.$rowNumber)->applyFromArray($this->titleStyle(12));
+                $sheet->getStyle('E'.$rowNumber.':F'.$rowNumber)->applyFromArray($this->headingStyle());
+            } elseif (in_array($label, ['Total Sales (PHP)', 'Average Sale (PHP)'], true)) {
+                $sheet->getStyle('B'.$rowNumber)->getNumberFormat()->setFormatCode('#,##0.00');
+            } elseif ($label === 'Sales Breakdown') {
+                $sheet->getStyle('A'.$rowNumber)->getFont()->setBold(true);
+            } elseif ($label === 'Time / Date') {
+                $tableStart = $rowNumber;
+                $sheet->getStyle('A'.$rowNumber.':C'.$rowNumber)->applyFromArray($this->headingStyle());
+                $sheet->getStyle('B'.$rowNumber.':C'.$rowNumber)->getAlignment()->setHorizontal('right');
+            } elseif ($label === 'TOTAL' && $tableStart !== null) {
+                $this->rowLines($sheet, 'A'.$tableStart.':C'.$rowNumber);
+                $sheet->getStyle('C'.$tableStart.':C'.$rowNumber)->getNumberFormat()->setFormatCode('#,##0.00');
+                $sheet->getStyle('A'.$rowNumber.':C'.$rowNumber)->applyFromArray($this->totalStyle());
             }
         }
+
+        $sheet->getStyle('E1:E'.$sheet->getHighestDataRow())->getAlignment()->setHorizontal('left');
+        $sheet->getStyle('F1:F'.$sheet->getHighestDataRow())->getAlignment()->setHorizontal('right');
+        $sheet->getStyle('F1:F'.$sheet->getHighestDataRow())->getNumberFormat()->setFormatCode('#,##0.00');
 
         return $styles;
     }

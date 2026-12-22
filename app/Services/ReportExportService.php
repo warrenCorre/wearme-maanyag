@@ -34,10 +34,10 @@ class ReportExportService
                 $series = $reportPeriod === 'daily' && $period !== null
                     ? $this->reportService->trailingDaysSeries($date)
                     : $report['chart'];
-                $chartImages[$reportPeriod] = $this->chartImage->verticalBars($series['labels'], $series['totals'], 'PHP');
+                $chartImages[$reportPeriod] = $this->chartImage->brandBars($series['labels'], $series['totals']);
             }
 
-            return Pdf::loadView('reports.exports.sales', [
+            return $this->pdf('reports.exports.sales', [
                 'reports' => $reports,
                 'date' => $date->toDateString(),
                 'chartImages' => $chartImages,
@@ -52,12 +52,10 @@ class ReportExportService
     {
         $report = $this->reportService->salesReport($period, $date);
 
-        return Pdf::loadView('reports.exports.sales', [
+        return $this->pdf('reports.exports.sales', [
             'reports' => [$period => $report],
             'date' => $date->toDateString(),
-            'chartImages' => [$period => $this->chartImage->verticalBars(
-                $report['chart']['labels'], $report['chart']['totals'], 'PHP',
-            )],
+            'chartImages' => [$period => $this->chartImage->brandBars($report['chart']['labels'], $report['chart']['totals'])],
         ])->stream('sales-report-'.$period.'-'.$date->toDateString().'.pdf');
     }
 
@@ -65,7 +63,7 @@ class ReportExportService
     {
         $context = $this->assistantContextService->build('daily', $date);
 
-        return Pdf::loadView('reports.exports.store-overview', [
+        return $this->pdf('reports.exports.store-overview', [
             'date' => $date->toDateString(),
             'context' => $context,
             'activity' => $this->currentActivityService->answer($date),
@@ -84,7 +82,7 @@ class ReportExportService
         if ($format === 'pdf') {
             $topStockProducts = ReportChartImage::topStockProducts($products);
 
-            return Pdf::loadView('reports.exports.inventory', [
+            return $this->pdf('reports.exports.inventory', [
                 'products' => $products,
                 'lowStockProducts' => $lowStockProducts,
                 'adjustments' => $this->reportService->inventoryAdjustments(),
@@ -97,5 +95,15 @@ class ReportExportService
         }
 
         return Excel::download(new InventoryReportExport($products, $this->reportService->lazyInventoryAdjustments(), $stats, $soldQuantities, $soldLabel), $filename.'.xlsx');
+    }
+
+    /**
+     * Only the letters that a file uses are stored in it, which keeps it small.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function pdf(string $view, array $data): \Barryvdh\DomPDF\PDF
+    {
+        return Pdf::loadView($view, $data)->setOption('isFontSubsettingEnabled', true);
     }
 }

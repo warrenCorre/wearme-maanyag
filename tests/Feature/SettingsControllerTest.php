@@ -34,7 +34,18 @@ class SettingsControllerTest extends TestCase
             ->assertSee('data-scheme="dark"', false);
         $this->actingAs($colleague)->get(route('sales.create'))->assertOk()
             ->assertDontSee('data-text-size="large"', false)->assertDontSee('data-motion="reduce"', false)
-            ->assertSee('data-theme="device"', false)->assertDontSee('data-scheme=', false);
+            ->assertSee('data-theme="light"', false)->assertSee('data-scheme="light"', false);
+    }
+
+    public function test_the_app_starts_light_and_follows_the_device_only_when_chosen(): void
+    {
+        $this->get(route('login'))->assertOk()->assertSee('data-scheme="light"', false);
+
+        $this->actingAs($this->createUser('store_owner', 'light-owner@example.test'));
+        $this->get(route('profile.settings.edit'))->assertSee('data-theme="light"', false)->assertSee('data-scheme="light"', false);
+
+        $this->saveSettings(['theme' => 'device'])->assertSessionHasNoErrors();
+        $this->get(route('profile.settings.edit'))->assertSee('data-theme="device"', false)->assertDontSee('data-scheme=', false);
     }
 
     public function test_owner_only_choices_sent_by_a_cashier_are_ignored(): void

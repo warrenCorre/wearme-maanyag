@@ -21,6 +21,8 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 class InventoryReportExport implements FromGenerator, WithCharts, WithColumnWidths, WithHeadings, WithStrictNullComparison, WithStyles, WithTitle
 {
+    use BrandedSheet;
+
     /**
      * @param  array{product_count?: int, total_units?: int, stock_value?: float}  $stats
      * @param  array<int, int>|null  $soldQuantities
@@ -133,7 +135,7 @@ class InventoryReportExport implements FromGenerator, WithCharts, WithColumnWidt
 
     public function columnWidths(): array
     {
-        return ['A' => 28, 'B' => 34, 'C' => 24, 'D' => 20, 'E' => 17, 'F' => 17, 'G' => 46, 'H' => 25, 'I' => 4, 'J' => 36, 'K' => 14];
+        return ['A' => 28, 'B' => 34, 'C' => 24, 'D' => 20, 'E' => 17, 'F' => 17, 'G' => 46, 'H' => 25, 'I' => $this->soldQuantities === null ? 4 : 36, 'J' => 36, 'K' => 14];
     }
 
     public function title(): string
@@ -154,6 +156,7 @@ class InventoryReportExport implements FromGenerator, WithCharts, WithColumnWidt
             [new DataSeriesValues(DataSeriesValues::DATASERIES_TYPE_NUMBER, "'Inventory Report'!\$K\$3:\$K\${$last}", null, $count)],
             DataSeries::DIRECTION_BAR,
         );
+        $series->getPlotValuesByIndex(0)->setFillColor('CC2A64');
 
         $chart = new Chart('top-stock', new Title('Top 10 Active Products by Units in Stock'), null, new PlotArea(null, [$series]));
         $chart->setTopLeftPosition('A3');
@@ -165,27 +168,46 @@ class InventoryReportExport implements FromGenerator, WithCharts, WithColumnWidt
     public function styles(Worksheet $sheet): array
     {
         $styles = [
-            1 => ['font' => ['bold' => true, 'size' => 16, 'color' => ['rgb' => 'E11D48']]],
-            2 => ['font' => ['bold' => true, 'size' => 13, 'color' => ['rgb' => '0F172A']]],
+            1 => $this->titleStyle(),
+            2 => ['font' => ['bold' => true, 'size' => 12, 'color' => ['rgb' => '24151D']]],
         ];
+        $this->brandPage($sheet);
+        $sheet->getStyle('J2:K2')->applyFromArray($this->headingStyle());
+        $sheet->getStyle('K2:K12')->getAlignment()->setHorizontal('center');
+        $heading = null;
+        $section = null;
+        $last = $sheet->getHighestDataRow();
 
-        for ($row = 2; $row <= $sheet->getHighestDataRow(); $row++) {
+        for ($row = 2; $row <= $last + 1; $row++) {
             $label = $sheet->getCell('A'.$row)->getValue();
 
+            // An empty row ends a table.
+            if ($heading !== null && ($label === null || $label === '')) {
+                $end = $sheet->getHighestDataColumn($heading);
+                $this->rowLines($sheet, 'A'.$heading.':'.$end.($row - 1));
+
+                // Numbers share columns with text of other tables, so each table centres its own.
+                foreach ($sheet->getColumnIterator('A', $end) as $column => $cells) {
+                    if (is_numeric($sheet->getCell($column.($heading + 1))->getValue())) {
+                        $sheet->getStyle($column.$heading.':'.$column.($row - 1))->getAlignment()->setHorizontal('center');
+                    }
+                }
+
+                if ($section === 'All Active Products') {
+                    $sheet->getStyle('E'.($heading + 1).':E'.max($heading + 1, $row - 1))->getNumberFormat()->setFormatCode('#,##0.00');
+                }
+
+                $heading = null;
+            }
+
             if (in_array($label, ['Inventory Overview', 'Low stock details', 'All Active Products', 'Stock Adjustment History'], true)) {
-                $styles[$row] = ['font' => ['bold' => true, 'color' => ['rgb' => '0F172A']], 'fill' => [
-                    'fillType' => 'solid', 'startColor' => ['rgb' => 'FFE4E6'],
-                ]];
-            }
-
-            if ($label === 'Stock Adjustment History') {
-                $styles[$row + 1] = ['font' => ['bold' => true]];
-
-                break;
-            }
-
-            if ($label === 'Code') {
-                $styles[$row] = ['font' => ['bold' => true]];
+                $sheet->getStyle('A'.$row)->applyFromArray($this->titleStyle(12));
+                $section = $label;
+            } elseif ($label === 'Stock Value (PHP)') {
+                $sheet->getStyle('B'.$row)->getNumberFormat()->setFormatCode('#,##0.00');
+            } elseif ($heading === null && ($label === 'Code' || ($label === 'Recorded' && $section === 'Stock Adjustment History'))) {
+                $heading = $row;
+                $sheet->getStyle('A'.$row.':'.$sheet->getHighestDataColumn($row).$row)->applyFromArray($this->headingStyle());
             }
         }
 

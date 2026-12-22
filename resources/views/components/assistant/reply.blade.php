@@ -6,6 +6,8 @@
     'download' => null,
     'downloadName' => null,
     'downloadType' => null,
+    'reportMessage' => null,
+    'reportSaved' => false,
     'link' => null,
     'suggestions' => [],
     'conversation' => null,
@@ -44,7 +46,7 @@
     };
     $mood ??= in_array($status, ['answered', 'social', 'general_chat'], true) ? 'happy' : ($status === 'clarification' ? 'thinking' : 'concerned');
     $downloadIsSafe = $status === 'answered' && is_string($download)
-        && (str_starts_with($download, '/assistant/sales-report.pdf?') || str_starts_with($download, '/assistant/store-overview.pdf?') || str_starts_with($download, '/assistant/report?')
+        && (str_starts_with($download, '/assistant/sales-report.pdf?') || str_starts_with($download, '/assistant/store-overview.pdf?') || str_starts_with($download, '/assistant/report?') || str_starts_with($download, '/assistant/custom-report?')
             || str_starts_with($download, '/reports/sales/export?') || str_starts_with($download, '/reports/inventory/export?'));
 @endphp
 
@@ -72,7 +74,7 @@
             @endforeach
         </div>
         @if ($downloadIsSafe)
-            <x-assistant.file :url="$download" :name="$downloadName ?? (str_starts_with($download, '/assistant/store-overview.pdf?') ? 'Store overview' : 'Report')" :type="$downloadType ?? 'PDF'" />
+            <x-assistant.file :url="$download" :name="$downloadName ?? (str_starts_with($download, '/assistant/store-overview.pdf?') ? 'Store overview' : 'Report')" :type="$downloadType ?? 'PDF'" :message="$reportMessage" :saved="$reportSaved" />
         @endif
         @if ($status === 'answered' && is_array($sources))
             @foreach ($sources as $source)

@@ -2,17 +2,23 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\AssistantReportExport;
+use App\Services\AssistantReportBuilder;
 use App\Services\AssistantReportPdfRenderer;
 use App\Services\AssistantReportService;
 use App\Services\AssistantReportSpec;
 use App\Services\AssistantSalesCalendarDate;
+use App\Services\ReportChartImage;
 use App\Services\ReportExportService;
 use App\Services\ReportService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use InvalidArgumentException;
+use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\Response;
 
 class ReportController extends Controller
@@ -160,6 +166,53 @@ class ReportController extends Controller
             abort(422, 'A complete inventory snapshot is not available for that date.');
         }
         $response = $renderer->render($spec, $report);
+        $response->headers->set('Cache-Control', 'private, no-store');
+
+        return $response;
+    }
+
+    /** The report the Owner described to Maanyag. The signed link holds only the chosen options. */
+    public function assistantCustomReport(Request $request, AssistantReportBuilder $builder, ReportChartImage $chartImage): Response
+    {
+        $validated = $request->validate([
+            'format' => ['required', Rule::in(['pdf', 'excel'])],
+            'sections' => ['required', 'string', 'max:250'],
+            'period' => ['nullable', 'string', 'max:30'],
+            'compare_with' => ['nullable', 'string', 'max:30'],
+            'words' => ['nullable', 'string', 'max:200'],
+            'channel' => ['nullable', 'string', 'max:20'],
+            'notes' => ['nullable', 'string', 'max:6000'],
+            'owner' => ['required', 'integer'],
+        ]);
+
+        abort_unless((int) $validated['owner'] === $request->user()->id, 403);
+        $now = CarbonImmutable::now('Asia/Manila');
+
+        try {
+            $report = $builder->build($builder->specFromQuery($validated, $now), $now);
+            $report['notes'] = $builder->openNotes($validated['notes'] ?? null);
+        } catch (InvalidArgumentException $exception) {
+            abort(422, $exception->getMessage());
+        }
+
+        $filename = Str::slug($report['title']);
+
+        if ($validated['format'] === 'excel') {
+            $response = Excel::download(new AssistantReportExport($report), $filename.'.xlsx');
+        } else {
+            $charts = [];
+
+            foreach ($report['sections'] as $section) {
+                if (isset($section['chart']) && count($section['chart']['labels']) > 1) {
+                    $charts[$section['name']] = $chartImage->brandBars($section['chart']['labels'], $section['chart']['values']);
+                }
+            }
+
+            $response = Pdf::loadView('reports.exports.custom-report', [
+                'report' => $report, 'charts' => $charts, 'generatedAt' => $now,
+            ])->setOption('isFontSubsettingEnabled', true)->stream($filename.'.pdf');
+        }
+
         $response->headers->set('Cache-Control', 'private, no-store');
 
         return $response;

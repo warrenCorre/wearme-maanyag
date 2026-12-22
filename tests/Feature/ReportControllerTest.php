@@ -160,7 +160,7 @@ class ReportControllerTest extends TestCase
         $this->assertStringContainsString('Current inventory and unpaid balances', $html);
         $this->assertStringContainsString('All-time best sellers by paid units', $html);
         $this->assertStringContainsString('Scheduled collection dates', $html);
-        $this->assertStringContainsString('Recorded activity for 2026-12-02', $html);
+        $this->assertStringContainsString('Recorded activity for Dec 2, 2026', $html);
         $this->assertStringContainsString('not a historical inventory or unpaid-balance report', $html);
 
         $otherOwner = User::query()->create([
@@ -704,7 +704,7 @@ class ReportControllerTest extends TestCase
         $this->assertStringContainsString('recorded sales', $html);
         $this->assertStringNotContainsString('completed sales', $html);
         foreach (['Daily', 'Weekly', 'Monthly', 'Yearly'] as $period) {
-            $this->assertStringContainsString($period.' Sales', $html);
+            $this->assertStringContainsString($period.' sales, ', $html);
         }
         $this->assertStringContainsString('These periods overlap; do not add their totals together.', $html);
     }
@@ -722,11 +722,11 @@ class ReportControllerTest extends TestCase
             'reports' => ['monthly' => $report], 'date' => '2026-11-02',
         ])->render();
 
-        $this->assertStringContainsString('Monthly Sales', $html);
-        $this->assertStringContainsString('PHP 250.00', $html);
-        $this->assertStringContainsString('Selected period', $html);
+        $this->assertStringContainsString('Monthly sales, November 2026', $html);
+        $this->assertStringContainsString('₱250.00', $html);
+        $this->assertStringContainsString('<h1>Sales report, November 2026</h1>', $html);
         $this->assertStringNotContainsString('These periods overlap', $html);
-        $this->assertStringNotContainsString('Yearly Sales', $html);
+        $this->assertStringNotContainsString('Yearly sales', $html);
     }
 
     public function test_pdf_export_headers_show_philippine_generation_time_after_midnight(): void
@@ -752,8 +752,7 @@ class ReportControllerTest extends TestCase
         ])->render();
 
         foreach ([$salesHtml, $inventoryHtml] as $html) {
-            $this->assertStringContainsString('Dec 3, 2026 • 00:30', $html);
-            $this->assertStringContainsString('Dec 3, 2026 00:30', $html);
+            $this->assertStringContainsString('Dec 3, 2026<br>12:30 AM', $html);
             $this->assertStringNotContainsString('&amp;#8226;', $html);
         }
     }
@@ -817,14 +816,14 @@ class ReportControllerTest extends TestCase
 
         $pdf = $this->get(route('reports.sales.export', ['date' => '2026-11-14', 'format' => 'pdf']));
         $pdf->assertOk()->assertHeader('Content-Type', 'application/pdf');
-        $this->assertSame(4, substr_count($pdf->getContent(), '/Subtype /Image'));
+        $this->assertSame(5, substr_count($pdf->getContent(), '/Subtype /Image'), 'Four graphs and the logo.');
         $reports = [];
         foreach (['daily', 'weekly', 'monthly', 'yearly'] as $period) {
             $reports[$period] = app(ReportService::class)->salesReport($period, CarbonImmutable::parse('2026-11-14'));
         }
         $html = view('reports.exports.sales', ['reports' => $reports, 'date' => '2026-11-14'])->render();
         foreach (['100.00', '150.00', '175.00'] as $amount) {
-            $this->assertStringContainsString('PHP '.$amount, $html);
+            $this->assertStringContainsString('₱'.$amount, $html);
         }
     }
 
@@ -848,13 +847,13 @@ class ReportControllerTest extends TestCase
 
         foreach (['daily', 'weekly', 'monthly', 'yearly'] as $period) {
             $reports[$period] = app(ReportService::class)->salesReport($period, CarbonImmutable::parse('2026-11-14'));
-            $images[$period] = $chartImage->verticalBars($reports[$period]['chart']['labels'], $reports[$period]['chart']['totals'], 'PHP');
-            $this->assertSame([1000, 300], array_slice(getimagesizefromstring(base64_decode($images[$period])), 0, 2));
+            $images[$period] = $chartImage->brandBars($reports[$period]['chart']['labels'], $reports[$period]['chart']['totals']);
+            $this->assertSame([1600, 440], array_slice(getimagesizefromstring(base64_decode($images[$period])), 0, 2));
         }
 
         $html = view('reports.exports.sales', ['reports' => $reports, 'date' => '2026-11-14', 'chartImages' => $images])->render();
-        $this->assertSame(4, substr_count($html, 'src="data:image/png;base64,'));
-        $this->assertStringContainsString('Daily Sales Graph (PHP)', $html);
+        $this->assertSame(4, substr_count($html, 'class="chart" src="data:image/png;base64,'));
+        $this->assertStringContainsString('Daily sales graph', $html);
         $this->actingAs($owner)->get(route('reports.sales.export', ['date' => '2026-11-14', 'format' => 'pdf']))
             ->assertOk();
     }
@@ -899,7 +898,7 @@ class ReportControllerTest extends TestCase
         ])->render();
 
         $this->assertStringContainsString('Collection Date', $html);
-        $this->assertStringContainsString('2026-10-15', $html);
+        $this->assertStringContainsString('Oct 15, 2026', $html);
         $this->assertStringContainsString('Not recorded', $html);
     }
 
@@ -962,7 +961,7 @@ class ReportControllerTest extends TestCase
         $this->assertStringContainsString('All Active Products', $html);
         $this->assertStringContainsString('Stock Adjustment History', $html);
         $this->assertStringContainsString('Synthetic damage', $html);
-        $this->assertStringContainsString('2026-10-15', $html);
+        $this->assertStringContainsString('Oct 15, 2026', $html);
 
         $this->actingAs($owner)->get(route('reports.inventory.export', ['format' => 'pdf']))
             ->assertOk()->assertHeader('Content-Type', 'application/pdf');
@@ -1172,7 +1171,7 @@ class ReportControllerTest extends TestCase
 
         $pdf = $this->get(route('reports.inventory.export', ['format' => 'pdf']));
         $pdf->assertOk();
-        $this->assertSame(1, substr_count($pdf->getContent(), '/Subtype /Image'));
+        $this->assertSame(2, substr_count($pdf->getContent(), '/Subtype /Image'), 'The graph and the logo.');
         $html = view('reports.exports.inventory', [
             'products' => app(ReportService::class)->inventoryProducts(),
             'lowStockProducts' => collect(),
@@ -1182,7 +1181,7 @@ class ReportControllerTest extends TestCase
             'stockChartImage' => app(ReportChartImage::class)->stockBars(ReportChartImage::topStockProducts(app(ReportService::class)->inventoryProducts())),
         ])->render();
         $this->assertStringContainsString('Top 10 Active Products by Units in Stock', $html);
-        $this->assertSame(1, substr_count($html, 'src="data:image/png;base64,'));
+        $this->assertSame(1, substr_count($html, 'class="stock-chart" src="data:image/png;base64,'));
     }
 
     public function test_empty_inventory_exports_show_an_empty_stock_graph(): void
@@ -1206,7 +1205,7 @@ class ReportControllerTest extends TestCase
 
         $pdf = $this->get(route('reports.inventory.export', ['format' => 'pdf']));
         $pdf->assertOk();
-        $this->assertSame(1, substr_count($pdf->getContent(), '/Subtype /Image'));
+        $this->assertSame(2, substr_count($pdf->getContent(), '/Subtype /Image'), 'The graph and the logo.');
         $image = app(ReportChartImage::class)->stockBars(ReportChartImage::topStockProducts(collect()));
         $this->assertSame([1000, 160], array_slice(getimagesizefromstring(base64_decode($image)), 0, 2));
     }

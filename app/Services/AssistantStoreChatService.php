@@ -22,6 +22,8 @@ class AssistantStoreChatService
 {
     private const LOOKUP_ROUNDS = 3;
 
+    private const REMAKE_SECONDS = 20;
+
     private const CALL_TIMEOUT_SECONDS = 12;
 
     /** How long each try may take when a second model can take over. A healthy reply needs one to four seconds. */
@@ -35,6 +37,17 @@ class AssistantStoreChatService
 
     /** "Your PDF is ready", "Andam na ang Excel": only true when a file was really prepared in this turn. */
     private const FILE_CLAIM = '/(?<!\pL)(?:pdf|excel|spreadsheet|file|report)(?!\pL)[^.!?\n]{0,60}(?<!\pL)(?:is ready|ready na|now ready|attached|andam na|handa na|nahimo na)(?!\pL)|(?<!\pL)(?:ready|andam|handa) na[^.!?\n]{0,40}(?<!\pL)(?:pdf|excel|file|report)(?!\pL)|(?:button|download(?: it)?) below|below,? (?:ready )?(?:to|for) download/iu';
+
+    /** The Owner's own words decide whether a file gets written advice; Gemini forgets it about one time in five. */
+    private const ADVICE_REQUEST = '/(?<!\pL)(?:advi[cs]es?|insights?|recommend\pL*|suggestions?|analysis|analy[sz]e|rekomendas\pL*|tambag\pL*|sugyot\pL*|payo(?:ng)?|mungkahi\pL*|suhestiyon\pL*)(?!\pL)/iu';
+
+    private const NO_ADVICE_REQUEST = '/(?<!\pL)(?:no|without|skip|remove|walay|walang|wala|ayaw|huwag|tanggala|tanggalin)(?:\s+\pL+){0,3}\s+(?:advi|insight|recommend|suggest|analy|rekomend|tambag|sugyot|payo|mungkahi|suhest)/iu';
+
+    /** "Add low stock too" right after a file is about its parts, not about the stock itself. */
+    private const FILE_CHANGE = '/(?<!\pL)(?:add|include|put|show|take out|remove|drop|without|only|apil|apila|iapil|dugangi|butangi|tangtanga|kuhaa|dagdagan|isama|lagyan|tanggalin|alisin)(?!\pL)[^?\d]*(?<!\pL)(?:low[- ]stock|stock|best[- ]?sellers?|unpaid|utang|sales|summary|channels?|categor(?:y|ies)|days?|slow|unsold|part|section|page)(?!\pL)/iu';
+
+    /** "Make it Excel", "himoa og excel", "gawin mong PDF": nothing else is asked, so Gemini is not needed. */
+    private const FORMAT_ONLY = '/^(?:(?:please|pls|can|could|you|make|turn|change|switch|give|send|put|me|it|that|this|now|in|into|to|as|an?|the|file|instead|format|version|himoa|himoang|himoi|ihimo|ko|kana|kini|ni|og|ug|na|nga|lang|pud|sad|gawin|gawing|gawan|mo|mong|ako|ng|yan|iyan|ito|yung|naman|din|sa)[\s,.!]+)*(?<format>excel|pdf)(?:[\s,.!?]+(?:please|pls|instead|format|version|file|now|na|lang|pud|sad|naman|din|nalang))*[\s,.!?]*$/iu';
 
     /** One customer's sale is only ever shown on this page, never sent to Gemini. */
     private const SINGLE_UNPAID_SALE = '/(?<!\pL)(?:latest|last|newest|most recent|pinakabago|pinakaulahi)(?:\s+\pL+){0,3}\s+(?:unpaid|utang)/iu';
@@ -54,7 +67,7 @@ class AssistantStoreChatService
 
         HELP WITH WRITING. For captions, promo ideas, replies to buyers and similar, write the thing itself, ready to copy, in the tone and language asked for. Look up real products first when the Owner wants to promote what is in the store. When they ask for a change, return the whole new version, and keep every price and name correct. Write a message for buyers as if the Owner is sending it. A message to someone who has not paid is for one buyer at a time: leave [name] and [balance] for the Owner to fill in from Unpaid sales, and never put the total or the items of all unpaid sales in it.
 
-        MAKE REPORTS. When the Owner asks for a report, a PDF, Excel, a file or something to print, call make_file, then say in one or two sentences which report it is, its period and its format, and that it is below, ready to download. Take the topic and period from the chat: after talking about last month's sales, "make that a PDF" is the sales report of last month; "now for November" or "Excel instead" changes only that part of the last file. If no topic was given, make the sales report of this month and say so. Every new or changed file needs a new make_file call, one file per reply. When asked what is in a file, describe only what make_file says it contains. If that exact report does not exist, make the closest one and say plainly what it does not include. A question that only wants figures needs no file.
+        MAKE REPORTS. When the Owner asks for a report, a PDF, Excel, a file or something to print, call make_file, then say in one or two sentences which report it is, its period and its format, the main result if there is one, and that it is below, ready to download. Describe it only by the title, period, limits and contents that make_file returned, never by what was asked. Take the topic and period from the chat: after talking about last month's sales, "make that a PDF" is the sales report of last month; "now for November", "Excel instead" or "add best sellers" changes only that part of the last file: call change_last_file with just the change. If no topic was given, make the sales report of this month and say so. Every new or changed file needs a new call, one file per reply. When the Owner wants insights, advice or recommendations in the file, set with_notes and then send your notes as make_file asks. When asked what is in a file, describe only what make_file says it contains. Most specific requests fit the custom report, but never call a file "custom" to the Owner, use its title: choose its sections, dates, category, channel and comparison to match exactly what was asked. Only if part of it is impossible, make the closest one and say plainly what is missing. A question that only wants figures needs no file.
 
         LANGUAGE. Reply in the language of the Owner's latest message: English, Cebuano (Bisaya) or Taglish, the way people really chat. Tagalog words such as "walang benta", "magkano" or "ngayon" mean Taglish, not Bisaya; Bisaya sounds like "walay halin", "pila" or "karon". If that message is too short to tell, keep the language of the chat. Call the Owner "you"; never use ma'am, sir, boss or bro. If they share how they feel, respond to that first, warmly. If asked, say plainly that you are an AI.
 
@@ -100,6 +113,17 @@ class AssistantStoreChatService
     }
 
     /**
+     * Whether a short message right after a file asks for another version of it.
+     *
+     * @param  array<string, mixed>|null  $context
+     */
+    public function changesLastFile(string $turn, ?array $context): bool
+    {
+        return ($context['last_file']['is_latest'] ?? false) && preg_match('/\d/', $turn) !== 1 && preg_match('/(?<!\pL)(?:how|unsaon|paano|pano)(?!\pL)/iu', $turn) !== 1
+            && preg_match(self::FILE_CHANGE, $turn) === 1;
+    }
+
+    /**
      * @param  string  $turn  The current question after privacy screening.
      * @param  array<string, mixed>|null  $context
      * @param  int  $deadline  When the whole turn must be finished, in hrtime nanoseconds.
@@ -114,19 +138,46 @@ class AssistantStoreChatService
         $known = [...array_column($chat, 'text'), $turn, $now->format('Y n j')];
         $facts = [];
         $used = [];
+        $lastFile = $context['last_file'] ?? null;
+
+        if (($lastFile['is_latest'] ?? false) && preg_match(self::FORMAT_ONLY, $turn, $match) === 1) {
+            $made = $this->files->change($lastFile, ['format' => mb_strtolower($match['format'])], $now);
+
+            // Notes whose figures moved since then, or a file that already has this format, are for Gemini.
+            if ($made['file'] !== null && ! $made['needs_notes']) {
+                return $this->fileAnswer(match ($this->parser->language($turn, $context)) {
+                    'ceb' => 'Ania na sa '.$made['file']['type'].'. I-download lang sa ubos.',
+                    'tl' => 'Narito na sa '.$made['file']['type'].'. I-download mo lang sa ibaba.',
+                    default => 'Here it is in '.$made['file']['type'].'. Download it below.',
+                }, $turn, [$made['lookup'] ?? AssistantChatFileMaker::NAME], $context, $now, $made['file']);
+            }
+        }
+
         $file = null;
+        $fileOptions = [];
         $isReminded = false;
+        $needsNotes = false;
+        $lacksNotes = false;
+        $noteTries = 0;
         $model = null;
         $startedAt = hrtime(true);
 
         try {
             for ($round = 0; ; $round++) {
-                $steps = $this->ask($input, $instruction, $round < self::LOOKUP_ROUNDS, $deadline, $model);
+                $steps = $this->ask($input, $instruction, $round < self::LOOKUP_ROUNDS, $deadline, $model, $lastFile);
                 $calls = array_values(array_filter($steps, fn (array $step): bool => $step['type'] === 'function_call'));
 
                 if ($calls === [] && $round < self::LOOKUP_ROUNDS && $file === null && ! $isReminded && $this->claimsFile($this->textFrom($steps))) {
                     $isReminded = true;
-                    $input = [...$input, $this->message('maanyag', $this->textFrom($steps)), $this->message('owner', '[App check, not from the Owner] No file was prepared. Call make_file now if the Owner wants one. Otherwise write your last reply again without saying that a file is ready. Do not mention this check.')];
+                    $input = [...$input, $this->message('maanyag', $this->textFrom($steps)), $this->message('owner', '[App check, not from the Owner] No file was prepared. Call make_file'.($lastFile === null ? '' : ' or change_last_file').' now if the Owner wants one. Otherwise write your last reply again without saying that a file is ready. Do not mention this check.')];
+
+                    continue;
+                }
+
+                // The file is ready, but the notes the Owner asked for were never written.
+                if ($calls === [] && $needsNotes && $round < self::LOOKUP_ROUNDS && ! $isReminded) {
+                    $isReminded = true;
+                    $input = [...$input, $this->message('maanyag', $this->textFrom($steps)), $this->message('owner', '[App check, not from the Owner] The notes are not in the file yet. Call the same function again now with the same options plus notes. Do not mention this check.')];
 
                     continue;
                 }
@@ -142,10 +193,31 @@ class AssistantStoreChatService
                     $name = is_string($call['name'] ?? null) ? $call['name'] : '';
                     $arguments = is_array($call['arguments'] ?? null) ? $call['arguments'] : [];
 
-                    if ($name === AssistantChatFileMaker::NAME && $file !== null) {
+                    $isChange = $name === AssistantChatFileMaker::CHANGE && $lastFile !== null;
+                    $isFile = $isChange || $name === AssistantChatFileMaker::NAME;
+
+                    if ($isFile && $file !== null && ! $needsNotes) {
                         $result = ['error' => 'One file per reply. The first one is ready; offer the other one next.'];
-                    } elseif ($name === AssistantChatFileMaker::NAME) {
-                        ['facts' => $result, 'file' => $file] = $this->files->make($arguments, $now);
+                    } elseif ($isFile) {
+                        if (preg_match(self::ADVICE_REQUEST, $turn) === 1) {
+                            $arguments['with_notes'] = preg_match(self::NO_ADVICE_REQUEST, $turn) !== 1;
+                        }
+
+                        // The call that brings the notes sometimes leaves out what the first call asked for.
+                        $arguments = $needsNotes ? [...$fileOptions, ...$arguments] : $arguments;
+                        $fileOptions = array_diff_key($arguments, ['notes' => 0]);
+
+                        // Notes sent before any figures were seen do not count as a try.
+                        $noteTries += $file === null || empty($arguments['notes']) ? 0 : 1;
+                        $canWriteNotes = $round + 1 < self::LOOKUP_ROUNDS && $noteTries < 2;
+                        $made = $isChange ? $this->files->change($lastFile, $arguments, $now, $canWriteNotes) : $this->files->make($arguments, $now, $canWriteNotes);
+                        ['facts' => $result, 'lookup' => $fileLookup] = $made;
+
+                        // A failed second call leaves the first file, which still has no notes.
+                        if ($made['file'] !== null) {
+                            ['file' => $file, 'lacks_notes' => $lacksNotes, 'needs_notes' => $needsNotes] = $made;
+                        }
+
                     } else {
                         $result = $this->tools->execute($name, $arguments, $now);
                     }
@@ -154,24 +226,43 @@ class AssistantStoreChatService
 
                     if (! isset($result['error'])) {
                         $facts[] = $result;
-                        $used[] = $name === AssistantChatFileMaker::NAME && ($result['report'] ?? null) === 'sales' ? 'get_sales' : $name;
+                        $used[] = $isFile ? ($fileLookup ?? $name) : $name;
                     }
+                }
+
+                if ($lacksNotes && ! $needsNotes) {
+                    break;
                 }
             }
 
+            // Gemini tends to say that its refused notes are in the file, so this reply is not its to write.
+            if ($file !== null && $lacksNotes) {
+                $language = $this->parser->language($turn, $context);
+                $made = $this->withNotes(['file' => $file, 'facts' => ['notes_in_the_file' => ''], 'lacks_notes' => true], $language, $now, $deadline, $model, 1);
+                Log::info('Assistant file notes were late', ['tries' => $noteTries, 'left_out' => $made['lacks_notes']]);
+
+                return $this->fileAnswer($made['lacks_notes'] ? $this->plainFileReply($language, true) : match ($language) {
+                    'ceb' => 'Andam na ang file, ug naa sa sulod ang akong mga tambag. I-download lang sa ubos.',
+                    'tl' => 'Handa na ang file, at nasa loob ang mga payo ko. I-download mo lang sa ibaba.',
+                    default => 'The file is ready, with my advice inside. Download it below.',
+                }, $turn, $used, $context, $now, $made['file']);
+            }
+
             $reply = $this->keepBalancesApart($this->textFrom($steps));
+            // The card already shows the title, so a "[title]" line that stands for it says nothing.
+            $reply = $file === null ? $reply : trim(preg_replace('/^\s*\['.preg_quote($file['name'], '/').'\]\s*$/mu', '', $reply) ?? $reply);
             $unsupported = $this->figureCheck->unsupported($reply, $facts, $known);
 
             if ($unsupported !== [] || ! $this->isPresentable($reply)) {
                 Log::info('Assistant chat reply rewritten', ['unsupported_count' => count($unsupported), 'lookups' => $used]);
                 $problem = $unsupported === [] ? 'Keep it shorter, in plain text without links.' : 'These figures are not in the store records or the chat: '.implode(', ', $unsupported).'. Remove or correct them, and write every number in digits; do not replace them with other guesses.';
                 $input = [...$input, $this->message('maanyag', $reply), $this->message('owner', '[App check, not from the Owner] Write your last reply again as if for the first time. '.$problem.' Do not mention this check.')];
-                $reply = $this->keepBalancesApart($this->textFrom($this->ask($input, $instruction, false, $deadline, $model)));
+                $reply = $this->keepBalancesApart($this->textFrom($this->ask($input, $instruction, false, $deadline, $model, $lastFile)));
 
                 if (! $this->isPresentable($reply) || $this->figureCheck->unsupported($reply, $facts, $known) !== []) {
                     Log::warning('Assistant chat reply withheld', ['lookups' => $used]);
 
-                    return $file === null ? null : $this->fileAnswer($this->plainFileReply($turn, $context), $turn, $used, $context, $now, $file);
+                    return $file === null ? null : $this->fileAnswer($this->plainFileReply($this->parser->language($turn, $context), $lacksNotes), $turn, $used, $context, $now, $file);
                 }
             }
             if ($file === null && $this->claimsFile($reply)) {
@@ -185,31 +276,97 @@ class AssistantStoreChatService
                 'lookups' => count($used), 'elapsed_ms' => intdiv(hrtime(true) - $startedAt, 1_000_000),
             ]);
 
-            return $file === null ? null : $this->fileAnswer($this->plainFileReply($turn, $context), $turn, $used, $context, $now, $file);
+            return $file === null ? null : $this->fileAnswer($this->plainFileReply($this->parser->language($turn, $context), $lacksNotes), $turn, $used, $context, $now, $file);
         }
 
         return $file === null ? $this->result($reply, $turn, $used, $context, $now) : $this->fileAnswer($reply, $turn, $used, $context, $now, $file);
     }
 
     /**
+     * Ask Gemini for nothing but the notes of a finished file. The file stays as it is when they fail the check.
+     *
+     * @param  array<string, mixed>  $made  A result of the file maker that still lacks its notes.
+     * @return array<string, mixed>
+     */
+    private function withNotes(array $made, string $language, CarbonImmutable $now, int $deadline, ?string &$model, int $tries): array
+    {
+        $options = $made['file']['options'];
+
+        try {
+            for ($try = 0; $made['lacks_notes'] && $this->isEnabled() && $try < $tries; $try++) {
+                // The figures of now, and after a failed try also what was wrong with it.
+                $facts = $try === 0 ? $this->files->make([...$options, 'notes' => []], $now)['facts'] : $made['facts'];
+                $steps = $this->ask([$this->message('owner', 'Write the notes for this store report, in '.self::LANGUAGES[$language].'. '.AssistantChatFileMaker::NOTES_GUIDE
+                    ." Give one note per line and nothing else.\n\n".json_encode($facts, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR))], 'You write short, factual notes for the owner of a small thrift store.', false, $deadline, $model);
+                $made = $this->files->make([...$options, 'notes' => preg_split('/\R+/u', trim($this->textFrom($steps)))], $now);
+            }
+        } catch (ConnectionException|RequestException|RuntimeException|LogicException $exception) {
+            Log::warning('Assistant report notes unavailable', ['exception' => $exception::class]);
+        }
+
+        return $made;
+    }
+
+    /**
+     * A saved report again, with the figures of now. Only its written notes need Gemini.
+     *
+     * @param  array<string, mixed>  $options
+     * @param  array<string, mixed>|null  $context
+     * @return array<string, mixed>
+     */
+    public function remake(array $options, string $turn, ?array $context, CarbonImmutable $now): array
+    {
+        $deadline = hrtime(true) + self::REMAKE_SECONDS * 1_000_000_000;
+        $language = isset(self::LANGUAGES[$options['language'] ?? '']) ? $options['language'] : 'en';
+        $made = $this->files->make($options, $now);
+
+        if ($made['file'] === null) {
+            return ['status' => 'refused', 'message' => match ($language) {
+                'ceb' => 'Dili nako mahimo kana nga report karon. Basin wala na ang produkto o kategorya niini.',
+                'tl' => 'Hindi ko magawa ang report na iyan ngayon. Baka wala na ang produkto o kategorya nito.',
+                default => 'I cannot make that report right now. Its product or category may be gone.',
+            }];
+        }
+
+        $model = null;
+        $made = $made['needs_notes'] ? $this->withNotes($made, $language, $now, $deadline, $model, 2) : $made;
+
+        $reply = $made['lacks_notes'] ? $this->plainFileReply($language, true) : match ($language) {
+            'ceb' => 'Ania na ang imong na-save nga report, gamit ang pinakabag-o nga mga numero. I-download lang sa ubos.',
+            'tl' => 'Narito na ang na-save mong report, gamit ang pinakabagong mga numero. I-download mo lang sa ibaba.',
+            default => 'Here is your saved report with the latest figures. Download it below.',
+        };
+        $made['file']['options']['language'] = $language;
+
+        return $this->fileAnswer($reply, $turn, [$made['lookup'] ?? AssistantChatFileMaker::NAME], $context, $now, $made['file']);
+    }
+
+    /**
      * @param  list<string>  $used
      * @param  array<string, mixed>|null  $context
-     * @param  array{url: string, name: string, type: string}  $file
+     * @param  array{url: string, name: string, type: string, options: array<string, mixed>}  $file
      * @return array<string, mixed>
      */
     private function fileAnswer(string $reply, string $turn, array $used, ?array $context, CarbonImmutable $now, array $file): array
     {
-        return [...$this->result($reply, $turn, $used, $context, $now), 'status' => 'answered', 'answer_type' => 'file', 'download' => $file['url'], 'download_name' => $file['name'], 'download_type' => $file['type']];
+        return [...$this->result($reply, $turn, $used, $context, $now), 'status' => 'answered', 'answer_type' => 'file', 'download' => $file['url'], 'download_name' => $file['name'], 'download_type' => $file['type'],
+            'download_options' => [...$file['options'], 'language' => $file['options']['language'] ?? $this->parser->language($turn, $context)]];
     }
 
     /**
      * The file was made but Gemini could not finish the sentence about it.
-     *
-     * @param  array<string, mixed>|null  $context
      */
-    private function plainFileReply(string $turn, ?array $context): string
+    private function plainFileReply(string $language, bool $lacksNotes): string
     {
-        return match ($this->parser->language($turn, $context)) {
+        if ($lacksNotes) {
+            return match ($language) {
+                'ceb' => 'Andam na ang file, i-download lang sa ubos. Mga numero ra ang sulod: wala nako gi-apil ang akong mga tambag kay dili nako masiguro nga sakto tanan. Pangutan-a lang ko diri sa chat para sa tambag.',
+                'tl' => 'Handa na ang file, i-download mo lang sa ibaba. Mga numero lang ang laman: hindi ko isinama ang mga payo ko dahil hindi ko masigurong tama lahat. Tanungin mo lang ako dito sa chat para sa payo.',
+                default => 'The file is ready. Download it below. It has the figures only: I left my written advice out because I could not confirm all of it against your records. Ask me here in the chat if you want my advice.',
+            };
+        }
+
+        return match ($language) {
             'ceb' => 'Andam na ang file. I-download lang sa ubos.',
             'tl' => 'Handa na ang file. I-download mo lang sa ibaba.',
             default => 'The file is ready. Download it below.',
@@ -218,15 +375,16 @@ class AssistantStoreChatService
 
     /**
      * @param  list<array<string, mixed>>  $input
+     * @param  array<string, mixed>|null  $lastFile  The last file of this chat, which can be changed.
      * @param  string|null  $model  The model of this turn: chosen at the first call, and changed when that model fails.
      * @return list<array<string, mixed>>
      */
-    private function ask(array $input, string $instruction, bool $allowLookups, int $deadline, ?string &$model): array
+    private function ask(array $input, string $instruction, bool $allowLookups, int $deadline, ?string &$model, ?array $lastFile = null): array
     {
         $main = config('services.gemini.model');
         $second = config('services.gemini.fallback_model') ?: null;
         $model ??= $second !== null && Cache::has(self::SLOW_MODEL_KEY) ? $second : $main;
-        $send = function (int $seconds, bool $retries) use ($input, $instruction, $allowLookups, $deadline, &$model): array {
+        $send = function (int $seconds, bool $retries) use ($input, $instruction, $allowLookups, $deadline, $lastFile, &$model): array {
             $remaining = intdiv($deadline - hrtime(true), 1_000_000_000);
 
             if ($remaining < 2) {
@@ -234,7 +392,7 @@ class AssistantStoreChatService
             }
 
             return $this->geminiClient->interactWithTools(
-                $input, [...$this->tools->declarations(), $this->files->declaration()], $instruction, $allowLookups,
+                $input, [...$this->tools->declarations(), $this->files->declaration(), ...($lastFile === null ? [] : [$this->files->changeDeclaration($lastFile)])], $instruction, $allowLookups,
                 min($remaining, $seconds), retryTransient: $retries, model: $model,
             );
         };
@@ -337,7 +495,12 @@ class AssistantStoreChatService
         // The page shows bold text and "- " lists, so other Markdown is turned into those.
         $text = preg_replace(['/^\s*-{3,}\s*$/mu', '/^\s{0,3}#{1,6}\s+/mu', '/^\s*[*•]\s+/mu', '/`/u', '/\n{3,}/u', '/\bPHP\s?(?=\d)/u'], ['', '', '- ', '', "\n\n", '₱'], str_replace("\r", '', $text)) ?? $text;
 
-        return trim($text);
+        $text = trim($text);
+
+        // The card shows the file, so a made-up link such as "[Report](file_url)" is dropped; other links keep their words.
+        $text = preg_replace('/^[ \t]*\[[^\]\n]+\]\([^)\n]*\)[ \t]*$/mu', '', $text) ?? $text;
+
+        return trim(preg_replace(['/\[([^\]\n]+)\]\([^)\n]*\)/u', '/\n{3,}/'], ['$1', "\n\n"], $text) ?? $text);
     }
 
     /** A message for one buyer ("Hi [name]") must not carry the total that all buyers owe together. */

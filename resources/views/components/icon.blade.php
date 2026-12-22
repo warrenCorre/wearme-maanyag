@@ -52,6 +52,7 @@
         'sidebar' => '<rect x="3" y="4" width="18" height="16" rx="3"/><rect x="6.5" y="7.5" width="4" height="9" rx="1"/>',
         'x' => '<path d="M18 6 6 18M6 6l12 12"/>',
         'chats' => '<path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2Z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/>',
+        'bookmark' => '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2Z"/>',
         'chevron-right' => '<path d="m9 18 6-6-6-6"/>',
     ];
 @endphp

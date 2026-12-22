@@ -28,7 +28,7 @@ class User extends Authenticatable
 
     /** Personal settings and what they are until the person changes them. */
     public const PREFERENCE_DEFAULTS = [
-        'theme' => 'device',
+        'theme' => 'light',
         'text_size' => 'normal',
         'reduce_motion' => false,
         'report_period' => 'daily',
