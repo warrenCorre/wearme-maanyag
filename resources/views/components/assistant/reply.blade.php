@@ -44,7 +44,7 @@
     };
     $mood ??= in_array($status, ['answered', 'social', 'general_chat'], true) ? 'happy' : ($status === 'clarification' ? 'thinking' : 'concerned');
     $downloadIsSafe = $status === 'answered' && is_string($download)
-        && (str_starts_with($download, '/assistant/sales-report.pdf?') || str_starts_with($download, '/assistant/store-overview.pdf?') || str_starts_with($download, '/assistant/report?')
+        && (str_starts_with($download, '/assistant/sales-report.pdf?') || str_starts_with($download, '/assistant/store-overview.pdf?') || str_starts_with($download, '/assistant/report?') || str_starts_with($download, '/assistant/custom-report?')
             || str_starts_with($download, '/reports/sales/export?') || str_starts_with($download, '/reports/inventory/export?'));
 @endphp
 

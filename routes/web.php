@@ -208,6 +208,10 @@ Route::get('/assistant/report', [ReportController::class, 'assistantReport'])
     ->middleware(['auth', 'role:store_owner', 'signed:relative'])
     ->name('assistant.report');
 
+Route::get('/assistant/custom-report', [ReportController::class, 'assistantCustomReport'])
+    ->middleware(['auth', 'role:store_owner', 'signed:relative'])
+    ->name('assistant.report.custom');
+
 Route::get('/sales', [SalesTransactionController::class, 'index'])
     ->middleware(['auth', 'role:store_owner'])
     ->name('sales');

@@ -54,7 +54,7 @@ class AssistantStoreChatService
 
         HELP WITH WRITING. For captions, promo ideas, replies to buyers and similar, write the thing itself, ready to copy, in the tone and language asked for. Look up real products first when the Owner wants to promote what is in the store. When they ask for a change, return the whole new version, and keep every price and name correct. Write a message for buyers as if the Owner is sending it. A message to someone who has not paid is for one buyer at a time: leave [name] and [balance] for the Owner to fill in from Unpaid sales, and never put the total or the items of all unpaid sales in it.
 
-        MAKE REPORTS. When the Owner asks for a report, a PDF, Excel, a file or something to print, call make_file, then say in one or two sentences which report it is, its period and its format, and that it is below, ready to download. Take the topic and period from the chat: after talking about last month's sales, "make that a PDF" is the sales report of last month; "now for November" or "Excel instead" changes only that part of the last file. If no topic was given, make the sales report of this month and say so. Every new or changed file needs a new make_file call, one file per reply. When asked what is in a file, describe only what make_file says it contains. If that exact report does not exist, make the closest one and say plainly what it does not include. A question that only wants figures needs no file.
+        MAKE REPORTS. When the Owner asks for a report, a PDF, Excel, a file or something to print, call make_file, then say in one or two sentences which report it is, its period and its format, the main result if there is one, and that it is below, ready to download. Describe it only by the title, period, limits and contents that make_file returned, never by what was asked. Take the topic and period from the chat: after talking about last month's sales, "make that a PDF" is the sales report of last month; "now for November" or "Excel instead" changes only that part of the last file. If no topic was given, make the sales report of this month and say so. Every new or changed file needs a new make_file call, one file per reply. When asked what is in a file, describe only what make_file says it contains. Most specific requests fit the custom report: choose its sections, dates, category, channel and comparison to match exactly what was asked. Only if part of it is impossible, make the closest one and say plainly what is missing. A question that only wants figures needs no file.
 
         LANGUAGE. Reply in the language of the Owner's latest message: English, Cebuano (Bisaya) or Taglish, the way people really chat. Tagalog words such as "walang benta", "magkano" or "ngayon" mean Taglish, not Bisaya; Bisaya sounds like "walay halin", "pila" or "karon". If that message is too short to tell, keep the language of the chat. Call the Owner "you"; never use ma'am, sir, boss or bro. If they share how they feel, respond to that first, warmly. If asked, say plainly that you are an AI.
 
@@ -145,7 +145,7 @@ class AssistantStoreChatService
                     if ($name === AssistantChatFileMaker::NAME && $file !== null) {
                         $result = ['error' => 'One file per reply. The first one is ready; offer the other one next.'];
                     } elseif ($name === AssistantChatFileMaker::NAME) {
-                        ['facts' => $result, 'file' => $file] = $this->files->make($arguments, $now);
+                        ['facts' => $result, 'file' => $file, 'lookup' => $fileLookup] = $this->files->make($arguments, $now);
                     } else {
                         $result = $this->tools->execute($name, $arguments, $now);
                     }
@@ -154,7 +154,7 @@ class AssistantStoreChatService
 
                     if (! isset($result['error'])) {
                         $facts[] = $result;
-                        $used[] = $name === AssistantChatFileMaker::NAME && ($result['report'] ?? null) === 'sales' ? 'get_sales' : $name;
+                        $used[] = $name === AssistantChatFileMaker::NAME ? ($fileLookup ?? $name) : $name;
                     }
                 }
             }
@@ -337,7 +337,12 @@ class AssistantStoreChatService
         // The page shows bold text and "- " lists, so other Markdown is turned into those.
         $text = preg_replace(['/^\s*-{3,}\s*$/mu', '/^\s{0,3}#{1,6}\s+/mu', '/^\s*[*•]\s+/mu', '/`/u', '/\n{3,}/u', '/\bPHP\s?(?=\d)/u'], ['', '', '- ', '', "\n\n", '₱'], str_replace("\r", '', $text)) ?? $text;
 
-        return trim($text);
+        $text = trim($text);
+
+        // The card shows the file, so a made-up link such as "[Report](file_url)" is dropped; other links keep their words.
+        $text = preg_replace('/^[ \t]*\[[^\]\n]+\]\([^)\n]*\)[ \t]*$/mu', '', $text) ?? $text;
+
+        return trim(preg_replace(['/\[([^\]\n]+)\]\([^)\n]*\)/u', '/\n{3,}/'], ['$1', "\n\n"], $text) ?? $text);
     }
 
     /** A message for one buyer ("Hi [name]") must not carry the total that all buyers owe together. */

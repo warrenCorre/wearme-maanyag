@@ -52,6 +52,12 @@ class AssistantStoreFactsService
             return ['start' => $start, 'end' => $running ? $tomorrow : $start->addMonth(), 'running' => $running];
         }
 
+        if (preg_match('/^range:(\d{4}-\d{2}-\d{2}):(\d{4}-\d{2}-\d{2})$/', $period, $range) === 1) {
+            $end = CarbonImmutable::parse($range[2], 'Asia/Manila')->addDay()->min($tomorrow);
+
+            return ['start' => CarbonImmutable::parse($range[1], 'Asia/Manila'), 'end' => $end, 'running' => $end->equalTo($tomorrow)];
+        }
+
         [$start, $end, $running] = match ($period) {
             'today' => [$today, $tomorrow, true],
             'yesterday' => [$today->subDay(), $today, false],
@@ -387,15 +393,16 @@ class AssistantStoreFactsService
      * Active products whose name, code or category contains every given word.
      *
      * @param  list<string>  $words
+     * @param  bool  $everSold  Every match without a limit, including archived products, for totals of past sales.
      * @return Collection<int, Product>
      */
-    public function findProducts(array $words): Collection
+    public function findProducts(array $words, bool $everSold = false): Collection
     {
         if ($words === [] || count($words) > 5) {
             return collect();
         }
 
-        $query = Product::query()->with('category')->where('status', 'active');
+        $query = $everSold ? Product::withTrashed()->with('category') : Product::query()->with('category')->where('status', 'active');
 
         foreach ($words as $word) {
             // Only the start of a word counts: "eat" must not find "pleated".
@@ -412,7 +419,7 @@ class AssistantStoreFactsService
                 ->orWhereHas('category', fn (Builder $category): Builder => $category->whereRaw($startsWord('category_name'), $patterns)));
         }
 
-        return $query->orderBy('product_name')->limit(30)->get();
+        return $query->orderBy('product_name')->when(! $everSold, fn (Builder $found): Builder => $found->limit(30))->get();
     }
 
     /**
@@ -443,12 +450,109 @@ class AssistantStoreFactsService
             ->all();
     }
 
-    /** @param array{start: CarbonImmutable, end: CarbonImmutable}|null $window */
-    private function soldItems(?array $window): \Illuminate\Database\Query\Builder
+    /**
+     * Sales of one channel or some products. With products, the amounts are those of the matching items only.
+     *
+     * @param  array{start: CarbonImmutable, end: CarbonImmutable}  $window
+     * @param  Collection<int, Product>|null  $only
+     * @return array{count: int, total: float, average: float, units: int}
+     */
+    public function salesOf(array $window, ?string $channel = null, ?Collection $only = null): array
+    {
+        $items = $this->soldItems($window, $channel, $only)
+            ->selectRaw('COUNT(DISTINCT items.transaction_id) as sale_count, COALESCE(SUM(items.subtotal), 0) as sale_total, COALESCE(SUM(items.quantity), 0) as units')
+            ->first();
+
+        if ($only === null) {
+            return [...$this->sales($window, $channel), 'units' => (int) $items->units];
+        }
+
+        $count = (int) $items->sale_count;
+
+        return ['count' => $count, 'total' => (float) $items->sale_total, 'average' => $count > 0 ? round((float) $items->sale_total / $count, 2) : 0.0, 'units' => (int) $items->units];
+    }
+
+    /**
+     * @param  array{start: CarbonImmutable, end: CarbonImmutable}  $window
+     * @param  Collection<int, Product>|null  $only
+     * @return array<string, array{count: int, total: float}> Philippine date => sales, only the days with a sale.
+     */
+    public function salesPerDay(array $window, ?string $channel = null, ?Collection $only = null): array
+    {
+        $days = $only === null ? $this->salesByDay($window, $channel) : $this->soldItems($window, $channel, $only)
+            ->selectRaw($this->dayExpression('transactions.transaction_date').' as sale_day, COUNT(DISTINCT items.transaction_id) as sale_count, SUM(items.subtotal) as sale_total')
+            ->groupBy('sale_day')->get();
+
+        return $days->mapWithKeys(fn (object $day): array => [substr((string) $day->sale_day, 0, 10) => ['count' => (int) $day->sale_count, 'total' => (float) $day->sale_total]])
+            ->sortKeys()->all();
+    }
+
+    /**
+     * @param  array{start: CarbonImmutable, end: CarbonImmutable}  $window
+     * @param  Collection<int, Product>|null  $only
+     * @return array<string, array{count: int, total: float}> "walk_in", a platform, or "" for an online sale without one.
+     */
+    public function salesPerChannel(array $window, ?string $channel = null, ?Collection $only = null): array
+    {
+        $query = $only === null
+            ? $this->salesWithin($window, $channel)->toBase()->selectRaw('sale_type, online_platform, COUNT(*) as sale_count, SUM(total_amount) as sale_total')
+            : $this->soldItems($window, $channel, $only)->selectRaw('transactions.sale_type, transactions.online_platform, COUNT(DISTINCT items.transaction_id) as sale_count, SUM(items.subtotal) as sale_total');
+        $channels = [];
+
+        foreach ($query->groupBy('sale_type', 'online_platform')->get() as $row) {
+            $name = $row->sale_type === 'walk_in' ? 'walk_in' : (string) $row->online_platform;
+            $channels[$name] = ['count' => ($channels[$name]['count'] ?? 0) + (int) $row->sale_count, 'total' => ($channels[$name]['total'] ?? 0.0) + (float) $row->sale_total];
+        }
+
+        return $channels;
+    }
+
+    /**
+     * Every product or category sold, by amount, counting every sale that is not cancelled.
+     *
+     * @param  array{start: CarbonImmutable, end: CarbonImmutable}  $window
+     * @param  Collection<int, Product>|null  $only
+     * @return array<int, array{name: string, category: string, units: int, amount: float}> Keyed by product or category id.
+     */
+    public function soldPer(string $entry, array $window, ?string $channel = null, ?Collection $only = null): array
+    {
+        $query = $this->soldItems($window, $channel, $only)
+            ->join('tbl_products as products', 'products.id', '=', 'items.product_id')
+            ->join('tbl_categories as categories', 'categories.id', '=', 'products.category_id');
+
+        $entry === 'category'
+            ? $query->groupBy('categories.id', 'categories.category_name')->selectRaw('categories.id as entry_id, categories.category_name as entry_name, categories.category_name as category_name')
+            : $query->groupBy('products.id', 'products.product_name', 'categories.category_name')->selectRaw('products.id as entry_id, products.product_name as entry_name, categories.category_name as category_name');
+
+        return $query->selectRaw('SUM(items.quantity) as units, SUM(items.subtotal) as amount')
+            ->orderByDesc('units')->orderByDesc('amount')->orderBy('entry_name')->get()
+            ->mapWithKeys(fn (object $row): array => [(int) $row->entry_id => ['name' => (string) $row->entry_name, 'category' => (string) $row->category_name, 'units' => (int) $row->units, 'amount' => (float) $row->amount]])
+            ->all();
+    }
+
+    /** The first collection date that is still too new to be called slow. */
+    public function newProductsSince(CarbonImmutable $now): string
+    {
+        return $now->setTimezone('Asia/Manila')->subDays(self::NEW_PRODUCT_DAYS)->toDateString();
+    }
+
+    private function dayExpression(string $column): string
+    {
+        return DB::connection()->getDriverName() === 'sqlite' ? "DATE(datetime({$column}, '+8 hours'))" : "DATE(DATE_ADD({$column}, INTERVAL 8 HOUR))";
+    }
+
+    /**
+     * @param  array{start: CarbonImmutable, end: CarbonImmutable}|null  $window
+     * @param  Collection<int, Product>|null  $only
+     */
+    private function soldItems(?array $window, ?string $channel = null, ?Collection $only = null): \Illuminate\Database\Query\Builder
     {
         return DB::table('tbl_sales_transaction_items as items')
             ->join('tbl_sales_transactions as transactions', 'transactions.id', '=', 'items.transaction_id')
             ->where('transactions.payment_status', '!=', SalesTransaction::CANCELLED)
+            ->when(in_array($channel, ['online', 'walk_in'], true), fn ($query) => $query->where('transactions.sale_type', $channel))
+            ->when(in_array($channel, ['TikTok', 'Facebook', 'Messenger'], true), fn ($query) => $query->where('transactions.sale_type', 'online')->where('transactions.online_platform', $channel))
+            ->when($only !== null, fn ($query) => $query->whereIn('items.product_id', $only->pluck('id')))
             ->when($window !== null, fn ($query) => $query
                 ->where('transactions.transaction_date', '>=', $window['start']->utc()->format('Y-m-d H:i:s'))
                 ->where('transactions.transaction_date', '<', $window['end']->utc()->format('Y-m-d H:i:s')));
@@ -474,8 +578,7 @@ class AssistantStoreFactsService
      */
     private function salesByDay(array $window, ?string $channel = null): Collection
     {
-        $day = DB::connection()->getDriverName() === 'sqlite'
-            ? "DATE(datetime(transaction_date, '+8 hours'))" : 'DATE(DATE_ADD(transaction_date, INTERVAL 8 HOUR))';
+        $day = $this->dayExpression('transaction_date');
 
         return $this->salesWithin($window, $channel)
             ->selectRaw("{$day} as sale_day, COUNT(*) as sale_count, SUM(total_amount) as sale_total")

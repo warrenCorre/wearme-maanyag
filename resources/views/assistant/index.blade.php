@@ -624,6 +624,7 @@
                 && (result.download.startsWith('/assistant/sales-report.pdf?')
                     || result.download.startsWith('/assistant/store-overview.pdf?')
                     || result.download.startsWith('/assistant/report?')
+                    || result.download.startsWith('/assistant/custom-report?')
                     || result.download.startsWith('/reports/sales/export?')
                     || result.download.startsWith('/reports/inventory/export?'));
 

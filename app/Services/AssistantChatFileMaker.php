@@ -27,9 +27,7 @@ class AssistantChatFileMaker
         'overview' => "today's sales and activity, current stock and low stock, unpaid totals, all-time best sellers, and collection dates",
     ];
 
-    private const SECTIONS = ['inventory_totals', 'active_products', 'low_stock', 'collection_dates', 'sales_today', 'unpaid_balances', 'best_sellers', 'store_signals'];
-
-    public function __construct(private AssistantStoreChatTools $tools) {}
+    public function __construct(private AssistantStoreChatTools $tools, private AssistantReportBuilder $builder) {}
 
     /** @return array<string, mixed> */
     public function declaration(): array
@@ -37,23 +35,27 @@ class AssistantChatFileMaker
         return [
             'type' => 'function', 'name' => self::NAME,
             'description' => 'Prepare one report file for the Owner to open from the card under your reply. Reports: '
-                .'"sales" ('.self::CONTENTS['sales'].'; one day, week, month or year; needs period), '
-                .'"stock" ('.self::CONTENTS['stock'].', so use it with a period for best sellers or products sold in a period), '
-                .'"overview" ('.self::CONTENTS['overview'].'; PDF only), '
-                .'"custom" (chosen sections about the store right now, PDF only; needs sections; best_sellers there is all time). '
-                .'There is no report of customers, of one channel, or of two periods side by side.',
+                .'"custom" (use this for anything specific: any dates, a category, a product, a channel, a comparison, best sellers, items that do not sell, low stock, unpaid sales, a monthly business report; needs sections), '
+                .'"sales" (the plain sales report of one whole day, week, month or year: '.self::CONTENTS['sales'].'; needs period), '
+                .'"stock" (the full stock file: '.self::CONTENTS['stock'].'), '
+                .'"overview" (only today and right now: '.self::CONTENTS['overview'].'; PDF only). '
+                .'There is no report of customers, staff, costs or profit. Files hold figures and tables, not written insights or advice: when those are asked for, say they are not in the file and give them in the chat from the figures you looked up.',
             'parameters' => ['type' => 'object', 'properties' => [
-                'report' => ['type' => 'string', 'enum' => ['sales', 'stock', 'overview', 'custom']],
+                'report' => ['type' => 'string', 'enum' => ['custom', 'sales', 'stock', 'overview']],
                 'format' => ['type' => 'string', 'enum' => ['pdf', 'excel'], 'description' => 'Use pdf unless the Owner wants Excel, a spreadsheet or CSV.'],
-                'period' => ['type' => 'string', 'description' => 'today, yesterday, this_week, last_week, this_month, last_month, this_year, last_year, month:YYYY-MM or day:YYYY-MM-DD.'],
-                'sections' => ['type' => 'array', 'items' => ['type' => 'string', 'enum' => self::SECTIONS]],
-            ], 'required' => ['report', 'format']],
+                'period' => ['type' => 'string', 'description' => 'today, yesterday, this_week, last_week, this_month, last_month, this_year, last_year, month:YYYY-MM or day:YYYY-MM-DD. A custom report also takes last_7_days, last_30_days, last_90_days, or any dates as YYYY-MM-DD to YYYY-MM-DD.'],
+                'sections' => ['type' => 'array', 'items' => ['type' => 'string', 'enum' => array_keys(AssistantReportBuilder::SECTIONS)],
+                    'description' => 'Custom only. Choose just what was asked. products_sold is the best sellers. For a comparison use sales_totals and products_sold with compare_with. For a business report use sales_totals, sales_by_day, sales_by_channel, products_sold, products_not_sold, low_stock and unpaid. low_stock, stock_list and unpaid show the store right now.'],
+                'words' => ['type' => 'array', 'items' => ['type' => 'string'], 'maxItems' => 4, 'description' => 'Custom only. Limits the report to one category or product, such as ["dress"]. Every word must match.'],
+                'channel' => ['type' => 'string', 'enum' => array_keys(AssistantReportBuilder::CHANNELS), 'description' => 'Custom only. Limits the report to one channel. To compare channels, use sales_by_channel without this.'],
+                'compare_with' => ['type' => 'string', 'description' => 'Always decide this. "none" when no comparison was asked. When the Owner says compare, versus, or "with last month", give that period, such as last_month, or "previous" for the same number of days before. Only the custom report can compare.'],
+            ], 'required' => ['report', 'format', 'compare_with']],
         ];
     }
 
     /**
      * @param  array<string, mixed>  $arguments
-     * @return array{facts: array<string, mixed>, file: array{url: string, name: string, type: string}|null}
+     * @return array{facts: array<string, mixed>, file: array{url: string, name: string, type: string}|null, lookup: string|null} The lookup names the records the file reads.
      */
     public function make(array $arguments, CarbonImmutable $now): array
     {
@@ -65,25 +67,29 @@ class AssistantChatFileMaker
                 throw new InvalidArgumentException('Files can only be PDF or Excel.');
             }
 
-            if ($format === 'excel' && in_array($report, ['overview', 'custom'], true)) {
-                throw new InvalidArgumentException('That report is only available as a PDF. Excel works for the sales and stock reports.');
+            if ($format === 'excel' && $report === 'overview') {
+                throw new InvalidArgumentException('That report is only available as a PDF. Excel works for the custom, sales and stock reports.');
+            }
+
+            if ($report === 'custom') {
+                return $this->custom($arguments, $format, $now);
             }
 
             [$url, $facts] = match ($report) {
                 'sales' => $this->sales($arguments, $format, $now),
                 'stock' => $this->stock($arguments, $format, $now),
                 'overview' => $this->overview($now),
-                'custom' => $this->custom($arguments, $now),
-                default => throw new InvalidArgumentException('Choose a report: sales, stock, overview or custom.'),
+                default => throw new InvalidArgumentException('Choose a report: custom, sales, stock or overview.'),
             };
         } catch (InvalidArgumentException $exception) {
-            return ['facts' => ['error' => $exception->getMessage()], 'file' => null];
+            return ['facts' => ['error' => $exception->getMessage()], 'file' => null, 'lookup' => null];
         }
 
         return [
             'facts' => ['file_ready' => true, 'report' => $report, 'format' => $format === 'pdf' ? 'PDF' : 'Excel',
                 ...(isset(self::CONTENTS[$report]) ? ['contains' => self::CONTENTS[$report]] : []), ...$facts],
             'file' => ['url' => $url, 'name' => $this->name($report, $arguments['period'] ?? null, $now), 'type' => $format === 'pdf' ? 'PDF' : 'Excel'],
+            'lookup' => $report === 'sales' ? 'get_sales' : null,
         ];
     }
 
@@ -127,31 +133,38 @@ class AssistantChatFileMaker
     }
 
     /**
+     * The name on the card and everything Maanyag is told come from the finished report itself.
+     *
      * @param  array<string, mixed>  $arguments
-     * @return array{string, array<string, mixed>}
+     * @return array{facts: array<string, mixed>, file: array{url: string, name: string, type: string}, lookup: string|null}
      */
-    private function custom(array $arguments, CarbonImmutable $now): array
+    private function custom(array $arguments, string $format, CarbonImmutable $now): array
     {
-        $sections = is_array($arguments['sections'] ?? null) ? array_values(array_unique(array_filter($arguments['sections'], is_string(...)))) : [];
-
-        if ($sections === [] || array_diff($sections, self::SECTIONS) !== []) {
-            throw new InvalidArgumentException('Choose sections from: '.implode(', ', self::SECTIONS).'.');
-        }
-
-        $spec = AssistantReportSpec::fromArguments(['format' => 'pdf', 'sections' => $sections]);
+        $spec = $this->builder->specFrom($arguments, $now);
+        $report = $this->builder->build($spec, $now);
+        $type = $format === 'pdf' ? 'PDF' : 'Excel';
+        $reads = array_values(array_unique(array_map(fn (string $section): string => match (true) {
+            $section === 'unpaid' => 'get_unpaid',
+            in_array($section, ['low_stock', 'stock_list'], true) => 'find_products',
+            default => 'get_sales',
+        }, $spec['sections'])));
 
         return [
-            URL::temporarySignedRoute('assistant.report', now()->addDays(self::LINK_DAYS), [
-                'format' => $spec->format, 'sections' => $spec->encodedSections(), 'date' => $now->toDateString(), 'owner' => Auth::id(),
-            ], absolute: false),
-            ['sections' => $spec->sections],
+            'facts' => ['file_ready' => true, 'report' => 'custom', 'format' => $type, ...$this->builder->describe($report)],
+            'file' => [
+                'url' => URL::temporarySignedRoute('assistant.report.custom', now()->addDays(self::LINK_DAYS), [
+                    'format' => $format, ...$this->builder->toQuery($spec), 'owner' => Auth::id(),
+                ], absolute: false),
+                'name' => $report['title'], 'type' => $type,
+            ],
+            'lookup' => count($reads) === 1 ? $reads[0] : 'get_store_overview',
         ];
     }
 
     /** "Sales report, November 2026": what the Owner sees on the file. */
     private function name(string $report, mixed $period, CarbonImmutable $now): string
     {
-        $title = ['sales' => 'Sales report', 'stock' => 'Stock report', 'overview' => 'Store overview', 'custom' => 'Store report'][$report];
+        $title = ['sales' => 'Sales report', 'stock' => 'Stock report', 'overview' => 'Store overview'][$report];
 
         if ($period === null || ! in_array($report, ['sales', 'stock'], true)) {
             return $title.', '.$now->format('M j, Y');
@@ -176,7 +189,7 @@ class AssistantChatFileMaker
     private function range(mixed $period, CarbonImmutable $now): array
     {
         if (is_string($period) && preg_match('/^last_\d+_days$/', $period) === 1) {
-            throw new InvalidArgumentException('A file covers one day, one week, one month or one year. Use the closest one and tell the Owner.');
+            throw new InvalidArgumentException('This report covers one day, week, month or year. Use the custom report for other dates.');
         }
 
         $window = $this->tools->windowFor($period, $now);

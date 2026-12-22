@@ -1,0 +1,506 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Product;
+use App\Models\UnpaidPayment;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
+use InvalidArgumentException;
+
+/**
+ * Builds the report the Owner described to Maanyag: chosen sections, any dates, one category or
+ * channel, and a comparison.
+ *
+ * Gemini only chooses the options. Every figure is calculated here, and the title and the notes of
+ * the file come from what is really inside it. No section holds a customer.
+ *
+ * @phpstan-type Window array{start: CarbonImmutable, end: CarbonImmutable, running: bool}
+ * @phpstan-type Spec array{sections: list<string>, window: Window|null, compare: Window|null, words: list<string>, channel: string|null}
+ */
+class AssistantReportBuilder
+{
+    /** Each section, its title, and which of the period, product words and channel it follows. */
+    public const SECTIONS = [
+        'sales_totals' => ['Sales summary', 'period', 'words', 'channel'],
+        'sales_by_day' => ['Sales by day', 'period', 'words', 'channel'],
+        'sales_by_channel' => ['Sales by channel', 'period', 'words', 'channel'],
+        'sales_by_category' => ['Sales by category', 'period', 'words', 'channel'],
+        'products_sold' => ['Best sellers', 'period', 'words', 'channel'],
+        'busy_days' => ['Busy days', 'period', 'channel'],
+        'products_not_sold' => ['Products not sold', 'period', 'words'],
+        'low_stock' => ['Low stock', 'words'],
+        'stock_list' => ['Stock list', 'words'],
+        'unpaid' => ['Unpaid sales'],
+    ];
+
+    public const CHANNELS = ['walk_in' => 'Walk-in', 'online' => 'Online', 'Facebook' => 'Facebook', 'TikTok' => 'TikTok', 'Messenger' => 'Messenger'];
+
+    private const RANGE = '/^(\d{4}-\d{2}-\d{2})\s*(?:to|:)\s*(\d{4}-\d{2}-\d{2})$/';
+
+    private const LONGEST_DAILY_LIST = 62;
+
+    public function __construct(private AssistantStoreFactsService $facts, private AssistantStoreChatTools $tools) {}
+
+    /**
+     * @param  array<string, mixed>  $arguments
+     * @return Spec
+     *
+     * @throws InvalidArgumentException With a reason that Maanyag can act on.
+     */
+    public function specFrom(array $arguments, CarbonImmutable $now): array
+    {
+        $sections = is_array($arguments['sections'] ?? null) ? array_values(array_unique(array_filter($arguments['sections'], is_string(...)))) : [];
+
+        if ($sections === [] || array_diff($sections, array_keys(self::SECTIONS)) !== []) {
+            throw new InvalidArgumentException('Choose sections from: '.implode(', ', array_keys(self::SECTIONS)).'.');
+        }
+
+        $channel = $arguments['channel'] ?? null;
+
+        if ($channel !== null && ! isset(self::CHANNELS[$channel])) {
+            throw new InvalidArgumentException('Choose a channel from: '.implode(', ', array_keys(self::CHANNELS)).'.');
+        }
+
+        $words = $this->words($arguments['words'] ?? []);
+
+        if ($words !== [] && $this->facts->findProducts($words, everSold: true)->isEmpty()) {
+            throw new InvalidArgumentException('No product or category matches "'.implode(' ', $words).'". Tell the Owner, or try another word.');
+        }
+
+        $period = $arguments['period'] ?? null;
+        $window = $compare = null;
+
+        if (array_filter($sections, fn (string $section): bool => $this->follows($section, 'period')) !== []) {
+            $period = $this->period($period ?? ($sections === ['products_not_sold'] ? 'last_30_days' : 'this_month'), $now);
+            $window = $this->facts->window($period, $now);
+            $compare = match ($arguments['compare_with'] ?? null) {
+                null, '', 'none' => null,
+                'previous' => $this->facts->previousWindow($period, $now),
+                default => $this->facts->window($this->period($arguments['compare_with'], $now), $now),
+            };
+        }
+
+        return ['sections' => $sections, 'window' => $window, 'compare' => $compare, 'words' => $words, 'channel' => $channel];
+    }
+
+    /**
+     * The options as they stand in the signed link: real dates, so the file stays the same report later.
+     *
+     * @param  Spec  $spec
+     * @return array<string, string>
+     */
+    public function toQuery(array $spec): array
+    {
+        $dates = fn (?array $window): ?string => $window === null ? null : $window['start']->toDateString().':'.$window['end']->subDay()->toDateString();
+
+        return array_filter([
+            'sections' => implode(',', $spec['sections']), 'period' => $dates($spec['window']), 'compare_with' => $dates($spec['compare']),
+            'words' => implode(',', $spec['words']), 'channel' => $spec['channel'],
+        ]);
+    }
+
+    /**
+     * @param  array<string, string|null>  $query
+     * @return Spec
+     */
+    public function specFromQuery(array $query, CarbonImmutable $now): array
+    {
+        return $this->specFrom([
+            ...$query, 'sections' => explode(',', $query['sections'] ?? ''), 'words' => array_filter(explode(',', $query['words'] ?? '')),
+        ], $now);
+    }
+
+    /**
+     * "Best sellers (dress), Dec 1 to 22, 2026", from the options only.
+     *
+     * @param  Spec  $spec
+     */
+    public function title(array $spec, CarbonImmutable $now): string
+    {
+        $names = array_map(fn (string $section): string => self::SECTIONS[$section][0], $spec['sections']);
+        $title = count($names) <= 2 ? $names[0].(isset($names[1]) ? ' and '.lcfirst($names[1]) : '') : 'Store report';
+        $filter = $this->filter($spec);
+
+        return $title.($filter === '' ? '' : ' ('.$filter.')').', '
+            .($spec['window'] === null ? $now->setTimezone('Asia/Manila')->format('M j, Y') : $this->dates($spec['window']))
+            .($spec['compare'] === null ? '' : ' vs '.$this->dates($spec['compare']));
+    }
+
+    /**
+     * @param  Spec  $spec
+     * @return array{title: string, period: string|null, compared_with: string|null, filter: string|null, sections: list<array<string, mixed>>}
+     */
+    public function build(array $spec, CarbonImmutable $now): array
+    {
+        $only = $spec['words'] === [] ? null : $this->facts->findProducts($spec['words'], everSold: true);
+
+        return [
+            'title' => $this->title($spec, $now),
+            'period' => $spec['window'] === null ? null : $this->dates($spec['window']),
+            'compared_with' => $spec['compare'] === null ? null : $this->dates($spec['compare']),
+            'filter' => $this->filter($spec) ?: null,
+            'sections' => array_map(function (string $name) use ($spec, $only, $now): array {
+                $section = match ($name) {
+                    'sales_totals' => $this->salesTotals($spec, $only),
+                    'sales_by_day' => $this->salesByDay($spec, $only),
+                    'sales_by_channel' => $this->salesByChannel($spec, $only),
+                    'sales_by_category' => $this->sold('category', $spec, $only),
+                    'products_sold' => $this->sold('product', $spec, $only),
+                    'busy_days' => $this->busyDays($spec),
+                    'products_not_sold' => $this->notSold($spec, $only, $now),
+                    'low_stock' => $this->lowStock($only, $now),
+                    'stock_list' => $this->stockList($only, $now),
+                    'unpaid' => $this->unpaid(),
+                };
+
+                return ['name' => $name, 'title' => self::SECTIONS[$name][0], ...$section, 'scope' => $section['scope'].$this->unusedFilter($name, $spec)];
+            }, $spec['sections']),
+        ];
+    }
+
+    /**
+     * What Maanyag may say about the file: its real contents, without single sales.
+     *
+     * @param  array{title: string, period: string|null, compared_with: string|null, filter: string|null, sections: list<array<string, mixed>>}  $report
+     * @return array<string, mixed>
+     */
+    public function describe(array $report): array
+    {
+        return array_filter([
+            'title' => $report['title'], 'period' => $report['period'],
+            'compared_with' => $report['compared_with'] ?? 'Nothing. This file has no comparison, so do not say it compares anything.',
+            'limited_to' => $report['filter'] ?? 'Nothing. It covers all products and channels.',
+            'contains' => array_map(fn (array $section): array => array_filter([
+                'section' => $section['title'], 'covers' => $section['scope'], 'rows' => count($section['rows']),
+                'empty' => $section['rows'] === [] ? $section['empty'] : null,
+                'first_rows' => $section['name'] === 'unpaid' ? null : array_map(
+                    fn (array $row): array => array_combine($section['columns'], array_column($row, 0)), array_slice($section['rows'], 0, 5),
+                ),
+                'total' => isset($section['total']) ? array_filter(array_combine($section['columns'], array_column($section['total'], 0)), is_numeric(...)) : null,
+            ], fn (mixed $value): bool => $value !== null && $value !== []), $report['sections']),
+        ], fn (mixed $value): bool => $value !== null);
+    }
+
+    /**
+     * @param  Spec  $spec
+     * @param  Collection<int, Product>|null  $only
+     * @return array<string, mixed>
+     */
+    private function salesTotals(array $spec, ?Collection $only): array
+    {
+        $now = $this->facts->salesOf($spec['window'], $spec['channel'], $only);
+        $then = $spec['compare'] === null ? null : $this->facts->salesOf($spec['compare'], $spec['channel'], $only);
+        $rows = [];
+
+        foreach (['total' => ['Total sales', 'money'], 'count' => ['Number of sales', 'count'], 'average' => ['Average sale', 'money'], 'units' => ['Pieces sold', 'count']] as $key => [$label, $format]) {
+            $rows[] = [[$label, 'text'], [$now[$key], $format], ...($then === null ? [] : [[$then[$key], $format], ...$this->change($now[$key], $then[$key], $format)])];
+        }
+
+        return [
+            'scope' => 'All recorded sales, including unpaid ones.'.($only === null ? '' : ' Amounts are for the matching products only.'),
+            'columns' => ['Figure', 'Result', ...($then === null ? [] : ['Compared period', 'Change', 'Change %'])], 'rows' => $rows, 'empty' => '',
+        ];
+    }
+
+    /**
+     * @param  Spec  $spec
+     * @param  Collection<int, Product>|null  $only
+     * @return array<string, mixed>
+     */
+    private function salesByDay(array $spec, ?Collection $only): array
+    {
+        $days = $this->facts->salesPerDay($spec['window'], $spec['channel'], $only);
+        $isMonthly = $spec['window']['start']->diffInDays($spec['window']['end']) > self::LONGEST_DAILY_LIST;
+        $all = [];
+
+        for ($date = $spec['window']['start']; $date->lessThan($spec['window']['end']); $date = $date->addDay()) {
+            $label = $date->format($isMonthly ? 'M Y' : 'M j');
+            $day = $days[$date->toDateString()] ?? ['count' => 0, 'total' => 0.0];
+            $all[$label] ??= ['label' => $isMonthly ? $label : $date->format('D, M j'), 'count' => 0, 'total' => 0.0];
+            $all[$label]['count'] += $day['count'];
+            $all[$label]['total'] += $day['total'];
+        }
+
+        $sold = array_filter($all, fn (array $entry): bool => $entry['count'] > 0);
+
+        return [
+            'scope' => ($isMonthly ? 'One row per month' : 'One row per day').' with a sale, including unpaid sales.',
+            'columns' => [$isMonthly ? 'Month' : 'Day', 'Sales', 'Total'],
+            'rows' => array_values(array_map(fn (array $entry): array => [[$entry['label'], 'text'], [$entry['count'], 'count'], [$entry['total'], 'money']], $sold)),
+            'total' => [['Total', 'text'], [array_sum(array_column($sold, 'count')), 'count'], [array_sum(array_column($sold, 'total')), 'money']],
+            'chart' => ['labels' => array_map(strval(...), array_keys($all)), 'values' => array_column($all, 'total')],
+            'empty' => 'Nothing was sold in this period.',
+        ];
+    }
+
+    /**
+     * @param  Spec  $spec
+     * @param  Collection<int, Product>|null  $only
+     * @return array<string, mixed>
+     */
+    private function salesByChannel(array $spec, ?Collection $only): array
+    {
+        $now = $this->facts->salesPerChannel($spec['window'], $spec['channel'], $only);
+        $then = $spec['compare'] === null ? null : $this->facts->salesPerChannel($spec['compare'], $spec['channel'], $only);
+        $shown = match ($spec['channel']) {
+            null => ['walk_in', 'Facebook', 'TikTok'],
+            'online' => ['Facebook', 'TikTok'],
+            default => [$spec['channel']],
+        };
+        $total = array_sum(array_column($now, 'total'));
+        $none = ['count' => 0, 'total' => 0.0];
+        $rows = [];
+
+        foreach (array_unique([...$shown, ...array_map(strval(...), array_keys($now)), ...array_map(strval(...), array_keys($then ?? []))]) as $channel) {
+            $entry = $now[$channel] ?? $none;
+            $rows[] = [
+                [$channel === '' ? 'Online, no platform recorded' : (self::CHANNELS[$channel] ?? $channel), 'text'], [$entry['count'], 'count'], [$entry['total'], 'money'],
+                [$total > 0 ? round($entry['total'] / $total * 100) : 0, 'percent'],
+                ...($then === null ? [] : [[($then[$channel] ?? $none)['total'], 'money'], ...$this->change($entry['total'], ($then[$channel] ?? $none)['total'], 'money')]),
+            ];
+        }
+
+        return [
+            'scope' => 'All recorded sales, including unpaid ones.'.($only === null ? '' : ' Amounts are for the matching products only.'),
+            'columns' => ['Channel', 'Sales', 'Total', 'Share', ...($then === null ? [] : ['Compared period', 'Change', 'Change %'])], 'rows' => $rows,
+            'total' => [['Total', 'text'], [array_sum(array_column($now, 'count')), 'count'], [$total, 'money'], [$total > 0 ? 100 : 0, 'percent'],
+                ...($then === null ? [] : [[$earlier = array_sum(array_column($then, 'total')), 'money'], ...$this->change($total, $earlier, 'money')])],
+            'empty' => '',
+        ];
+    }
+
+    /**
+     * @param  Spec  $spec
+     * @param  Collection<int, Product>|null  $only
+     * @return array<string, mixed>
+     */
+    private function sold(string $entry, array $spec, ?Collection $only): array
+    {
+        $now = $this->facts->soldPer($entry, $spec['window'], $spec['channel'], $only);
+        $then = $spec['compare'] === null ? null : $this->facts->soldPer($entry, $spec['compare'], $spec['channel'], $only);
+        $isProduct = $entry === 'product';
+        $rows = [];
+
+        foreach ($now + ($then ?? []) as $id => $item) {
+            $units = $now[$id]['units'] ?? 0;
+            $rows[] = [
+                [$item['name'], 'text'], ...($isProduct ? [[$item['category'], 'text']] : []), [$units, 'count'], [$now[$id]['amount'] ?? 0.0, 'money'],
+                ...($then === null ? [] : [[$then[$id]['units'] ?? 0, 'count'], ...$this->change($units, $then[$id]['units'] ?? 0, 'count')]),
+            ];
+        }
+
+        return [
+            'scope' => ($isProduct ? 'Every product sold' : 'Every category sold').', most pieces first, including unpaid sales.',
+            'columns' => [$isProduct ? 'Product' : 'Category', ...($isProduct ? ['Category'] : []), 'Pieces', 'Amount', ...($then === null ? [] : ['Pieces before', 'Change', 'Change %'])],
+            'rows' => $rows,
+            'total' => [['Total', 'text'], ...($isProduct ? [['', 'text']] : []), [array_sum(array_column($now, 'units')), 'count'], [array_sum(array_column($now, 'amount')), 'money'],
+                ...($then === null ? [] : [[$earlier = array_sum(array_column($then, 'units')), 'count'], ...$this->change(array_sum(array_column($now, 'units')), $earlier, 'count')])],
+            'empty' => 'Nothing was sold in this period.',
+        ];
+    }
+
+    /**
+     * @param  Spec  $spec
+     * @return array<string, mixed>
+     */
+    private function busyDays(array $spec): array
+    {
+        return [
+            'scope' => 'Average sales for each day of the week, strongest first. A few weeks of sales are only a rough guide.',
+            'columns' => ['Day', 'Sales', 'Average per day'],
+            'rows' => array_map(fn (array $day): array => [
+                [CarbonImmutable::parse('2026-01-04')->addDays($day['weekday'])->format('l'), 'text'], [$day['count'], 'count'], [$day['average'], 'money'],
+            ], $this->facts->byWeekday($spec['window'], $spec['channel'])['weekdays'] ?? []),
+            'empty' => 'Nothing was sold in this period.',
+        ];
+    }
+
+    /**
+     * @param  Spec  $spec
+     * @param  Collection<int, Product>|null  $only
+     * @return array<string, mixed>
+     */
+    private function notSold(array $spec, ?Collection $only, CarbonImmutable $now): array
+    {
+        $sold = $this->facts->soldPer('product', $spec['window']);
+        $newSince = $this->facts->newProductsSince($now);
+        $products = $this->activeProducts($only)
+            ->filter(fn (Product $product): bool => $product->quantity > 0 && ! isset($sold[$product->id]) && ($product->collection_date === null || $product->collection_date->toDateString() <= $newSince))
+            ->sortBy(fn (Product $product): string => ($product->collection_date?->toDateString() ?? '0000').$product->product_name)->values();
+
+        return [
+            'scope' => 'Products in stock now with no sale in this period, oldest first. Products collected in the last 14 days are left out.',
+            'columns' => ['Product', 'Category', 'Stock', 'Price', 'Stock value', 'Collected'],
+            'rows' => $products->map(fn (Product $product): array => [
+                [$product->product_name, 'text'], [$product->category?->category_name ?? '', 'text'], [$product->quantity, 'count'], [(float) $product->price, 'money'],
+                [round($product->quantity * (float) $product->price, 2), 'money'], [$product->collection_date?->format('M j, Y') ?? 'Not recorded', 'text'],
+            ])->all(),
+            'empty' => 'Every product in stock was sold at least once in this period, or is still new.',
+        ];
+    }
+
+    /**
+     * @param  Collection<int, Product>|null  $only
+     * @return array<string, mixed>
+     */
+    private function lowStock(?Collection $only, CarbonImmutable $now): array
+    {
+        $sold = $this->facts->unitsSoldRecently($now);
+
+        return [
+            'scope' => 'Products at or below their low-stock alert when this file is opened, emptiest first.',
+            'columns' => ['Product', 'Category', 'Stock', 'Alert at', 'Sold in 30 days', 'Price'],
+            'rows' => $this->activeProducts($only)
+                ->filter(fn (Product $product): bool => $product->quantity <= $product->low_stock_threshold)
+                ->sortBy([['quantity', 'asc'], ['product_name', 'asc']])->values()
+                ->map(fn (Product $product): array => [
+                    [$product->product_name, 'text'], [$product->category?->category_name ?? '', 'text'], [$product->quantity, 'count'], [$product->low_stock_threshold, 'count'],
+                    [$sold[$product->id] ?? 0, 'count'], [(float) $product->price, 'money'],
+                ])->all(),
+            'empty' => 'No product is low on stock.',
+        ];
+    }
+
+    /**
+     * @param  Collection<int, Product>|null  $only
+     * @return array<string, mixed>
+     */
+    private function stockList(?Collection $only, CarbonImmutable $now): array
+    {
+        $sold = $this->facts->unitsSoldRecently($now);
+        $products = $this->activeProducts($only);
+
+        return [
+            'scope' => 'Active products and their stock when this file is opened. Stock value uses the selling price.',
+            'columns' => ['Product', 'Category', 'Stock', 'Price', 'Stock value', 'Sold in 30 days'],
+            'rows' => $products->map(fn (Product $product): array => [
+                [$product->product_name, 'text'], [$product->category?->category_name ?? '', 'text'], [$product->quantity, 'count'], [(float) $product->price, 'money'],
+                [round($product->quantity * (float) $product->price, 2), 'money'], [$sold[$product->id] ?? 0, 'count'],
+            ])->values()->all(),
+            'total' => [['Total', 'text'], ['', 'text'], [(int) $products->sum('quantity'), 'count'], ['', 'text'],
+                [round($products->sum(fn (Product $product): float => $product->quantity * (float) $product->price), 2), 'money'], [(int) $products->sum(fn (Product $product): int => $sold[$product->id] ?? 0), 'count']],
+            'empty' => 'There are no active products.',
+        ];
+    }
+
+    /** @return array<string, mixed> The balances without the buyers, who are only on the Unpaid sales page. */
+    private function unpaid(): array
+    {
+        $payments = UnpaidPayment::query()->with('salesTransaction')->where('status', 'pending')->get()
+            ->filter(fn (UnpaidPayment $payment): bool => $payment->salesTransaction !== null)
+            ->sortBy(fn (UnpaidPayment $payment): string => $payment->salesTransaction->transaction_date->toDateTimeString())->values();
+
+        return [
+            'scope' => 'Sales that still have a balance when this file is opened, oldest first. Buyer names are left out; find them by transaction number on the Unpaid sales page.',
+            'columns' => ['Transaction', 'Date', 'Type', 'Sale total', 'Paid', 'Balance'],
+            'rows' => $payments->map(fn (UnpaidPayment $payment): array => [
+                [$payment->salesTransaction->transaction_no, 'text'], [$payment->salesTransaction->transaction_date->timezone('Asia/Manila')->format('M j, Y'), 'text'],
+                [$payment->salesTransaction->sale_type === 'walk_in' ? 'Walk-in' : ($payment->salesTransaction->online_platform ?: 'Online'), 'text'],
+                [(float) $payment->salesTransaction->total_amount, 'money'], [(float) $payment->amount_paid, 'money'], [(float) $payment->balance, 'money'],
+            ])->all(),
+            'total' => [['Total', 'text'], ['', 'text'], ['', 'text'], [(float) $payments->sum(fn (UnpaidPayment $payment): float => (float) $payment->salesTransaction->total_amount), 'money'],
+                [(float) $payments->sum('amount_paid'), 'money'], [(float) $payments->sum('balance'), 'money']],
+            'empty' => 'No sale has an unpaid balance.',
+        ];
+    }
+
+    /** @return list<array{float|int|string, string}> The change and its percentage. */
+    private function change(float|int $now, float|int $then, string $format): array
+    {
+        return [[round($now - $then, 2), $format.'_change'], $then > 0 ? [round(($now - $then) / $then * 100), 'percent_change'] : ['-', 'text']];
+    }
+
+    /**
+     * @param  Collection<int, Product>|null  $only
+     * @return Collection<int, Product>
+     */
+    private function activeProducts(?Collection $only): Collection
+    {
+        return Product::query()->with('category')->where('status', 'active')
+            ->when($only !== null, fn ($query) => $query->whereIn('id', $only->pluck('id')))
+            ->orderBy('product_name')->get();
+    }
+
+    private function follows(string $section, string $option): bool
+    {
+        return in_array($option, array_slice(self::SECTIONS[$section], 1), true);
+    }
+
+    /** @param Spec $spec */
+    private function filter(array $spec): string
+    {
+        return implode(', ', array_filter([implode(' ', $spec['words']), $spec['channel'] === null ? '' : self::CHANNELS[$spec['channel']]]));
+    }
+
+    /** @param Spec $spec */
+    private function unusedFilter(string $section, array $spec): string
+    {
+        $unused = array_filter([
+            $spec['words'] !== [] && ! $this->follows($section, 'words') ? implode(' ', $spec['words']) : '',
+            $spec['channel'] !== null && ! $this->follows($section, 'channel') ? self::CHANNELS[$spec['channel']] : '',
+        ]);
+
+        return $unused === [] ? '' : ' This part is not limited to '.implode(' or ', $unused).'.';
+    }
+
+    /** @throws InvalidArgumentException */
+    private function period(mixed $period, CarbonImmutable $now): string
+    {
+        if (is_string($period) && preg_match(self::RANGE, trim($period), $range) === 1) {
+            $today = $now->setTimezone('Asia/Manila')->toDateString();
+
+            foreach ([$range[1], $range[2]] as $date) {
+                [$year, $month, $day] = array_map(intval(...), explode('-', $date));
+
+                if (! checkdate($month, $day, $year)) {
+                    throw new InvalidArgumentException('One of those dates does not exist.');
+                }
+            }
+
+            if ($range[1] > $range[2] || $range[1] > $today) {
+                throw new InvalidArgumentException('The dates must start in the past and end after they start.');
+            }
+
+            return 'range:'.$range[1].':'.min($range[2], $today);
+        }
+
+        try {
+            $this->tools->windowFor($period, $now);
+        } catch (InvalidArgumentException $exception) {
+            throw new InvalidArgumentException($exception->getMessage().' For other dates use YYYY-MM-DD to YYYY-MM-DD.');
+        }
+
+        return preg_match('/^month:(\d{4})-(\d{2})$/', $period, $month) === 1 ? 'month:'.(int) $month[2].':'.$month[1] : $period;
+    }
+
+    /** @return list<string> */
+    private function words(mixed $words): array
+    {
+        $clean = collect(is_array($words) ? $words : [])->filter(fn (mixed $word): bool => is_string($word))
+            ->flatMap(fn (string $word): array => preg_split('/[^\pL\pN]+/u', mb_strtolower($word), -1, PREG_SPLIT_NO_EMPTY) ?: [])
+            ->filter(fn (string $word): bool => mb_strlen($word) >= 3)->unique()->take(4)->values()->all();
+
+        if ($clean === [] && $words !== [] && $words !== null) {
+            throw new InvalidArgumentException('Give a product or category word of three letters or more.');
+        }
+
+        return $clean;
+    }
+
+    /** @param Window $window */
+    private function dates(array $window): string
+    {
+        $start = $window['start'];
+        $last = $window['end']->subDay();
+
+        return match (true) {
+            $start->isSameDay($last) => $start->format('M j, Y'),
+            $start->day === 1 && $start->isSameMonth($last) && $last->isLastOfMonth() => $start->format('F Y'),
+            $start->dayOfYear === 1 && $start->isSameYear($last) && $last->isSameDay($last->endOfYear()) => $start->format('Y'),
+            $start->isSameMonth($last) => $start->format('M j').' to '.$last->format('j, Y'),
+            $start->isSameYear($last) => $start->format('M j').' to '.$last->format('M j, Y'),
+            default => $start->format('M j, Y').' to '.$last->format('M j, Y'),
+        };
+    }
+}

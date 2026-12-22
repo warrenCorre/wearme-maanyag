@@ -300,7 +300,7 @@ class AssistantStoreChatTest extends TestCase
             'stock' => [['report' => 'stock', 'format' => 'excel'], '/reports/inventory/export?format=excel'],
             'stock with pieces sold' => [['report' => 'stock', 'format' => 'pdf', 'period' => 'last_month'], '/reports/inventory/export?format=pdf&period=monthly&date=2026-11-01'],
             'overview' => [['report' => 'overview', 'format' => 'pdf'], '/assistant/store-overview.pdf?'],
-            'chosen sections' => [['report' => 'custom', 'format' => 'pdf', 'sections' => ['low_stock', 'best_sellers']], '/assistant/report?'],
+            'chosen sections' => [['report' => 'custom', 'format' => 'pdf', 'sections' => ['low_stock', 'products_sold']], '/assistant/custom-report?'],
         ];
     }
 
@@ -333,6 +333,22 @@ class AssistantStoreChatTest extends TestCase
         $answer = $this->ask('can I have the stocks in excel?');
 
         $this->assertSame(['answered', 'The file is ready. Download it below.', 'Stock report, Dec 14, 2026'], [$answer['status'], $answer['message'], $answer['download_name']]);
+    }
+
+    public function test_a_custom_report_shows_its_card_and_no_made_up_link(): void
+    {
+        $this->gemini([
+            [$this->looksUp('make_file', ['report' => 'custom', 'format' => 'pdf', 'sections' => ['low_stock']], 'a')],
+            $this->says("Your low stock report is below, for [name].\n\n[Low stock](file_url)"),
+        ]);
+        $reply = $this->postJson(route('assistant.ask'), ['question' => 'low stock report please'])->assertOk()
+            ->assertJsonPath('result.message', 'Your low stock report is below, for [name].')
+            ->assertJsonPath('result.download_name', 'Low stock, Dec 14, 2026');
+
+        $this->assertStringStartsWith('/assistant/custom-report?', $reply->json('result.download'));
+        $this->get(route('assistant.chats.show', $reply->json('conversation.id')))->assertOk()
+            ->assertSee("startsWith('/assistant/custom-report?')", false)
+            ->assertSee(e($reply->json('result.download')), false)->assertSee('download aria-label', false);
     }
 
     public function test_a_file_is_never_promised_without_one(): void

@@ -74,6 +74,7 @@ class RouteAuthorizationMatrixTest extends TestCase
         'assistant.sales.pdf' => self::OWNER,
         'assistant.store.pdf' => self::OWNER,
         'assistant.report' => self::OWNER,
+        'assistant.report.custom' => self::OWNER,
         'sales' => self::OWNER,
         'sales.create' => self::BOTH,
         'sales.store' => self::BOTH,
@@ -139,7 +140,7 @@ class RouteAuthorizationMatrixTest extends TestCase
                 continue;
             }
 
-            if ($route->getName() === 'assistant.report' || str_contains($route->uri(), '.pdf')) {
+            if (in_array($route->getName(), ['assistant.report', 'assistant.report.custom'], true) || str_contains($route->uri(), '.pdf')) {
                 continue;
             }
 
