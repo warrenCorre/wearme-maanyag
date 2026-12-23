@@ -61,9 +61,7 @@ class ProfileVerificationController extends Controller
         $user = $request->user();
         $this->authorizePurpose($user, $purpose);
         $rules = ['code' => ['required', 'string', 'digits:6']];
-        if ($purpose === 'email') {
-            $rules['new_code'] = ['required', 'string', 'digits:6'];
-        } else {
+        if ($purpose === 'password') {
             $rules['password'] = ['required', 'string', 'confirmed', Password::defaults()];
         }
 

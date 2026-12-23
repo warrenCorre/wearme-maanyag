@@ -43,15 +43,11 @@ class ProfileVerificationService
         }
 
         $code = $this->code();
-        $other = $purpose === 'email' ? $this->code() : null;
-        while ($other === $code) {
-            $other = $this->code();
-        }
 
         $challenge = [
             'binding' => $this->binding($user, $session, $purpose),
             'email' => $newEmail,
-            'digest' => $this->digest($code, $other),
+            'digest' => $this->digest($code),
             'expires' => now()->addMinutes(10)->timestamp,
             'remaining' => 5,
         ];
@@ -63,9 +59,8 @@ class ProfileVerificationService
 
         try {
             Cache::forget($key);
-            $failed = $this->mailer->send($user->email, new ProfileVerificationCode($code, $purpose)) !== null
-                || ($other !== null && $this->mailer->send($newEmail, new ProfileVerificationCode($other, $purpose, true)) !== null);
-            if ($failed) {
+            // A new email is confirmed from its own inbox, so an old address that no longer works cannot block the change.
+            if ($this->mailer->send($newEmail ?? $user->email, new ProfileVerificationCode($code, $purpose)) !== null) {
                 return 'I could not send the verification email. Please try again in a minute.';
             }
 
@@ -79,7 +74,7 @@ class ProfileVerificationService
         }
     }
 
-    /** @param array{code: string, new_code?: string, password?: string} $values */
+    /** @param array{code: string, password?: string} $values */
     public function confirm(User $user, string $session, string $purpose, array $values): ?string
     {
         $key = $this->key($user);
@@ -94,7 +89,7 @@ class ProfileVerificationService
                 return self::EXPIRED;
             }
 
-            if (! hash_equals($challenge['digest'], $this->digest($values['code'], $values['new_code'] ?? null))) {
+            if (! hash_equals($challenge['digest'], $this->digest($values['code']))) {
                 $seconds = $challenge['expires'] - now()->timestamp;
                 if (--$challenge['remaining'] <= 0 || $seconds <= 0 || ! Cache::put($key, $challenge, $seconds)) {
                     Cache::forget($key);
@@ -151,9 +146,9 @@ class ProfileVerificationService
         return sprintf('%06d', random_int(0, 999999));
     }
 
-    private function digest(string $code, ?string $other): string
+    private function digest(string $code): string
     {
-        return hash_hmac('sha256', $code.'|'.$other, config('app.key'));
+        return hash_hmac('sha256', $code, config('app.key'));
     }
 
     private function binding(User $user, string $session, string $purpose): string

@@ -36,7 +36,7 @@
                 @elseif (! $pending)
                     <h2 class="font-display text-xl font-extrabold text-slate-900">Confirm your identity</h2>
                     <p class="mt-2 text-sm leading-relaxed wrap-anywhere text-slate-600">
-                        We'll send a six-digit code to <strong class="text-slate-900">{{ $user->email }}</strong>{{ $purpose === 'email' ? ', and another to your new address.' : '.' }}
+                        We'll send a six-digit code to @if ($purpose === 'email') your new email. @else <strong class="text-slate-900">{{ $user->email }}</strong>. @endif
                     </p>
                     <form method="POST" action="{{ route('profile.verification.send', $purpose) }}" class="mt-6 space-y-5">
                         @csrf
@@ -52,24 +52,22 @@
                         </div>
                         <x-form-actions>
                             <x-button variant="outline" :href="$back">Cancel</x-button>
-                            <x-button type="submit" icon="mail">{{ $purpose === 'email' ? 'Send codes' : 'Send code' }}</x-button>
+                            <x-button type="submit" icon="mail">Send code</x-button>
                         </x-form-actions>
                     </form>
                 @else
-                    <h2 class="font-display text-xl font-extrabold text-slate-900">{{ $purpose === 'email' ? 'Check both inboxes' : 'Check your email' }}</h2>
+                    <h2 class="font-display text-xl font-extrabold text-slate-900">Check your email</h2>
                     <p class="mt-2 text-sm leading-relaxed text-slate-600">
-                        {{ $purpose === 'email' ? 'The codes work' : 'The code works' }} for 10 minutes and up to five tries. Nothing there after a minute?
+                        The code works for 10 minutes and up to five tries. Nothing there after a minute?
                         <a class="font-bold text-rose-700 underline decoration-rose-300 underline-offset-4 hover:decoration-rose-700" href="{{ route('profile.verification.show', ['purpose' => $purpose, 'restart' => 1]) }}">Start again</a>.
                     </p>
                     <form method="POST" action="{{ route('profile.verification.confirm', $purpose) }}" class="mt-6 space-y-5">
                         @csrf
                         @method('PATCH')
-                        @foreach (array_filter(['code' => $user->email, 'new_code' => $pending['email']]) as $key => $address)
-                            <div>
-                                <label class="text-sm font-bold wrap-anywhere text-slate-700" for="{{ $key }}">Code sent to {{ $address }}</label>
-                                <input class="code-field mt-2" id="{{ $key }}" name="{{ $key }}" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required @if ($loop->first) autofocus @endif>
-                            </div>
-                        @endforeach
+                        <div>
+                            <label class="text-sm font-bold wrap-anywhere text-slate-700" for="code">Code sent to {{ $pending['email'] ?? $user->email }}</label>
+                            <input class="code-field mt-2" id="code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required autofocus>
+                        </div>
                         @if ($purpose === 'password')
                             <div>
                                 <label class="text-sm font-bold text-slate-700" for="password">New password</label>

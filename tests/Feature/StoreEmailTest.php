@@ -131,8 +131,9 @@ class StoreEmailTest extends TestCase
     {
         Notification::fake();
         $this->actingAs($this->owner)->post(route('profile.verification.send', 'email'), ['current_password' => 'synthetic-password-123', 'new_email' => 'new@example.test'])->assertSessionHasNoErrors();
-        $codes = Notification::sent(new AnonymousNotifiable, ProfileVerificationCode::class)->mapWithKeys(fn (ProfileVerificationCode $notice): array => [$notice->newAddress ? 'new_code' : 'code' => $notice->code])->all();
-        $this->withCookie(config('session.cookie'), session()->getId())->patch(route('profile.verification.confirm', 'email'), $codes)->assertRedirect(route('profile.show'));
+        $this->assertSame('new@example.test', $this->sentTo(ProfileVerificationCode::class));
+        $code = Notification::sent(new AnonymousNotifiable, ProfileVerificationCode::class)->sole()->code;
+        $this->withCookie(config('session.cookie'), session()->getId())->patch(route('profile.verification.confirm', 'email'), ['code' => $code])->assertRedirect(route('profile.show'));
 
         $this->assertSame('new@example.test', $this->owner->fresh()->email);
         $this->assertSame('owner@example.test', $this->sentTo(AccountChanged::class));
