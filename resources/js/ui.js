@@ -333,15 +333,14 @@ function glideHighlight(from, to) {
     const [picked, plain] = [read(to), read(from)];
     const timing = { duration: 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' };
     const radius = Math.min(parseFloat(getComputedStyle(to).borderTopLeftRadius) || 0, end.height / 2);
-    const isSwitch = plain.backgroundColor === 'rgba(0, 0, 0, 0)';
 
     runningGlide = items.flatMap(({ item, box }, index) => {
         // The layer covers the item's border too, or a pale ring shows around the highlight. Not clientLeft: that rounds.
         const border = parseFloat(getComputedStyle(item).borderLeftWidth) || 0;
-        // Items without a background of their own share one track, so the highlight also fills the gap between them
-        // (half a pixel over, or a hairline shows where two parts meet).
-        const before = isSwitch && index > 0 ? Math.max(0, box.left - items[index - 1].box.right) / 2 : 0;
-        const after = isSwitch && index < items.length - 1 ? Math.max(0, items[index + 1].box.left - box.right) / 2 + 0.5 : 0;
+        // Each part also fills half the gap to the next item, so the highlight crosses in one piece (half a pixel
+        // over, or a hairline shows where two parts meet).
+        const before = index > 0 ? Math.max(0, box.left - items[index - 1].box.right) / 2 : 0;
+        const after = index < items.length - 1 ? Math.max(0, items[index + 1].box.left - box.right) / 2 + 0.5 : 0;
         const windowAt = (rect) => `inset(0 ${box.right + after - rect.right}px 0 ${rect.left - box.left + before}px round ${radius}px)`;
 
         // Icons cannot be copied into the layer: there it slides under them instead.
@@ -357,7 +356,7 @@ function glideHighlight(from, to) {
             paddingRight: `${after}px`,
             backgroundColor: picked.backgroundColor,
             color: picked.color,
-            ...(isSwitch ? { borderRadius: '0px' } : {}),
+            borderRadius: '0px',
         };
         const glide = [item.animate([{ ...layer, clipPath: windowAt(start) }, { ...layer, clipPath: windowAt(end) }], { ...timing, pseudoElement: '::before' })];
 
@@ -938,22 +937,29 @@ function initSoftNavigation(feedback) {
      * and the page content follows once it arrives. The swap below renders the same final state.
      */
     const activatePill = (link) => {
-        const group = link.parentElement;
-        const current = group?.querySelector(':scope > a.bg-rose-600');
-
-        if (!current || current === link || !link.classList.contains('transition') || !current.classList.contains('transition')) {
-            return;
-        }
-
         // A smaller link in the same row (Cancelled on Unpaid sales) has its own look, so it waits for the page.
-        if (link.offsetHeight !== current.offsetHeight) {
+        const pills = [...link.parentElement.querySelectorAll(':scope > a.transition')].filter((pill) => pill.offsetHeight === link.offsetHeight);
+        const lit = pills.filter((pill) => pill.classList.contains('bg-rose-600'));
+        const unlit = pills.find((pill) => !lit.includes(pill));
+
+        if (lit.length === 0 || !unlit || !pills.includes(link)) {
             return;
         }
 
-        const [onClass, offClass] = [current.className, link.className];
+        const isLit = lit.includes(link);
+        const [onClass, offClass] = [lit[0].className, unlit.className];
         link.className = onClass;
-        current.className = offClass;
-        glideHighlight(current, link);
+
+        // A date range on top of another filter lights up beside it: both are on.
+        if (link.hasAttribute('data-adds-filter')) {
+            return;
+        }
+
+        lit.filter((pill) => pill !== link).forEach((pill) => { pill.className = offClass; });
+
+        if (!isLit) {
+            glideHighlight(lit[0], link);
+        }
     };
 
     /** The address a link in the content leads to when it only changes this same page, otherwise null. */

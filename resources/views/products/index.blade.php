@@ -56,7 +56,7 @@
                 <a class="{{ $pillBase }} {{ $activeStatus === 'available' ? $pillOn : $pillOff }}" href="{{ route('products.index', $baseQuery + ['status' => 'available']) }}">Available</a>
                 <a class="{{ $pillBase }} {{ in_array($activeStatus, ['low_stock', 'needs_restock'], true) ? $pillOn : $pillOff }}" href="{{ route('products.index', $baseQuery + ['status' => 'low_stock']) }}">Low stock</a>
                 <a class="{{ $pillBase }} {{ in_array($activeStatus, ['out_of_stock', 'needs_restock'], true) ? $pillOn : $pillOff }}" href="{{ route('products.index', $baseQuery + ['status' => 'out_of_stock']) }}">Out of stock</a>
-                <a class="{{ $pillBase }} {{ $isCustomRange ? $pillOn : $pillOff }}" href="{{ route('products.index', $baseQuery + ['status' => $activeStatus, 'range' => 'custom']) }}">Date range</a>
+                <a class="{{ $pillBase }} {{ $isCustomRange ? $pillOn : $pillOff }}" href="{{ route('products.index', $baseQuery + ['status' => $activeStatus, 'range' => 'custom']) }}" @if ($activeStatus !== 'all') data-adds-filter @endif>Date range</a>
                 </div>
                 <x-search-field :value="$filters['q'] ?? ''" placeholder="Search products..." label="Search products" />
             </div>
