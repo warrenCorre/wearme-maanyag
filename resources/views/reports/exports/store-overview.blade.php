@@ -6,15 +6,16 @@
     @include('reports.exports._style')
     <style>
         .store-overview .section-title { margin: 13px 0 4px; }
-        .store-overview .cards td { padding: 7px 10px; }
-        .store-overview table.report th, .store-overview table.report td { padding: 4px 7px; }
+        .store-overview .cards .card { padding: 6px 11px 7px; }
+        .store-overview table.report th, .store-overview table.report td { padding: 4px 9px; }
+        .store-overview .cards.even .card { height: 52px; }
         .store-overview .activity-section { page-break-inside: avoid; }
     </style>
 </head>
 <body class="store-overview">
     @php($generatedAt = now('Asia/Manila'))
     @php($day = \Carbon\CarbonImmutable::parse($date)->format('M j, Y'))
-    @include('reports.exports._header', ['title' => 'Store overview, '.$day])
+    @include('reports.exports._header', ['title' => 'Store overview', 'when' => $day])
 
     <p class="context-line">
         Sales and recorded activity: {{ $day }}, Philippine time. Inventory and unpaid balances: current when opened.
@@ -25,17 +26,17 @@
     <p class="section-title">Recorded sales for {{ $day }}</p>
     <table class="cards">
         <tr>
-            <td width="50%"><p class="label">Recorded sales</p><p class="value">₱{{ number_format($context['sales']['summary']['total_sales'], 2) }}</p><p class="note-line">Includes paid and unpaid transactions</p></td>
-            <td width="50%"><p class="label">Transactions</p><p class="value">{{ number_format($context['sales']['summary']['transaction_count']) }}</p><p class="note-line">Recorded on this Philippine-time date</p></td>
+            <td width="50%"><div class="card"><p class="label">Recorded sales</p><p class="value">₱{{ number_format($context['sales']['summary']['total_sales'], 2) }}</p><p class="note-line">Includes paid and unpaid transactions</p></div></td>
+            <td width="50%"><div class="card"><p class="label">Transactions</p><p class="value">{{ number_format($context['sales']['summary']['transaction_count']) }}</p><p class="note-line">Recorded on this Philippine-time date</p></div></td>
         </tr>
     </table>
 
     <p class="section-title">Current inventory and unpaid balances</p>
-    <table class="cards">
+    <table class="cards even">
         <tr>
-            <td width="33%"><p class="label">Active products</p><p class="value">{{ number_format($context['inventory']['stats']['product_count']) }}</p><p class="note-line">{{ number_format($context['inventory']['stats']['total_units']) }} units in stock</p></td>
-            <td width="33%"><p class="label">Stock value</p><p class="value">₱{{ number_format($context['inventory']['stats']['stock_value'], 2) }}</p></td>
-            <td width="34%"><p class="label">Outstanding balances</p><p class="value">₱{{ number_format($context['unpaid_summary']['outstanding_balance'], 2) }}</p><p class="note-line">{{ number_format($context['unpaid_summary']['pending_transaction_count']) }} pending sales</p></td>
+            <td width="33%"><div class="card"><p class="label">Active products</p><p class="value">{{ number_format($context['inventory']['stats']['product_count']) }}</p><p class="note-line">{{ number_format($context['inventory']['stats']['total_units']) }} units in stock</p></div></td>
+            <td width="33%"><div class="card"><p class="label">Stock value</p><p class="value">₱{{ number_format($context['inventory']['stats']['stock_value'], 2) }}</p></div></td>
+            <td width="34%"><div class="card"><p class="label">Outstanding balances</p><p class="value">₱{{ number_format($context['unpaid_summary']['outstanding_balance'], 2) }}</p><p class="note-line">{{ number_format($context['unpaid_summary']['pending_transaction_count']) }} pending sales</p></div></td>
         </tr>
     </table>
 

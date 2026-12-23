@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Product;
+use App\Services\BackLinkService;
 use App\Services\InventoryAdjustmentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -12,12 +13,13 @@ use Illuminate\View\View;
 
 class InventoryAdjustmentController extends Controller
 {
-    public function create(Product $product): View
+    public function create(Request $request, Product $product, BackLinkService $backLink): View
     {
         abort_unless($product->status === 'active', 404);
 
         return view('products.adjust', [
             'product' => $product,
+            'back' => $backLink->for($request, ['products.index', 'products.edit', 'dashboard']),
             'adjustments' => $product->inventoryAdjustments()
                 ->with('adjustedBy')
                 ->orderByDesc('created_at')

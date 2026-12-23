@@ -10,7 +10,7 @@
         $rowHeading = match ($period) { 'daily' => 'Hour', 'yearly' => 'Month', default => 'Day' };
         $outOfStockCount = $products->where('quantity', '<=', 0)->count();
         $runningLowCount = $lowStockCount - $outOfStockCount;
-        $tabClasses = 'h-10 rounded-full border px-5 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500 border-rose-200 bg-surface text-slate-700 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 aria-selected:border-rose-600 aria-selected:bg-rose-600 aria-selected:text-white aria-selected:shadow-card';
+        $tabClasses = 'h-10 rounded-full border px-5 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500 border-rose-200 bg-surface text-slate-700 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 aria-selected:border-transparent aria-selected:bg-rose-600 aria-selected:text-white aria-selected:shadow-card';
     @endphp
     <script>
         window.maanyagReportData = {!! Js::from([
@@ -43,7 +43,7 @@
                         @foreach (['daily' => 'Daily', 'weekly' => 'Weekly', 'monthly' => 'Monthly', 'yearly' => 'Yearly'] as $value => $label)
                             <label class="cursor-pointer">
                                 <input class="peer sr-only" type="radio" name="period" value="{{ $value }}" @checked(old('period', $period) === $value)>
-                                <span class="block rounded-lg px-3 py-1.5 text-sm font-bold text-slate-600 transition hover:text-rose-700 peer-checked:bg-surface peer-checked:text-rose-700 peer-checked:shadow-card peer-focus-visible:ring-2 peer-focus-visible:ring-rose-400">{{ $label }}</span>
+                                <span class="block rounded-lg px-3 py-1.5 text-sm font-bold text-slate-600 transition hover:text-rose-700 max-[22rem]:px-2 peer-checked:bg-surface peer-checked:text-rose-700 peer-checked:shadow-card peer-focus-visible:ring-2 peer-focus-visible:ring-rose-400">{{ $label }}</span>
                             </label>
                         @endforeach
                     </div>
@@ -353,7 +353,7 @@
                     keptSalesChart.data.datasets[0].backgroundColor = salesColors;
                     keptSalesChart.update();
                 } else if (canvas && window.Chart && window.maanyagReportData) {
-                    new window.Chart(canvas, {
+                    window.playWhenSeen(new window.Chart(canvas, {
                         type: 'bar',
                         data: {
                             labels: window.maanyagReportData.labels,
@@ -380,7 +380,7 @@
                                 },
                             },
                         },
-                    });
+                    }));
                 }
 
                 let inventoryChart = null;
@@ -438,12 +438,25 @@
                     if (index === 1) { drawInventoryChart(); }
                 };
 
+                // Choosing a tab plays its graph again; a new period slides the bars to the new figures instead.
+                const chooseReport = function (index) {
+                    const isNew = tabs[index].button.getAttribute('aria-selected') !== 'true';
+                    showReport(index);
+                    const chart = isNew ? window.Chart.getChart(tabs[index].panel.querySelector('canvas')) : null;
+
+                    if (chart) { window.playWhenSeen(chart); }
+                };
+
                 tabs.forEach(function (tab, index) {
-                    tab.button.addEventListener('click', function () { showReport(index); });
+                    tab.button.addEventListener('click', function () {
+                        const previous = tabs[1 - index].button.getAttribute('aria-selected') === 'true' ? tabs[1 - index].button : null;
+                        chooseReport(index);
+                        window.glideHighlight?.(previous, tab.button);
+                    });
                     tab.button.addEventListener('keydown', function (event) {
                         if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
                             event.preventDefault();
-                            showReport(1 - index);
+                            chooseReport(1 - index);
                             tabs[1 - index].button.focus();
                         }
                     });

@@ -12,7 +12,7 @@ class AssistantAppGuide
 {
     private const HOW_TO = '/ (?:how|paano|unsaon|giunsa|asa|saan|where|diin)(?: |$)|^ (?:steps|guide|help me|turuan mo ako|tudloi ko)/u';
 
-    private const COMMAND = '/^(?: (?:please|pls|can|could|would|will|you|maanyag|hey|pwede|puwede|bang|ba|nimo|mo|paki|palihug|palihog|kindly|go|ahead|and|i|want|need|to))* (?:add|create|record|change|update|edit|set|mark|delete|remove|archive|restore|cancel|adjust|deactivate|activate|reset|print|export|idugang|dugangi|usba|ilisi|papasa|tangtanga|palitan|baguhin|burahin|idagdag|itala|irekord)(?: |$)/u';
+    private const COMMAND = '/^(?: (?:please|pls|can|could|would|will|you|maanyag|hey|pwede|puwede|bang|ba|nimo|mo|paki|palihug|palihog|kindly|go|ahead|and|i|want|need|to))* (?:add|create|record|change|update|edit|set|mark|delete|remove|archive|restore|cancel|refund|adjust|deactivate|activate|reset|print|export|idugang|dugangi|usba|ilisi|papasa|tangtanga|palitan|baguhin|burahin|idagdag|itala|irekord)(?: |$)/u';
 
     /** "Generate a receipt" is a request to make one, so it gets the receipt steps. */
     private const RECEIPT_REQUEST = '/^(?: (?:please|pls|can|could|would|will|you|maanyag|hey|pwede|puwede|bang|ba|nimo|mo|paki|palihug|palihog|kindly|i|want|need|to|me|us|a|an|the|my))* (?:generate|make|give|send|get|issue|want|need|himo|himoi|hatagi|gawa|gumawa|bigyan)(?: \pL+){0,3} (?:receipts?|resibo) /u';
@@ -23,9 +23,14 @@ class AssistantAppGuide
      * @var array<string, array{all: list<string>, steps: string, link: array{label: string, route: string}}>
      */
     private const TOPICS = [
+        'refund' => [
+            'all' => ['refund|refunds|refunded|exchange|exchanges|isauli|i ?uli|iuli|ibalik ang bayad'],
+            'steps' => "1. Open **Sales** and press the **Refund** icon on the paid sale.\n2. Pick the items that came back, a reason, and whether they go back into stock.\n3. Press **Refund**.\n\nThe sale goes down by that amount, and the money itself is returned by you. For an exchange, refund the old item, then record a new sale.",
+            'link' => ['label' => 'Open Sales', 'route' => 'sales'],
+        ],
         'cancel_unpaid' => [
             'all' => ['cancel|void|undo|kanselahon|i ?kansela|kanselahin', 'sale|sales|unpaid|order|orders|parcel|transaction'],
-            'steps' => "1. Open **Unpaid sales** and press **Update** on the sale.\n2. Press **Cancel sale** at the bottom, then pick a reason.\n\nIts items go back into stock. This works only for unpaid sales with no payment yet; paid sales can't be cancelled.",
+            'steps' => "1. Open **Unpaid sales** and press **Update** on the sale.\n2. Press **Cancel sale** at the bottom, then pick a reason.\n\nIts items go back into stock. This works only for unpaid sales with no payment yet. For a paid sale, open **Sales** and use **Refund**.",
             'link' => ['label' => 'Open Unpaid sales', 'route' => 'unpaid.index'],
         ],
         'record_payment' => [
@@ -80,7 +85,7 @@ class AssistantAppGuide
         ],
         'reports' => [
             'all' => ['report|reports|export|excel|download|pdf', 'sales|sale|inventory|stock|report|reports|export|excel'],
-            'steps' => "1. Open **Reports** and choose Daily, Weekly, Monthly or Yearly, and a date.\n2. Use **PDF** or **Excel** above the table to download it. The **Inventory** tab has the stock report.\n\nYou can also ask me, for example: \"Sales PDF for this month\".",
+            'steps' => "1. Open **Reports** and choose Daily, Weekly, Monthly or Yearly, and a date.\n2. Use **PDF** or **Excel** above the table to download it. The **Inventory** tab has the stock report.\n\nYou can also ask me, for example: \"Sales PDF for this month\". Say \"make it Word\" after that for a file you can edit.",
             'link' => ['label' => 'Open Reports', 'route' => 'reports.index'],
         ],
         'password' => [

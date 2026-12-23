@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Exports\AssistantReportExport;
 use App\Services\AssistantReportBuilder;
 use App\Services\AssistantReportPdfRenderer;
 use App\Services\AssistantReportService;
@@ -10,15 +9,14 @@ use App\Services\AssistantReportSpec;
 use App\Services\AssistantSalesCalendarDate;
 use App\Services\ReportChartImage;
 use App\Services\ReportExportService;
+use App\Services\ReportPdf;
 use App\Services\ReportService;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use InvalidArgumentException;
-use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\Response;
 
 class ReportController extends Controller
@@ -70,7 +68,7 @@ class ReportController extends Controller
         $validated = $request->validate([
             'date' => ['nullable', 'date'],
             'period' => ['nullable', Rule::in(['daily', 'weekly', 'monthly', 'yearly'])],
-            'format' => ['required', Rule::in(['pdf', 'excel'])],
+            'format' => ['required', Rule::in(['pdf', 'excel', 'word'])],
         ]);
 
         $date = CarbonImmutable::parse(
@@ -84,7 +82,7 @@ class ReportController extends Controller
     public function exportInventory(Request $request, ReportExportService $exportService): Response
     {
         $validated = $request->validate([
-            'format' => ['required', Rule::in(['pdf', 'excel'])],
+            'format' => ['required', Rule::in(['pdf', 'excel', 'word'])],
             'period' => ['nullable', Rule::in(['daily', 'weekly', 'monthly', 'yearly'])],
             'date' => ['nullable', 'date'],
         ]);
@@ -172,10 +170,10 @@ class ReportController extends Controller
     }
 
     /** The report the Owner described to Maanyag. The signed link holds only the chosen options. */
-    public function assistantCustomReport(Request $request, AssistantReportBuilder $builder, ReportChartImage $chartImage): Response
+    public function assistantCustomReport(Request $request, AssistantReportBuilder $builder, ReportExportService $exportService, ReportChartImage $chartImage, ReportPdf $pdf): Response
     {
         $validated = $request->validate([
-            'format' => ['required', Rule::in(['pdf', 'excel'])],
+            'format' => ['required', Rule::in(['pdf', 'excel', 'word'])],
             'sections' => ['required', 'string', 'max:250'],
             'period' => ['nullable', 'string', 'max:30'],
             'compare_with' => ['nullable', 'string', 'max:30'],
@@ -197,8 +195,8 @@ class ReportController extends Controller
 
         $filename = Str::slug($report['title']);
 
-        if ($validated['format'] === 'excel') {
-            $response = Excel::download(new AssistantReportExport($report), $filename.'.xlsx');
+        if ($validated['format'] !== 'pdf') {
+            $response = $exportService->editable($report, $validated['format'], $filename);
         } else {
             $charts = [];
 
@@ -208,9 +206,9 @@ class ReportController extends Controller
                 }
             }
 
-            $response = Pdf::loadView('reports.exports.custom-report', [
+            $response = $pdf->make('reports.exports.custom-report', [
                 'report' => $report, 'charts' => $charts, 'generatedAt' => $now,
-            ])->setOption('isFontSubsettingEnabled', true)->stream($filename.'.pdf');
+            ])->stream($filename.'.pdf');
         }
 
         $response->headers->set('Cache-Control', 'private, no-store');

@@ -22,7 +22,7 @@ class AuthControllerTest extends TestCase
             'token' => $token, 'email' => $user->email,
             'password' => 'New-synthetic-password-123',
             'password_confirmation' => 'New-synthetic-password-123',
-        ])->assertRedirect(route('login'));
+        ])->assertRedirect(route('password.changed'));
 
         $this->assertTrue(Hash::check('New-synthetic-password-123', $user->fresh()->password));
         $this->assertDatabaseHas('tbl_store_activity_events', [

@@ -2,6 +2,8 @@
 
 /* `dark:` follows the Theme setting: data-scheme is set on the page root by the server, or before first paint for "Device". */
 @custom-variant dark (&:where([data-scheme='dark'], [data-scheme='dark'] *));
+/* Desktop windows with little height, such as a 1080p laptop at 125% zoom: pages tighten up so they fit. */
+@custom-variant short (@media (min-width: 80rem) and (max-height: 56.24rem));
 
 /*
  * Wear Me Maanyag design tokens.
@@ -187,6 +189,23 @@
     :where(button:not(:disabled), [role='button']:not([aria-disabled='true']), summary, input[type='submit']:not(:disabled), input[type='button']:not(:disabled), input[type='checkbox']:not(:disabled), input[type='radio']:not(:disabled), label[for]) {
         cursor: pointer;
     }
+
+    /*
+     * The default typing pointer, in the opposite colour of the box: Windows can draw it white, which is lost on a
+     * white box, and a page cannot recolour the system's own. Black on light, white on dark. The same 7 by 16 pixels
+     * as Windows, which does not enlarge its own at 125% display scaling either.
+     */
+    @media (any-pointer: fine) and (forced-colors: none) {
+        :where(textarea, input:not([type='checkbox'], [type='radio'], [type='button'], [type='submit'], [type='reset'], [type='file'], [type='range'], [type='color'], [type='image'], [type='hidden'])) {
+            cursor: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAcAAAAQCAQAAABwiK17AAAAF0lEQVR42mNg+A+GDHAaDOCMYcBF8SAAGIEZ5xaG0g8AAAAASUVORK5CYII=") 3 7, text;
+            cursor: image-set(url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAcAAAAQCAQAAABwiK17AAAAF0lEQVR42mNg+A+GDHAaDOCMYcBF8SAAGIEZ5xaG0g8AAAAASUVORK5CYII=") 1x, url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAcAAAAQCAQAAABwiK17AAAAF0lEQVR42mNg+A+GDHAaDOCMYcBF8SAAGIEZ5xaG0g8AAAAASUVORK5CYII=") 1.25x) 3 7, text;
+        }
+
+        :where([data-scheme='dark']) :where(textarea, input:not([type='checkbox'], [type='radio'], [type='button'], [type='submit'], [type='reset'], [type='file'], [type='range'], [type='color'], [type='image'], [type='hidden'])) {
+            cursor: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAcAAAAQCAQAAABwiK17AAAAFklEQVR42mP4DwEMMAoCoaxhwUXxIACe1Yl3OAZo3QAAAABJRU5ErkJggg==") 3 7, text;
+            cursor: image-set(url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAcAAAAQCAQAAABwiK17AAAAFklEQVR42mP4DwEMMAoCoaxhwUXxIACe1Yl3OAZo3QAAAABJRU5ErkJggg==") 1x, url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAcAAAAQCAQAAABwiK17AAAAFklEQVR42mP4DwEMMAoCoaxhwUXxIACe1Yl3OAZo3QAAAABJRU5ErkJggg==") 1.25x) 3 7, text;
+        }
+    }
 }
 
 @layer components {
@@ -199,10 +218,32 @@
         animation-delay: calc(min(var(--i, 0), 5) * 35ms);
     }
 
-    /* In-page filter and tab changes update the list without a page load (see ui.js); it dims only when that is slow. */
-    [data-soft-region] [aria-busy='true'] {
-        opacity: 0.6;
-        transition: opacity 120ms linear;
+    /*
+     * In-page filter and tab changes update the list without a page load (see ui.js). Only when that is slow, the
+     * words in it turn into soft bars in the same places, and the pictures wait.
+     * Only on pages that do this: Maanyag's chat is also "busy" while answering, and must stay clear to read.
+     */
+    [data-soft-nav] [aria-busy='true'] {
+        pointer-events: none;
+        animation: skeleton-pulse 1.4s ease-in-out infinite;
+
+        & * {
+            color: transparent !important;
+        }
+
+        & :is(p, h2, h3, h4, dt, dd, th, td, li, span, strong, time, a, button, label):not(:has(*)) {
+            background: linear-gradient(var(--bone), var(--bone)) left center / min(100%, 9rem) min(100%, 0.8em) no-repeat !important;
+            border-color: transparent !important;
+            box-shadow: none !important;
+        }
+
+        & .text-right:not(:has(*)) {
+            background-position: right center !important;
+        }
+
+        & :is(img, svg, canvas) {
+            opacity: 0.15;
+        }
     }
 
     html[data-soft-swapped] [data-soft-region] .page-enter,
@@ -226,6 +267,56 @@
     .nav-progress.is-loading {
         opacity: 1;
         animation: nav-progress 8s cubic-bezier(0.1, 0.6, 0.2, 1) forwards;
+    }
+}
+
+/* The outline of a page that is slow to arrive (initPageSkeleton in ui.js). */
+:root {
+    --bone: color-mix(in srgb, var(--color-rose-200) 55%, var(--color-slate-200));
+}
+
+.page-skeleton {
+    position: fixed;
+    bottom: 0;
+    z-index: 20;
+    overflow: hidden;
+    /* The page's own backdrop, so only the content seems to change. */
+    background: inherit;
+    animation: backdrop-in 180ms ease-out backwards;
+
+    /* One light passes over all the bars together. */
+    &::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(100deg, transparent 35%, rgb(255 255 255 / 0.55) 50%, transparent 65%);
+        translate: -100% 0;
+        animation: skeleton-light 1.6s ease-in-out infinite;
+        pointer-events: none;
+    }
+}
+
+:root[data-scheme='dark'] .page-skeleton::after {
+    background: linear-gradient(100deg, transparent 35%, rgb(255 255 255 / 0.06) 50%, transparent 65%);
+}
+
+@layer components {
+    .bone {
+        display: block;
+        border-radius: 0.5rem;
+        background: var(--bone);
+    }
+}
+
+@keyframes skeleton-light {
+    to {
+        translate: 100% 0;
+    }
+}
+
+@keyframes skeleton-pulse {
+    50% {
+        opacity: 0.55;
     }
 }
 
@@ -254,7 +345,8 @@
 
     *,
     *::before,
-    *::after {
+    *::after,
+    *::backdrop {
         animation-duration: 0.01ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
@@ -269,6 +361,7 @@ html[data-motion='reduce'] {
     & *,
     & *::before,
     & *::after,
+    & *::backdrop,
     &::view-transition-group(*),
     &::view-transition-old(*),
     &::view-transition-new(*) {
@@ -293,19 +386,40 @@ html[data-text-size='large'] {
 @source "../**/*.blade.php";
 @source "../**/*.js";
 
+/*
+ * Printing a page that shows a receipt prints the receipt alone. Everything else is taken out, not just made
+ * invisible, because invisible content keeps its height and prints as blank pages.
+ */
 @media print {
-    body * {
-        visibility: hidden !important;
+    body:has(.receipt-print-area) *:not(.receipt-print-area, .receipt-print-area *, :has(.receipt-print-area)) {
+        display: none !important;
     }
 
-    .receipt-print-area,
-    .receipt-print-area * {
-        visibility: visible !important;
+    html:has(.receipt-print-area),
+    body:has(.receipt-print-area),
+    body :has(.receipt-print-area) {
+        display: block !important;
+        position: static !important;
+        width: auto !important;
+        max-width: none !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+        border: 0 !important;
+        background: none !important;
+        box-shadow: none !important;
+        transform: none !important;
+        animation: none !important;
+    }
+
+    dialog::backdrop {
+        display: none !important;
     }
 
     .receipt-print-area {
-        position: absolute !important;
-        inset: 0 auto auto 0 !important;
         width: 100% !important;
         max-width: 420px !important;
         margin: 0 !important;
@@ -434,7 +548,7 @@ button[aria-busy="true"] {
     }
 }
 
-@media (max-width: 639.98px) {
+@media (max-width: 639.98px), (pointer: coarse) {
     input:not([type="radio"]):not([type="checkbox"]),
     select,
     textarea {
@@ -450,15 +564,63 @@ button[aria-busy="true"] {
 }
 
 dialog[open] {
-    animation: dialog-in 200ms var(--ease-out-expo) both;
+    animation: dialog-in 200ms var(--ease-out-expo) backwards;
 }
 
 dialog[open]::backdrop {
-    animation: backdrop-in 200ms var(--ease-standard) both;
+    animation: backdrop-in 200ms var(--ease-standard) backwards;
 }
 
 body:has(dialog[open]) {
     overflow: hidden;
+}
+
+/* Leaving is quicker than arriving. Browsers without discrete transitions close at once, as before. */
+dialog {
+    transition: opacity 160ms ease-in, transform 160ms ease-in, display 160ms allow-discrete, overlay 160ms allow-discrete;
+}
+
+/*
+ * Behind every window, sheet and sliding menu: the page turns to frosted glass, softly dimmed. One look for all of
+ * them, so it also replaces the dimming named on the single windows.
+ */
+:root {
+    --glass-dim: rgb(24 10 17 / 0.34);
+    --glass-blur: blur(7px) saturate(1.25);
+}
+
+:root[data-scheme='dark'] {
+    --glass-dim: rgb(8 3 6 / 0.5);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+    :root {
+        --glass-dim: rgb(24 10 17 / 0.6);
+        --glass-blur: none;
+    }
+}
+
+dialog::backdrop,
+.action-sheet::backdrop,
+[data-assistant-chats][popover]::backdrop,
+[data-sidebar-overlay] {
+    background: var(--glass-dim);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+}
+
+dialog::backdrop {
+    transition: opacity 160ms ease-in, display 160ms allow-discrete, overlay 160ms allow-discrete;
+}
+
+dialog:not([open]) {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+    pointer-events: none;
+}
+
+dialog:not([open])::backdrop {
+    opacity: 0;
 }
 
 /* Phones: windows marked .sheet-dialog rise from the bottom edge, where a thumb can reach them. */
@@ -474,7 +636,13 @@ body:has(dialog[open]) {
     }
 
     dialog.sheet-dialog[open] {
-        animation: sheet-up 340ms var(--ease-out-expo) both;
+        animation: sheet-up 340ms var(--ease-out-expo) backwards;
+    }
+
+    dialog.sheet-dialog:not([open]) {
+        opacity: 1;
+        transform: translateY(100%);
+        transition-duration: 220ms;
     }
 
     dialog.sheet-dialog > .sheet-dialog__panel {
@@ -506,6 +674,113 @@ body:has(dialog[open]) {
 
     to {
         opacity: 1;
+    }
+}
+
+/*
+ * Lists arrive row by row, the first nine only, so long lists never wait. The row that was just added or
+ * edited glows once, so the eye finds it (data-just-saved, see StoreActivityRecorder).
+ */
+.stack-table tbody > tr,
+[data-list-row] {
+    --row-wait: 0ms;
+    animation: row-in 260ms var(--ease-out-expo) var(--row-wait) backwards;
+}
+
+:is(.stack-table tbody > tr, [data-list-row]) {
+    &:nth-child(2) { --row-wait: 28ms; }
+    &:nth-child(3) { --row-wait: 56ms; }
+    &:nth-child(4) { --row-wait: 84ms; }
+    &:nth-child(5) { --row-wait: 112ms; }
+    &:nth-child(6) { --row-wait: 140ms; }
+    &:nth-child(7) { --row-wait: 168ms; }
+    &:nth-child(8) { --row-wait: 196ms; }
+    &:nth-child(n + 9) { --row-wait: 224ms; }
+
+    &[data-just-saved] {
+        animation: row-in 260ms var(--ease-out-expo) var(--row-wait) backwards, row-glow 2.6s ease-out 320ms;
+    }
+}
+
+html[data-soft-swapped] :is(.stack-table tbody > tr, [data-list-row]) {
+    animation: none;
+}
+
+/* Rows come from above: starting lower would make the table briefly taller than its scroll box and flash a scrollbar. */
+@keyframes row-in {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+}
+
+@keyframes row-glow {
+    0%, 45% {
+        background-color: var(--color-rose-100);
+    }
+}
+
+/*
+ * The pink highlight of tabs, filters and short choices glides to the one just picked. While it moves
+ * (glideHighlight in ui.js), each item shows its own part of it on this layer, with its own word in the picked
+ * colour. At rest the layer is empty and invisible, and the item's own colour shows.
+ */
+:is([data-soft-region] :is(form, nav) a.rounded-full, .report-tab, label.rounded-full:has(> input[type='radio'].sr-only), input[type='radio'].peer.sr-only + span) {
+    position: relative;
+    isolation: isolate;
+
+    &::before {
+        content: var(--glide-word, '');
+        position: absolute;
+        inset-block: 0;
+        left: 0;
+        z-index: -1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        border-radius: inherit;
+        white-space: nowrap;
+        opacity: 0;
+        pointer-events: none;
+    }
+}
+
+/* Small bar charts made of plain boxes: each bar grows from its start once. */
+.grow-bar {
+    transform-origin: left;
+    animation: grow-bar 520ms calc(80ms + var(--i, 0) * 45ms) var(--ease-out-expo) backwards;
+}
+
+html[data-soft-swapped] .grow-bar {
+    animation: none;
+}
+
+@keyframes grow-bar {
+    from {
+        transform: scaleX(0);
+    }
+}
+
+/* A line that was just added to a sale slides in; a line whose quantity changed gives a small nod. */
+.line-in {
+    animation: line-in 280ms var(--ease-out-expo) both;
+}
+
+.line-nod > :last-child {
+    animation: line-nod 260ms var(--ease-settle);
+}
+
+@keyframes line-in {
+    from {
+        opacity: 0;
+        transform: translateX(-14px);
+    }
+}
+
+@keyframes line-nod {
+    from {
+        transform: translateY(-4px);
     }
 }
 
@@ -560,7 +835,7 @@ body:has(dialog[open]) {
 }
 
 /* Maanyag avatar (x-maanyag-avatar): idle float, blink, tag swing and per-mood motion. */
-.maanyag-avatar :is(.mya-float, .mya-shadow, .mya-eye, .mya-tag, .mya-wave, .mya-mouth-talk, .mya-dots circle, .mya-sparkles path, .mya-zzz text, .mya-sweat, .mya-heart) {
+.maanyag-avatar :is(.mya-float, .mya-shadow, .mya-tag, .mya-wave, .mya-dots circle, .mya-sparkles path, .mya-zzz text, .mya-sweat, .mya-heart) {
     transform-box: fill-box;
     transform-origin: center;
 }
@@ -585,6 +860,9 @@ body:has(dialog[open]) {
 .maanyag-avatar[data-mood="happy"] .mya-float { animation: mya-hop 0.9s ease-in-out infinite; }
 .maanyag-avatar[data-mood="thinking"] .mya-body { transform-box: fill-box; transform-origin: 50% 100%; transform: rotate(-4deg); }
 
+/* For the same reason, the bag in a window blinks but does not float. */
+dialog .maanyag-avatar :is(.mya-float, .mya-shadow, .mya-tag, .mya-sweat) { animation: none; }
+
 .maanyag-avatar.mya-compact :is(.mya-tag, .mya-shadow) { display: none; }
 .maanyag-avatar.mya-still,
 .maanyag-avatar.mya-still * { animation: none !important; }
@@ -592,10 +870,12 @@ body:has(dialog[open]) {
 @keyframes mya-float { 50% { transform: translateY(-4px); } }
 @keyframes mya-shadow { 50% { transform: scaleX(0.82); opacity: 0.09; } }
 @keyframes mya-hop { 0%, 100% { transform: translateY(0) scale(1, 1); } 15% { transform: translateY(0) scale(1.04, 0.95); } 50% { transform: translateY(-7px) scale(0.98, 1.03); } }
-@keyframes mya-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
+/* The eyes and mouth change their height (ry) instead of using transform: a transform gives each one its own
+   drawing layer, and Chrome could then leave a small black mark on the dimmed page behind a window. */
+@keyframes mya-blink { 0%, 93%, 100% { ry: 6.4px; } 96% { ry: 0.64px; } }
 @keyframes mya-tag { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
 @keyframes mya-wave { 0%, 100% { transform: rotate(-10deg); } 50% { transform: rotate(18deg); } }
-@keyframes mya-talk { from { transform: scaleY(0.35); } to { transform: scaleY(1); } }
+@keyframes mya-talk { from { ry: 1.33px; } to { ry: 3.8px; } }
 @keyframes mya-dot { 0%, 100% { opacity: 0.25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-2px); } }
 @keyframes mya-sparkle { 0%, 100% { opacity: 0.2; transform: scale(0.6) rotate(0deg); } 50% { opacity: 1; transform: scale(1.1) rotate(25deg); } }
 @keyframes mya-zzz { 0% { opacity: 0; transform: translate(0, 4px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(4px, -8px); } }
@@ -664,6 +944,15 @@ body:has(dialog[open]) {
     transform-origin: bottom right;
 }
 
+/* A chat's topic title settling in place of its first words. */
+.title-in {
+    animation: title-in 420ms var(--ease-out-expo) both;
+}
+
+@keyframes title-in {
+    from { opacity: 0; filter: blur(3px); }
+}
+
 @keyframes chat-rise {
     from { opacity: 0; transform: translateY(10px) scale(0.97); }
 }
@@ -701,10 +990,6 @@ body:has(dialog[open]) {
             view-transition-name: app-sidebar;
         }
 
-        [data-nav-pill] {
-            view-transition-name: nav-pill;
-        }
-
         [data-maanyag-sidebar] {
             view-transition-name: maanyag-card;
         }
@@ -715,35 +1000,14 @@ body:has(dialog[open]) {
         animation-duration: 160ms;
     }
 
-    /* The sidebar never cross-fades: the new one replaces the old in place, so it reads as the same panel. */
+    /* The sidebar never cross-fades: the new one replaces the old in place, so it reads as the same panel.
+       The highlight has already slid to the new page by then (slide in ui.js). */
     ::view-transition-old(app-sidebar) {
         display: none;
     }
 
     ::view-transition-new(app-sidebar) {
         animation: none;
-    }
-
-    /* The active-page pill glides to the new link; multiply keeps the link labels readable underneath. */
-    ::view-transition-group(nav-pill) {
-        animation-duration: 220ms;
-        animation-timing-function: var(--ease-out-expo);
-        mix-blend-mode: multiply;
-    }
-
-    /* In Dark the labels are lighter than the pill, so keep the lighter colour instead of darkening. */
-    :root[data-scheme='dark']::view-transition-group(nav-pill) {
-        mix-blend-mode: lighten;
-    }
-
-    ::view-transition-old(nav-pill),
-    ::view-transition-new(nav-pill) {
-        animation: none;
-        height: 100%;
-    }
-
-    ::view-transition-old(nav-pill) {
-        display: none;
     }
 
     /*
@@ -767,6 +1031,191 @@ body:has(dialog[open]) {
         mix-blend-mode: plus-lighter;
         animation-duration: 360ms;
         animation-timing-function: var(--ease-standard);
+    }
+}
+
+/*
+ * Sign-in pages (layouts/auth). Arriving: the circles glide in, the logo pops, then the title and the card follow.
+ * Going from one to another ([data-signin='inside']) the logo stays and only the words and card change.
+ */
+.signin-content :is(button[type='submit'], a.rounded-full) {
+    transition: transform 160ms var(--ease-settle), background-color 150ms var(--ease-standard), border-color 150ms var(--ease-standard), color 150ms var(--ease-standard);
+}
+
+.signin-content :is(button[type='submit'], a.rounded-full):active:not(:disabled),
+.signin-content .is-busy {
+    transform: scale(0.98);
+}
+
+.signin-content .is-busy {
+    cursor: progress;
+    opacity: 0.85;
+}
+
+.signin-content .is-busy::before {
+    width: 1rem;
+    height: 1rem;
+    border: 2px solid currentColor;
+    border-top-color: transparent;
+    border-radius: 9999px;
+    content: '';
+    animation: signin-spin 700ms linear infinite;
+}
+
+/* Laptop screens: a message above the card still leaves everything on one screen. */
+@media (min-width: 640px) and (max-height: 800px) {
+    .signin-page {
+        padding-block: 1.25rem;
+    }
+
+    .signin-footer {
+        margin-top: 1.5rem;
+    }
+
+    .signin-content > :is([role='alert'], [role='status']):not(:first-child),
+    .signin-content > :is([role='alert'], [role='status']):not(:first-child) ~ .signin-card {
+        margin-top: 1rem;
+    }
+}
+
+/* Three happy hops, then Maanyag stands still. */
+.signin-content .maanyag-avatar :is(.mya-float, .mya-sparkles path) {
+    animation-iteration-count: 3;
+}
+
+.signin-content .maanyag-avatar :is(.mya-shadow, .mya-tag) {
+    animation-iteration-count: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .signin-logo {
+        view-transition-name: signin-logo;
+    }
+
+    .signin-content {
+        view-transition-name: signin-content;
+    }
+
+    .signin-footer {
+        view-transition-name: signin-footer;
+    }
+
+    ::view-transition-group(signin-logo),
+    ::view-transition-group(signin-content),
+    ::view-transition-group(signin-footer) {
+        animation-duration: 320ms;
+        animation-timing-function: var(--ease-out-expo);
+    }
+
+    ::view-transition-old(signin-content) {
+        animation: signin-leave 120ms var(--ease-standard) both;
+    }
+
+    ::view-transition-new(signin-content) {
+        animation: signin-rise 280ms 80ms var(--ease-out-expo) both;
+    }
+
+    :root:not([data-signin='inside']) {
+        & .signin-circle {
+            animation: signin-circle 900ms var(--ease-out-expo) backwards;
+        }
+
+        & .signin-logo {
+            animation: signin-pop 520ms 60ms var(--ease-settle) backwards;
+        }
+
+        & .signin-content > * {
+            animation: signin-rise 420ms 260ms var(--ease-out-expo) backwards;
+        }
+
+        & .signin-content > :first-child {
+            animation-delay: 170ms;
+        }
+
+        & .signin-footer {
+            animation: signin-fade 400ms 420ms var(--ease-standard) backwards;
+        }
+    }
+
+    [data-signin='inside'] .signin-content > [role='alert'] {
+        animation: signin-drop 320ms 200ms var(--ease-out-expo) backwards;
+    }
+
+    [data-signin='inside'] .signin-content > [role='alert'] ~ .signin-card {
+        animation: signin-shake 420ms 340ms var(--ease-standard);
+    }
+
+    .signin-pop {
+        animation: signin-pop 520ms 260ms var(--ease-settle) backwards;
+    }
+}
+
+@keyframes signin-spin {
+    to {
+        transform: rotate(1turn);
+    }
+}
+
+@keyframes signin-fade {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes signin-leave {
+    to {
+        opacity: 0;
+    }
+}
+
+@keyframes signin-rise {
+    from {
+        opacity: 0;
+        transform: translateY(14px);
+    }
+}
+
+@keyframes signin-drop {
+    from {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+}
+
+@keyframes signin-circle {
+    from {
+        opacity: 0;
+        transform: scale(0.8);
+    }
+}
+
+@keyframes signin-pop {
+    from {
+        opacity: 0;
+        transform: scale(0.6);
+    }
+
+    60% {
+        opacity: 1;
+        transform: scale(1.06);
+    }
+}
+
+@keyframes signin-shake {
+    20% {
+        transform: translateX(-7px);
+    }
+
+    40% {
+        transform: translateX(6px);
+    }
+
+    60% {
+        transform: translateX(-4px);
+    }
+
+    80% {
+        transform: translateX(2px);
     }
 }
 
@@ -1276,6 +1725,54 @@ body:has(dialog[open]) {
     opacity: 0;
 }
 
+/*
+ * Five faces lie on top of each other; only the one on show moves. Everything rests while the page scrolls, while she
+ * is out of view (is-still) and behind an open window or menu.
+ */
+.ask-buddy:not(.is-entering, .is-greeting, .is-hopping) .ask-face:is(.ask-face-air, .ask-face-wave) *,
+.ask-buddy:not(.is-open, .is-swapping, .is-swapped) .ask-face-talk *,
+.ask-buddy:not(.is-sleeping) .ask-face-sleep *,
+.ask-buddy.is-sleeping .ask-face-rest *,
+.ask-buddy.is-still:not(.is-entering, .is-greeting) *,
+body:is(.overflow-hidden, :has(dialog[open])) .ask-buddy:not(.is-entering, .is-greeting) * {
+    animation-play-state: paused !important;
+}
+
+.ask-shape-shadow {
+    display: none;
+    fill: var(--ask-rose);
+    translate: 3px 3px;
+}
+
+/* Touch screens: the same solid shadow as a drawn shape, and letters without blur, which a phone cannot redraw in time. */
+@media (pointer: coarse) {
+    .ask-bubble.has-shape {
+        filter: none !important;
+    }
+
+    .ask-shape-shadow {
+        display: block;
+    }
+
+    .is-swapping .ask-letter,
+    .is-swapped .ask-letter {
+        filter: none !important;
+    }
+
+    .is-swapping .ask-letter { animation-name: ask-letter-out-touch; }
+    .is-swapped .ask-letter { animation-name: ask-letter-in-touch; }
+}
+
+@keyframes ask-letter-out-touch {
+    to { opacity: 0; transform: translateY(-10px) scale(0.8); }
+}
+
+@keyframes ask-letter-in-touch {
+    0% { opacity: 0; transform: translateY(12px) scale(0.6); }
+    55% { opacity: 1; }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
 /* Sticker-style speech bubble: white, rose outline, solid offset shadow, slight tilt. */
 .ask-bubble {
     display: block;
@@ -1596,8 +2093,8 @@ body:has(dialog[open]) {
     background-image: none;
 }
 
-/* On a laptop screen with room to spare, My profile's banner grows so the page is not left half empty. Edit keeps the short one, so it still fits. */
-@media (min-width: 1280px) and (min-height: 700px) {
+/* On a tall desktop screen with room to spare, My profile's banner grows so the page is not left half empty. Edit keeps the short one, so it still fits. */
+@media (min-width: 1280px) and (min-height: 900px) {
     .profile-cover.is-roomy {
         height: 13rem;
     }
@@ -1698,6 +2195,39 @@ body:has(dialog[open]) {
     height: 2.4rem;
 }
 
+/* Small screens: a shorter banner, so both steps of a change fit without scrolling. */
+@media (max-width: 639px), (min-width: 80rem) and (max-height: 56.24rem) {
+    .profile-cloth.is-strip {
+        height: 6rem;
+    }
+
+    .is-strip .hang-tag {
+        padding-top: 0.5rem;
+    }
+
+    .is-strip .hang-tag::before {
+        height: 1.4rem;
+    }
+}
+
+/* The first step already said that other devices are signed out. */
+@media (max-width: 639px) {
+    main:has([data-second-step]) {
+        /* Only the name for screen readers is left in it, so it takes no room. */
+        & #page-header {
+            position: absolute;
+        }
+
+        & #page-header p {
+            display: none;
+        }
+
+        & .page-enter {
+            margin-top: 0;
+        }
+    }
+}
+
 /* One field that looks like six, so pasting and the phone's code suggestion still work. */
 .code-field {
     --slot: 2.75rem;
@@ -1711,6 +2241,7 @@ body:has(dialog[open]) {
     border-radius: 0;
     outline: none;
     font: 700 1.5rem/1 ui-monospace, 'Cascadia Mono', Consolas, monospace;
+    font-variant-numeric: slashed-zero;
     letter-spacing: calc(var(--slot) + var(--gap) - 1ch);
     color: var(--color-slate-900);
     background: repeating-linear-gradient(90deg, var(--color-rose-50) 0 var(--slot), transparent 0 calc(var(--slot) + var(--gap))),
@@ -1843,6 +2374,9 @@ body:has(dialog[open]) {
         --rail-pad: 0.75rem;
         overflow-x: hidden;
         transition: width var(--rail-time) var(--rail-ease);
+        /* It still scrolls on a short screen. A bar would come and go with the height of Maanyag's card and squeeze
+           the whole menu 15px narrower on some pages only. */
+        scrollbar-width: none;
     }
 
     .sidebar-brand {
@@ -1907,7 +2441,8 @@ body:has(dialog[open]) {
     }
 
     .rail-fold {
-        max-height: 10rem;
+        interpolate-size: allow-keywords;
+        height: auto;
         overflow: hidden;
     }
 
@@ -1929,8 +2464,14 @@ body:has(dialog[open]) {
         transition: max-width var(--rail-time) var(--rail-ease), opacity 140ms var(--ease-standard);
     }
 
+    /* The store name is gone before the button slides over it. */
+    #app-sidebar.is-moving:not(.is-opening) .sidebar-brand > .rail-label {
+        transition: max-width var(--rail-time) var(--rail-ease), opacity 60ms var(--ease-standard);
+    }
+
+    /* Folding: her message leaves first and fast, before the narrowing card can squeeze it into more lines. */
     #app-sidebar.is-moving .rail-fold {
-        transition: max-height var(--rail-time) var(--rail-ease), margin var(--rail-time) var(--rail-ease), padding var(--rail-time) var(--rail-ease), opacity 140ms var(--ease-standard);
+        transition: height 180ms var(--rail-ease), margin 180ms var(--rail-ease), padding 180ms var(--rail-ease), opacity 60ms var(--ease-standard);
     }
 
     #app-sidebar.is-moving.is-opening .rail-label {
@@ -1939,7 +2480,7 @@ body:has(dialog[open]) {
 
     /* Opening: Maanyag's message unfolds once the panel is nearly full width, so its words never pile up into a tall column. */
     #app-sidebar.is-moving.is-opening .rail-fold {
-        transition: max-height 300ms var(--rail-ease) 180ms, margin 300ms var(--rail-ease) 180ms, padding 300ms var(--rail-ease) 180ms, opacity 220ms var(--ease-standard) 260ms;
+        transition: height 300ms var(--rail-ease) 180ms, margin 300ms var(--rail-ease) 180ms, padding 300ms var(--rail-ease) 180ms, opacity 220ms var(--ease-standard) 260ms;
     }
 
     /* The rail: shared by the moving states and the one at rest. */
@@ -2009,7 +2550,7 @@ body:has(dialog[open]) {
         }
 
         & .rail-fold {
-            max-height: 0;
+            height: 0;
             margin-block: 0;
             padding-block: 0;
             opacity: 0;
@@ -2060,6 +2601,13 @@ body:has(dialog[open]) {
             opacity: 1;
             translate: 0 -50%;
         }
+    }
+}
+
+/* The closed phone menu waits just off the screen; its shadow must not reach back onto the page. */
+@media (max-width: 1023.98px) {
+    #app-sidebar.-translate-x-full {
+        box-shadow: none;
     }
 }
 
@@ -2118,17 +2666,17 @@ body:has(dialog[open]) {
 }
 
 .action-sheet::backdrop {
-    background: rgb(13 7 10 / 0);
-    transition: background-color 340ms var(--ease-standard), display 340ms allow-discrete, overlay 340ms allow-discrete;
+    opacity: 0;
+    transition: opacity 340ms var(--ease-standard), display 340ms allow-discrete, overlay 340ms allow-discrete;
 }
 
 .action-sheet:popover-open::backdrop {
-    background: rgb(13 7 10 / 0.4);
+    opacity: 1;
 }
 
 @starting-style {
     .action-sheet:popover-open::backdrop {
-        background: rgb(13 7 10 / 0);
+        opacity: 0;
     }
 }
 
@@ -2192,7 +2740,8 @@ body:has(dialog[open]) {
         color: var(--color-slate-900);
         box-shadow: var(--shadow-lift);
         translate: 0 0;
-        transition: translate 320ms var(--ease-out-expo), display 320ms allow-discrete, overlay 320ms allow-discrete;
+        /* The same time and curve as the main menu (#app-sidebar). */
+        transition: translate 300ms cubic-bezier(0.32, 0.72, 0, 1), display 300ms allow-discrete, overlay 300ms allow-discrete;
     }
 
     [data-assistant-chats][popover]:not(:popover-open) {
@@ -2207,7 +2756,19 @@ body:has(dialog[open]) {
     }
 
     [data-assistant-chats][popover]::backdrop {
-        background: rgb(13 7 10 / 0.4);
+        opacity: 0;
+        transition: opacity 300ms cubic-bezier(0.4, 0, 0.2, 1), display 300ms allow-discrete, overlay 300ms allow-discrete;
+    }
+
+    [data-assistant-chats][popover]:popover-open::backdrop {
+        opacity: 1;
+    }
+
+    /* After the rule above on purpose: the later rule wins here too. */
+    @starting-style {
+        [data-assistant-chats][popover]:popover-open::backdrop {
+            opacity: 0;
+        }
     }
 
     /* Before the script makes it a drawer, keep the list out of the way. */
@@ -2218,10 +2779,22 @@ body:has(dialog[open]) {
 
 @media (max-width: 1023.98px) {
     [data-assistant-layout] {
-        height: max(24rem, calc(100dvh - var(--assistant-top-exact, 4rem)));
+        height: calc(var(--visible-height, 100dvh) - var(--assistant-top-exact, 4rem));
         border-bottom: 0;
         border-bottom-right-radius: 0;
         border-bottom-left-radius: 0;
+    }
+
+    /* The chat is the whole screen, so nothing behind it may scroll or bounce. */
+    html:has([data-assistant-layout]),
+    html:has([data-assistant-layout]) body {
+        overflow: hidden;
+        overscroll-behavior: none;
+    }
+
+    html:has([data-assistant-layout]) body,
+    html:has([data-assistant-layout]) body > .min-h-screen {
+        min-height: 0;
     }
 
     main:has([data-assistant-layout]) > div {
@@ -2247,5 +2820,285 @@ body:has(dialog[open]) {
 
     main:has([data-assistant-layout]) .page-enter {
         margin-top: 0;
+        /* The chat fills the screen exactly, so it fades in without moving: a lower start would flash a scrollbar. */
+        animation-name: backdrop-in;
+    }
+}
+
+/*
+ * The on-screen keyboard is open (assistant/index.blade.php sets these): the chat keeps to the part of the
+ * screen that is still visible, and gives up what is not needed while typing.
+ */
+[data-keyboard] [data-app-bar],
+[data-keyboard] [data-assistant-layout] {
+    translate: 0 var(--visible-top, 0);
+}
+
+/* Nothing typed yet: Send waits, a little dimmed. A press on it then belongs to the box around it. */
+[data-assistant-send] {
+    transition: opacity 180ms cubic-bezier(0.4, 0, 0.2, 1), background-color 150ms, scale 150ms;
+}
+
+[data-assistant-send]:disabled {
+    opacity: 0.4;
+    pointer-events: none;
+}
+
+.chat-page-window {
+    position: fixed;
+    inset: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+/* While the chat follows the keyboard, the strip under it has the chat's own colour. */
+[data-keyboard] body {
+    background: var(--color-surface);
+}
+
+@media (max-width: 639.98px) {
+    html:has([data-assistant-layout]) body {
+        background: var(--color-surface);
+    }
+}
+
+/*
+ * The keyboard makes the page shorter in one step. The chat glides to its new height instead, and what gives way
+ * folds on the same time and curve, so the greeting hardly moves. Only from the first moment after loading
+ * (data-chat-glides), so the page never arrives moving. Browsers that cannot fold to "auto" just switch.
+ */
+[data-chat-glides] {
+    --glide: 340ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+[data-chat-glides] [data-assistant-layout] {
+    transition: height var(--glide);
+}
+
+[data-chat-glides] [data-assistant-layout] form:has(#question) {
+    transition: padding-bottom var(--glide);
+}
+
+.chat-note,
+.chat-starters {
+    flex-shrink: 0;
+    min-height: 0;
+    overflow: clip;
+    interpolate-size: allow-keywords;
+}
+
+/* Room for the focus ring of the buttons, which the clip would cut off. */
+.chat-starters {
+    overflow-clip-margin: 4px;
+}
+
+[data-chat-glides] .chat-note,
+[data-chat-glides] .chat-starters {
+    transition: height var(--glide), margin-top var(--glide), opacity 240ms cubic-bezier(0.4, 0, 0.2, 1), visibility 340ms;
+}
+
+[data-keyboard] .chat-note,
+[data-keyboard] .chat-starters {
+    height: 0;
+    margin-top: 0 !important;
+    opacity: 0;
+    visibility: hidden;
+}
+
+[data-keyboard] [data-assistant-layout] form:has(#question) {
+    padding-bottom: 0.5rem;
+}
+
+[data-keyboard-tight] [data-app-bar],
+[data-keyboard-tight] [data-assistant-header],
+[data-keyboard-tight] #assistant-welcome .maanyag-avatar {
+    display: none;
+}
+
+[data-keyboard-tight] #assistant-messages {
+    padding-block: 0.75rem;
+}
+
+[data-keyboard-tight] #question {
+    max-height: 4.25rem;
+}
+
+@media (min-width: 1024px) {
+    [data-keyboard] #page-header {
+        display: none;
+    }
+
+    [data-keyboard] [data-assistant-layout] {
+        height: calc(var(--visible-height, 100dvh) - var(--assistant-top-exact, 2rem) - 0.5rem);
+    }
+}
+
+/*
+ * Shorter phones: the greeting and all nine starters fit without scrolling. The script marks them by their height
+ * without the keyboard; a height query here would also resize the greeting whenever the keyboard opens.
+ */
+@media (max-width: 639.98px) {
+    [data-chat-short] #assistant-messages:has(#assistant-welcome) {
+        padding-block: 0.75rem;
+    }
+
+    [data-chat-short] #assistant-welcome .maanyag-avatar {
+        width: 3.25rem;
+        height: 3.25rem;
+    }
+
+    [data-chat-short] #assistant-welcome h3 {
+        margin-top: 0.5rem;
+        font-size: 1.25rem;
+    }
+
+    [data-chat-short] #assistant-welcome .chat-starters {
+        margin-top: 0.75rem;
+    }
+
+    [data-chat-short] #assistant-welcome .chat-starters button {
+        gap: 0.25rem;
+        padding-block: 0.5rem;
+    }
+
+    [data-chat-shorter] #assistant-welcome h3 + p,
+    [data-chat-shorter] #assistant-welcome h3 + p + p {
+        display: none;
+    }
+
+    [data-chat-shorter] #assistant-welcome .chat-starters button {
+        padding-block: 0.25rem;
+    }
+}
+
+/* Phones on their side: less air, so the chat itself keeps most of the short screen. */
+@media (max-width: 1023.98px) {
+    [data-chat-sideways] [data-app-bar],
+    [data-chat-sideways] [data-assistant-header] {
+        padding-block: 0.125rem;
+    }
+
+    [data-chat-sideways] .chat-note {
+        display: none;
+    }
+
+    [data-chat-sideways] #assistant-messages {
+        padding-block: 1rem;
+    }
+
+    [data-chat-sideways] main:has([data-assistant-layout]) > div {
+        padding-top: 0;
+    }
+
+    [data-chat-sideways] main:has([data-assistant-layout]) .page-enter {
+        margin-top: 0;
+    }
+
+    [data-chat-sideways] [data-assistant-layout] {
+        border-top: 0;
+        border-radius: 0;
+    }
+}
+
+/* A list that runs on past its edge fades out there instead of being cut through a line of text. */
+@property --fade-above {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+
+@property --fade-below {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+
+.scroll-fade {
+    mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-above), #000 calc(100% - var(--fade-below)), transparent);
+    transition: --fade-above 200ms var(--ease-out-expo), --fade-below 200ms var(--ease-out-expo);
+}
+
+.scroll-fade[data-more-above] {
+    --fade-above: 1.75rem;
+}
+
+.scroll-fade[data-more-below] {
+    --fade-below: 1.75rem;
+}
+
+/* "Today" and "Recents" are signs, not chats: a small label with a line running to the edge. */
+.chat-group-title {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+
+    &::after {
+        content: "";
+        flex: 1;
+        height: 1px;
+        background: var(--color-rose-200);
+    }
+}
+
+/* The chat list also slides under a soft shadow from the part above it. */
+.chat-list-head::after {
+    content: "";
+    position: absolute;
+    inset: 100% 0 auto;
+    height: 0.75rem;
+    background: linear-gradient(to bottom, rgb(136 19 55 / 0.1), transparent);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 200ms var(--ease-out-expo);
+}
+
+.chat-list-head:has(+ [data-more-above])::after {
+    opacity: 1;
+}
+
+[data-scheme="dark"] .chat-list-head::after {
+    background: linear-gradient(to bottom, rgb(0 0 0 / 0.4), transparent);
+}
+
+/*
+ * Pages that fit the screen (every page but the Dashboard and Maanyag). --page-room is the height left for the
+ * page's own content, so cards can fill it and scroll inside. Only spacing shrinks on short screens, never text.
+ */
+main[data-fit] {
+    --page-room: calc(100dvh - 10.25rem);
+}
+
+@media (min-width: 80rem) and (max-height: 56.24rem) {
+    main[data-fit] {
+        --page-room: calc(100dvh - 7.5rem);
+    }
+
+    main[data-fit] > [data-soft-region],
+    .page-skeleton > .is-fit {
+        padding-block: 1.25rem 1rem;
+    }
+
+    .page-skeleton > .is-fit > div + div {
+        margin-top: 1.25rem;
+    }
+
+    main[data-fit] .page-enter {
+        margin-top: 0.75rem;
+    }
+
+    main[data-fit] .page-enter .shadow-card.p-5 {
+        padding: 1.25rem;
+    }
+
+    main[data-fit] .page-enter :is(input, select, textarea).py-3 {
+        padding-block: 0.5625rem;
+    }
+
+    main[data-fit] .page-enter :is(input, select, textarea).mt-2 {
+        margin-top: 0.375rem;
+    }
+
+    main[data-fit] .stack-table td {
+        padding-block: 0.5rem;
     }
 }

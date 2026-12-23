@@ -6,15 +6,16 @@
 @section('page_description', 'Create and manage the categories you pick from when adding products.')
 
 @section('header_actions')
-    <x-button variant="outline" icon="arrow-left" :href="route('products.index')" aria-label="Back to products">Back</x-button>
+    <x-button variant="outline" icon="arrow-left" :href="$back['url']" :aria-label="$back['label']">Back</x-button>
 @endsection
 
 @section('content')
-    <div class="grid gap-6 lg:grid-cols-[minmax(0,0.6fr)_minmax(0,1.6fr)]">
-        <section class="min-w-0 self-start rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6">
+    <div class="grid gap-6 short:gap-4 lg:grid-cols-[minmax(0,0.6fr)_minmax(0,1.6fr)]">
+        <div class="flex min-w-0 flex-col gap-6 self-start short:gap-4 xl:max-h-(--page-room)">
+        <section class="rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6">
             <h2 class="mt-1 text-xl font-bold">New category</h2>
 
-            <form class="mt-6 space-y-4" method="POST" action="{{ route('categories.store') }}">
+            <form class="mt-6 space-y-4 short:mt-3 short:space-y-3" method="POST" action="{{ route('categories.store') }}">
                 @csrf
                 <div>
                     <label class="text-sm font-bold text-slate-700" for="category_name">Category name</label>
@@ -24,7 +25,37 @@
             </form>
         </section>
 
-        <section class="min-w-0 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6">
+        {{-- Phones already show each count in the list below, so the chart is for wider screens. --}}
+        @if ($categories->sum('products_count') > 0)
+            @php
+                $chartRows = $categories->where('products_count', '>', 0)->sortByDesc('products_count')->take(8);
+                $mostProducts = $chartRows->max('products_count');
+                $emptyCount = $categories->where('products_count', 0)->count();
+            @endphp
+            <section class="rounded-3xl border border-rose-100 bg-surface p-5 shadow-card max-lg:hidden sm:p-6 xl:relative xl:min-h-0 xl:overflow-y-auto" aria-labelledby="category-chart">
+                <h2 id="category-chart" class="text-lg font-bold">Products per category</h2>
+                <ul class="mt-4 space-y-3.5">
+                    @foreach ($chartRows as $row)
+                        <li>
+                            <div class="flex items-baseline justify-between gap-3 text-sm">
+                                <span class="truncate font-semibold text-slate-700">{{ $row->category_name }}</span>
+                                <span class="font-bold tabular-nums text-slate-900">{{ $row->products_count }}</span>
+                            </div>
+                            <div class="mt-1.5 h-2 overflow-hidden rounded-full bg-rose-50" aria-hidden="true">
+                                <div class="grow-bar h-full rounded-full bg-rose-500" style="--i: {{ $loop->index }}; width: {{ round($row->products_count / $mostProducts * 100, 1) }}%"></div>
+                            </div>
+                        </li>
+                    @endforeach
+                </ul>
+                @if ($emptyCount > 0)
+                    <p class="mt-4 text-xs font-medium text-slate-500">{{ $emptyCount }} {{ $emptyCount === 1 ? 'category has' : 'categories have' }} no products yet.</p>
+                @endif
+            </section>
+        @endif
+        </div>
+
+        {{-- A long list scrolls inside its card, so the form and chart beside it stay in view. --}}
+        <section class="min-w-0 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6 xl:flex xl:max-h-(--page-room) xl:min-h-0 xl:flex-col">
             <div class="flex items-center justify-between gap-4">
                 <div>
                     <h2 class="mt-1 text-xl font-bold">Categories</h2>
@@ -38,7 +69,7 @@
                 {{-- Phones, tablets and small laptops: compact rows; each opens rename and on/off. --}}
                 <ul class="mt-4 divide-y divide-rose-100 xl:hidden" aria-label="Categories">
                     @foreach ($categories as $category)
-                        <x-list-row :sheet="'category-sheet-'.$category->id">
+                        <x-list-row :saved="\App\Services\StoreActivityRecorder::wasJustSaved('category', $category->id)" :sheet="'category-sheet-'.$category->id">
                             <x-slot:media>
                                 <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-500"><x-icon name="tag" /></span>
                             </x-slot:media>
@@ -66,9 +97,9 @@
                     @endforeach
                 </ul>
 
-                <div class="relative mt-6 overflow-x-auto max-xl:hidden">
+                <div class="relative mt-6 min-h-0 overflow-auto short:mt-3 max-xl:hidden">
                     <table class="stack-table w-full min-w-[620px] text-left text-sm">
-                        <thead class="border-b border-rose-200 bg-rose-50/60 text-xs font-semibold text-rose-800/80">
+                        <thead class="sticky top-0 z-10 border-b border-rose-200 bg-rose-50 text-xs font-semibold text-rose-800/80">
                             <tr>
                                 <th class="px-3 py-3">Name</th>
                                 <th class="px-3 py-3">Status</th>
@@ -78,7 +109,7 @@
                         </thead>
                         <tbody class="divide-y divide-rose-200/80">
                             @foreach ($categories as $category)
-                                <tr>
+                                <tr @if (\App\Services\StoreActivityRecorder::wasJustSaved('category', $category->id)) data-just-saved @endif>
                                     <td data-label="Name" class="px-3 py-3">
                                         <form class="flex flex-wrap items-center gap-2" method="POST" action="{{ route('categories.update', $category) }}" data-rename-form>
                                             @csrf

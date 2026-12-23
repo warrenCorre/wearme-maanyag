@@ -13,7 +13,9 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProfilePhotoController;
 use App\Http\Controllers\ProfileVerificationController;
 use App\Http\Controllers\ReceiptController;
+use App\Http\Controllers\RecordsBackupController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\SaleRefundController;
 use App\Http\Controllers\SalesTransactionController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\UnpaidPaymentController;
@@ -33,17 +35,24 @@ Route::get('/', function () {
     };
 });
 
+Route::view('/policies', 'policies')->name('policies');
+
 Route::get('/forgot-password', [AuthController::class, 'showForgotPasswordForm'])
     ->name('password.request');
 
 Route::post('/forgot-password', [AuthController::class, 'sendResetLinkEmail'])
+    ->middleware('throttle:5,1,password-email:')
     ->name('password.email');
 
 Route::get('/reset-password/{token}', [AuthController::class, 'showResetPasswordForm'])
     ->name('password.reset');
 
 Route::post('/reset-password', [AuthController::class, 'resetPassword'])
+    ->middleware('throttle:10,1,password-reset:')
     ->name('password.update');
+
+Route::get('/password-changed', [AuthController::class, 'showPasswordChanged'])
+    ->name('password.changed');
 
 Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
 
@@ -52,6 +61,10 @@ Route::post('/login', [AuthController::class, 'login'])->name('login.authenticat
 Route::post('/logout', [AuthController::class, 'logout'])
     ->middleware('auth')
     ->name('logout');
+
+Route::get('/still-here', [AuthController::class, 'touch'])
+    ->middleware('auth')
+    ->name('session.touch');
 
 Route::get('/profile', [ProfileController::class, 'show'])
     ->middleware(['auth', 'role:store_owner,cashier'])
@@ -72,6 +85,10 @@ Route::middleware(['auth', 'role:store_owner,cashier'])->group(function (): void
         ->whereIn('purpose', ['email', 'password'])->middleware('throttle:5,1,profile-send:')->name('profile.verification.send');
     Route::patch('/profile/change/{purpose}', [ProfileVerificationController::class, 'confirm'])
         ->whereIn('purpose', ['email', 'password'])->middleware('throttle:10,1,profile-confirm:')->name('profile.verification.confirm');
+    Route::get('/profile/change/{purpose}/code', [ProfileVerificationController::class, 'code'])
+        ->whereIn('purpose', ['email', 'password'])->name('profile.verification.code');
+    Route::delete('/profile/change/{purpose}', [ProfileVerificationController::class, 'cancel'])
+        ->whereIn('purpose', ['email', 'password'])->name('profile.verification.cancel');
 });
 
 Route::post('/profile/photo', [ProfilePhotoController::class, 'update'])
@@ -89,6 +106,10 @@ Route::get('/profile/settings', [SettingsController::class, 'edit'])
 Route::patch('/profile/settings', [SettingsController::class, 'update'])
     ->middleware(['auth', 'role:store_owner,cashier'])
     ->name('profile.settings.update');
+
+Route::post('/profile/settings/backup', RecordsBackupController::class)
+    ->middleware(['auth', 'role:store_owner', 'throttle:20,1'])
+    ->name('profile.settings.backup');
 
 Route::delete('/profile/sessions', [SettingsController::class, 'endOtherSessions'])
     ->middleware(['auth', 'role:store_owner,cashier', 'throttle:10,1'])
@@ -188,6 +209,11 @@ Route::patch('/assistant/chats/{conversation}', [AssistantConversationController
     ->whereNumber('conversation')
     ->name('assistant.chats.update');
 
+Route::post('/assistant/chats/{conversation}/title', [AssistantConversationController::class, 'title'])
+    ->middleware(['auth', 'role:store_owner', 'throttle:20,1,chat-title:'])
+    ->whereNumber('conversation')
+    ->name('assistant.chats.title');
+
 Route::delete('/assistant/chats/{conversation}', [AssistantConversationController::class, 'destroy'])
     ->middleware(['auth', 'role:store_owner'])
     ->whereNumber('conversation')
@@ -233,6 +259,11 @@ Route::get('/sales/create', [SalesTransactionController::class, 'create'])
 Route::post('/sales', [SalesTransactionController::class, 'store'])
     ->middleware(['auth', 'role:store_owner,cashier'])
     ->name('sales.store');
+
+Route::post('/sales/{transaction}/refunds', SaleRefundController::class)
+    ->whereNumber('transaction')
+    ->middleware(['auth', 'role:store_owner'])
+    ->name('sales.refund');
 
 Route::get('/receipt-generation/{transaction?}', [ReceiptController::class, 'index'])
     ->middleware(['auth', 'role:store_owner,cashier'])

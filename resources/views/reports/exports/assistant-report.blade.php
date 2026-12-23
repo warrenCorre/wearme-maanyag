@@ -6,7 +6,7 @@
     @include('reports.exports._style')
 </head>
 <body class="assistant-report">
-    @include('reports.exports._header', ['title' => 'Store report, '.$generatedAt->format('M j, Y')])
+    @include('reports.exports._header', ['title' => 'Store report', 'when' => $generatedAt->format('M j, Y')])
 
     <p class="context-line">
         Selected verified store sections. Each section states its own time scope. Historical inventory requires a complete recorded day; current balances are not historical snapshots.
@@ -19,7 +19,7 @@
         @if ($section['type'] === 'metrics')
             <table class="cards"><tr>
                 @foreach ($section['metrics'] as $metric)
-                    <td><p class="label">{{ $metric['label'] }}</p><p class="value">{{ $metric['value'] }}</p></td>
+                    <td><div class="card"><p class="label">{{ $metric['label'] }}</p><p class="value">{{ $metric['value'] }}</p></div></td>
                 @endforeach
             </tr></table>
         @elseif ($section['type'] === 'table')

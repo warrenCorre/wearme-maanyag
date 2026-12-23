@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\AssistantRequest;
 use App\Models\AssistantConversation;
 use App\Services\AssistantAnswerService;
+use App\Services\AssistantChatTitleService;
 use App\Services\AssistantMoodService;
 use App\Services\AssistantQuickAnswerService;
 use App\Services\AssistantSafeChatService;
@@ -49,7 +50,7 @@ class AssistantController extends Controller
         ]);
     }
 
-    public function ask(AssistantRequest $request, AssistantAnswerService $answerService, AssistantSalesCalendarDate $salesCalendarDate, AssistantMoodService $moodService, AssistantSavedChatService $savedChats, AssistantQuickAnswerService $quickAnswers, AssistantStoreChatService $storeChat, AssistantSavedReportService $savedReports): View|JsonResponse
+    public function ask(AssistantRequest $request, AssistantAnswerService $answerService, AssistantSalesCalendarDate $salesCalendarDate, AssistantMoodService $moodService, AssistantSavedChatService $savedChats, AssistantQuickAnswerService $quickAnswers, AssistantStoreChatService $storeChat, AssistantSavedReportService $savedReports, AssistantChatTitleService $chatTitles): View|JsonResponse
     {
         /** @var array{question: string, conversation?: int|string|null} $validated */
         $validated = $request->validated();
@@ -246,6 +247,8 @@ class AssistantController extends Controller
                     'id' => $conversation->id,
                     'title' => $conversation->title,
                     'url' => route('assistant.chats.show', $conversation, false),
+                    // Asked for by the page after the answer is shown, so naming the chat never delays it.
+                    ...($chatTitles->questionFor($conversation) !== null ? ['title_url' => route('assistant.chats.title', $conversation, false)] : []),
                 ]] : []),
             ]);
         }

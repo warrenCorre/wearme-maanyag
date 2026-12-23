@@ -146,7 +146,8 @@ class AssistantPrivacyFilter
         if ($this->saleHeaders === null) {
             $this->saleHeaders = [];
 
-            foreach (SalesTransaction::query()->select(['customer_name', 'customer_contact', 'transaction_no'])->cursor() as $sale) {
+            // Buyers of cancelled and refunded sales are private too.
+            foreach (SalesTransaction::query()->withoutGlobalScope(SalesTransaction::NOT_CANCELLED_SCOPE)->select(['customer_name', 'customer_contact', 'transaction_no'])->cursor() as $sale) {
                 $this->saleHeaders[] = [
                     'customer_name' => $sale->customer_name,
                     'customer_contact' => $sale->customer_contact,

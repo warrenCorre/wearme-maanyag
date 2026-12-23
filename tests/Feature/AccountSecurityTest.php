@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Notifications\ProfileVerificationCode;
 use App\Providers\AppServiceProvider;
 use App\Services\AssistantAnswerService;
+use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\DB;
@@ -13,6 +14,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password as PasswordRule;
 use Mockery\MockInterface;
 use Tests\TestCase;
 
@@ -133,7 +135,7 @@ class AccountSecurityTest extends TestCase
     {
         $owner = $this->createUser('store_owner', 'owner@example.test');
 
-        foreach (['profile.edit', 'profile.settings.edit', 'cashiers.create', 'products.create'] as $page) {
+        foreach (['profile.edit', 'cashiers.create', 'products.create'] as $page) {
             $html = $this->actingAs($owner)->get(route($page))->assertOk()->getContent();
             $form = Str::of($html)->after('data-guard-unsaved')->before('</form>')->toString();
             $afterSave = Str::afterLast($form, 'Save');
@@ -190,7 +192,7 @@ class AccountSecurityTest extends TestCase
         $this->post(route('password.update'), [
             'token' => Password::createToken($owner), 'email' => $owner->email,
             'password' => 'Fresh-password-2026', 'password_confirmation' => 'Fresh-password-2026',
-        ])->assertRedirect(route('login'));
+        ])->assertRedirect(route('password.changed'));
 
         $this->assertDatabaseMissing('sessions', ['id' => 'owner-session']);
     }
@@ -207,6 +209,43 @@ class AccountSecurityTest extends TestCase
             'email' => 'cashier@example.test', 'password' => 'synthetic-password-123',
         ])->assertSessionHasErrors(['email' => 'Your account is inactive.']);
         $this->assertGuest();
+    }
+
+    public function test_settings_are_grouped_and_one_save_bar_belongs_to_their_form(): void
+    {
+        $save = 'type="submit"[^>]*form="settings-form"|form="settings-form"[^>]*type="submit"';
+
+        foreach (['store_owner' => ['Look', 'Store', 'Account', 'Tools'], 'cashier' => ['Look', 'Account', 'More']] as $role => $titles) {
+            $page = $this->actingAs($this->createUser($role, $role.'@example.test'))->get(route('profile.settings.edit'))->assertOk()->getContent();
+            preg_match_all('/<h2[^>]*id="settings-[^>]*>([^<]*)</', $page, $found);
+
+            $this->assertSame($titles, $found[1]);
+            $this->assertSame(1, preg_match_all('/<button[^>]*(?:'.$save.')/', $page));
+            $this->assertStringContainsString('<form class="space-y-8" id="settings-form"', $page);
+        }
+    }
+
+    public function test_the_cashier_form_lists_what_a_new_password_needs(): void
+    {
+        $owner = $this->createUser('store_owner', 'owner@example.test');
+        $cashier = $this->createUser('cashier', 'cashier@example.test');
+
+        foreach ([route('cashiers.create'), route('cashiers.edit', $cashier)] as $form) {
+            $this->actingAs($owner)->get($form)->assertOk()
+                ->assertSeeInOrder(['data-password-new data-password-strength', 'data-password-rules', '10+ characters', 'data-password-match="password"'], false);
+        }
+    }
+
+    public function test_a_leaked_password_is_refused_in_plain_words(): void
+    {
+        $owner = $this->createUser('store_owner', 'owner@example.test');
+        PasswordRule::defaults(fn (): PasswordRule => PasswordRule::min(10)->letters()->numbers()->uncompromised());
+        $this->mock(UncompromisedVerifier::class)->shouldReceive('verify')->once()->andReturnFalse();
+
+        $this->post(route('password.update'), [
+            'token' => Password::createToken($owner), 'email' => $owner->email,
+            'password' => 'Fresh-password-2026', 'password_confirmation' => 'Fresh-password-2026',
+        ])->assertSessionHasErrors(['password' => 'The given password has appeared in a data leak. Please choose a different password.']);
     }
 
     public function test_new_passwords_need_ten_characters_with_letters_and_numbers(): void

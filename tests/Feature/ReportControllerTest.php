@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Exports\InventoryReportExport;
 use App\Models\AssistantDailySnapshot;
 use App\Models\Category;
 use App\Models\InventoryAdjustment;
@@ -13,15 +12,18 @@ use App\Services\AssistantContextService;
 use App\Services\AssistantCurrentActivityService;
 use App\Services\AssistantDailySnapshotService;
 use App\Services\ReportChartImage;
+use App\Services\ReportPdf;
 use App\Services\ReportService;
+use App\Services\StandardReportContent;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Testing\TestResponse;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use Tests\TestCase;
-use ZipArchive;
 
 class ReportControllerTest extends TestCase
 {
@@ -318,11 +320,9 @@ class ReportControllerTest extends TestCase
 
         $response->assertOk();
         $this->assertStringContainsString('sales-report-all-periods-2026-12-03.xlsx', $response->headers->get('Content-Disposition'));
-        $sheet = IOFactory::load($response->baseResponse->getFile()->getPathname())->getActiveSheet();
-        $this->assertSame('2026-12-03', $sheet->getCell('B2')->getValue());
-        $dailyRow = $this->spreadsheetSectionRow($sheet, 'DAILY');
-        $this->assertSame('Dec 3, 2026', $sheet->getCell('B'.$dailyRow)->getValue());
-        $this->assertSame(100.0, $sheet->getCell('B'.($dailyRow + 1))->getValue());
+        $rows = $this->excelRows($response);
+        $this->assertContains('•  Daily sales, Dec 3, 2026: ₱100.00 from 1 sale.', array_column($rows['Summary'], 0));
+        $this->assertSame(['Total', 1, 100.0], array_slice(end($rows['Daily sales']), 0, 3));
     }
 
     public function test_yearly_report_groups_sales_by_month_in_the_test_database(): void
@@ -724,7 +724,8 @@ class ReportControllerTest extends TestCase
 
         $this->assertStringContainsString('Monthly sales, November 2026', $html);
         $this->assertStringContainsString('₱250.00', $html);
-        $this->assertStringContainsString('<h1>Sales report, November 2026</h1>', $html);
+        $this->assertStringContainsString('<h1>Sales report</h1>', $html);
+        $this->assertStringContainsString('<p class="when">November 2026</p>', $html);
         $this->assertStringNotContainsString('These periods overlap', $html);
         $this->assertStringNotContainsString('Yearly sales', $html);
     }
@@ -766,53 +767,35 @@ class ReportControllerTest extends TestCase
 
         $excel = $this->actingAs($owner)->get(route('reports.sales.export', ['date' => '2026-11-14', 'format' => 'excel']));
         $excel->assertOk()->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        $sheet = IOFactory::load($excel->baseResponse->getFile()->getPathname())->getActiveSheet();
-        $this->assertSame('Periods overlap: do not add the four totals together.', $sheet->getCell('A3')->getValue());
-        $totals = [];
+        $rows = $this->excelRows($excel);
+        $this->assertSame(['Summary', 'Daily sales', 'Weekly sales', 'Monthly sales', 'Yearly sales', 'Chart data'], array_keys($rows));
+        $summary = array_column($rows['Summary'], 0);
+        $this->assertContains('These periods overlap, so do not add their totals together.', $summary);
 
-        for ($row = 1; $row <= $sheet->getHighestDataRow(); $row++) {
-            $label = $sheet->getCell('A'.$row)->getValue();
-            if (in_array($label, ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'], true)) {
-                $totals[$label] = [
-                    'range' => $sheet->getCell('B'.$row)->getValue(),
-                    'total' => $sheet->getCell('B'.($row + 1))->getValue(),
-                    'transactions' => $sheet->getCell('B'.($row + 2))->getValue(),
-                ];
-            }
+        foreach ([
+            '•  Daily sales, Nov 14, 2026: ₱100.00 from 1 sale.', '•  Weekly sales, Nov 9 to Nov 15, 2026: ₱150.00 from 2 sales.',
+            '•  Monthly sales, November 2026: ₱150.00 from 2 sales.', '•  Yearly sales, 2026: ₱175.00 from 3 sales.',
+        ] as $line) {
+            $this->assertContains($line, $summary);
         }
 
-        $this->assertSame(['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'], array_keys($totals));
-        $this->assertSame(['range' => 'Nov 14, 2026', 'total' => 100.0, 'transactions' => 1], $totals['DAILY']);
-        $this->assertSame(['range' => 'Nov 9, 2026 - Nov 15, 2026', 'total' => 150.0, 'transactions' => 2], $totals['WEEKLY']);
-        $this->assertSame(['range' => 'Nov 1, 2026 - Nov 30, 2026', 'total' => 150.0, 'transactions' => 2], $totals['MONTHLY']);
-        $this->assertSame(['range' => 'Jan 1, 2026 - Dec 31, 2026', 'total' => 175.0, 'transactions' => 3], $totals['YEARLY']);
-
-        $chartReader = IOFactory::createReader('Xlsx');
-        $chartReader->setIncludeCharts(true);
-        $chartSheet = $chartReader->load($excel->baseResponse->getFile()->getPathname())->getActiveSheet();
-        $charts = $chartSheet->getChartCollection();
+        $reader = IOFactory::createReader('Xlsx');
+        $reader->setIncludeCharts(true);
+        $workbook = $reader->load($excel->baseResponse->getFile()->getPathname());
+        $this->assertSame('Summary', $workbook->getActiveSheet()->getTitle());
+        $this->assertSame(Worksheet::SHEETSTATE_HIDDEN, $workbook->getSheetByName('Chart data')->getSheetState());
+        $charts = $workbook->getActiveSheet()->getChartCollection();
         $this->assertCount(4, $charts);
-        $archive = new ZipArchive;
-        $this->assertSame(true, $archive->open($excel->baseResponse->getFile()->getPathname()));
-        foreach (['daily' => 24, 'weekly' => 7, 'monthly' => 30, 'yearly' => 12] as $period => $buckets) {
-            $index = array_search($period, ['daily', 'weekly', 'monthly', 'yearly'], true);
-            $this->assertSame(ucfirst($period).' Sales (PHP)', $charts[$index]->getTitle()->getCaptionText());
+
+        foreach (['Daily sales' => [24, 100.0], 'Weekly sales' => [7, 150.0], 'Monthly sales' => [30, 150.0], 'Yearly sales' => [12, 175.0]] as $title => [$buckets, $total]) {
+            $index = array_search($title, array_keys($rows), true) - 1;
+            $values = ['B', 'D', 'F', 'H'][$index];
             $series = $charts[$index]->getPlotArea()->getPlotGroupByIndex(0);
-            $sectionRow = $this->spreadsheetSectionRow($chartSheet, strtoupper($period));
-            $first = $sectionRow + 1;
-            $last = $sectionRow + $buckets;
-            $this->assertSame("'Sales Report'!\$F\${$first}:\$F\${$last}", $series->getPlotValues()[0]->getDataSource());
-            $this->assertSame("'Sales Report'!\$E\${$first}:\$E\${$last}", $series->getPlotCategories()[0]->getDataSource());
-            $chartTotal = 0.0;
-            for ($row = $first; $row <= $last; $row++) {
-                $chartTotal += (float) $chartSheet->getCell('F'.$row)->getValue();
-            }
-            $this->assertSame((float) $totals[strtoupper($period)]['total'], $chartTotal);
-            $chartXml = $archive->getFromName('xl/charts/chart'.($index + 1).'.xml');
-            $this->assertIsString($chartXml);
-            $this->assertStringContainsString('ptCount val="'.$buckets.'"', $chartXml);
+            $this->assertSame("'Chart data'!\${$values}\$2:\${$values}\$".($buckets + 1), $series->getPlotValues()[0]->getDataSource());
+            // The chart, the table and the summary all hold the same total.
+            $this->assertSame($total, (float) array_sum(array_slice(array_column($rows['Chart data'], $index * 2 + 1), 1)));
+            $this->assertSame($total, end($rows[$title])[2]);
         }
-        $archive->close();
 
         $pdf = $this->get(route('reports.sales.export', ['date' => '2026-11-14', 'format' => 'pdf']));
         $pdf->assertOk()->assertHeader('Content-Type', 'application/pdf');
@@ -827,15 +810,28 @@ class ReportControllerTest extends TestCase
         }
     }
 
-    private function spreadsheetSectionRow(Worksheet $sheet, string $section): int
+    /** @return array<string, list<list<mixed>>> Every sheet's cells as they are stored, by sheet name. */
+    private function excelRows(TestResponse $response): array
     {
-        for ($row = 1; $row <= $sheet->getHighestDataRow(); $row++) {
-            if ($sheet->getCell('A'.$row)->getValue() === $section) {
-                return $row;
-            }
+        $rows = [];
+
+        foreach (IOFactory::load($response->baseResponse->getFile()->getPathname())->getAllSheets() as $sheet) {
+            $rows[$sheet->getTitle()] = $sheet->toArray(null, false, false);
         }
 
-        $this->fail("Missing {$section} in sales workbook.");
+        return $rows;
+    }
+
+    /**
+     * @param  Collection<int, Product>  $products
+     * @param  iterable<InventoryAdjustment>  $adjustments
+     * @return array<string, mixed>
+     */
+    private function stockSection(string $name, Collection $products, iterable $adjustments = []): array
+    {
+        $report = app(StandardReportContent::class)->stock($products, $adjustments, ['product_count' => 0, 'total_units' => 0, 'stock_value' => 0.0]);
+
+        return array_column($report['sections'], null, 'name')[$name];
     }
 
     public function test_sales_pdf_renders_four_readable_graph_images_including_empty_periods(): void
@@ -865,24 +861,29 @@ class ReportControllerTest extends TestCase
         $response = $this->actingAs($owner)->get(route('reports.sales.export', ['date' => '2026-11-14', 'format' => 'excel']));
 
         $response->assertOk();
-        $sheet = IOFactory::load($response->baseResponse->getFile()->getPathname())->getActiveSheet();
-        $periods = [];
-        $emptyMessages = 0;
+        $rows = $this->excelRows($response);
 
-        for ($row = 1; $row <= $sheet->getHighestDataRow(); $row++) {
-            $label = $sheet->getCell('A'.$row)->getValue();
-            if (in_array($label, ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'], true)) {
-                $periods[] = $label;
-                $this->assertSame(0.0, $sheet->getCell('B'.($row + 1))->getValue());
-            }
+        foreach (['Daily sales', 'Weekly sales', 'Monthly sales', 'Yearly sales'] as $title) {
+            $this->assertSame('No sales recorded for this period.', $rows[$title][5][0]);
+        }
+    }
 
-            if ($label === 'No sales recorded for this period.') {
-                $emptyMessages++;
+    public function test_report_pdfs_carry_the_store_fonts_and_number_every_page(): void
+    {
+        [$owner] = $this->createProductsWithRecordedAndUnknownDates();
+
+        foreach (['reports.sales.export', 'reports.inventory.export'] as $route) {
+            $pdf = $this->actingAs($owner)->get(route($route, ['date' => '2026-11-14', 'format' => 'pdf']))->assertOk()->getContent();
+
+            foreach (['Inter-Regular', 'Inter-Bold', 'Montserrat-ExtraBold'] as $font) {
+                $this->assertStringContainsString($font, $pdf);
             }
         }
 
-        $this->assertSame(['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'], $periods);
-        $this->assertSame(4, $emptyMessages);
+        // Four periods, each on its own page.
+        $reports = collect(['daily', 'weekly', 'monthly', 'yearly'])->mapWithKeys(fn (string $period): array => [$period => app(ReportService::class)->salesReport($period, CarbonImmutable::parse('2026-11-14'))])->all();
+        $document = app(ReportPdf::class)->make('reports.exports.sales', ['reports' => $reports, 'date' => '2026-11-14']);
+        $this->assertSame(4, $document->getDomPDF()->getCanvas()->get_page_count());
     }
 
     public function test_inventory_pdf_view_includes_recorded_and_unknown_collection_dates(): void
@@ -897,7 +898,7 @@ class ReportControllerTest extends TestCase
             'lowStockCount' => 0,
         ])->render();
 
-        $this->assertStringContainsString('Collection Date', $html);
+        $this->assertStringContainsString('Collection date', $html);
         $this->assertStringContainsString('Oct 15, 2026', $html);
         $this->assertStringContainsString('Not recorded', $html);
     }
@@ -934,7 +935,7 @@ class ReportControllerTest extends TestCase
             'lowStockCount' => 0,
         ])->render();
 
-        $this->assertStringContainsString('Stock Adjustment History', $html);
+        $this->assertStringContainsString('Stock adjustment history', $html);
         $this->assertStringContainsString('Synthetic Pants', $html);
         $this->assertStringContainsString('Dec 3, 2026 12:30 AM', $html);
         $this->assertStringContainsString('&lt;script&gt;', $html);
@@ -958,8 +959,8 @@ class ReportControllerTest extends TestCase
         ])->render();
 
         $this->assertStringContainsString('Low stock details', $html);
-        $this->assertStringContainsString('All Active Products', $html);
-        $this->assertStringContainsString('Stock Adjustment History', $html);
+        $this->assertStringContainsString('All active products', $html);
+        $this->assertStringContainsString('Stock adjustment history', $html);
         $this->assertStringContainsString('Synthetic damage', $html);
         $this->assertStringContainsString('Oct 15, 2026', $html);
 
@@ -967,74 +968,29 @@ class ReportControllerTest extends TestCase
             ->assertOk()->assertHeader('Content-Type', 'application/pdf');
     }
 
-    public function test_inventory_excel_rows_include_recorded_and_unknown_collection_dates(): void
+    public function test_stock_content_has_collection_dates_categories_and_status(): void
     {
         [, $datedProduct, $legacyProduct] = $this->createProductsWithRecordedAndUnknownDates();
+        $rows = $this->stockSection('stock_all', collect([$datedProduct, $legacyProduct]))['rows'];
 
-        $export = new InventoryReportExport(collect([$datedProduct, $legacyProduct]));
-        $rows = iterator_to_array($export->generator(), false);
-        $productRow = $this->inventorySectionDataRow($rows, 'All Active Products');
-
-        $this->assertSame('Wear Me Maanyag - Inventory Report', $export->headings()[0]);
-        $this->assertSame('Collection Date', $rows[$productRow - 1][3]);
-        $this->assertSame('2026-10-15', $rows[$productRow][3]);
-        $this->assertSame('Not recorded', $rows[$productRow + 1][3]);
+        $this->assertSame([['Oct 15, 2026', 'date'], ['Not recorded', 'text']], array_column($rows, 3));
+        $this->assertSame([['Pants', 'text'], ['Pants', 'text']], array_column($rows, 2));
+        $this->assertSame('status', $rows[0][7][1]);
     }
 
-    public function test_inventory_excel_rows_include_actual_product_categories(): void
-    {
-        [, $datedProduct, $legacyProduct] = $this->createProductsWithRecordedAndUnknownDates();
-
-        $rows = iterator_to_array((new InventoryReportExport(collect([$datedProduct, $legacyProduct])))->generator(), false);
-        $productRow = $this->inventorySectionDataRow($rows, 'All Active Products');
-
-        $this->assertSame('Pants', $rows[$productRow][2]);
-        $this->assertSame('Pants', $rows[$productRow + 1][2]);
-    }
-
-    public function test_inventory_excel_rows_include_archived_product_adjustments_as_a_separate_table(): void
+    public function test_stock_content_keeps_adjustments_of_archived_products_in_their_own_table(): void
     {
         [$owner, $activeProduct, $archivedProduct] = $this->createProductsWithRecordedAndUnknownDates();
         $this->createReportAdjustment($archivedProduct, $owner, 'decrease', 1, 2, 1, '=HYPERLINK("https://example.test","demo")');
         $archivedProduct->update(['status' => 'archived']);
         $archivedProduct->delete();
+        $adjustments = InventoryAdjustment::with(['product', 'adjustedBy'])->get();
+        $products = collect([$activeProduct->load('category')]);
 
-        $rows = iterator_to_array((new InventoryReportExport(
-            collect([$activeProduct->load('category')]),
-            InventoryAdjustment::with(['product', 'adjustedBy'])->get(),
-        ))->generator(), false);
-        $productRow = $this->inventorySectionDataRow($rows, 'All Active Products');
-        $adjustmentRow = $this->inventorySectionDataRow($rows, 'Stock Adjustment History');
-
-        $this->assertSame('SYN-001', $rows[$productRow][0]);
-        $this->assertSame([''], $rows[$adjustmentRow - 3]);
-        $this->assertSame(['Stock Adjustment History'], $rows[$adjustmentRow - 2]);
-        $this->assertSame(['Recorded', 'Product', 'Direction', 'Quantity', 'Before', 'After', 'Reason', 'Owner'], $rows[$adjustmentRow - 1]);
-        $this->assertSame('Synthetic Pants', $rows[$adjustmentRow][1]);
-        $this->assertSame('Decrease', $rows[$adjustmentRow][2]);
-        $this->assertSame([1, 2, 1], array_slice($rows[$adjustmentRow], 3, 3));
-        $this->assertSame('\'=HYPERLINK("https://example.test","demo")', $rows[$adjustmentRow][6]);
-        $this->assertSame('Synthetic Owner', $rows[$adjustmentRow][7]);
-    }
-
-    public function test_inventory_excel_rows_explain_when_no_adjustment_history_exists(): void
-    {
-        [, $datedProduct, $legacyProduct] = $this->createProductsWithRecordedAndUnknownDates();
-
-        $rows = iterator_to_array((new InventoryReportExport(collect([$datedProduct, $legacyProduct])))->generator(), false);
-        $adjustmentRow = $this->inventorySectionDataRow($rows, 'Stock Adjustment History');
-
-        $this->assertSame(['No non-sales stock adjustments recorded yet.'], $rows[$adjustmentRow]);
-    }
-
-    public function test_inventory_excel_treats_product_names_starting_with_a_formula_as_text(): void
-    {
-        [, $product] = $this->createProductsWithRecordedAndUnknownDates();
-        $product->product_name = '=1+1';
-
-        $rows = iterator_to_array((new InventoryReportExport(collect([$product])))->generator(), false);
-
-        $this->assertSame("'=1+1", $rows[$this->inventorySectionDataRow($rows, 'All Active Products')][1]);
+        $this->assertSame(['SYN-001'], array_map(fn (array $row): string => $row[0][0], $this->stockSection('stock_all', $products, $adjustments)['rows']));
+        $history = $this->stockSection('stock_history', $products, $adjustments);
+        $this->assertSame(['Recorded', 'Product', 'Change', 'Before', 'After', 'Reason', 'Owner'], $history['columns']);
+        $this->assertSame(['Synthetic Pants', -1, 2, 1, '=HYPERLINK("https://example.test","demo")', 'Synthetic Owner'], array_slice(array_column($history['rows'][0], 0), 1));
     }
 
     public function test_inventory_excel_download_contains_adjustment_history_as_plain_text(): void
@@ -1049,15 +1005,16 @@ class ReportControllerTest extends TestCase
 
         $response->assertOk()->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         $this->assertStringContainsString('inventory-report-2026-12-03.xlsx', $response->headers->get('Content-Disposition'));
-        $spreadsheet = IOFactory::load($response->baseResponse->getFile()->getPathname());
-        $sheet = $spreadsheet->getActiveSheet();
-        $generatedRow = $this->spreadsheetSectionRow($sheet, 'Generated');
-        $adjustmentRow = $this->spreadsheetSectionDataRow($sheet, 'Stock Adjustment History');
-        $this->assertSame('2026-12-03 00:30', $sheet->getCell('B'.$generatedRow)->getValue());
-        $this->assertSame('2026-12-03 00:30:00', $sheet->getCell('A'.$adjustmentRow)->getValue());
-        $this->assertSame('Synthetic Pants', $sheet->getCell('B'.$adjustmentRow)->getValue());
-        $this->assertSame("'=1+1", $sheet->getCell('G'.$adjustmentRow)->getValue());
-        $this->assertSame('Synthetic Owner', $sheet->getCell('H'.$adjustmentRow)->getValue());
+        $workbook = IOFactory::load($response->baseResponse->getFile()->getPathname());
+        $this->assertSame('Wear Me Maanyag  ·  Made on Dec 3, 2026 12:30 AM', $workbook->getSheetByName('Summary')->getCell('A2')->getValue());
+        $sheet = $workbook->getSheetByName('Stock adjustments');
+        // A real Excel date, so sorting puts the history in order.
+        $this->assertSame('Dec 3, 2026 12:30 AM', $sheet->getCell('A6')->getFormattedValue());
+        $this->assertIsFloat($sheet->getCell('A6')->getValue());
+        $this->assertSame('Synthetic Pants', $sheet->getCell('B6')->getValue());
+        $this->assertSame('=1+1', $sheet->getCell('F6')->getValue());
+        $this->assertSame('s', $sheet->getCell('F6')->getDataType(), 'Text that looks like a formula stays text.');
+        $this->assertSame('Synthetic Owner', $sheet->getCell('G6')->getValue());
     }
 
     public function test_inventory_excel_download_includes_adjustments_beyond_the_first_database_chunk(): void
@@ -1074,12 +1031,11 @@ class ReportControllerTest extends TestCase
         $response = $this->actingAs($owner)->get(route('reports.inventory.export', ['format' => 'excel']));
 
         $response->assertOk();
-        $sheet = IOFactory::load($response->baseResponse->getFile()->getPathname())->getActiveSheet();
-        $adjustmentRow = $this->spreadsheetSectionDataRow($sheet, 'Stock Adjustment History');
-        $this->assertSame('Synthetic adjustment 204', $sheet->getCell('G'.$adjustmentRow)->getValue());
-        $this->assertSame('Old archived adjustment', $sheet->getCell('G'.($adjustmentRow + 204))->getValue());
-        $this->assertSame('Synthetic Pants', $sheet->getCell('B'.($adjustmentRow + 204))->getValue());
-        $this->assertSame($adjustmentRow + 204, $sheet->getHighestDataRow());
+        $sheet = IOFactory::load($response->baseResponse->getFile()->getPathname())->getSheetByName('Stock adjustments');
+        $this->assertSame('Synthetic adjustment 204', $sheet->getCell('F6')->getValue());
+        $this->assertSame('Old archived adjustment', $sheet->getCell('F210')->getValue());
+        $this->assertSame('Synthetic Pants', $sheet->getCell('B210')->getValue());
+        $this->assertSame(210, $sheet->getHighestDataRow());
     }
 
     public function test_inventory_excel_download_contains_overview_low_stock_products_and_archived_adjustments(): void
@@ -1093,20 +1049,12 @@ class ReportControllerTest extends TestCase
         $response = $this->actingAs($owner)->get(route('reports.inventory.export', ['format' => 'excel']));
 
         $response->assertOk();
-        $sheet = IOFactory::load($response->baseResponse->getFile()->getPathname())->getActiveSheet();
-        $overviewRow = $this->spreadsheetSectionDataRow($sheet, 'Inventory Overview') - 1;
-        $this->assertSame(1, $sheet->getCell('B'.$overviewRow)->getValue());
-        $this->assertSame(1, $sheet->getCell('B'.($overviewRow + 1))->getValue());
-        $this->assertSame(100.0, $sheet->getCell('B'.($overviewRow + 2))->getValue());
-        $this->assertSame(1, $sheet->getCell('B'.($overviewRow + 3))->getValue());
-        $lowStockRow = $this->spreadsheetSectionDataRow($sheet, 'Low stock details');
-        $this->assertSame('SYN-001', $sheet->getCell('A'.$lowStockRow)->getValue());
-        $this->assertSame('2026-10-15', $sheet->getCell('D'.$lowStockRow)->getValue());
-        $productRow = $this->spreadsheetSectionDataRow($sheet, 'All Active Products');
-        $this->assertSame('Low stock', $sheet->getCell('H'.$productRow)->getValue());
-        $adjustmentRow = $this->spreadsheetSectionDataRow($sheet, 'Stock Adjustment History');
-        $this->assertSame('Synthetic damaged item', $sheet->getCell('G'.$adjustmentRow)->getValue());
-        $this->assertSame('Synthetic Pants', $sheet->getCell('B'.$adjustmentRow)->getValue());
+        $rows = $this->excelRows($response);
+        $this->assertSame([1, null, 1, null, 100.0, null, 1, null], $rows['Summary'][4]);
+        $this->assertSame('SYN-001', $rows['Low stock'][5][0]);
+        $this->assertSame('Oct 15, 2026', IOFactory::load($response->baseResponse->getFile()->getPathname())->getSheetByName('Low stock')->getCell('D6')->getFormattedValue());
+        $this->assertSame('Low stock', $rows['All active products'][5][7]);
+        $this->assertSame(['Synthetic Pants', 'Synthetic damaged item'], [$rows['Stock adjustments'][5][1], $rows['Stock adjustments'][5][5]]);
     }
 
     public function test_inventory_excel_download_shows_zero_totals_and_empty_sections(): void
@@ -1120,14 +1068,11 @@ class ReportControllerTest extends TestCase
         $response = $this->actingAs($owner)->get(route('reports.inventory.export', ['format' => 'excel']));
 
         $response->assertOk();
-        $sheet = IOFactory::load($response->baseResponse->getFile()->getPathname())->getActiveSheet();
-        $overviewRow = $this->spreadsheetSectionDataRow($sheet, 'Inventory Overview') - 1;
-        $this->assertSame(0, $sheet->getCell('B'.$overviewRow)->getValue());
-        $this->assertSame(0, $sheet->getCell('B'.($overviewRow + 1))->getValue());
-        $this->assertSame(0.0, $sheet->getCell('B'.($overviewRow + 2))->getValue());
-        $this->assertSame('No low-stock products.', $sheet->getCell('A'.$this->spreadsheetSectionDataRow($sheet, 'Low stock details'))->getValue());
-        $this->assertSame('No active products yet.', $sheet->getCell('A'.$this->spreadsheetSectionDataRow($sheet, 'All Active Products'))->getValue());
-        $this->assertSame('No non-sales stock adjustments recorded yet.', $sheet->getCell('A'.$this->spreadsheetSectionDataRow($sheet, 'Stock Adjustment History'))->getValue());
+        $rows = $this->excelRows($response);
+        $this->assertEquals([0, null, 0, null, 0, null, 0, null], $rows['Summary'][4]);
+        $this->assertSame('No low-stock products.', $rows['Low stock'][5][0]);
+        $this->assertSame('No active products yet.', $rows['All active products'][5][0]);
+        $this->assertSame('No non-sales stock adjustments recorded yet.', $rows['Stock adjustments'][5][0]);
     }
 
     public function test_inventory_exports_graph_only_the_top_ten_active_products_but_keep_complete_tables(): void
@@ -1148,23 +1093,15 @@ class ReportControllerTest extends TestCase
         $excel->assertOk();
         $reader = IOFactory::createReader('Xlsx');
         $reader->setIncludeCharts(true);
-        $sheet = $reader->load($excel->baseResponse->getFile()->getPathname())->getActiveSheet();
-        $this->assertSame('Top 10 Active Products by Units in Stock', $sheet->getCell('A2')->getValue());
-        $this->assertSame(13, $sheet->getCell('K3')->getValue());
-        $this->assertSame(4, $sheet->getCell('K12')->getValue());
-        $this->assertStringContainsString('SYN-013', $sheet->getCell('J3')->getValue());
-        $this->assertStringNotContainsString('SYN-002', implode(' ', array_map(fn (int $row): string => (string) $sheet->getCell('J'.$row)->getValue(), range(3, 12))));
-        $this->assertCount(1, $sheet->getChartCollection());
-        $chart = $sheet->getChartCollection()[0];
-        $this->assertSame('Top 10 Active Products by Units in Stock', $chart->getTitle()->getCaptionText());
-        $this->assertSame("'Inventory Report'!\$K\$3:\$K\$12", $chart->getPlotArea()->getPlotGroupByIndex(0)->getPlotValues()[0]->getDataSource());
-        $this->assertSame("'Inventory Report'!\$J\$3:\$J\$12", $chart->getPlotArea()->getPlotGroupByIndex(0)->getPlotCategories()[0]->getDataSource());
-        $archive = new ZipArchive;
-        $this->assertSame(true, $archive->open($excel->baseResponse->getFile()->getPathname()));
-        $this->assertStringContainsString('ptCount val="10"', $archive->getFromName('xl/charts/chart1.xml'));
-        $archive->close();
-        $productRow = $this->spreadsheetSectionDataRow($sheet, 'All Active Products');
-        $productCodes = array_map(fn (int $row): string => (string) $sheet->getCell('A'.$row)->getValue(), range($productRow, $productRow + 11));
+        $rows = $this->excelRows($excel);
+        // Lying bars are drawn from the bottom up, so the highest one is last.
+        $this->assertSame(range(4, 13), array_slice(array_column($rows['Chart data'], 1), 1));
+        $this->assertSame('Synthetic Stock 13', $rows['Chart data'][10][0]);
+        $charts = $reader->load($excel->baseResponse->getFile()->getPathname())->getSheetByName('Summary')->getChartCollection();
+        $this->assertCount(1, $charts);
+        $this->assertSame("'Chart data'!\$B\$2:\$B\$11", $charts[0]->getPlotArea()->getPlotGroupByIndex(0)->getPlotValues()[0]->getDataSource());
+        $productCodes = array_column(array_slice($rows['All active products'], 5), 0);
+        $this->assertCount(12, $productCodes);
         $this->assertContains('SYN-001', $productCodes);
         $this->assertContains('SYN-013', $productCodes);
         $this->assertNotContains('SYN-002', $productCodes);
@@ -1180,7 +1117,7 @@ class ReportControllerTest extends TestCase
             'lowStockCount' => 0,
             'stockChartImage' => app(ReportChartImage::class)->stockBars(ReportChartImage::topStockProducts(app(ReportService::class)->inventoryProducts())),
         ])->render();
-        $this->assertStringContainsString('Top 10 Active Products by Units in Stock', $html);
+        $this->assertStringContainsString('Top 10 active products by units in stock', $html);
         $this->assertSame(1, substr_count($html, 'class="stock-chart" src="data:image/png;base64,'));
     }
 
@@ -1195,41 +1132,13 @@ class ReportControllerTest extends TestCase
         $excel = $this->actingAs($owner)->get(route('reports.inventory.export', ['format' => 'excel']));
 
         $excel->assertOk();
-        $reader = IOFactory::createReader('Xlsx');
-        $reader->setIncludeCharts(true);
-        $sheet = $reader->load($excel->baseResponse->getFile()->getPathname())->getActiveSheet();
-        $this->assertSame('No active products', $sheet->getCell('J3')->getValue());
-        $this->assertSame(0, $sheet->getCell('K3')->getValue());
-        $this->assertCount(1, $sheet->getChartCollection());
-        $this->assertSame("'Inventory Report'!\$K\$3:\$K\$3", $sheet->getChartCollection()[0]->getPlotArea()->getPlotGroupByIndex(0)->getPlotValues()[0]->getDataSource());
+        $this->assertArrayNotHasKey('Chart data', $this->excelRows($excel), 'No empty chart.');
 
         $pdf = $this->get(route('reports.inventory.export', ['format' => 'pdf']));
         $pdf->assertOk();
         $this->assertSame(2, substr_count($pdf->getContent(), '/Subtype /Image'), 'The graph and the logo.');
         $image = app(ReportChartImage::class)->stockBars(ReportChartImage::topStockProducts(collect()));
-        $this->assertSame([1000, 160], array_slice(getimagesizefromstring(base64_decode($image)), 0, 2));
-    }
-
-    /**
-     * @param  array<int, array<int, mixed>>  $rows
-     */
-    private function inventorySectionDataRow(array $rows, string $section): int
-    {
-        $index = array_search([$section], $rows, true);
-        $this->assertNotFalse($index);
-
-        return $index + 2;
-    }
-
-    private function spreadsheetSectionDataRow(Worksheet $sheet, string $section): int
-    {
-        for ($row = 1; $row <= $sheet->getHighestDataRow(); $row++) {
-            if ($sheet->getCell('A'.$row)->getValue() === $section) {
-                return $row + 2;
-            }
-        }
-
-        $this->fail("Missing {$section} section in inventory workbook.");
+        $this->assertSame([1600, 220], array_slice(getimagesizefromstring(base64_decode($image)), 0, 2));
     }
 
     private function createReportSale(User $owner, string $number, string $total, string $date): void

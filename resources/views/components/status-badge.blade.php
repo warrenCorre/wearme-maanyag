@@ -7,6 +7,8 @@
         'partially_paid' => ['Partially paid', 'bg-blue-100 text-blue-700'],
         'unpaid' => ['Unpaid', 'bg-amber-100 text-amber-800'],
         'cancelled' => ['Cancelled', 'bg-slate-200 text-slate-700'],
+        'refunded' => ['Refunded', 'bg-slate-200 text-slate-700'],
+        'partly_refunded' => ['Partly refunded', 'bg-slate-200 text-slate-700'],
         'available' => ['Available', 'bg-emerald-100 text-emerald-700'],
         'low_stock' => ['Low stock', 'bg-amber-100 text-amber-800'],
         'out_of_stock' => ['Out of stock', 'bg-rose-100 text-rose-700'],

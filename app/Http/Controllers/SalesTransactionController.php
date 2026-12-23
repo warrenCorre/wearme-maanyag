@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Product;
 use App\Models\SalesTransaction;
+use App\Services\QuickPickService;
 use App\Services\SalesTransactionService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -19,7 +20,7 @@ class SalesTransactionController extends Controller
     public function index(Request $request): View
     {
         $validator = Validator::make($request->query(), [
-            'range' => ['nullable', Rule::in(['all', 'today', 'week', 'month', 'custom'])],
+            'range' => ['nullable', Rule::in(['all', 'today', 'week', 'month', 'custom', 'refunded'])],
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
             'q' => ['nullable', 'string', 'max:100'],
@@ -30,7 +31,8 @@ class SalesTransactionController extends Controller
         $activeRange = $filters['range'] ?? 'all';
         $now = CarbonImmutable::now('Asia/Manila');
 
-        $query = SalesTransaction::query();
+        // Fully refunded sales stay visible here, but no money figure on the page counts them.
+        $query = SalesTransaction::query()->withoutGlobalScope(SalesTransaction::NOT_CANCELLED_SCOPE)->where('payment_status', '!=', SalesTransaction::CANCELLED);
         $this->applyRange($query, $activeRange, $filters, $now);
 
         $term = trim((string) ($filters['q'] ?? ''));
@@ -40,13 +42,13 @@ class SalesTransactionController extends Controller
                 $inner->whereRaw("transaction_no like ? escape '!'", [$like])
                     ->orWhereRaw("online_platform like ? escape '!'", [$like])
                     ->orWhereHas('user', fn ($user) => $user->whereRaw("name like ? escape '!'", [$like]))
-                    ->orWhereHas('items.product', fn ($product) => $product->whereRaw("product_name like ? escape '!'", [$like]));
+                    ->orWhereHas('items.product', fn ($product) => $product->whereRaw("product_name like ? escape '!'", [$like]))
+                    ->orWhereHas('refunds.items.product', fn ($product) => $product->whereRaw("product_name like ? escape '!'", [$like]));
             });
         }
 
-        $summary = (clone $query)->selectRaw('COUNT(*) as count, COALESCE(SUM(total_amount), 0) as total')->first();
-        $filteredCount = (int) $summary->count;
-        $averageSale = $filteredCount > 0 ? (float) $summary->total / $filteredCount : 0.0;
+        $summary = (clone $query)->where('payment_status', '!=', SalesTransaction::REFUNDED)->selectRaw('COUNT(*) as count, COALESCE(SUM(total_amount), 0) as total')->first();
+        $averageSale = $summary->count > 0 ? (float) $summary->total / (int) $summary->count : 0.0;
 
         $todayTotal = (float) SalesTransaction::query()
             ->where('transaction_date', '>=', $now->startOfDay()->utc())
@@ -57,11 +59,12 @@ class SalesTransactionController extends Controller
             ->where('transaction_date', '<', $now->addWeek()->startOfWeek(CarbonImmutable::MONDAY)->utc())
             ->sum('total_amount');
 
-        $transactions = $query->with(['items.product', 'user'])
+        $transactions = $query->with(['items.product', 'user', 'unpaidPayment', 'refunds.items.product', 'refunds.refundedBy'])
             ->orderByDesc('transaction_date')
             ->orderByDesc('id')
             ->paginate(15)
             ->withQueryString();
+        $filteredCount = $transactions->total();
 
         $baseQuery = array_filter(['q' => $filters['q'] ?? null], fn ($value) => $value !== null && $value !== '');
 
@@ -93,6 +96,9 @@ class SalesTransactionController extends Controller
                 $start = $now->startOfMonth();
                 $end = $start->addMonthNoOverflow();
                 break;
+            case 'refunded':
+                $query->whereHas('refunds');
+                break;
             case 'custom':
                 if (! empty($filters['from'])) {
                     $start = CarbonImmutable::parse($filters['from'], 'Asia/Manila')->startOfDay();
@@ -111,7 +117,7 @@ class SalesTransactionController extends Controller
         }
     }
 
-    public function create(Request $request): View
+    public function create(Request $request, QuickPickService $quickPicks): View
     {
         $products = Product::with('category')
             ->where('status', 'active')
@@ -126,7 +132,9 @@ class SalesTransactionController extends Controller
             $recordedSale = SalesTransaction::query()->where('payment_status', 'paid')->find($recordedId);
         }
 
-        return view('sales.create', compact('products', 'categories', 'recordedSale'));
+        $picks = $quickPicks->for($request->user(), $products);
+
+        return view('sales.create', compact('products', 'categories', 'recordedSale', 'picks'));
     }
 
     public function store(Request $request, SalesTransactionService $salesTransactionService): RedirectResponse

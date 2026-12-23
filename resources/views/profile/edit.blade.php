@@ -16,12 +16,14 @@
 @endif
 
 @section('header_actions')
-    <x-button variant="outline" icon="arrow-left" :href="$back">Back</x-button>
+    {{-- On phones Cancel in the card does the same, and the row it saves keeps the steps on one screen. --}}
+    <x-button :class="isset($purpose) && $available ? 'max-sm:hidden' : ''" variant="outline" icon="arrow-left" :href="$back">Back</x-button>
 @endsection
 
 @section('content')
     @if (isset($purpose))
-        <section class="mx-auto mt-4 max-w-lg overflow-hidden rounded-3xl border border-rose-100 bg-surface shadow-card">
+        @php $setsPassword = $pending && $purpose === 'password'; @endphp
+        <section @class(['mx-auto overflow-hidden rounded-3xl border border-rose-100 bg-surface shadow-card sm:mt-4 short:mt-0', $setsPassword ? 'max-w-2xl' : 'max-w-lg']) @if ($pending) data-second-step @endif>
             <div class="profile-cloth is-strip" data-cloth>
                 <canvas aria-hidden="true"></canvas>
                 <div class="hang-tag" data-hang-tag>
@@ -29,14 +31,14 @@
                 </div>
             </div>
 
-            <div class="p-5 sm:p-7">
+            <div class="px-5 py-4 sm:p-7 short:py-5">
                 @if (! $available)
                     <h2 class="font-display text-xl font-extrabold text-slate-900">Email delivery is unavailable</h2>
                     <p class="mt-2 text-sm leading-relaxed text-slate-600">We send a code to your email before changing your {{ $purpose }}, and the store's email isn't set up yet. Nothing has changed. Ask whoever manages this app to set it up.</p>
                 @elseif (! $pending)
                     <h2 class="font-display text-xl font-extrabold text-slate-900">Confirm your identity</h2>
                     <p class="mt-2 text-sm leading-relaxed wrap-anywhere text-slate-600">
-                        We'll send a six-digit code to <strong class="text-slate-900">{{ $user->email }}</strong>{{ $purpose === 'email' ? ', and another to your new address.' : '.' }}
+                        We'll send a six-digit code to @if ($purpose === 'email') your new email. @else <strong class="text-slate-900">{{ $user->email }}</strong>. @endif
                     </p>
                     <form method="POST" action="{{ route('profile.verification.send', $purpose) }}" class="mt-6 space-y-5">
                         @csrf
@@ -52,36 +54,34 @@
                         </div>
                         <x-form-actions>
                             <x-button variant="outline" :href="$back">Cancel</x-button>
-                            <x-button type="submit" icon="mail">{{ $purpose === 'email' ? 'Send codes' : 'Send code' }}</x-button>
+                            <x-button class="tabular-nums" type="submit" icon="mail" data-send-code data-wait="{{ $wait }}"><span>Send code</span></x-button>
                         </x-form-actions>
                     </form>
                 @else
-                    <h2 class="font-display text-xl font-extrabold text-slate-900">{{ $purpose === 'email' ? 'Check both inboxes' : 'Check your email' }}</h2>
-                    <p class="mt-2 text-sm leading-relaxed text-slate-600">
-                        {{ $purpose === 'email' ? 'The codes work' : 'The code works' }} for 10 minutes and up to five tries. Nothing there after a minute?
-                        <a class="font-bold text-rose-700 underline decoration-rose-300 underline-offset-4 hover:decoration-rose-700" href="{{ route('profile.verification.show', ['purpose' => $purpose, 'restart' => 1]) }}">Start again</a>.
-                    </p>
-                    <form method="POST" action="{{ route('profile.verification.confirm', $purpose) }}" class="mt-6 space-y-5">
+                    <h2 class="font-display text-xl font-extrabold text-slate-900">Check your email</h2>
+                    <p class="mt-1 text-sm leading-relaxed text-slate-600 sm:mt-2">The code works for <span class="font-bold text-slate-900 tabular-nums" data-code-time="{{ max(0, $pending['expires'] - now()->timestamp) }}">10 minutes</span>, up to five tries.</p>
+                    <form method="POST" action="{{ route('profile.verification.confirm', $purpose) }}" class="mt-4 space-y-4 sm:mt-6 sm:space-y-5 short:mt-5">
                         @csrf
                         @method('PATCH')
-                        @foreach (array_filter(['code' => $user->email, 'new_code' => $pending['email']]) as $key => $address)
-                            <div>
-                                <label class="text-sm font-bold wrap-anywhere text-slate-700" for="{{ $key }}">Code sent to {{ $address }}</label>
-                                <input class="code-field mt-2" id="{{ $key }}" name="{{ $key }}" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required @if ($loop->first) autofocus @endif>
-                            </div>
-                        @endforeach
+                        <div>
+                            <label class="text-sm font-bold wrap-anywhere text-slate-700" for="code">Code sent to {{ $pending['email'] ?? $user->email }}</label>
+                            <input class="code-field mt-2" id="code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" aria-describedby="code-help" required autofocus>
+                            <p class="mt-2 text-xs font-medium text-slate-500" id="code-help">Can't find it? Check your spam folder, or <a class="font-bold text-rose-700 underline decoration-rose-300 underline-offset-4 hover:decoration-rose-700" href="{{ route('profile.verification.show', $purpose) }}">start again</a>.</p>
+                        </div>
                         @if ($purpose === 'password')
-                            <div>
-                                <label class="text-sm font-bold text-slate-700" for="password">New password</label>
-                                <input class="{{ $field }} mt-2" type="password" id="password" data-password-strength name="password" minlength="10" autocomplete="new-password" aria-describedby="requirements" required>
-                                <p class="mt-2 text-xs font-medium text-slate-500" id="requirements">At least 10 characters, with letters and numbers.</p>
-                            </div>
-                            <div>
-                                <label class="text-sm font-bold text-slate-700" for="password_confirmation">Confirm new password</label>
-                                <input class="{{ $field }} mt-2" type="password" id="password_confirmation" data-password-match="password" name="password_confirmation" minlength="10" autocomplete="new-password" required>
+                            <div class="grid gap-4 sm:grid-cols-2 sm:gap-5">
+                                <div>
+                                    <label class="text-sm font-bold text-slate-700" for="password">New password</label>
+                                    <input class="{{ $field }} mt-2 max-sm:py-2.5" type="password" id="password" data-password-new data-password-strength name="password" autocomplete="new-password" aria-describedby="password-rules" required>
+                                    <x-password-rules />
+                                </div>
+                                <div>
+                                    <label class="text-sm font-bold text-slate-700" for="password_confirmation">Confirm new password</label>
+                                    <input class="{{ $field }} mt-2 max-sm:py-2.5" type="password" id="password_confirmation" data-password-match="password" name="password_confirmation" autocomplete="new-password" required>
+                                </div>
                             </div>
                         @endif
-                        <x-form-actions>
+                        <x-form-actions class="max-sm:pt-4">
                             <x-button variant="outline" :href="$back">Cancel</x-button>
                             <x-button type="submit" icon="check" aria-label="Save new {{ $purpose }}">Save</x-button>
                         </x-form-actions>
@@ -89,6 +89,67 @@
                 @endif
             </div>
         </section>
+        @if ($available)
+        <script>
+            (() => {
+                // A page the browser kept from before may show a step that has ended.
+                window.addEventListener('pageshow', (event) => event.persisted && window.location.reload());
+
+                const countdown = (seconds, show, done) => {
+                    const end = Date.now() + seconds * 1000;
+                    const tick = () => {
+                        const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+                        show(left);
+
+                        if (left === 0) {
+                            done();
+                        } else {
+                            window.setTimeout(tick, 250);
+                        }
+                    };
+                    tick();
+                };
+
+                const send = document.querySelector('[data-send-code]');
+
+                if (send && Number(send.dataset.wait) > 0) {
+                    const label = send.querySelector('span');
+                    send.disabled = true;
+                    countdown(Number(send.dataset.wait), (left) => { label.textContent = `Send in ${left}s`; }, () => {
+                        send.disabled = false;
+                        label.textContent = 'Send code';
+                    });
+                }
+
+                const time = document.querySelector('[data-code-time]');
+
+                if (!time) {
+                    return;
+                }
+
+                // Any page of the system ends this step; a refresh, another tab or another app does not.
+                const step = @js(route('profile.verification.cancel', $purpose));
+                document.addEventListener('click', (event) => {
+                    const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+
+                    if (link && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey
+                        && link.target !== '_blank' && link.origin === window.location.origin && link.pathname !== window.location.pathname) {
+                        const data = new FormData();
+                        data.append('_token', @js(csrf_token()));
+                        data.append('_method', 'DELETE');
+                        navigator.sendBeacon(step, data);
+                    }
+                });
+
+                countdown(Number(time.dataset.codeTime), (left) => {
+                    time.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+                }, () => {
+                    document.querySelectorAll('[data-second-step] input:not([type="hidden"])').forEach((input) => { input.value = ''; });
+                    window.location.replace(window.location.href);
+                });
+            })();
+        </script>
+        @endif
     @else
         @php
             $tile = 'profile-row flex min-w-0 items-start gap-3 rounded-2xl border border-rose-100 bg-rose-50/40 px-4 py-2.5';

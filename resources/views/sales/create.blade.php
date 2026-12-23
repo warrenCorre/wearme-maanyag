@@ -22,11 +22,11 @@
         <div class="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900" role="alert">There are no active products with available stock. Add or restore a product before recording a sale.</div>
     @endif
 
-    <form class="space-y-6" method="POST" action="{{ route('sales.store') }}" id="sale-form" data-guard-unsaved>
+    <form class="space-y-6 xl:flex xl:min-h-(--page-room) xl:flex-col short:space-y-4" method="POST" action="{{ route('sales.store') }}" id="sale-form" data-guard-unsaved>
         @csrf
         <input type="hidden" name="payment_status" value="paid">
 
-        <section class="rounded-3xl border border-rose-100 bg-surface px-5 py-4 shadow-card sm:px-6">
+        <section class="rounded-3xl border border-rose-100 bg-surface px-5 py-4 shadow-card sm:px-6 short:py-3">
             {{-- One row on wide screens, so the products start high on the page. --}}
             <div class="flex flex-wrap items-center gap-x-8 gap-y-3">
                 <fieldset class="flex flex-wrap items-center gap-3">
@@ -35,7 +35,7 @@
                     {{-- Phones: one even two-part switch, so neither choice drops onto its own line. --}}
                     <div class="grid grid-cols-2 gap-1 rounded-full border border-rose-200 bg-rose-50/60 p-1 max-sm:w-full sm:flex sm:gap-3 sm:border-0 sm:bg-transparent sm:p-0">
                         @foreach (['walk_in' => 'Walk-in sales', 'online' => 'Online sales'] as $value => $label)
-                            <label class="inline-flex h-10 cursor-pointer items-center justify-center whitespace-nowrap rounded-full border border-rose-200 bg-surface px-5 text-sm font-bold text-slate-700 transition hover:border-rose-300 has-[:checked]:border-rose-600 has-[:checked]:bg-rose-600 has-[:checked]:text-white has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-rose-100 max-sm:border-transparent max-sm:bg-transparent max-sm:px-3">
+                            <label class="inline-flex h-10 cursor-pointer items-center justify-center whitespace-nowrap rounded-full border border-rose-200 bg-surface px-5 text-sm font-bold text-slate-700 transition hover:border-rose-300 has-[:checked]:border-transparent has-[:checked]:bg-rose-600 has-[:checked]:text-white has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-rose-100 max-sm:border-transparent max-sm:bg-transparent max-sm:px-3">
                                 <input class="sr-only" type="radio" name="sale_type" value="{{ $value }}" @checked($value === 'online' ? $isOnline : ! $isOnline)>
                                 {{ $label }}
                             </label>
@@ -82,24 +82,46 @@
             </div>
         </section>
 
-        <div class="grid items-start gap-6 xl:items-stretch xl:grid-cols-[minmax(0,1fr)_20rem] 2xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div class="grid items-start gap-6 short:gap-4 xl:grow xl:items-stretch xl:grid-cols-[minmax(0,1fr)_20rem] 2xl:grid-cols-[minmax(0,1fr)_22rem]">
             <x-product-picker :products="$products" :categories="$categories" name="items" />
 
             <aside class="rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6 xl:flex xl:flex-col" aria-labelledby="summary-heading">
                 <h2 class="text-lg font-bold" id="summary-heading">Transaction summary</h2>
 
-                <ul class="relative mt-4 space-y-2 text-sm xl:max-h-[max(6rem,calc(100dvh-34rem))] xl:overflow-y-auto" data-summary-lines aria-live="polite"></ul>
+                <ul class="relative mt-4 space-y-2 text-sm empty:hidden xl:min-h-20 xl:flex-1 xl:basis-0 xl:overflow-y-auto" data-summary-lines aria-live="polite"></ul>
                 <p class="mt-4 text-sm font-medium text-slate-500" data-summary-empty>No products added yet. Use + to add items.</p>
+
+                @if ($picks->isNotEmpty())
+                    <div class="mt-4 short:mt-3 short:[form:has([value=online]:checked)_&]:hidden" data-quick-picks>
+                        <p class="text-xs font-bold text-slate-500">{{ $isOwner ? 'Best sellers' : 'You often sell' }}</p>
+                        <ul class="mt-2 space-y-2 short:space-y-1.5">
+                            @foreach ($picks as $pick)
+                                <li>
+                                    <button class="group flex w-full items-center gap-2.5 rounded-xl border border-rose-100 bg-rose-50/40 p-2 text-left short:py-1 transition hover:border-rose-300 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" type="button" data-quick-add="{{ $pick->id }}" aria-label="Add one {{ $pick->product_name }}">
+                                        @if ($pick->image)
+                                            <img class="h-8 w-8 shrink-0 rounded-lg object-cover" src="{{ $pick->imageUrl() }}" alt="" width="32" height="32" loading="lazy">
+                                        @endif
+                                        <span class="min-w-0 flex-1">
+                                            <span class="block truncate text-sm font-bold leading-tight text-slate-900">{{ $pick->product_name }}</span>
+                                            <span class="block text-xs font-medium tabular-nums text-slate-500">₱{{ number_format((float) $pick->price, 2) }}</span>
+                                        </span>
+                                        <x-icon name="plus" class="h-4 w-4 shrink-0 text-rose-600 transition-transform group-hover:scale-125" />
+                                    </button>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
 
                 <div class="mt-4 flex items-baseline justify-between xl:mt-auto border-t border-rose-100 pt-4">
                     <span class="text-sm font-bold text-slate-700">Total <span class="font-medium text-slate-500" data-summary-count>(0 items)</span></span>
                     <span class="font-display text-2xl font-extrabold tabular-nums text-rose-700" data-summary-total aria-live="polite">₱0.00</span>
                 </div>
 
-                <x-button class="mt-5 w-full" type="submit" size="lg" icon="check" data-record-sale :disabled="true">Record sale</x-button>
-                <p class="mt-2 text-xs font-medium text-slate-500">Prices and the total are checked again against the database when you record.</p>
+                <x-button class="mt-5 w-full short:mt-3" type="submit" size="lg" icon="check" data-record-sale :disabled="true">Record sale</x-button>
+                <p class="mt-2 text-xs font-medium text-slate-500">Prices are checked again when you record.</p>
 
-                <div class="mt-4 border-t border-rose-100 pt-4" @if ($recordedSale) data-recorded-sale @endif>
+                <div class="mt-4 border-t border-rose-100 pt-4 short:mt-3 short:pt-3" @if ($recordedSale) data-recorded-sale @endif>
                     <p class="text-xs font-bold uppercase tracking-wide text-slate-500">After recording</p>
                     @if ($recordedSale)
                         <div class="mt-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3">
@@ -111,11 +133,11 @@
                             <x-button size="sm" variant="outline" icon="download" :href="route('receipts.download', $recordedSale)" aria-label="Download receipt">Download</x-button>
                         </div>
                     @else
-                        <div class="mt-3 grid grid-cols-2 gap-2">
+                        <div class="mt-3 grid grid-cols-2 gap-2 short:mt-2">
                             <x-button size="sm" variant="outline" icon="printer" :disabled="true" aria-label="Print receipt">Print</x-button>
                             <x-button size="sm" variant="outline" icon="download" :disabled="true" aria-label="Download receipt">Download</x-button>
                         </div>
-                        <p class="mt-2 text-xs font-medium text-slate-500">Available once the sale is recorded.</p>
+                        <p class="mt-2 text-xs font-medium text-slate-500 short:sr-only">Available once the sale is recorded.</p>
                     @endif
                 </div>
             </aside>

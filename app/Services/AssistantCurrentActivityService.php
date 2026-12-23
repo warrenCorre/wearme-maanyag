@@ -59,7 +59,7 @@ class AssistantCurrentActivityService
         $recentActions = $recentEvents
             ->map(fn (StoreActivity $event): string => sprintf(
                 '%s (%s Philippine time)',
-                $this->eventLabel($event->event_type),
+                self::eventLabel($event->event_type),
                 $event->created_at->setTimezone('Asia/Manila')->format('g:i A'),
             ))
             ->implode('; ');
@@ -101,7 +101,7 @@ class AssistantCurrentActivityService
             ->selectRaw('COALESCE(SUM(total_amount), 0) as transaction_value')
             ->first();
         $adjustments = InventoryAdjustment::query()
-            ->where('reason_kind', '!=', InventoryAdjustment::REASON_SALE_CANCELLED)
+            ->whereNotIn('reason_kind', InventoryAdjustment::SALE_REVERSALS)
             ->where('created_at', '>=', $start)
             ->where('created_at', '<', $end)
             ->count();
@@ -145,7 +145,7 @@ class AssistantCurrentActivityService
         ];
     }
 
-    private function eventLabel(string $eventType): string
+    public static function eventLabel(string $eventType): string
     {
         return match ($eventType) {
             'product_created' => 'Product added',
@@ -160,6 +160,7 @@ class AssistantCurrentActivityService
             'sale_created_paid', 'sale_created_unpaid' => 'Sale recorded',
             'sale_updated' => 'Unpaid sale edited',
             'sale_cancelled' => 'Unpaid sale cancelled',
+            'sale_refunded' => 'Paid sale refunded',
             'payment_partial' => 'Partial payment recorded',
             'payment_settled' => 'Unpaid sale settled',
             'cashier_created' => 'Cashier account added',
@@ -170,6 +171,8 @@ class AssistantCurrentActivityService
             'password_reset' => 'Password reset',
             'store_setting_changed' => 'Store setting changed',
             'other_sessions_ended' => 'Other devices logged out',
+            'records_backup_downloaded' => 'Records backup downloaded',
+            'customer_details_cleared' => 'Old customer details cleared',
             default => 'Store record changed',
         };
     }

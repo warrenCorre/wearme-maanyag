@@ -66,6 +66,11 @@ class Product extends Model
         return $this->hasMany(SalesTransactionItem::class, 'product_id');
     }
 
+    public function saleRefundItems(): HasMany
+    {
+        return $this->hasMany(SaleRefundItem::class, 'product_id');
+    }
+
     public function inventoryAdjustments(): HasMany
     {
         return $this->hasMany(InventoryAdjustment::class, 'product_id');

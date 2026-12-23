@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -19,6 +20,8 @@ use Illuminate\View\View;
 
 class UnpaidPaymentController extends Controller
 {
+    private const PER_PAGE = 15;
+
     private const SETTLED_AT_SQL = '(COALESCE((select payment_date from tbl_unpaid_payments where tbl_unpaid_payments.transaction_id = tbl_sales_transactions.id), tbl_sales_transactions.transaction_date))';
 
     public function index(Request $request): View
@@ -57,7 +60,7 @@ class UnpaidPaymentController extends Controller
 
         $this->applyFilters($query, $filters, $isHistory, $isOwner);
 
-        $transactions = $query->paginate(15)->withQueryString();
+        $transactions = $query->paginate(self::PER_PAGE)->withQueryString();
 
         $pendingCount = SalesTransaction::query()
             ->whereIn('payment_status', ['unpaid', 'partially_paid'])
@@ -71,6 +74,7 @@ class UnpaidPaymentController extends Controller
 
         return view('unpaid.index', [
             'transactions' => $transactions,
+            'followUps' => $isOwner ? $this->longestWaiting($pendingCount) : collect(),
             'isHistory' => $isHistory,
             'isCancelled' => $isCancelled,
             'filters' => $filters,
@@ -79,6 +83,36 @@ class UnpaidPaymentController extends Controller
             'pendingBalance' => $pendingBalance,
             'isOwner' => $isOwner,
         ]);
+    }
+
+    /**
+     * The unpaid sales that have waited longest, for the Store Owner to follow up first.
+     *
+     * @return Collection<int, array{id: int, name: string, wait: string, balance: float, page: int}>
+     */
+    private function longestWaiting(int $pendingCount): Collection
+    {
+        $today = CarbonImmutable::now('Asia/Manila')->startOfDay();
+
+        return SalesTransaction::query()
+            ->with('unpaidPayment')
+            ->whereIn('payment_status', ['unpaid', 'partially_paid'])
+            ->orderBy('transaction_date')
+            ->limit(3)
+            ->get()
+            ->map(function (SalesTransaction $sale, int $index) use ($today, $pendingCount): array {
+                $days = (int) CarbonImmutable::instance($sale->transaction_date)->setTimezone('Asia/Manila')->startOfDay()->diffInDays($today);
+
+                return [
+                    'id' => $sale->id,
+                    'name' => $sale->customer_name ?? 'Unknown customer',
+                    'wait' => $days < 1 ? 'Today' : $days.($days === 1 ? ' day' : ' days'),
+                    'balance' => (float) ($sale->unpaidPayment?->balance ?? 0),
+                    // The list runs newest first, so the longest wait is on its last page.
+                    'page' => intdiv(max(0, $pendingCount - 1 - $index), self::PER_PAGE) + 1,
+                ];
+            })
+            ->toBase();
     }
 
     public function receipt(SalesTransaction $transaction): View
@@ -91,7 +125,7 @@ class UnpaidPaymentController extends Controller
         $transaction = $this->settledTransaction($transaction);
         $widthMillimetres = $request->query('width') === '58' ? 58 : 80;
         $widthPoints = $widthMillimetres * 72 / 25.4;
-        $heightPoints = 330 + ($transaction->items->count() * 42);
+        $heightPoints = 330 + ($transaction->items->count() * 42) + ($transaction->refunds->count() * 48);
 
         return Pdf::loadView('unpaid.receipt-pdf', ['transaction' => $transaction])
             ->setPaper([0, 0, $widthPoints, $heightPoints])
@@ -105,7 +139,7 @@ class UnpaidPaymentController extends Controller
             404
         );
 
-        return $transaction->load(['user', 'items.product', 'unpaidPayment']);
+        return $transaction->load(['user', 'items.product', 'unpaidPayment', 'refunds.items.product']);
     }
 
     /**

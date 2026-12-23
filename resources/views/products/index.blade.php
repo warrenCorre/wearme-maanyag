@@ -41,9 +41,9 @@
         </div>
 
         @php
-            $pillBase = 'shrink-0 whitespace-nowrap rounded-full border border-rose-200 px-4 py-1.5 text-sm font-bold transition';
-            $pillOn = 'bg-rose-600 text-white';
-            $pillOff = 'bg-surface text-slate-800 hover:bg-slate-100';
+            $pillBase = 'shrink-0 whitespace-nowrap rounded-full border px-4 py-1.5 text-sm font-bold transition';
+            $pillOn = 'border-transparent bg-rose-600 text-white';
+            $pillOff = 'border-rose-200 bg-surface text-slate-800 hover:bg-slate-100';
         @endphp
         <form method="GET" action="{{ route('products.index') }}" class="mt-4 space-y-3">
             <input type="hidden" name="status" value="{{ $activeStatus }}">
@@ -56,7 +56,7 @@
                 <a class="{{ $pillBase }} {{ $activeStatus === 'available' ? $pillOn : $pillOff }}" href="{{ route('products.index', $baseQuery + ['status' => 'available']) }}">Available</a>
                 <a class="{{ $pillBase }} {{ in_array($activeStatus, ['low_stock', 'needs_restock'], true) ? $pillOn : $pillOff }}" href="{{ route('products.index', $baseQuery + ['status' => 'low_stock']) }}">Low stock</a>
                 <a class="{{ $pillBase }} {{ in_array($activeStatus, ['out_of_stock', 'needs_restock'], true) ? $pillOn : $pillOff }}" href="{{ route('products.index', $baseQuery + ['status' => 'out_of_stock']) }}">Out of stock</a>
-                <a class="{{ $pillBase }} {{ $isCustomRange ? $pillOn : $pillOff }}" href="{{ route('products.index', $baseQuery + ['status' => $activeStatus, 'range' => 'custom']) }}">Date range</a>
+                <a class="{{ $pillBase }} {{ $isCustomRange ? $pillOn : $pillOff }}" href="{{ route('products.index', $baseQuery + ['status' => $activeStatus, 'range' => 'custom']) }}" @if ($activeStatus !== 'all') data-adds-filter @endif>Date range</a>
                 </div>
                 <x-search-field :value="$filters['q'] ?? ''" placeholder="Search products..." label="Search products" />
             </div>
@@ -95,7 +95,7 @@
                         $isLowStock = $product->quantity <= $product->low_stock_threshold;
                         $collectionLabel = $product->collection_date ? ($collectionLabels[$product->collection_date->toDateString()] ?? null) : null;
                     @endphp
-                    <x-list-row :sheet="'product-sheet-'.$product->id">
+                    <x-list-row :saved="\App\Services\StoreActivityRecorder::wasJustSaved('product', $product->id)" :sheet="'product-sheet-'.$product->id">
                         <x-slot:media>
                             @if ($product->image)
                                 <img class="h-11 w-11 shrink-0 rounded-xl border border-slate-200 object-cover" src="{{ $product->imageUrl() }}" alt="" loading="lazy">
@@ -147,7 +147,7 @@
                         @foreach ($products as $product)
                             @php($isOut = $product->quantity <= 0)
                             @php($isLowStock = $product->quantity <= $product->low_stock_threshold)
-                            <tr class="transition hover:bg-rose-50/40">
+                            <tr class="transition hover:bg-rose-50/40" @if (\App\Services\StoreActivityRecorder::wasJustSaved('product', $product->id)) data-just-saved @endif>
                                 <td data-label="Photo" class="px-3 py-4">
                                     @if ($product->image)
                                         <img class="h-11 w-11 rounded-xl border border-slate-200 object-cover" src="{{ $product->imageUrl() }}" alt="{{ $product->product_name }}">

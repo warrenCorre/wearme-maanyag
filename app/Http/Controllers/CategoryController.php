@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
+use App\Services\BackLinkService;
 use App\Services\StoreActivityRecorder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,13 +15,15 @@ class CategoryController extends Controller
 {
     public function __construct(private StoreActivityRecorder $activities) {}
 
-    public function index(): View
+    public function index(Request $request, BackLinkService $backLink): View
     {
         $categories = Category::withCount('products')
             ->orderBy('category_name')
             ->get();
 
-        return view('categories.index', compact('categories'));
+        $back = $backLink->for($request, ['products.create', 'products.edit']);
+
+        return view('categories.index', compact('categories', 'back'));
     }
 
     public function store(Request $request): RedirectResponse

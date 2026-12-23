@@ -300,6 +300,7 @@ class AssistantStoreChatTest extends TestCase
             'named month' => [['report' => 'sales', 'format' => 'pdf', 'period' => 'month:2026-10'], '/reports/sales/export?format=pdf&period=monthly&date=2026-10-01'],
             'this year' => [['report' => 'sales', 'format' => 'excel', 'period' => 'this_year'], '/reports/sales/export?format=excel&period=yearly&date=2026-01-01'],
             'stock' => [['report' => 'stock', 'format' => 'excel'], '/reports/inventory/export?format=excel'],
+            'sales in Word' => [['report' => 'sales', 'format' => 'word', 'period' => 'last_month'], '/reports/sales/export?format=word&period=monthly&date=2026-11-01'],
             'stock with pieces sold' => [['report' => 'stock', 'format' => 'pdf', 'period' => 'last_month'], '/reports/inventory/export?format=pdf&period=monthly&date=2026-11-01'],
             'overview' => [['report' => 'overview', 'format' => 'pdf'], '/assistant/store-overview.pdf?'],
             'chosen sections' => [['report' => 'custom', 'format' => 'pdf', 'sections' => ['low_stock', 'products_sold']], '/assistant/custom-report?'],
@@ -319,13 +320,14 @@ class AssistantStoreChatTest extends TestCase
     public static function refusedFiles(): array
     {
         return [
-            'Word' => [['report' => 'sales', 'format' => 'docx', 'period' => 'today']],
+            'an unknown format' => [['report' => 'sales', 'format' => 'csv', 'period' => 'today']],
             'no period' => [['report' => 'sales', 'format' => 'pdf']],
             'future month' => [['report' => 'sales', 'format' => 'pdf', 'period' => 'month:2027-01']],
             'rolling days' => [['report' => 'sales', 'format' => 'pdf', 'period' => 'last_30_days']],
             'customers' => [['report' => 'customers', 'format' => 'pdf']],
             'unknown section' => [['report' => 'custom', 'format' => 'pdf', 'sections' => ['customers']]],
             'overview in Excel' => [['report' => 'overview', 'format' => 'excel']],
+            'overview in Word' => [['report' => 'overview', 'format' => 'word']],
         ];
     }
 
@@ -398,7 +400,7 @@ class AssistantStoreChatTest extends TestCase
     }
 
     #[DataProvider('formatChanges')]
-    public function test_another_format_needs_no_gemini(string $message, bool $isLocal): void
+    public function test_another_format_needs_no_gemini(string $message, ?string $type): void
     {
         $this->product('Synthetic Tote', 280, 1);
         $file = app(AssistantChatFileMaker::class)->make(['report' => 'custom', 'format' => 'pdf', 'sections' => ['low_stock']], CarbonImmutable::now('Asia/Manila'))['file'];
@@ -406,20 +408,26 @@ class AssistantStoreChatTest extends TestCase
 
         $answer = app(AssistantAgenticTurnService::class)->answer($message, null, ['transcript' => [['role' => 'owner', 'text' => 'low stock pdf']], 'last_file' => [...$file, 'is_latest' => true]]);
 
-        $this->assertSame($isLocal ? 'Excel' : null, $answer['download_type'] ?? null);
-        Http::assertSentCount($isLocal ? 0 : 1);
+        $this->assertSame($type, $answer['download_type'] ?? null);
+        Http::assertSentCount($type === null ? 1 : 0);
     }
 
-    /** @return array<string, array{string, bool}> */
+    /** @return array<string, array{string, string|null}> */
     public static function formatChanges(): array
     {
         return [
-            'English' => ['make it Excel', true],
-            'polite' => ['Can you make it in Excel instead, please?', true],
-            'Bisaya' => ['himoa og excel', true],
-            'Taglish' => ['gawin mong Excel', true],
-            'with more in it' => ['make it Excel and add best sellers', false],
-            'the same format' => ['make it a PDF', false],
+            'English' => ['make it Excel', 'Excel'],
+            'polite' => ['Can you make it in Excel instead, please?', 'Excel'],
+            'Bisaya' => ['himoa og excel', 'Excel'],
+            'Taglish' => ['gawin mong Excel', 'Excel'],
+            'Word' => ['make it Word', 'Word'],
+            'a Word document' => ['can you make that a Word document please', 'Word'],
+            'DOCX' => ['docx instead', 'Word'],
+            'Word in Bisaya' => ['himoa og word', 'Word'],
+            'Word in Taglish' => ['gawin mong Word file', 'Word'],
+            'a word in a caption' => ['change the word', null],
+            'with more in it' => ['make it Excel and add best sellers', null],
+            'the same format' => ['make it a PDF', null],
         ];
     }
 
@@ -539,6 +547,18 @@ class AssistantStoreChatTest extends TestCase
         $this->assertStringNotContainsString('notes=', $answer['download']);
     }
 
+    public function test_the_chat_and_sign_in_pages_ask_the_phone_to_make_room_for_its_keyboard(): void
+    {
+        $this->get(route('assistant.index'))->assertOk()
+            ->assertSee('<meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">', false);
+        $this->get(route('categories.index'))->assertOk()
+            ->assertSee('<meta name="viewport" content="width=device-width, initial-scale=1.0">', false);
+
+        auth()->logout();
+        $this->get(route('login'))->assertOk()
+            ->assertSee('<meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">', false);
+    }
+
     public function test_a_file_is_never_promised_without_one(): void
     {
         $promise = $this->says('Your sales PDF is ready! Just open it.');
@@ -549,6 +569,70 @@ class AssistantStoreChatTest extends TestCase
         $answer = $this->ask('so can I have that on paper?');
         $this->assertSame('unavailable', $answer['status']);
         $this->assertArrayNotHasKey('download', $answer);
+    }
+
+    #[DataProvider('filesWithoutTopic')]
+    public function test_a_file_without_a_topic_is_asked_about_and_not_guessed(string $question, string $format, string $words): void
+    {
+        $this->gemini([]);
+        $answer = $this->ask($question);
+
+        Http::assertNothingSent();
+        $this->assertSame('general_chat', $answer['status']);
+        $this->assertArrayNotHasKey('download', $answer);
+        $this->assertStringContainsString($words, $answer['message']);
+        $this->assertCount(4, $answer['suggestions']);
+        $this->assertStringStartsWith($format.' ', $answer['suggestions'][0]);
+        $this->assertSame(! str_contains($question, 'month') && ! str_contains($question, 'bulana'), preg_match('/month|bulana|buwan/', $answer['suggestions'][0]) === 1);
+    }
+
+    /** @return array<string, array{string, string, string}> */
+    public static function filesWithoutTopic(): array
+    {
+        return [
+            'the words the Owner used' => ['generate me a pdf', 'PDF', 'Which report do you want in the PDF?'],
+            'a report' => ['Can you make me a report please?', 'PDF', 'Which report'],
+            'Excel' => ['I need an excel file', 'Excel', 'in the Excel?'],
+            'only a period' => ['make a report for last month', 'PDF', 'Which report'],
+            'Bisaya with a period' => ['himoi ko og report karong bulana', 'PDF', 'Unsa nga report'],
+            'Bisaya' => ['himoi ko og pdf beh', 'PDF', 'Unsa nga report'],
+            'Taglish' => ['gawan mo ako ng report', 'PDF', 'Anong report'],
+        ];
+    }
+
+    public function test_the_answer_to_which_report_goes_to_the_chat_with_the_question(): void
+    {
+        $this->gemini([[$this->looksUp('make_file', ['report' => 'stock', 'format' => 'pdf'], 'a')], $this->says('Your stock report is below, ready to download.')]);
+        $this->postJson(route('assistant.ask'), ['question' => 'generate me a pdf'])->assertOk();
+        $this->postJson(route('assistant.ask'), ['question' => 'PDF of my stock', 'conversation' => AssistantConversation::query()->sole()->id])
+            ->assertOk()->assertJsonPath('result.download_type', 'PDF');
+
+        $this->assertStringContainsString('Which report do you want', Http::recorded()[0][0]->body());
+    }
+
+    public function test_the_choices_also_come_with_geminis_own_question(): void
+    {
+        $this->gemini([$this->says('Which report would you like as a PDF?')]);
+        $this->postJson(route('assistant.ask'), ['question' => 'What sells best?'])->assertOk();
+        $this->postJson(route('assistant.ask'), ['question' => 'generate me a pdf', 'conversation' => AssistantConversation::query()->sole()->id])
+            ->assertOk()->assertJsonPath('result.message', 'Which report would you like as a PDF?')->assertJsonCount(4, 'result.suggestions')->assertJsonMissingPath('result.download');
+    }
+
+    public function test_a_caption_does_not_name_the_report(): void
+    {
+        $this->gemini([$this->says('Grab our best tote today!')]);
+        $this->postJson(route('assistant.ask'), ['question' => 'Write a short caption for my best seller'])->assertOk();
+        $this->postJson(route('assistant.ask'), ['question' => 'generate me a pdf', 'conversation' => AssistantConversation::query()->sole()->id])
+            ->assertOk()->assertJsonCount(4, 'result.suggestions')->assertJsonMissingPath('result.download');
+        Http::assertSentCount(1);
+    }
+
+    public function test_a_file_still_follows_the_topic_of_the_chat(): void
+    {
+        $this->gemini([[$this->looksUp('make_file', ['report' => 'custom', 'format' => 'pdf', 'sections' => ['products_sold'], 'period' => 'this_month'], 'a')], $this->says('Your best sellers are below, ready to download.')]);
+        $this->postJson(route('assistant.ask'), ['question' => 'What sells best?'])->assertOk();
+        $this->postJson(route('assistant.ask'), ['question' => 'generate me a pdf', 'conversation' => AssistantConversation::query()->sole()->id])
+            ->assertOk()->assertJsonPath('result.download_type', 'PDF');
     }
 
     #[DataProvider('refusedLookups')]

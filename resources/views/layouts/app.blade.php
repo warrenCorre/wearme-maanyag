@@ -65,7 +65,7 @@
     {{-- The sidebar's fold, remembered on this device; small laptops and tablets in landscape start on the icon rail until it is opened once. --}}
     <script>try { const saved = localStorage.getItem('wm.sidebar'); if (saved === 'collapsed' || (saved === null && innerWidth >= 1024 && innerWidth < 1280)) { document.documentElement.dataset.sidebar = 'collapsed'; } } catch (error) {}</script>
     <script>(() => { const root = document.documentElement; if (root.dataset.theme !== 'device') { return; } const dark = matchMedia('(prefers-color-scheme: dark)'); const apply = () => { root.dataset.scheme = dark.matches ? 'dark' : 'light'; }; apply(); dark.addEventListener('change', apply); })();</script>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="@yield('viewport', 'width=device-width, initial-scale=1.0')">
     <title>@yield('title', 'Wear Me Maanyag')</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -98,7 +98,7 @@
                 {!! $icon('sidebar', 'h-6 w-6') !!}
             </button>
             {{-- A page can give the bar a shorter name ("bar_title") when its own title is long. --}}
-            <p class="min-w-0 flex-1 truncate font-display text-lg font-extrabold tracking-tight text-slate-900" aria-hidden="true">@hasSection('bar_title') @yield('bar_title') @else @yield('page_title') @endif</p>
+            <p class="min-w-0 flex-1 truncate font-display text-lg font-extrabold tracking-tight text-slate-900" aria-hidden="true" data-bar-title>@hasSection('bar_title') @yield('bar_title') @else @yield('page_title') @endif</p>
             <a class="shrink-0 rounded-full p-1 focus-visible:outline-2 focus-visible:outline-rose-500" href="{{ request()->fullUrl() }}" title="Reload this page" data-logo-refresh>
                 <img class="h-9 w-9 rounded-full ring-2 ring-surface dark:ring-rose-300" src="{{ asset('images/wear-me-maanyag-logo-200.webp') }}" alt="Wear Me Maanyag logo, reload this page" width="36" height="36">
             </a>
@@ -213,7 +213,7 @@
                     @endif
                 </div>
 
-                <div class="sidebar-footer flex items-center gap-2 px-4 pb-4 pt-2">
+                <div class="sidebar-footer flex items-center gap-2 px-4 pb-4 pt-1.5">
                     <form class="min-w-0 flex-1" method="POST" action="{{ route('logout') }}" data-confirm="You'll need your email and password to sign in again." data-confirm-unsaved="What you entered on this page has not been saved and will be lost. You'll need your email and password to sign in again." data-confirm-title="Log out of Wear Me Maanyag?" data-confirm-label="Logout">
                         @csrf
                         <button class="group flex h-11 w-full items-center justify-center gap-2 rounded-full border border-rose-200 bg-rose-50 [--r:1.375rem] px-[calc(var(--r)*0.8)] text-sm font-bold text-rose-700 shadow-card transition hover:border-rose-300 hover:bg-rose-100 hover:text-rose-800 focus-visible:ring-2 focus-visible:ring-rose-400" type="submit" data-tip="Logout">
@@ -225,7 +225,7 @@
             </div>
         </aside>
 
-        <main class="min-w-0 flex-1" id="main-content" tabindex="-1" @hasSection('soft_nav') data-soft-nav="@yield('soft_nav')" @endif>
+        <main class="min-w-0 flex-1" id="main-content" tabindex="-1" @unless (request()->routeIs('dashboard', 'assistant.*')) data-fit @endunless @hasSection('soft_nav') data-soft-nav="@yield('soft_nav')" @endif>
             <div class="mx-auto max-w-7xl px-4 py-5 sm:px-8 lg:px-6 lg:py-8 xl:px-10" data-soft-region>
                 <header class="flex flex-col gap-5 pb-2 sm:flex-row sm:items-end sm:justify-between" id="page-header" data-soft-keep>
                     <div>
@@ -309,6 +309,8 @@
         </main>
     </div>
 
+    <x-page-skeletons />
+
     <script>
         (function () {
             const sidebar = document.getElementById('app-sidebar');
@@ -383,6 +385,7 @@
 
     {{-- Fixed bars and panels a page adds outside its animated content (a moving parent would carry them along). --}}
     @stack('overlays')
+    <x-idle-logout />
     <template id="maanyag-confirm-avatar"><x-maanyag-avatar mood="concerned" size="72" framed aria-hidden="true" /></template>
     @stack('scripts')
     <x-password-toggle />

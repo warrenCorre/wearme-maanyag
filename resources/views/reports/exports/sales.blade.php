@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <title>Sales Report</title>
+    <title>Sales report</title>
     @include('reports.exports._style')
 </head>
 <body>
@@ -14,9 +14,10 @@
             'yearly' => $report['start']->format('Y'),
             default => $report['start']->format('M j').' to '.$report['end']->format('M j, Y'),
         };
-        $title = 'Sales report, '.(count($reports) === 1 ? $range(array_key_first($reports), reset($reports)) : 'all periods');
+        $when = count($reports) === 1 ? $range(array_key_first($reports), reset($reports)) : 'all periods';
+        $title = 'Sales report, '.$when;
     @endphp
-    @include('reports.exports._header', ['title' => $title])
+    @include('reports.exports._header', ['title' => $title, 'when' => $when])
 
     @if (count($reports) > 1)
         <p class="context-line">
@@ -31,21 +32,9 @@
 
             <table class="cards">
                 <tr>
-                    <td width="33%">
-                        <p class="label">Total sales</p>
-                        <p class="value">₱{{ number_format($report['summary']['total_sales'], 2) }}</p>
-                        <p class="note-line">for this period</p>
-                    </td>
-                    <td width="33%">
-                        <p class="label">Transactions</p>
-                        <p class="value">{{ $report['summary']['transaction_count'] }}</p>
-                        <p class="note-line">recorded sales</p>
-                    </td>
-                    <td width="34%">
-                        <p class="label">Average sale</p>
-                        <p class="value">₱{{ number_format($report['summary']['average_sale'], 2) }}</p>
-                        <p class="note-line">per transaction</p>
-                    </td>
+                    <td width="33%"><div class="card"><p class="label">Total sales</p><p class="value">₱{{ number_format($report['summary']['total_sales'], 2) }}</p><p class="note-line">for this period</p></div></td>
+                    <td width="33%"><div class="card"><p class="label">Transactions</p><p class="value">{{ $report['summary']['transaction_count'] }}</p><p class="note-line">recorded sales</p></div></td>
+                    <td width="34%"><div class="card"><p class="label">Average sale</p><p class="value">₱{{ number_format($report['summary']['average_sale'], 2) }}</p><p class="note-line">per transaction</p></div></td>
                 </tr>
             </table>
 
@@ -55,7 +44,7 @@
                     @if (! empty($trendNote))
                         <p class="chart-note">{{ $trendNote }}</p>
                     @endif
-                    <img class="chart" src="data:image/png;base64,{{ $chartImages[$period] }}" alt="{{ ucfirst($period) }} sales by time bucket">
+                    <div class="chart-box"><img class="chart" src="data:image/png;base64,{{ $chartImages[$period] }}" alt="{{ ucfirst($period) }} sales by time bucket"></div>
                 </div>
             @endif
 

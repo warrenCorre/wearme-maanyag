@@ -172,7 +172,7 @@ class SettingsControllerTest extends TestCase
     {
         return $this->patch(route('profile.settings.update'), [
             'theme' => 'device', 'text_size' => 'normal', 'reduce_motion' => '0', 'report_period' => 'daily',
-            'default_low_stock_threshold' => '', 'receipt_message' => '', ...$changes,
+            'default_low_stock_threshold' => '', 'receipt_message' => '', 'clear_customer_details' => 'off', ...$changes,
         ]);
     }
 

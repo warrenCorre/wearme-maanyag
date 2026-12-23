@@ -25,10 +25,10 @@
         <section class="reveal min-w-0 overflow-hidden rounded-3xl border border-rose-100 bg-surface shadow-card">
             @include('profile.identity')
 
-            <div class="px-5 pb-5 sm:px-6 sm:pb-6">
-                <dl class="mt-6 grid gap-3 border-t border-rose-100 pt-6 md:grid-cols-2 xl:[@media(min-height:700px)]:mt-8 xl:[@media(min-height:700px)]:gap-4 xl:[@media(min-height:700px)]:pt-8">
+            <div class="px-5 pb-5 sm:px-6 sm:pb-6 short:pb-5">
+                <dl class="mt-6 grid gap-3 border-t border-rose-100 pt-6 short:mt-4 short:pt-4 md:grid-cols-2 xl:[@media(min-height:900px)]:mt-8 xl:[@media(min-height:900px)]:gap-4 xl:[@media(min-height:900px)]:pt-8">
                     @foreach ($details as $detail)
-                        <div class="profile-row flex min-w-0 items-start gap-3 rounded-2xl border border-rose-100 bg-rose-50/40 p-4 xl:[@media(min-height:700px)]:p-5" style="--i: {{ $loop->index }}">
+                        <div class="profile-row flex min-w-0 items-start gap-3 rounded-2xl border border-rose-100 bg-rose-50/40 p-4 short:p-3 xl:[@media(min-height:900px)]:p-5" style="--i: {{ $loop->index }}">
                             <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface text-rose-600 ring-1 ring-rose-100"><x-icon :name="$detail['icon']" /></span>
                             <div class="min-w-0">
                                 <dt class="text-xs font-semibold text-slate-500">{{ $detail['label'] }}</dt>
@@ -42,6 +42,25 @@
 
         @include('profile.aside')
     </div>
+
+    <section class="reveal mt-5 short:mt-3 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6" style="--i: 3" aria-labelledby="profile-activity">
+        <h2 id="profile-activity" class="text-lg font-bold">Your recent activity</h2>
+        @if ($activity->isEmpty())
+            <p class="mt-3 text-sm font-medium text-slate-500">What you add or change in the app will be listed here.</p>
+        @else
+            <ul class="mt-4 grid gap-x-8 gap-y-4 short:mt-3 short:gap-y-3 md:grid-cols-2 xl:grid-cols-3">
+                @foreach ($activity as $action)
+                    <li class="flex min-w-0 items-center gap-3">
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600"><x-icon :name="$action['icon']" /></span>
+                        <div class="min-w-0">
+                            <p class="truncate text-sm font-bold text-slate-900">{{ $action['label'] }}</p>
+                            <p class="truncate text-xs font-medium text-slate-500">{{ $action['name'] ? $action['name'].' · ' : '' }}{{ $action['time'] }}</p>
+                        </div>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+    </section>
 
     @include('profile.photo-dialog', ['editing' => false])
 @endsection

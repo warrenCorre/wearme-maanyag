@@ -9,7 +9,7 @@
     @php($generatedAt = now('Asia/Manila'))
     @php($soldQuantities = $soldQuantities ?? null)
     @php($soldLabel = $soldLabel ?? null)
-    @include('reports.exports._header', ['title' => 'Stock report, '.$generatedAt->format('M j, Y')])
+    @include('reports.exports._header', ['title' => 'Stock report', 'when' => $generatedAt->format('M j, Y')])
 
     <p class="context-line">
         Complete inventory: stock overview, low-stock details, active products, and all non-sales adjustments
@@ -18,33 +18,20 @@
         @endif
     </p>
 
-    <table class="cards">
+    <table class="cards even">
         <tr>
-            <td width="25%">
-                <p class="label">Active Products</p>
-                <p class="value">{{ number_format($stats['product_count']) }}</p>
-            </td>
-            <td width="25%">
-                <p class="label">Units in Stock</p>
-                <p class="value">{{ number_format($stats['total_units']) }}</p>
-            </td>
-            <td width="25%">
-                <p class="label">Stock Value</p>
-                <p class="value">₱{{ number_format($stats['stock_value'], 2) }}</p>
-            </td>
-            <td width="25%" class="{{ $lowStockCount > 0 ? 'warn' : '' }}">
-                <p class="label">Low stock</p>
-                <p class="value">{{ $lowStockCount }}</p>
-                <p class="note-line">at or below reorder level</p>
-            </td>
+            <td width="25%"><div class="card"><p class="label">Active products</p><p class="value">{{ number_format($stats['product_count']) }}</p></div></td>
+            <td width="25%"><div class="card"><p class="label">Units in stock</p><p class="value">{{ number_format($stats['total_units']) }}</p></div></td>
+            <td width="25%"><div class="card"><p class="label">Stock value</p><p class="value">₱{{ number_format($stats['stock_value'], 2) }}</p></div></td>
+            <td width="25%"><div class="card {{ $lowStockCount > 0 ? 'warn' : '' }}"><p class="label">Low stock</p><p class="value">{{ $lowStockCount }}</p><p class="note-line">at or below reorder level</p></div></td>
         </tr>
     </table>
 
     @if (isset($stockChartImage))
         <div class="chart-block">
-            <p class="section-title">Top 10 Active Products by Units in Stock</p>
+            <p class="section-title">Top 10 active products by units in stock</p>
             <p class="chart-note">Graph shows up to 10 active products; the tables below include the full inventory.</p>
-            <img class="stock-chart" src="data:image/png;base64,{{ $stockChartImage }}" alt="Top 10 active products by units in stock">
+            <div class="chart-box"><img class="stock-chart" src="data:image/png;base64,{{ $stockChartImage }}" alt="Top 10 active products by units in stock"></div>
         </div>
     @endif
 
@@ -59,9 +46,9 @@
                     <th width="15%">Code</th>
                     <th width="27%">Product</th>
                     <th width="20%">Category</th>
-                    <th width="16%">Collection Date</th>
+                    <th width="16%">Collection date</th>
                     <th width="11%" class="num">Quantity</th>
-                    <th width="11%" class="num">Reorder At</th>
+                    <th width="11%" class="num">Reorder at</th>
                 </tr>
             </thead>
             <tbody>
@@ -79,7 +66,7 @@
         </table>
     @endif
 
-    <p class="section-title">All Active Products</p>
+    <p class="section-title">All active products</p>
 
     @if ($products->isEmpty())
         <div class="note">No active products yet.</div>
@@ -90,7 +77,7 @@
                     <th width="{{ $soldQuantities !== null ? 15 : 15 }}%">Code</th>
                     <th width="{{ $soldQuantities !== null ? 19 : 22 }}%">Product</th>
                     <th width="{{ $soldQuantities !== null ? 15 : 16 }}%">Category</th>
-                    <th width="{{ $soldQuantities !== null ? 11 : 12 }}%">Collection Date</th>
+                    <th width="{{ $soldQuantities !== null ? 11 : 12 }}%">Collection date</th>
                     <th width="{{ $soldQuantities !== null ? 9 : 10 }}%" class="num">Price</th>
                     <th width="{{ $soldQuantities !== null ? 5 : 6 }}%" class="num">Qty</th>
                     <th width="7%" class="num">Reorder</th>
@@ -113,14 +100,14 @@
                         @if ($soldQuantities !== null)
                             <td class="num">{{ $soldQuantities[$product->id] ?? 0 }}</td>
                         @endif
-                        <td>{{ $product->quantity <= 0 ? 'Out of stock' : ($product->quantity <= $product->low_stock_threshold ? 'Low stock' : 'Available') }}</td>
+                        <td>@include('reports.exports._stock-status', ['quantity' => $product->quantity, 'alert' => $product->low_stock_threshold])</td>
                     </tr>
                 @endforeach
             </tbody>
         </table>
     @endif
 
-    <p class="section-title">Stock Adjustment History</p>
+    <p class="section-title">Stock adjustment history</p>
     <p class="chart-note">Non-sales stock changes, including archived products.</p>
 
     @if ($adjustments->isEmpty())

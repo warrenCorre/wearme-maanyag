@@ -30,7 +30,7 @@ This covers SRS §3.5.1 (backups and a verified restore), §3.5.2 (restoring ser
 | `APP_DEBUG` | `false` (errors show the branded error pages, no stack traces) |
 | `SESSION_SECURE_COOKIE`, `SESSION_ENCRYPT` | `true` |
 | `LOG_STACK` / `LOG_LEVEL` | `daily` / `warning` |
-| Mail | Real SMTP; send yourself one password reset to confirm |
+| Mail | Real SMTP or Resend (Gmail steps are in `.env.production.example`); **Settings > Store email > Test** must arrive in the Owner's inbox. `APP_URL` must be the real address, because emailed links use it |
 | Writable folders | Only `storage/` and `bootstrap/cache/` writable by the web server |
 | Secrets | `.env` readable only by the app user; never committed |
 | Behind a proxy or load balancer | Configure trusted proxies so the login limiter sees real client IPs |

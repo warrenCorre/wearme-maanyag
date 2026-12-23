@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Exports\AssistantReportExport;
+use App\Exports\ReportWorkbook;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\User;
@@ -145,7 +145,7 @@ class AssistantReportBuilderTest extends TestCase
         $builder = app(AssistantReportBuilder::class);
         $report = [...$this->report(['sections' => ['low_stock']]), 'notes' => $builder->openNotes($query['notes'])];
         $this->assertSame(['items' => $notes, 'written' => 'Dec 14, 2026, 3:00 PM'], $report['notes']);
-        $this->assertSame(['Notes by Maanyag', 'Low stock'], array_map(fn ($sheet): string => $sheet->title(), (new AssistantReportExport($report))->sheets()));
+        $this->assertSame(['Summary', 'Low stock'], array_map(fn ($sheet): string => $sheet->title(), (new ReportWorkbook($report))->sheets()));
 
         $html = view('reports.exports.custom-report', ['report' => $report, 'charts' => [], 'generatedAt' => CarbonImmutable::now('Asia/Manila')])->render();
         $this->assertStringContainsString('Written by AI from the figures in this file on Dec 14, 2026, 3:00 PM', $html);
@@ -205,6 +205,7 @@ class AssistantReportBuilderTest extends TestCase
             'the plain sales report stays itself' => [['report' => 'sales', 'period' => 'this_month'], ['period' => 'last_month'], 'Sales report, November 2026', ['report' => 'sales', 'period' => 'last_month']],
             'the plain sales report with more in it' => [['report' => 'sales', 'period' => 'last_month'], ['add_sections' => ['low_stock']], 'Store report, November 2026', ['report' => 'custom', 'sections' => ['sales_totals', 'sales_by_day', 'products_sold', 'low_stock'], 'period' => 'last_month']],
             'the overview in Excel' => [['report' => 'overview'], ['format' => 'excel'], 'Store report, Dec 14, 2026', ['format' => 'excel', 'period' => 'today']],
+            'the overview in Word' => [['report' => 'overview'], ['format' => 'word'], 'Store report, Dec 14, 2026', ['format' => 'word', 'period' => 'today']],
         ];
     }
 
@@ -227,7 +228,7 @@ class AssistantReportBuilderTest extends TestCase
             'a period for stock now' => [['period' => 'last_month'], 'right now'],
             'no part left' => [['remove_sections' => ['low_stock']], 'at least one part'],
             'an unknown part' => [['add_sections' => ['customers']], 'Choose sections'],
-            'an unknown format' => [['format' => 'word'], 'PDF or Excel'],
+            'an unknown format' => [['format' => 'csv'], 'PDF, Excel or Word'],
         ];
     }
 
@@ -317,11 +318,11 @@ class AssistantReportBuilderTest extends TestCase
 
     public function test_a_longer_excel_report_starts_with_its_main_points(): void
     {
-        $sheets = (new AssistantReportExport($this->report(['sections' => ['low_stock', 'unpaid']])))->sheets();
+        $sheets = (new ReportWorkbook($this->report(['sections' => ['low_stock', 'unpaid']])))->sheets();
 
-        $this->assertSame(['Main points', 'Low stock', 'Unpaid sales'], array_map(fn ($sheet): string => $sheet->title(), $sheets));
-        $this->assertSame(['1 product is low on stock.'], $sheets[0]->array()[5]);
-        $this->assertCount(1, (new AssistantReportExport($this->report(['sections' => ['low_stock']])))->sheets());
+        $this->assertSame(['Summary', 'Low stock', 'Unpaid sales'], array_map(fn ($sheet): string => $sheet->title(), $sheets));
+        $this->assertContains(['•  1 product is low on stock.'], $sheets[0]->array());
+        $this->assertCount(1, (new ReportWorkbook($this->report(['sections' => ['low_stock']])))->sheets());
     }
 
     public function test_the_card_and_the_reply_facts_come_from_the_finished_file(): void
@@ -340,9 +341,9 @@ class AssistantReportBuilderTest extends TestCase
 
     /** @param array<string, mixed> $arguments */
     #[DataProvider('everyReport')]
-    public function test_every_section_opens_in_both_formats(array $arguments): void
+    public function test_every_section_opens_in_every_format(array $arguments): void
     {
-        foreach (['pdf' => 'application/pdf', 'excel' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'] as $format => $type) {
+        foreach (['pdf' => 'application/pdf', 'excel' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'word' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'] as $format => $type) {
             $this->get($this->make([...$arguments, 'format' => $format])['file']['url'])->assertOk()->assertHeader('content-type', $type)
                 ->assertHeader('cache-control', 'no-store, private');
         }
@@ -375,7 +376,7 @@ class AssistantReportBuilderTest extends TestCase
     {
         $this->bag->update(['product_name' => '=1+1']);
         $path = 'report-builder-test.xlsx';
-        Excel::store(new AssistantReportExport($this->report(['sections' => ['low_stock']])), $path, 'local');
+        Excel::store(new ReportWorkbook($this->report(['sections' => ['low_stock']])), $path, 'local');
         $file = storage_path('app/private/'.$path);
         $sheet = IOFactory::load($file)->getActiveSheet();
         unlink($file);

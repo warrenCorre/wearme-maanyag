@@ -7,26 +7,61 @@ use App\Services\AccountSessionService;
 use App\Services\ProfileVerificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
-use Illuminate\View\View;
 
 class ProfileVerificationController extends Controller
 {
     public function __construct(private ProfileVerificationService $verification) {}
 
-    public function show(Request $request, string $purpose): View
+    /** Step 1. Opening it always ends a code that is still waiting, so nobody can skip the current password. */
+    public function show(Request $request, string $purpose): Response
     {
         $user = $request->user();
         $this->authorizePurpose($user, $purpose);
+        $this->verification->cancel($user, $request->session()->getId());
 
-        return view('profile.edit', [
+        return $this->page([
             'user' => $user,
             'purpose' => $purpose,
             'available' => $this->verification->canDeliver(),
-            'pending' => $request->boolean('restart') ? null : $this->verification->pending($user, $request->session()->getId(), $purpose),
+            'pending' => null,
+            'wait' => $this->verification->wait($user),
         ]);
+    }
+
+    /** Step 2, on its own address, so refreshing it keeps the code. */
+    public function code(Request $request, string $purpose): Response|RedirectResponse
+    {
+        $user = $request->user();
+        $this->authorizePurpose($user, $purpose);
+        $pending = $this->verification->pending($user, $request->session()->getId(), $purpose);
+
+        if ($pending === null) {
+            $restart = redirect()->route('profile.verification.show', $purpose);
+            $request->session()->reflash();
+
+            return $request->session()->has('errors')
+                ? $restart
+                : $restart->withErrors(['verification' => 'That step has ended. Enter your current password to get a new code.']);
+        }
+
+        return $this->page([
+            'user' => $user,
+            'purpose' => $purpose,
+            'available' => true,
+            'pending' => $pending,
+        ]);
+    }
+
+    /** The code page calls this when the person leaves it for another page of the system. */
+    public function cancel(Request $request, string $purpose): Response
+    {
+        $this->verification->cancel($request->user(), $request->session()->getId());
+
+        return response()->noContent();
     }
 
     public function send(Request $request, string $purpose): RedirectResponse
@@ -44,15 +79,22 @@ class ProfileVerificationController extends Controller
             'new_email.not_in' => 'Enter a different email address.',
         ]);
 
-        $restart = redirect()->route('profile.verification.show', ['purpose' => $purpose, 'restart' => 1]);
+        $restart = redirect()->route('profile.verification.show', $purpose);
         if ($validator->fails()) {
             return $restart->withErrors($validator)->onlyInput('new_email');
         }
 
-        $error = $this->verification->send($user, $request->session()->getId(), $purpose, $validator->validated()['new_email'] ?? null);
+        $newEmail = $validator->validated()['new_email'] ?? null;
+        $error = $this->verification->send($user, $request->session()->getId(), $purpose, $newEmail);
+
+        // A second press while the first code is on its way goes to that code.
+        $pending = $error === null ? null : $this->verification->pending($user, $request->session()->getId(), $purpose);
+        if ($pending !== null && $pending['email'] === $newEmail) {
+            $error = null;
+        }
 
         return $error === null
-            ? redirect()->route('profile.verification.show', $purpose)
+            ? redirect()->route('profile.verification.code', $purpose)
             : $restart->withErrors(['verification' => $error])->onlyInput('new_email');
     }
 
@@ -61,14 +103,12 @@ class ProfileVerificationController extends Controller
         $user = $request->user();
         $this->authorizePurpose($user, $purpose);
         $rules = ['code' => ['required', 'string', 'digits:6']];
-        if ($purpose === 'email') {
-            $rules['new_code'] = ['required', 'string', 'digits:6'];
-        } else {
+        if ($purpose === 'password') {
             $rules['password'] = ['required', 'string', 'confirmed', Password::defaults()];
         }
 
         $validator = Validator::make($request->all(), $rules);
-        $retry = redirect()->route('profile.verification.show', $purpose);
+        $retry = redirect()->route('profile.verification.code', $purpose);
         if ($validator->fails()) {
             return $retry->withErrors($validator);
         }
@@ -85,6 +125,16 @@ class ProfileVerificationController extends Controller
         return redirect()->route('profile.show')->with('status', $ended > 0
             ? 'Profile updated. Your other signed-in devices were logged out.'
             : ucfirst($purpose).' updated successfully.');
+    }
+
+    /**
+     * The browser must ask again on Back, or it shows its own copy of a step that has ended.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function page(array $data): Response
+    {
+        return response()->view('profile.edit', $data)->header('Cache-Control', 'no-store, private');
     }
 
     /** Cashiers may change their own password, but only the Store Owner changes a Cashier's email. */

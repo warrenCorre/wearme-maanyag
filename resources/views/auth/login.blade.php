@@ -12,6 +12,10 @@
         <div class="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800" role="status">{{ session('status') }}</div>
     @endif
 
+    @if (request()->boolean('timeout') && $errors->isEmpty())
+        <div class="mt-6 rounded-xl border border-rose-200 bg-surface px-4 py-3 text-center text-sm font-semibold text-slate-700" role="status">You were logged out because nobody was using the page.</div>
+    @endif
+
     @if ($errors->any())
         <div class="mt-6 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800" role="alert">
             <ul class="list-disc space-y-1 pl-5">
@@ -22,7 +26,7 @@
         </div>
     @endif
 
-    <form class="mt-6 rounded-2xl border border-rose-200 bg-surface p-6 shadow-card" method="POST" action="{{ route('login.authenticate') }}">
+    <form class="signin-card mt-6 rounded-2xl border border-rose-200 bg-surface p-6 shadow-card" method="POST" action="{{ route('login.authenticate') }}">
         @csrf
 
         <div>
@@ -32,9 +36,9 @@
                 type="email"
                 id="email"
                 name="email"
-                value="{{ old('email') }}"
+                value="{{ old('email', session('signin_email')) }}"
                 placeholder="you@example.com"
-                autocomplete="email"
+                autocomplete="username"
                 required
             >
         </div>
@@ -46,16 +50,22 @@
                 type="password"
                 id="password"
                 name="password"
-                placeholder="••••••••"
+                placeholder="Your password"
                 autocomplete="current-password"
                 required
             >
         </div>
 
-        <x-button class="mt-6 w-full" type="submit" size="lg">Login</x-button>
+        <x-button class="mt-6 w-full" type="submit" size="lg" data-busy="Logging in…">Login</x-button>
 
         <p class="mt-5 text-center text-sm font-medium text-slate-500">
-            <a class="font-bold text-rose-600 transition hover:text-rose-600 hover:underline" href="{{ route('password.request') }}">Forgot your password?</a>
+            <a class="font-bold text-rose-600 transition hover:text-rose-600 hover:underline" href="{{ route('password.request') }}" data-carry-email>Forgot your password?</a>
         </p>
     </form>
+    {{-- What is already typed here is waiting on the next page. It stays in this tab and never goes into the address. --}}
+    <script>
+        document.querySelector('[data-carry-email]').addEventListener('click', () => {
+            try { sessionStorage.setItem('wm.signin-email', document.getElementById('email').value.trim()); } catch (error) {}
+        });
+    </script>
 @endsection

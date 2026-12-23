@@ -549,7 +549,7 @@ class AssistantStoreFactsService
     {
         return DB::table('tbl_sales_transaction_items as items')
             ->join('tbl_sales_transactions as transactions', 'transactions.id', '=', 'items.transaction_id')
-            ->where('transactions.payment_status', '!=', SalesTransaction::CANCELLED)
+            ->whereNotIn('transactions.payment_status', SalesTransaction::NOT_COUNTED)
             ->when(in_array($channel, ['online', 'walk_in'], true), fn ($query) => $query->where('transactions.sale_type', $channel))
             ->when(in_array($channel, ['TikTok', 'Facebook', 'Messenger'], true), fn ($query) => $query->where('transactions.sale_type', 'online')->where('transactions.online_platform', $channel))
             ->when($only !== null, fn ($query) => $query->whereIn('items.product_id', $only->pluck('id')))

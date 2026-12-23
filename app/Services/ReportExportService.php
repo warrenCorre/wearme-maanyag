@@ -2,10 +2,8 @@
 
 namespace App\Services;
 
-use App\Exports\InventoryReportExport;
-use App\Exports\SalesReportExport;
+use App\Exports\ReportWorkbook;
 use App\Models\Product;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonInterface;
 use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\Response;
@@ -17,6 +15,9 @@ class ReportExportService
         private ReportChartImage $chartImage,
         private AssistantContextService $assistantContextService,
         private AssistantCurrentActivityService $currentActivityService,
+        private ReportPdf $pdf,
+        private StandardReportContent $content,
+        private ReportDocument $document,
     ) {}
 
     public function salesReport(CarbonInterface $date, string $format, ?string $period = null): Response
@@ -37,7 +38,7 @@ class ReportExportService
                 $chartImages[$reportPeriod] = $this->chartImage->brandBars($series['labels'], $series['totals']);
             }
 
-            return $this->pdf('reports.exports.sales', [
+            return $this->pdf->make('reports.exports.sales', [
                 'reports' => $reports,
                 'date' => $date->toDateString(),
                 'chartImages' => $chartImages,
@@ -45,14 +46,14 @@ class ReportExportService
             ])->download($filename.'.pdf');
         }
 
-        return Excel::download(new SalesReportExport($reports, $date->toDateString()), $filename.'.xlsx');
+        return $this->editable($this->content->sales($reports), $format, $filename);
     }
 
     public function salesPeriodPdf(string $period, CarbonInterface $date): Response
     {
         $report = $this->reportService->salesReport($period, $date);
 
-        return $this->pdf('reports.exports.sales', [
+        return $this->pdf->make('reports.exports.sales', [
             'reports' => [$period => $report],
             'date' => $date->toDateString(),
             'chartImages' => [$period => $this->chartImage->brandBars($report['chart']['labels'], $report['chart']['totals'])],
@@ -63,7 +64,7 @@ class ReportExportService
     {
         $context = $this->assistantContextService->build('daily', $date);
 
-        return $this->pdf('reports.exports.store-overview', [
+        return $this->pdf->make('reports.exports.store-overview', [
             'date' => $date->toDateString(),
             'context' => $context,
             'activity' => $this->currentActivityService->answer($date),
@@ -74,7 +75,7 @@ class ReportExportService
     {
         $products = $this->reportService->inventoryProducts();
         $soldQuantities = $period !== null && $date !== null ? $this->reportService->soldQuantities($period, $date) : null;
-        $soldLabel = $soldQuantities !== null ? ucfirst($period).' ('.$date->toDateString().')' : null;
+        $soldLabel = $soldQuantities !== null ? $this->content->soldLabel($period, $date) : null;
         $lowStockProducts = $products->filter(fn (Product $product): bool => $product->quantity <= $product->low_stock_threshold)->values();
         $stats = $this->reportService->inventoryStats();
         $filename = 'inventory-report-'.($period !== null ? $period.'-'.$date->toDateString() : now('Asia/Manila')->toDateString());
@@ -82,7 +83,7 @@ class ReportExportService
         if ($format === 'pdf') {
             $topStockProducts = ReportChartImage::topStockProducts($products);
 
-            return $this->pdf('reports.exports.inventory', [
+            return $this->pdf->make('reports.exports.inventory', [
                 'products' => $products,
                 'lowStockProducts' => $lowStockProducts,
                 'adjustments' => $this->reportService->inventoryAdjustments(),
@@ -94,16 +95,16 @@ class ReportExportService
             ])->download($filename.'.pdf');
         }
 
-        return Excel::download(new InventoryReportExport($products, $this->reportService->lazyInventoryAdjustments(), $stats, $soldQuantities, $soldLabel), $filename.'.xlsx');
+        return $this->editable($this->content->stock($products, $this->reportService->lazyInventoryAdjustments(), $stats, $soldQuantities, $soldLabel), $format, $filename);
     }
 
     /**
-     * Only the letters that a file uses are stored in it, which keeps it small.
+     * The report as an Excel or a Word file.
      *
-     * @param  array<string, mixed>  $data
+     * @param  array<string, mixed>  $report
      */
-    private function pdf(string $view, array $data): \Barryvdh\DomPDF\PDF
+    public function editable(array $report, string $format, string $filename): Response
     {
-        return Pdf::loadView($view, $data)->setOption('isFontSubsettingEnabled', true);
+        return $format === 'word' ? $this->document->download($report, $filename.'.docx') : Excel::download(new ReportWorkbook($report), $filename.'.xlsx');
     }
 }

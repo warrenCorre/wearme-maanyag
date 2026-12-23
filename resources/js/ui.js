@@ -152,6 +152,13 @@ function initConfirmations() {
             return;
         }
 
+        // data-confirm-choice names a setting that needs the question only when it is turned on or changed.
+        const choice = form.dataset.confirmChoice;
+
+        if (choice && ['off', form.dataset.confirmSaved].includes(new FormData(form).get(choice))) {
+            return;
+        }
+
         event.preventDefault();
 
         const losesWork = form.hasAttribute('data-confirm-unsaved') && hasUnsavedWork();
@@ -222,6 +229,11 @@ function initUnsavedGuard() {
     document.addEventListener('submit', (event) => {
         if (!event.defaultPrevented) {
             leaving = true;
+
+            // A download starts like a page change, but this page and its unsaved work stay.
+            if (event.target.hasAttribute('data-download')) {
+                window.setTimeout(() => { leaving = false; }, 8000);
+            }
         }
     });
 
@@ -275,6 +287,122 @@ function initCountUp() {
         element.textContent = format(0);
         requestAnimationFrame(step);
     });
+}
+
+/** The glide on screen now, so a quick second pick starts clean instead of on top of it. */
+let runningGlide = [];
+
+/**
+ * Glide the highlight from the item that had it to the one just picked; call it once the pick shows. Every item
+ * on the way paints only its own part of the highlight, together with its own word in the picked colour, so each
+ * letter stays readable while the edge crosses it. Only paint moves: the items keep their classes, so the page
+ * patching after a filter still sees them as unchanged.
+ */
+function glideHighlight(from, to) {
+    if (!from || !to || from === to || window.prefersReducedMotion() || typeof to.animate !== 'function') {
+        return;
+    }
+
+    const [start, end] = [from.getBoundingClientRect(), to.getBoundingClientRect()];
+
+    // Hidden, or wrapped onto another line: a straight glide would look wrong there.
+    if (start.width === 0 || end.width === 0 || Math.abs(start.top - end.top) > 4) {
+        return;
+    }
+
+    runningGlide.forEach((animation) => animation.cancel());
+    [from, to].forEach((item) => item.getAnimations().forEach((animation) => animation instanceof CSSTransition && animation.finish()));
+
+    let group = from.parentElement;
+
+    while (!group.contains(to)) {
+        group = group.parentElement;
+    }
+
+    // The items are the ones app.css gives a highlight layer.
+    const items = [...group.querySelectorAll(from.localName)]
+        .filter((item) => getComputedStyle(item, '::before').content === '""')
+        .map((item) => ({ item, box: item.getBoundingClientRect() }))
+        .filter(({ box }) => box.width > 0 && Math.abs(box.top - end.top) <= 4);
+
+    const read = (item) => {
+        const { backgroundColor, borderColor, color } = getComputedStyle(item);
+
+        return { backgroundColor, borderColor, color };
+    };
+    const [picked, plain] = [read(to), read(from)];
+    const timing = { duration: 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' };
+    const radius = Math.min(parseFloat(getComputedStyle(to).borderTopLeftRadius) || 0, end.height / 2);
+
+    runningGlide = items.flatMap(({ item, box }, index) => {
+        // The layer covers the item's border too, or a pale ring shows around the highlight. Not clientLeft: that rounds.
+        const border = parseFloat(getComputedStyle(item).borderLeftWidth) || 0;
+        // Each part also fills half the gap to the next item, so the highlight crosses in one piece (half a pixel
+        // over, or a hairline shows where two parts meet).
+        const before = index > 0 ? Math.max(0, box.left - items[index - 1].box.right) / 2 : 0;
+        const after = index < items.length - 1 ? Math.max(0, items[index + 1].box.left - box.right) / 2 + 0.5 : 0;
+        const windowAt = (rect) => `inset(0 ${box.right + after - rect.right}px 0 ${rect.left - box.left + before}px round ${radius}px)`;
+
+        // Icons cannot be copied into the layer: there it slides under them instead.
+        const word = item.querySelector(':scope > :not(input)') ? null : item.textContent.trim().replace(/\s+/g, ' ');
+        const layer = {
+            opacity: 1,
+            zIndex: word ? 1 : -1,
+            top: `${-border}px`,
+            bottom: `${-border}px`,
+            left: `${-border - before}px`,
+            width: `${before + box.width + after}px`,
+            paddingLeft: `${before}px`,
+            paddingRight: `${after}px`,
+            backgroundColor: picked.backgroundColor,
+            color: picked.color,
+            borderRadius: '0px',
+        };
+        const glide = [item.animate([{ ...layer, clipPath: windowAt(start) }, { ...layer, clipPath: windowAt(end) }], { ...timing, pseudoElement: '::before' })];
+
+        if (word) {
+            glide.push(item.animate([{ '--glide-word': JSON.stringify(word) }, { '--glide-word': JSON.stringify(word) }], timing));
+        }
+
+        if (item === to) {
+            // Until the highlight has settled, the picked item itself still looks like the others.
+            const waiting = { backgroundColor: plain.backgroundColor, borderColor: plain.borderColor, ...(word ? { color: plain.color } : {}) };
+            glide.push(item.animate([waiting, waiting], timing));
+            glide.push(item.animate([{ boxShadow: 'none', offset: 0 }, { boxShadow: 'none', offset: 0.7 }, { offset: 1 }], timing));
+        }
+
+        return glide;
+    });
+}
+
+window.glideHighlight = glideHighlight;
+
+/** Short choices built from radio buttons (Settings, the report period, the sale type) glide the same way. */
+function initRadioGlide() {
+    const highlightOf = (radio) => (radio.classList.contains('peer') ? radio.nextElementSibling : radio.closest('label'));
+    const groupOf = (radio) => `${radio.form?.id ?? ''}:${radio.name}`;
+    const current = new Map();
+
+    document.querySelectorAll('input[type="radio"].sr-only:checked').forEach((radio) => current.set(groupOf(radio), radio));
+    document.addEventListener('change', (event) => {
+        const radio = event.target;
+
+        if (radio instanceof HTMLInputElement && radio.type === 'radio' && radio.classList.contains('sr-only')) {
+            const previous = current.get(groupOf(radio));
+            current.set(groupOf(radio), radio);
+
+            if (previous?.isConnected) {
+                glideHighlight(highlightOf(previous), highlightOf(radio));
+            }
+        }
+    }, true);
+}
+
+/** Bring the row that was just saved into view, and leave the page alone when it already is. */
+function initJustSaved() {
+    const row = Array.from(document.querySelectorAll('[data-just-saved]')).find((element) => element.offsetParent !== null);
+
+    row?.scrollIntoView({ block: 'nearest', behavior: window.prefersReducedMotion() ? 'auto' : 'smooth' });
 }
 
 /** Wrap each word of an element's text in a span so CSS can reveal them one after another. */
@@ -424,7 +552,7 @@ function initNavigationFeedback() {
     });
 
     document.addEventListener('submit', (event) => {
-        if (event.target instanceof HTMLFormElement && !event.target.target) {
+        if (event.target instanceof HTMLFormElement && !event.target.target && !event.target.hasAttribute('data-download')) {
             startUnlessHandled(event);
         }
     });
@@ -432,6 +560,182 @@ function initNavigationFeedback() {
     window.addEventListener('pageshow', reset);
 
     return { start, reset };
+}
+
+/**
+ * A page that takes longer than 300ms shows its own outline (components/page-skeletons.blade.php) over the content
+ * area, and a menu item lights up the moment it is pressed. The page underneath stays as it is, so everything can
+ * be taken back when the visit is stopped, fails, or the person comes back with the Back button.
+ */
+function initPageSkeleton() {
+    const main = document.getElementById('main-content');
+    const barTitle = document.querySelector('[data-bar-title]');
+    const pages = Array.from(document.querySelectorAll('template[data-page-skeleton]')).flatMap((template) => JSON.parse(template.dataset.pages)
+        .map(({ pattern, title }) => ({ template, title, pattern: new RegExp(pattern) })));
+
+    if (!main || pages.length === 0) {
+        return;
+    }
+
+    let timer = null;
+    let layer = null;
+    let undoHighlight = null;
+    /** The menu item the highlight was moved to, and whether that is only a press so far. */
+    let highlighted = null;
+    let pressed = null;
+    let oldBarTitle = null;
+
+    const reset = () => {
+        window.clearTimeout(timer);
+        layer?.remove();
+        layer = null;
+        undoHighlight?.();
+        undoHighlight = null;
+        highlighted = null;
+        pressed = null;
+
+        if (oldBarTitle !== null) {
+            barTitle.innerHTML = oldBarTitle;
+            oldBarTitle = null;
+        }
+    };
+
+    const show = ({ template, title }) => {
+        const area = main.getBoundingClientRect();
+        const bar = document.querySelector('[data-app-bar]')?.getBoundingClientRect();
+        const shape = template.dataset.pageSkeleton;
+        const isChat = shape === 'chat';
+
+        layer = document.createElement('div');
+        layer.className = 'page-skeleton';
+        layer.style.insetInlineStart = `${Math.max(0, area.left)}px`;
+        layer.style.width = `${area.width}px`;
+        layer.style.top = `${Math.max(0, bar?.bottom ?? 0)}px`;
+
+        const page = document.createElement('div');
+        page.className = isChat ? 'mx-auto h-full max-w-7xl sm:px-8 sm:py-5 lg:px-6 lg:py-8 xl:px-10' : 'mx-auto max-w-7xl px-4 py-5 sm:px-8 lg:px-6 lg:py-8 xl:px-10';
+        // Short laptop screens: the pages that fit the screen start higher (main[data-fit] in app.css).
+        page.classList.toggle('is-fit', !isChat && shape !== 'dashboard');
+        page.setAttribute('aria-hidden', 'true');
+        page.append(template.content.cloneNode(true));
+        page.querySelector('[data-skeleton-title]')?.append(title);
+
+        const status = document.createElement('p');
+        status.className = 'sr-only';
+        status.setAttribute('role', 'status');
+        layer.append(page, status);
+        document.body.append(layer);
+        status.textContent = title === '' ? 'Loading page' : `Loading ${title}`;
+
+        if (barTitle) {
+            oldBarTitle = barTitle.innerHTML;
+            barTitle.textContent = title;
+        }
+
+        // On phones the open menu would cover it.
+        if (document.querySelector('[data-sidebar-open]')?.getAttribute('aria-expanded') === 'true') {
+            document.querySelector('[data-sidebar-close]')?.click();
+        }
+    };
+
+    /** Move the highlight of the menu to another item. It slides from where it is seen now, also halfway a slide. */
+    const slide = (pill, from, to) => {
+        const start = pill.getBoundingClientRect();
+        pill.getAnimations().forEach((animation) => animation.cancel());
+        const [fromIcon, toIcon] = [from, to].map((item) => item.querySelector(':scope > span:not([data-nav-pill], .rail-label)'));
+        [from.className, to.className] = [to.className, from.className];
+        [fromIcon.className, toIcon.className] = [toIcon.className, fromIcon.className];
+        from.removeAttribute('aria-current');
+        to.setAttribute('aria-current', 'page');
+        to.prepend(pill);
+
+        if (window.prefersReducedMotion()) {
+            return;
+        }
+
+        // Most of the way in the first few frames: the page may change any moment, and a slide cut in half stutters.
+        const timing = { duration: 180, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' };
+        pill.animate([{ translate: `0 ${start.top - pill.getBoundingClientRect().top}px` }, { translate: '0 0' }], timing);
+        // Under the other items while it passes them, so it never covers their names.
+        to.animate([{ zIndex: -1 }, { zIndex: -1 }], timing);
+        to.closest('.sidebar-nav').animate([{ isolation: 'isolate' }, { isolation: 'isolate' }], timing);
+    };
+
+    const highlight = (link) => {
+        const current = document.querySelector('.sidebar-nav a[aria-current="page"]');
+        const pill = current?.querySelector('[data-nav-pill]');
+
+        if (!link.matches('.sidebar-nav a') || link === current || !pill) {
+            return;
+        }
+
+        slide(pill, current, link);
+        highlighted = link;
+        undoHighlight = () => slide(pill, link, current);
+    };
+
+    // With a mouse the highlight leaves on the press, so it has arrived by the time the page changes.
+    document.addEventListener('pointerdown', (event) => {
+        const link = event.target instanceof Element ? event.target.closest('.sidebar-nav a[href]') : null;
+
+        if (!link || event.pointerType !== 'mouse' || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+            return;
+        }
+
+        reset();
+        highlight(link);
+        pressed = highlighted;
+    });
+    // Let go somewhere else, or dragged away: nothing was chosen. A click comes before the timer.
+    ['pointerup', 'pointercancel'].forEach((type) => document.addEventListener(type, () => window.setTimeout(() => pressed && reset())));
+
+    document.addEventListener('click', (event) => {
+        const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+
+        if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
+            || link.target === '_blank' || link.hasAttribute('download') || link.origin !== window.location.origin) {
+            return;
+        }
+
+        // Chosen: the press no longer takes itself back.
+        pressed = null;
+        const next = new URL(link.href);
+        const page = pages.find(({ pattern }) => pattern.test(next.pathname));
+
+        if (!page || (next.hash !== '' && next.pathname === window.location.pathname && next.search === window.location.search)) {
+            return;
+        }
+
+        // After every other handler, which may keep the person here (unsaved work, a filter on this page).
+        window.setTimeout(() => {
+            const isShown = highlighted === link;
+
+            if (event.defaultPrevented || !isShown) {
+                reset();
+            }
+
+            if (event.defaultPrevented) {
+                return;
+            }
+
+            if (!isShown) {
+                highlight(link);
+            }
+
+            window.clearTimeout(timer);
+            timer = window.setTimeout(() => show(page), 300);
+        });
+    });
+
+    // The browser is about to photograph this page for the change to the next. The slide is completed first: the
+    // photo can lag behind what is on screen, and the highlight would hop back before going on.
+    window.addEventListener('pageswap', () => {
+        document.querySelector('[data-nav-pill]')?.getAnimations().forEach((slide) => slide.finish());
+    });
+    window.addEventListener('pageshow', reset);
+    // The visit was stopped, or turned out to be a file.
+    window.navigation?.addEventListener('navigateerror', reset);
+    document.addEventListener('keydown', (event) => event.key === 'Escape' && layer && reset());
 }
 
 /**
@@ -668,16 +972,29 @@ function initSoftNavigation(feedback) {
      * and the page content follows once it arrives. The swap below renders the same final state.
      */
     const activatePill = (link) => {
-        const group = link.parentElement;
-        const current = group?.querySelector(':scope > a.bg-rose-600');
+        // A smaller link in the same row (Cancelled on Unpaid sales) has its own look, so it waits for the page.
+        const pills = [...link.parentElement.querySelectorAll(':scope > a.transition')].filter((pill) => pill.offsetHeight === link.offsetHeight);
+        const lit = pills.filter((pill) => pill.classList.contains('bg-rose-600'));
+        const unlit = pills.find((pill) => !lit.includes(pill));
 
-        if (!current || current === link || !link.classList.contains('transition') || !current.classList.contains('transition')) {
+        if (lit.length === 0 || !unlit || !pills.includes(link)) {
             return;
         }
 
-        const [onClass, offClass] = [current.className, link.className];
+        const isLit = lit.includes(link);
+        const [onClass, offClass] = [lit[0].className, unlit.className];
         link.className = onClass;
-        current.className = offClass;
+
+        // A date range on top of another filter lights up beside it: both are on.
+        if (link.hasAttribute('data-adds-filter')) {
+            return;
+        }
+
+        lit.filter((pill) => pill !== link).forEach((pill) => { pill.className = offClass; });
+
+        if (!isLit) {
+            glideHighlight(lit[0], link);
+        }
     };
 
     /** The address a link in the content leads to when it only changes this same page, otherwise null. */
@@ -823,13 +1140,160 @@ function initPhoneSubmitBars() {
     });
 }
 
+/**
+ * Logs out a page nobody uses, for the shared store computer. The server ends an idle session after the same time
+ * (config/session.php), so this only warns first and leaves a clean Login page behind. Moving, typing and scrolling
+ * count, in any tab of the system; while the question is open, only an answer does.
+ */
+function initIdleLogout() {
+    const dialog = document.querySelector('dialog[data-idle-logout]');
+
+    if (!dialog || typeof dialog.showModal !== 'function') {
+        return;
+    }
+
+    const limit = Number(dialog.dataset.limit) * 1000;
+    const warnFor = Math.min(120000, limit / 2);
+    const touchEvery = Math.min(60000, limit / 4);
+    const time = dialog.querySelector('[data-idle-time]');
+    const title = document.title;
+    let lastActive = Date.now();
+    let lastTouch = Date.now();
+    let touchTimer = null;
+    let leaving = false;
+
+    const remember = () => {
+        lastActive = Date.now();
+
+        try {
+            localStorage.setItem('wm.active', String(lastActive));
+        } catch {
+            // Without storage each tab keeps its own time.
+        }
+    };
+    const idleFor = () => {
+        let shared = 0;
+
+        try {
+            shared = Number(localStorage.getItem('wm.active')) || 0;
+        } catch {
+            shared = 0;
+        }
+
+        return Date.now() - Math.max(lastActive, Math.min(shared, Date.now()));
+    };
+
+    const leave = async (timedOut) => {
+        if (leaving) {
+            return;
+        }
+
+        leaving = true;
+        hasUnsavedWork = () => false;
+
+        try {
+            await fetch(dialog.dataset.logout, {
+                method: 'POST',
+                headers: { 'X-CSRF-TOKEN': dialog.dataset.token, 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' },
+                signal: AbortSignal.timeout(5000),
+            });
+        } catch {
+            // Offline or already ended: the server ends the session by itself.
+        }
+
+        window.location.replace(dialog.dataset.login + (timedOut ? '?timeout=1' : ''));
+    };
+
+    const touch = async () => {
+        window.clearTimeout(touchTimer);
+        touchTimer = null;
+        lastTouch = Date.now();
+
+        try {
+            const response = await fetch(dialog.dataset.touch, { headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' } });
+
+            if (response.status === 401) {
+                leave(true);
+            }
+        } catch {
+            // Offline for a moment; the next activity tries again.
+        }
+    };
+
+    const check = () => {
+        const left = limit - idleFor();
+
+        if (left <= 0) {
+            leave(true);
+        } else if (left <= warnFor) {
+            const seconds = Math.ceil(left / 1000);
+            time.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+
+            if (!dialog.open) {
+                dialog.showModal();
+                document.title = 'Still there?';
+            }
+        } else if (dialog.open) {
+            dialog.close();
+        }
+    };
+
+    const stay = () => {
+        remember();
+        dialog.close();
+        touch();
+    };
+
+    const active = () => {
+        if (leaving || dialog.open || Date.now() - lastActive < 1000) {
+            return;
+        }
+
+        // A laptop that was asleep past the limit wakes up here first.
+        if (idleFor() >= limit - warnFor) {
+            check();
+            return;
+        }
+
+        remember();
+        touchTimer ??= window.setTimeout(touch, Math.max(0, lastTouch + touchEvery - Date.now()));
+    };
+
+    remember();
+    // "input" is for words that arrive without a key press, such as voice typing.
+    ['pointerdown', 'pointermove', 'keydown', 'input', 'wheel', 'touchmove'].forEach((type) => document.addEventListener(type, active, { capture: true, passive: true }));
+    dialog.querySelector('[data-idle-stay]').addEventListener('click', stay);
+    dialog.querySelector('[data-idle-leave]').addEventListener('click', () => leave(false));
+    dialog.addEventListener('close', () => { document.title = title; });
+    dialog.addEventListener('cancel', (event) => {
+        event.preventDefault();
+        stay();
+    });
+
+    // Saving a form refreshes the session by itself; a touch at the same moment could lose its message.
+    document.addEventListener('submit', () => {
+        window.clearTimeout(touchTimer);
+        touchTimer = null;
+        lastTouch = Date.now();
+    });
+
+    window.setInterval(check, 1000);
+    window.addEventListener('focus', check);
+    window.addEventListener('pageshow', check);
+    document.addEventListener('visibilitychange', check);
+}
+
 document.addEventListener('DOMContentLoaded', () => {
+    initIdleLogout();
     initPressFor();
     initPhoneSubmitBars();
     initSoftNavigation(initNavigationFeedback());
+    initPageSkeleton();
     initToasts();
     initConfirmations();
     initUnsavedGuard();
     initCountUp();
+    initRadioGlide();
+    initJustSaved();
     initMaanyagCard();
 });

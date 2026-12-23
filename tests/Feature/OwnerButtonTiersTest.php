@@ -38,6 +38,10 @@ class OwnerButtonTiersTest extends TestCase
 
         $html = $this->actingAs($owner)->get(route($routeName))->assertOk()->getContent();
 
+        // "Still there?" covers the whole page, so its button is never beside the page's own.
+        $html = preg_replace('/<dialog[^>]*data-idle-logout.*?<\/dialog>/s', '', $html, -1, $questions);
+        $this->assertSame(1, $questions);
+
         // A phone submit bar's button stands in for the form's own button and is never shown beside it.
         $standIns = substr_count($html, 'data-phone-submit-press=');
 

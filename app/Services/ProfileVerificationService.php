@@ -6,21 +6,17 @@ use App\Models\User;
 use App\Notifications\ProfileVerificationCode;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
-use Throwable;
 
 class ProfileVerificationService
 {
     private const EXPIRED = 'This verification has expired or been replaced. Request a new code.';
 
-    public function __construct(private StoreActivityRecorder $activities) {}
+    public function __construct(private StoreActivityRecorder $activities, private StoreMailer $mailer) {}
 
     public function canDeliver(): bool
     {
-        $mailer = config('mail.default');
-
-        return in_array(config("mail.mailers.{$mailer}.transport"), ['smtp', 'ses', 'ses-v2', 'postmark', 'resend', 'mailgun', 'sendmail'], true);
+        return $this->mailer->canDeliver();
     }
 
     /** @return array{email: ?string, expires: int}|null */
@@ -34,6 +30,20 @@ class ProfileVerificationService
         return ['email' => $challenge['email'], 'expires' => $challenge['expires']];
     }
 
+    /** Leaving the code step ends it, so the next change starts at the current password again. */
+    public function cancel(User $user, string $session): void
+    {
+        if ($this->pending($user, $session, 'password') !== null || $this->pending($user, $session, 'email') !== null) {
+            Cache::forget($this->key($user));
+        }
+    }
+
+    /** Seconds until this account may be sent another code. */
+    public function wait(User $user): int
+    {
+        return max(0, (int) Cache::get($this->key($user).':cooldown') - now()->timestamp);
+    }
+
     /** One outstanding request per account. A failed delivery cannot be confirmed. */
     public function send(User $user, string $session, string $purpose, ?string $newEmail): ?string
     {
@@ -42,20 +52,16 @@ class ProfileVerificationService
         }
 
         $key = $this->key($user);
-        if (! Cache::add($key.':cooldown', true, 60)) {
+        if (! Cache::add($key.':cooldown', now()->addMinute()->timestamp, 60)) {
             return 'Please wait one minute between code requests.';
         }
 
         $code = $this->code();
-        $other = $purpose === 'email' ? $this->code() : null;
-        while ($other === $code) {
-            $other = $this->code();
-        }
 
         $challenge = [
             'binding' => $this->binding($user, $session, $purpose),
             'email' => $newEmail,
-            'digest' => $this->digest($code, $other),
+            'digest' => $this->digest($code),
             'expires' => now()->addMinutes(10)->timestamp,
             'remaining' => 5,
         ];
@@ -67,12 +73,8 @@ class ProfileVerificationService
 
         try {
             Cache::forget($key);
-            try {
-                Notification::route('mail', $user->email)->notify(new ProfileVerificationCode($code, $purpose));
-                if ($other !== null) {
-                    Notification::route('mail', $newEmail)->notify(new ProfileVerificationCode($other, $purpose, true));
-                }
-            } catch (Throwable) {
+            // A new email is confirmed from its own inbox, so an old address that no longer works cannot block the change.
+            if ($this->mailer->send($newEmail ?? $user->email, new ProfileVerificationCode($code, $purpose)) !== null) {
                 return 'I could not send the verification email. Please try again in a minute.';
             }
 
@@ -86,7 +88,7 @@ class ProfileVerificationService
         }
     }
 
-    /** @param array{code: string, new_code?: string, password?: string} $values */
+    /** @param array{code: string, password?: string} $values */
     public function confirm(User $user, string $session, string $purpose, array $values): ?string
     {
         $key = $this->key($user);
@@ -101,7 +103,7 @@ class ProfileVerificationService
                 return self::EXPIRED;
             }
 
-            if (! hash_equals($challenge['digest'], $this->digest($values['code'], $values['new_code'] ?? null))) {
+            if (! hash_equals($challenge['digest'], $this->digest($values['code']))) {
                 $seconds = $challenge['expires'] - now()->timestamp;
                 if (--$challenge['remaining'] <= 0 || $seconds <= 0 || ! Cache::put($key, $challenge, $seconds)) {
                     Cache::forget($key);
@@ -116,7 +118,8 @@ class ProfileVerificationService
                 return self::EXPIRED;
             }
 
-            return DB::transaction(function () use ($user, $session, $purpose, $values, $challenge): ?string {
+            $oldEmail = $user->email;
+            $error = DB::transaction(function () use ($user, $session, $purpose, $values, $challenge): ?string {
                 $account = User::query()->lockForUpdate()->findOrFail($user->id);
                 if ($account->status !== 'active' || ! $this->matches($challenge, $account, $session, $purpose)) {
                     return self::EXPIRED;
@@ -136,6 +139,12 @@ class ProfileVerificationService
 
                 return null;
             });
+
+            if ($error === null) {
+                $this->mailer->noticeOfChange($oldEmail, $purpose);
+            }
+
+            return $error;
         } finally {
             $lock->release();
         }
@@ -151,9 +160,9 @@ class ProfileVerificationService
         return sprintf('%06d', random_int(0, 999999));
     }
 
-    private function digest(string $code, ?string $other): string
+    private function digest(string $code): string
     {
-        return hash_hmac('sha256', $code.'|'.$other, config('app.key'));
+        return hash_hmac('sha256', $code, config('app.key'));
     }
 
     private function binding(User $user, string $session, string $purpose): string

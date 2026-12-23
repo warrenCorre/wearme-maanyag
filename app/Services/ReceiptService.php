@@ -9,7 +9,7 @@ class ReceiptService
 {
     public function recentPaidTransactions(int $limit = 25): Collection
     {
-        return SalesTransaction::with(['items.product', 'user'])
+        return SalesTransaction::with(['items.product', 'user', 'refunds.items.product'])
             ->where('payment_status', 'paid')
             ->orderByDesc('transaction_date')
             ->limit($limit)
@@ -20,6 +20,6 @@ class ReceiptService
     {
         abort_if($transaction->payment_status !== 'paid', 404);
 
-        return $transaction->load(['items.product', 'user']);
+        return $transaction->load(['items.product', 'user', 'refunds.items.product']);
     }
 }
