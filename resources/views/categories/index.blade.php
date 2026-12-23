@@ -6,7 +6,7 @@
 @section('page_description', 'Create and manage the categories you pick from when adding products.')
 
 @section('header_actions')
-    <x-button variant="outline" icon="arrow-left" :href="route('products.index')" aria-label="Back to products">Back</x-button>
+    <x-button variant="outline" icon="arrow-left" :href="$back['url']" :aria-label="$back['label']">Back</x-button>
 @endsection
 
 @section('content')

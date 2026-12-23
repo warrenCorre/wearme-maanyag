@@ -5,7 +5,7 @@
 @section('page_description', 'Set up the login details used by a cashier in the store system.')
 
 @section('header_actions')
-    <x-button variant="outline" icon="arrow-left" :href="route('cashiers.index')" aria-label="Back to cashiers">Back</x-button>
+    <x-button variant="outline" icon="arrow-left" :href="$back['url'] ?? route('cashiers.index')" :aria-label="$back['label'] ?? 'Back to cashiers'">Back</x-button>
 @endsection
 
 @section('content')
@@ -57,7 +57,7 @@
             </div>
 
             <x-form-actions class="mt-6">
-                <x-button variant="outline" :href="route('cashiers.index')">Cancel</x-button>
+                <x-button variant="outline" :href="$back['url'] ?? route('cashiers.index')">Cancel</x-button>
                 <x-button type="submit" icon="check" data-primary-save>Save</x-button>
             </x-form-actions>
         </section>

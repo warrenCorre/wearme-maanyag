@@ -563,10 +563,11 @@ html[data-soft-swapped] :is(.stack-table tbody > tr, [data-list-row]) {
     animation: none;
 }
 
+/* Rows come from above: starting lower would make the table briefly taller than its scroll box and flash a scrollbar. */
 @keyframes row-in {
     from {
         opacity: 0;
-        transform: translateY(8px);
+        transform: translateY(-6px);
     }
 }
 
@@ -2378,5 +2379,7 @@ dialog .maanyag-avatar :is(.mya-float, .mya-shadow, .mya-tag, .mya-sweat) { anim
 
     main:has([data-assistant-layout]) .page-enter {
         margin-top: 0;
+        /* The chat fills the screen exactly, so it fades in without moving: a lower start would flash a scrollbar. */
+        animation-name: backdrop-in;
     }
 }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\SalesTransaction;
 use App\Models\User;
 use App\Services\AccountSessionService;
+use App\Services\BackLinkService;
 use App\Services\ProfilePhotoService;
 use App\Services\StoreActivityRecorder;
 use App\Services\StoreMailer;
@@ -110,13 +111,16 @@ class CashierController extends Controller
         ]);
     }
 
-    public function edit(User $cashier): View
+    public function edit(Request $request, User $cashier, BackLinkService $backLink): View
     {
         if ($cashier->role !== 'cashier') {
             abort(403);
         }
 
-        return view('cashiers.form', ['cashier' => $cashier]);
+        return view('cashiers.form', [
+            'cashier' => $cashier,
+            'back' => $backLink->for($request, ['cashiers.index', 'cashiers.show']),
+        ]);
     }
 
     public function update(Request $request, User $cashier): RedirectResponse

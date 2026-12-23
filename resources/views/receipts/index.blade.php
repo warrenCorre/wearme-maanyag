@@ -6,7 +6,7 @@
 @section('page_description', 'Select a completed transaction, preview its receipt, then print or download it.')
 
 @section('header_actions')
-    <x-button variant="outline" icon="arrow-left" :href="auth()->user()->role === 'store_owner' ? route('sales') : route('sales.create')" aria-label="Back to sales">Back</x-button>
+    <x-button variant="outline" icon="arrow-left" :href="$back['url']" :aria-label="$back['label']">Back</x-button>
 @endsection
 
 @section('content')
