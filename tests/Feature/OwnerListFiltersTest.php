@@ -545,7 +545,8 @@ class OwnerListFiltersTest extends TestCase
         $this->assertSame(1, preg_match('/class="[^"]* transition text-rose-700"\s+href="'.preg_quote(route('dashboard'), '/').'"\s+data-tip="Dashboard"\s+aria-current="page"/', $html));
         $this->assertStringNotContainsString('transitiontext-', $html);
         $this->assertStringNotContainsString('transitionbg-', $html);
-        $dashboard->assertSee('data-maanyag-line="Good', false)
+        $dashboard->assertSee(', Owner!</p>', false)
+            ->assertSee('data-maanyag-line="Good', false)
             ->assertSee('type="speculationrules"', false);
 
         $this->actingAs($owner)->get(route('assistant.index'))

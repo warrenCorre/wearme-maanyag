@@ -48,7 +48,8 @@
 
     <section class="reveal spotlight glass-card border-sweep relative z-20 mb-5 flex flex-col gap-4 rounded-3xl p-4 sm:flex-row sm:items-center sm:gap-5 sm:p-5" aria-label="Maanyag daily note" data-maanyag-note>
         <div class="min-w-0 flex-1">
-            <p class="font-display text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">{{ $greeting }}, {{ auth()->user()->name }}!</p>
+            {{-- The first name only: a full name drops its last word onto a second line on phones. --}}
+            <p class="font-display text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">{{ $greeting }}, {{ str(auth()->user()->name)->trim()->before(' ') }}!</p>
             <p class="mt-1 text-sm font-medium text-slate-500">
                 @if ($notices === [])
                     Maanyag here. Stock and balances look healthy right now.
