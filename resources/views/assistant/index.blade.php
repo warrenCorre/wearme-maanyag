@@ -9,7 +9,7 @@
 @endsection
 
 {{-- Android: the page itself gets shorter when the keyboard opens. iPhones need the script below. --}}
-@section('viewport', ', interactive-widget=resizes-content')
+@section('viewport', 'width=device-width, initial-scale=1.0, interactive-widget=resizes-content')
 
 @section('content')
     @php
@@ -231,6 +231,19 @@
             }
         });
 
+        // The send key of some Android keyboards arrives as a new line instead of Enter.
+        assistantQuestion.addEventListener('beforeinput', (event) => {
+            if (!window.matchMedia('(pointer: coarse)').matches || !['insertLineBreak', 'insertParagraph'].includes(event.inputType)) {
+                return;
+            }
+
+            event.preventDefault();
+
+            if (assistantQuestion.value.trim() !== '') {
+                assistantQuestion.form.requestSubmit();
+            }
+        });
+
         const assistantMessages = document.getElementById('assistant-messages');
         const assistantTemplate = document.getElementById('assistant-exchange-template');
         const assistantForms = document.querySelectorAll('[data-assistant-question-form]');
@@ -280,6 +293,9 @@
         fitAssistantPanel();
         window.addEventListener('resize', fitAssistantPanel);
 
+        // Pressing Send must not take the cursor out of the box first: the keyboard layout would close under the finger and the tap would miss.
+        assistantSend.addEventListener('mousedown', (event) => event.preventDefault());
+
         /**
          * Phones and tablets: keep the message box just above the on-screen keyboard. iPhones and iPads lay the
          * keyboard over the page and slide the page up behind it, so the chat follows the part that is really visible.
@@ -322,8 +338,11 @@
         };
         /** The keyboard and the browser's bars slide for a moment, so measure now and again once they have settled. */
         let settleTimers = [];
-        const followKeyboard = () => {
-            fitAboveKeyboard();
+        const followKeyboard = (event) => {
+            // Leaving the box can be the start of a tap on something else, so nothing moves until that tap is done.
+            if (event?.type !== 'blur') {
+                fitAboveKeyboard();
+            }
             settleTimers.forEach(clearTimeout);
             settleTimers = [150, 400, 800].map((delay) => setTimeout(fitAboveKeyboard, delay));
         };

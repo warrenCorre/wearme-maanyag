@@ -547,6 +547,14 @@ class AssistantStoreChatTest extends TestCase
         $this->assertStringNotContainsString('notes=', $answer['download']);
     }
 
+    public function test_only_the_chat_page_asks_the_phone_to_make_room_for_its_keyboard(): void
+    {
+        $this->get(route('assistant.index'))->assertOk()
+            ->assertSee('<meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">', false);
+        $this->get(route('categories.index'))->assertOk()
+            ->assertSee('<meta name="viewport" content="width=device-width, initial-scale=1.0">', false);
+    }
+
     public function test_a_file_is_never_promised_without_one(): void
     {
         $promise = $this->says('Your sales PDF is ready! Just open it.');
