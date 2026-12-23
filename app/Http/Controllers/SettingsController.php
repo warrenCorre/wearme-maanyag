@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Notifications\TestEmail;
 use App\Services\AccountSessionService;
 use App\Services\AssistantSavedChatService;
 use App\Services\RecordsBackupService;
@@ -73,17 +72,6 @@ class SettingsController extends Controller
         });
 
         return redirect()->route('profile.settings.edit')->with('status', 'Settings saved.');
-    }
-
-    /** Send one email to the Owner's own address, to see that the mail settings work. */
-    public function testEmail(Request $request, StoreMailer $mailer): RedirectResponse
-    {
-        $error = $mailer->send($request->user()->email, new TestEmail);
-        $settings = redirect()->to(route('profile.settings.edit').'#store-email');
-
-        return $error === null
-            ? $settings->with('status', 'Test email sent. Check your inbox and spam folder.')
-            : $settings->withErrors(['store_email' => $error]);
     }
 
     /** Sign out every other device, after checking that the person asking knows the password. */

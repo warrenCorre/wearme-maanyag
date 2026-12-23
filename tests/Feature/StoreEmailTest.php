@@ -6,7 +6,6 @@ use App\Models\User;
 use App\Notifications\AccountChanged;
 use App\Notifications\ProfileVerificationCode;
 use App\Notifications\ResetPasswordLink;
-use App\Notifications\TestEmail;
 use Illuminate\Contracts\Notifications\Dispatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\AnonymousNotifiable;
@@ -74,8 +73,7 @@ class StoreEmailTest extends TestCase
 
         $this->get(route('password.request'))->assertOk()->assertSee('Ask the Store Owner to set a new password for you.')->assertDontSee('Send link');
         $this->post(route('password.email'), ['email' => 'owner@example.test'])->assertSessionHasErrors('email')->assertSessionMissing('status');
-        $this->actingAs($this->owner)->get(route('profile.settings.edit'))->assertSee('Not set up yet, so password links')->assertDontSee('Send a test email to yourself');
-        $this->post(route('profile.settings.test-email'))->assertSessionHasErrors('store_email');
+        $this->actingAs($this->owner)->get(route('profile.settings.edit'))->assertSee('Not set up yet, so password links');
         Notification::assertNothingSent();
         $this->assertDatabaseCount('tbl_password_reset_tokens', 0);
     }
@@ -86,10 +84,9 @@ class StoreEmailTest extends TestCase
         $this->mock(Dispatcher::class)->shouldReceive('send')->twice()->andThrow(new RuntimeException('Failed to authenticate owner@example.test'));
 
         $this->post(route('password.email'), ['email' => 'owner@example.test'])->assertRedirect()->assertSessionHas('status', self::NEUTRAL);
-        $this->actingAs($this->owner)->post(route('profile.settings.test-email'))
-            ->assertSessionHasErrors(['store_email' => 'The email provider refused the sign-in. Check the email address and its app password.']);
-
-        $this->withCookie(config('session.cookie'), session()->getId())->get(route('profile.settings.edit'))->assertSeeInOrder(['id="store-email"', 'role="alert">The email provider refused the sign-in.'], false);
+        $this->actingAs($this->owner)->post(route('profile.verification.send', 'email'), ['current_password' => 'synthetic-password-123', 'new_email' => 'new@example.test'])
+            ->assertSessionHasErrors();
+        $this->assertStringContainsString('I could not send the verification email.', session('errors')->first());
 
         Log::shouldHaveReceived('warning')->twice()->withArgs(fn (string $message, array $context): bool => ! str_contains($message.json_encode($context), 'example.test'));
     }
@@ -227,14 +224,13 @@ class StoreEmailTest extends TestCase
         $this->assertTrue(Notification::sent(new AnonymousNotifiable, AccountChanged::class)->sole()->byOwner);
     }
 
-    public function test_only_an_owner_can_send_the_test_and_only_to_their_own_address(): void
+    public function test_settings_mention_the_store_email_only_to_an_owner_who_must_set_it_up(): void
     {
-        Notification::fake();
-        $this->actingAs($this->cashier)->post(route('profile.settings.test-email'))->assertForbidden();
-        $this->get(route('profile.settings.edit'))->assertDontSee('Store email');
+        $this->actingAs($this->owner)->get(route('profile.settings.edit'))->assertOk()->assertDontSee('Store email');
 
-        $this->actingAs($this->owner)->post(route('profile.settings.test-email'), ['email' => 'other@example.test'])->assertSessionHas('status', 'Test email sent. Check your inbox and spam folder.');
-        $this->assertSame('owner@example.test', $this->sentTo(TestEmail::class));
+        config(['mail.default' => 'log']);
+        $this->get(route('profile.settings.edit'))->assertSee('Store email');
+        $this->actingAs($this->cashier)->get(route('profile.settings.edit'))->assertOk()->assertDontSee('Store email');
     }
 
     public function test_every_email_has_the_store_name_a_logo_and_a_plain_version(): void
@@ -242,12 +238,12 @@ class StoreEmailTest extends TestCase
         config(['mail.default' => 'array', 'app.url' => 'https://store.example.test']);
         $link = new ResetPasswordLink('synthetic-token', 'owner@example.test');
 
-        foreach ([$link, new ProfileVerificationCode('012345', 'password'), new AccountChanged('email', 'December 23, 2026, 9:00 AM'), new TestEmail] as $notice) {
+        foreach ([$link, new ProfileVerificationCode('012345', 'password'), new AccountChanged('email', 'December 23, 2026, 9:00 AM')] as $notice) {
             Notification::route('mail', 'owner@example.test')->notifyNow($notice);
         }
 
         $messages = Mail::mailer('array')->getSymfonyTransport()->messages()->map->getOriginalMessage();
-        $this->assertCount(4, $messages);
+        $this->assertCount(3, $messages);
 
         foreach ($messages as $message) {
             $this->assertSame('Wear Me Maanyag', $message->getFrom()[0]->getName());

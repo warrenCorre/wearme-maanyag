@@ -107,10 +107,6 @@ Route::patch('/profile/settings', [SettingsController::class, 'update'])
     ->middleware(['auth', 'role:store_owner,cashier'])
     ->name('profile.settings.update');
 
-Route::post('/profile/settings/test-email', [SettingsController::class, 'testEmail'])
-    ->middleware(['auth', 'role:store_owner', 'throttle:3,1,test-email:'])
-    ->name('profile.settings.test-email');
-
 Route::post('/profile/settings/backup', RecordsBackupController::class)
     ->middleware(['auth', 'role:store_owner', 'throttle:20,1'])
     ->name('profile.settings.backup');
