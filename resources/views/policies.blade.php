@@ -26,7 +26,7 @@
                 "To keep your account safe, we note the device and internet connection you log in with, and when you last used it.",
                 "When a Cashier's account is removed, their name and past records stay.",
                 "We keep a customer's name, contact number and address for deliveries and unpaid balances. The Store Owner can have old ones cleared in Settings.",
-                "Maanyag gets help from Google's AI. The Store Owner's questions and store information, like sales and product names, may be sent there to get an answer. Please don't type customer details in the chat.",
+                "Maanyag uses an outside AI service to write answers. The Store Owner's questions and store information, like sales and product names, may be sent to it. Please don't type customer details in the chat.",
                 'Saved chats with Maanyag are deleted '.\App\Models\AssistantConversation::retentionDays().' days after the last message.',
                 'Other companies help us keep the records online and send our emails.',
                 'You can update your own details in your profile. For anything else, ask the Store Owner.',
@@ -38,22 +38,19 @@
         <h1 class="text-center text-3xl font-bold tracking-tight">Policies</h1>
     @endunless
 
-    {{-- From tablets up the text scrolls inside the card; a phone simply scrolls the page. --}}
-    <article class="{{ $isSignedIn ? '' : 'mt-6' }} overflow-hidden rounded-3xl border border-rose-100 bg-surface shadow-card">
-        <div class="{{ $isSignedIn ? 'sm:max-h-[calc(100dvh-13rem)]' : 'sm:max-h-[55dvh]' }} space-y-6 overflow-y-auto p-5 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-rose-500 sm:p-7" tabindex="0" role="region" aria-label="Policies">
-            @foreach ($policies as $title => $points)
-                <section class="{{ $loop->first ? '' : 'border-t border-rose-100 pt-6' }}">
-                    <h2 class="font-display text-lg font-extrabold text-slate-900">{{ $title }}</h2>
-                    <ul class="mt-3 list-disc space-y-2.5 pl-5 text-sm font-medium leading-relaxed text-slate-600 marker:text-rose-400">
-                        @foreach ($points as $point)
-                            <li>{{ $point }}</li>
-                        @endforeach
-                    </ul>
-                </section>
-            @endforeach
+    <article class="{{ $isSignedIn ? '' : 'mt-6' }} space-y-7 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-8">
+        @foreach ($policies as $title => $points)
+            <section class="{{ $loop->first ? '' : 'border-t border-rose-100 pt-7' }}">
+                <h2 class="font-display text-lg font-extrabold sm:text-xl text-slate-900">{{ $title }}</h2>
+                <ul class="mt-4 list-disc space-y-3 pl-5 text-sm font-medium leading-relaxed sm:space-y-4 sm:text-base text-slate-600 marker:text-rose-400">
+                    @foreach ($points as $point)
+                        <li>{{ $point }}</li>
+                    @endforeach
+                </ul>
+            </section>
+        @endforeach
 
-            <p class="border-t border-rose-100 pt-4 text-xs font-medium text-slate-500">Last updated December 23, 2026</p>
-        </div>
+        <p class="border-t border-rose-100 pt-4 text-xs font-medium text-slate-500">Last updated December 23, 2026</p>
     </article>
 
     @unless ($isSignedIn)
