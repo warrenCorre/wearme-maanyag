@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
-use App\Services\AssistantStoreSignalsService;
+use App\Services\Assistant\AssistantStoreSignalsService;
 use Carbon\CarbonImmutable;
 use Database\Seeders\AssistantBrowserDemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;

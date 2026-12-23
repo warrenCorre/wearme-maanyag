@@ -4,9 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\AssistantConversationRenameRequest;
 use App\Models\AssistantConversation;
-use App\Services\AssistantChatTitleService;
-use App\Services\AssistantSavedChatService;
-use App\Services\AssistantTurnMemory;
+use App\Services\Assistant\AssistantChatTitleService;
+use App\Services\Assistant\AssistantSavedChatService;
+use App\Services\Assistant\AssistantTurnMemory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;

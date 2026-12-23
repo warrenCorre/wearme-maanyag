@@ -189,7 +189,7 @@ wearme-maanyag/
 │   ├── Http/Controllers/         # One controller per area
 │   ├── Http/Middleware/          # Role check and browser safety headers
 │   ├── Models/
-│   └── Services/                 # Business rules; Assistant* files belong to Maanyag
+│   └── Services/                 # Business rules; Assistant/ holds the files of Maanyag
 ├── config/assistant.php          # Assistant switches and limits
 ├── database/migrations/          # tbl_* schema
 ├── docs/                         # Deployment guide and code reviews

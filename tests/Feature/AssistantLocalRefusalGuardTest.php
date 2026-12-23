@@ -3,8 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\User;
-use App\Services\AssistantAgenticTurnService;
-use App\Services\AssistantLocalRefusalGuard;
+use App\Services\Assistant\AssistantAgenticTurnService;
+use App\Services\Assistant\AssistantLocalRefusalGuard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;

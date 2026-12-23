@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Services\AssistantScopeAuditService;
+use App\Services\Assistant\AssistantScopeAuditService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\Client\RequestException;

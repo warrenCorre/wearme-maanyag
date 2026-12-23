@@ -5,7 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Notifications\ProfileVerificationCode;
 use App\Providers\AppServiceProvider;
-use App\Services\AssistantAnswerService;
+use App\Services\Assistant\AssistantAnswerService;
 use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\AnonymousNotifiable;

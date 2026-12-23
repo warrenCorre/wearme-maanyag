@@ -6,6 +6,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\StoreActivity;
 use App\Models\User;
+use App\Services\Assistant\AssistantCurrentActivityService;
 use Illuminate\Support\Collection;
 
 class ProfileActivityService

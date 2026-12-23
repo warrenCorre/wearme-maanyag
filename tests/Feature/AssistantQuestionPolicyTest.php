@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Services\AssistantQuestionPolicy;
+use App\Services\Assistant\AssistantQuestionPolicy;
 use Carbon\CarbonImmutable;
 use Tests\TestCase;
 

@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Services\AssistantReportBuilder;
-use App\Services\AssistantReportPdfRenderer;
-use App\Services\AssistantReportService;
-use App\Services\AssistantReportSpec;
-use App\Services\AssistantSalesCalendarDate;
+use App\Services\Assistant\AssistantReportBuilder;
+use App\Services\Assistant\AssistantReportPdfRenderer;
+use App\Services\Assistant\AssistantReportService;
+use App\Services\Assistant\AssistantReportSpec;
+use App\Services\Assistant\AssistantSalesCalendarDate;
 use App\Services\ReportChartImage;
 use App\Services\ReportExportService;
 use App\Services\ReportPdf;

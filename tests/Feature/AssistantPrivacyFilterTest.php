@@ -4,7 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\SalesTransaction;
 use App\Models\User;
-use App\Services\AssistantPrivacyFilter;
+use App\Services\Assistant\AssistantPrivacyFilter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;

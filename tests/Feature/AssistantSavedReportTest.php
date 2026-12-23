@@ -6,7 +6,7 @@ use App\Models\AssistantConversation;
 use App\Models\AssistantMessage;
 use App\Models\AssistantSavedReport;
 use App\Models\User;
-use App\Services\AssistantSavedReportService;
+use App\Services\Assistant\AssistantSavedReportService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory as HttpFactory;

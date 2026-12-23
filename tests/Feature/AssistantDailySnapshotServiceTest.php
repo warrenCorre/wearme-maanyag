@@ -8,7 +8,7 @@ use App\Models\ProductInventoryRevision;
 use App\Models\SalesTransaction;
 use App\Models\UnpaidPayment;
 use App\Models\User;
-use App\Services\AssistantDailySnapshotService;
+use App\Services\Assistant\AssistantDailySnapshotService;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\QueryException;

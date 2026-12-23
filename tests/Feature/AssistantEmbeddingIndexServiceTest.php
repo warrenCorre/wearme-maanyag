@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Embedding;
-use App\Services\AssistantEmbeddingIndexService;
+use App\Services\Assistant\AssistantEmbeddingIndexService;
 use App\Services\GeminiClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Mockery;

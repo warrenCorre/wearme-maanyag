@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Services\AssistantStoreTurnScreen;
+use App\Services\Assistant\AssistantStoreTurnScreen;
 use Tests\TestCase;
 
 class AssistantStoreTurnScreenTest extends TestCase

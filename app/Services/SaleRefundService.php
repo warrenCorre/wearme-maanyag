@@ -9,6 +9,7 @@ use App\Models\SaleRefund;
 use App\Models\SalesTransaction;
 use App\Models\SalesTransactionItem;
 use App\Models\User;
+use App\Services\Assistant\AssistantDailySnapshotService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;

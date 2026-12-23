@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Services\AssistantResponseValidator;
+use App\Services\Assistant\AssistantResponseValidator;
 use Tests\TestCase;
 
 class AssistantResponseValidatorTest extends TestCase
