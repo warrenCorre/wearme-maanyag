@@ -98,7 +98,7 @@
                 </a>
             </header>
 
-            <div id="assistant-messages" class="scroll-fade relative flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-5 py-6 sm:px-8" aria-live="polite" data-scroll-fade>
+            <div id="assistant-messages" class="relative flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-5 py-6 sm:px-8" aria-live="polite">
                 @foreach ($savedMessages as $savedMessage)
                     @if ($savedMessage->role === 'owner')
                         <x-assistant.question>{{ $savedMessage->body }}</x-assistant.question>
