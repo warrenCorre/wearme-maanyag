@@ -6,6 +6,7 @@ use App\Http\Requests\AssistantConversationRenameRequest;
 use App\Models\AssistantConversation;
 use App\Services\AssistantChatTitleService;
 use App\Services\AssistantSavedChatService;
+use App\Services\AssistantTurnMemory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -40,14 +41,12 @@ class AssistantConversationController extends Controller
         return response()->json(['conversation' => ['id' => $savedConversation->id, 'title' => $titles->name($savedConversation)]]);
     }
 
-    public function destroy(Request $request, AssistantConversation $conversation): RedirectResponse
+    public function destroy(Request $request, AssistantConversation $conversation, AssistantTurnMemory $memory): RedirectResponse
     {
         abort_unless($conversation->user_id === $request->user()->id, 404);
 
-        $active = $request->session()->cache()->get('assistant.active_conversation');
-
-        if (is_array($active) && ($active['id'] ?? null) === $conversation->id) {
-            $this->forgetOpenChat($request);
+        if ($memory->openChatId($request) === $conversation->id) {
+            $memory->forget($request);
         }
 
         $conversation->delete();
@@ -55,19 +54,12 @@ class AssistantConversationController extends Controller
         return redirect()->route('assistant.index')->with('status', 'Chat deleted.');
     }
 
-    public function clear(Request $request, AssistantSavedChatService $savedChats): RedirectResponse
+    public function clear(Request $request, AssistantSavedChatService $savedChats, AssistantTurnMemory $memory): RedirectResponse
     {
         $deleted = $savedChats->deleteAllFor($request->user());
-        $this->forgetOpenChat($request);
+        $memory->forget($request);
 
         return redirect()->route('profile.settings.edit')
             ->with('status', $deleted > 0 ? 'All your saved chats were deleted.' : 'You had no saved chats.');
-    }
-
-    private function forgetOpenChat(Request $request): void
-    {
-        $request->session()->cache()->forget('assistant.visit_context');
-        $request->session()->cache()->forget('assistant.public_chat_history');
-        $request->session()->cache()->forget('assistant.active_conversation');
     }
 }
