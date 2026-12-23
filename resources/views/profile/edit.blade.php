@@ -72,12 +72,12 @@
                         @if ($purpose === 'password')
                             <div>
                                 <label class="text-sm font-bold text-slate-700" for="password">New password</label>
-                                <input class="{{ $field }} mt-2" type="password" id="password" data-password-strength name="password" minlength="10" autocomplete="new-password" aria-describedby="requirements" required>
-                                <p class="mt-2 text-xs font-medium text-slate-500" id="requirements">At least 10 characters, with letters and numbers.</p>
+                                <input class="{{ $field }} mt-2" type="password" id="password" data-password-new data-password-strength name="password" autocomplete="new-password" aria-describedby="password-rules" required>
+                                <x-password-rules />
                             </div>
                             <div>
                                 <label class="text-sm font-bold text-slate-700" for="password_confirmation">Confirm new password</label>
-                                <input class="{{ $field }} mt-2" type="password" id="password_confirmation" data-password-match="password" name="password_confirmation" minlength="10" autocomplete="new-password" required>
+                                <input class="{{ $field }} mt-2" type="password" id="password_confirmation" data-password-match="password" name="password_confirmation" autocomplete="new-password" required>
                             </div>
                         @endif
                         <x-form-actions>

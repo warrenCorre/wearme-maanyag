@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Notifications\ProfileVerificationCode;
 use App\Providers\AppServiceProvider;
 use App\Services\AssistantAnswerService;
+use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\DB;
@@ -13,6 +14,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password as PasswordRule;
 use Mockery\MockInterface;
 use Tests\TestCase;
 
@@ -207,6 +209,29 @@ class AccountSecurityTest extends TestCase
             'email' => 'cashier@example.test', 'password' => 'synthetic-password-123',
         ])->assertSessionHasErrors(['email' => 'Your account is inactive.']);
         $this->assertGuest();
+    }
+
+    public function test_the_cashier_form_lists_what_a_new_password_needs(): void
+    {
+        $owner = $this->createUser('store_owner', 'owner@example.test');
+        $cashier = $this->createUser('cashier', 'cashier@example.test');
+
+        foreach ([route('cashiers.create'), route('cashiers.edit', $cashier)] as $form) {
+            $this->actingAs($owner)->get($form)->assertOk()
+                ->assertSeeInOrder(['data-password-new data-password-strength', 'data-password-rules', '10+ characters', 'data-password-match="password"'], false);
+        }
+    }
+
+    public function test_a_leaked_password_is_refused_in_plain_words(): void
+    {
+        $owner = $this->createUser('store_owner', 'owner@example.test');
+        PasswordRule::defaults(fn (): PasswordRule => PasswordRule::min(10)->letters()->numbers()->uncompromised());
+        $this->mock(UncompromisedVerifier::class)->shouldReceive('verify')->once()->andReturnFalse();
+
+        $this->post(route('password.update'), [
+            'token' => Password::createToken($owner), 'email' => $owner->email,
+            'password' => 'Fresh-password-2026', 'password_confirmation' => 'Fresh-password-2026',
+        ])->assertSessionHasErrors(['password' => 'The given password has appeared in a data leak. Please choose a different password.']);
     }
 
     public function test_new_passwords_need_ten_characters_with_letters_and_numbers(): void

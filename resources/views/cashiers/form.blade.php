@@ -44,15 +44,16 @@
                 </div>
                 <div class="md:col-span-2 border-t border-rose-100 pt-5">
                     <h3 class="text-sm font-bold text-slate-900">Password</h3>
-                    <p class="mt-1 text-xs font-medium text-slate-500">{{ $cashier->exists ? 'Leave blank to keep the current one.' : 'The cashier logs in with this.' }} Use at least 10 characters, with letters and numbers.</p>
+                    <p class="mt-1 text-xs font-medium text-slate-500">{{ $cashier->exists ? 'Leave blank to keep the current one.' : 'The cashier logs in with this.' }}</p>
                 </div>
                 <div>
                     <label class="text-sm font-bold text-slate-700" for="password">{{ $cashier->exists ? 'New password' : 'Password' }}</label>
-                    <input class="mt-2 w-full rounded-xl border border-rose-200 bg-surface px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="password" id="password" data-password-strength name="password" minlength="10" {{ $cashier->exists ? '' : 'required' }}>
+                    <input class="mt-2 w-full rounded-xl border border-rose-200 bg-surface px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="password" id="password" data-password-new data-password-strength name="password" autocomplete="new-password" aria-describedby="password-rules" {{ $cashier->exists ? '' : 'required' }}>
+                    <x-password-rules />
                 </div>
                 <div>
                     <label class="text-sm font-bold text-slate-700" for="password_confirmation">Confirm password</label>
-                    <input class="mt-2 w-full rounded-xl border border-rose-200 bg-surface px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="password" id="password_confirmation" data-password-match="password" name="password_confirmation" minlength="10" {{ $cashier->exists ? '' : 'required' }}>
+                    <input class="mt-2 w-full rounded-xl border border-rose-200 bg-surface px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="password" id="password_confirmation" data-password-match="password" name="password_confirmation" autocomplete="new-password" {{ $cashier->exists ? '' : 'required' }}>
                 </div>
             </div>
 

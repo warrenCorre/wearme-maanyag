@@ -40,12 +40,12 @@
                 id="password"
                 name="password"
                 placeholder="New password"
-                minlength="10"
+                data-password-new
                 autocomplete="new-password"
                 aria-describedby="password-rules"
                 required
             >
-            <p class="mt-2 text-xs font-medium text-slate-500" id="password-rules">At least 10 characters, with letters and numbers.</p>
+            <x-password-rules />
         </div>
 
         <div class="mt-4">
@@ -55,6 +55,7 @@
                 type="password"
                 id="password_confirmation"
                 name="password_confirmation"
+                data-password-match="password"
                 placeholder="Same password again"
                 autocomplete="new-password"
                 required

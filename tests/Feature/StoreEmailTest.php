@@ -100,7 +100,7 @@ class StoreEmailTest extends TestCase
         $this->post(route('password.email'), ['email' => 'owner@example.test']);
         $link = Notification::sent(new AnonymousNotifiable, ResetPasswordLink::class)->sole();
 
-        $this->get($link->url)->assertOk()->assertSee('Save password')->assertSee('At least 10 characters');
+        $this->get($link->url)->assertOk()->assertSee('Save password')->assertSeeInOrder(['data-password-new', 'data-password-rules', '10+ characters', 'A letter', 'A number', 'data-password-match="password"'], false);
         $this->post(route('password.update'), [
             'token' => $link->token, 'email' => 'owner@example.test', 'password' => 'Fresh-password-2026', 'password_confirmation' => 'Fresh-password-2026',
         ])->assertRedirect(route('password.changed'));

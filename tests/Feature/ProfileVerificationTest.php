@@ -71,7 +71,8 @@ class ProfileVerificationTest extends TestCase
     {
         $token = Password::createToken($this->cashier);
         $code = $this->start();
-        $this->get(route('profile.verification.show', 'password'))->assertOk()->assertSee('Check your email')->assertDontSee($code);
+        $this->get(route('profile.verification.show', 'password'))->assertOk()->assertSee('Check your email')->assertDontSee($code)
+            ->assertSeeInOrder(['data-password-new data-password-strength', 'data-password-rules', 'data-password-match="password"'], false);
         $this->patch(route('profile.verification.confirm', 'password'), [
             'code' => $code, 'password' => 'abc', 'password_confirmation' => 'abc',
         ])->assertSessionHasErrors('password')->assertSessionMissing('_old_input.code');

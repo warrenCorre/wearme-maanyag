@@ -1,4 +1,4 @@
-{{-- Show/hide button for password fields. Inline on purpose: it works on the auth pages, which do not load the Vite JS bundle. --}}
+{{-- Show/hide button and live hints for password fields. Inline on purpose: it works on the auth pages, which do not load the Vite JS bundle. --}}
 <script>
     (() => {
         const eye = '<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
@@ -44,76 +44,156 @@
             });
         });
 
-        const addNote = (input) => {
+        const addNote = (after) => {
             const note = document.createElement('div');
 
             note.className = 'mt-2 hidden';
             note.setAttribute('aria-live', 'polite');
-            (input.closest('[data-password-field]') ?? input).insertAdjacentElement('afterend', note);
+            after.insertAdjacentElement('afterend', note);
 
             return note;
         };
 
-        document.querySelectorAll('input[data-password-strength]').forEach((input) => {
-            const note = addNote(input);
+        // Red only once the person has left the field or tried to save, never while they are still typing the first time.
+        const whenJudged = (input, judge) => {
+            const field = input.closest('[data-password-field]') ?? input;
+
+            field.addEventListener('focusout', (event) => {
+                if (input.value !== '' && !field.contains(event.relatedTarget)) {
+                    judge();
+                }
+            });
+
+            // Our own words are on the page, so the browser's bubble is not needed.
+            input.addEventListener('invalid', (event) => {
+                event.preventDefault();
+                judge();
+
+                if (input.form?.querySelector('input:invalid') === input) {
+                    input.focus();
+                }
+            });
+        };
+
+        const markInvalid = (input, invalid) => {
+            input.classList.toggle('border-rose-500!', invalid);
+
+            if (invalid) {
+                input.setAttribute('aria-invalid', 'true');
+            } else {
+                input.removeAttribute('aria-invalid');
+            }
+        };
+
+        // The same rules as Password::defaults(); the server checks them again.
+        const rules = {
+            length: (value) => [...value].length >= 10,
+            letter: (value) => /\p{L}/u.test(value),
+            number: (value) => /\p{N}/u.test(value),
+        };
+
+        document.querySelectorAll('input[data-password-new]').forEach((input) => {
+            const list = document.getElementById(input.getAttribute('aria-describedby'));
+            const strength = input.hasAttribute('data-password-strength') ? addNote(list) : null;
             const levels = [
-                ['Too short', 'bg-rose-500', 'text-rose-700', 'Use at least 10 characters.'],
-                ['Weak', 'bg-rose-500', 'text-rose-700', 'Add numbers, capitals or symbols.'],
+                ['Weak', 'bg-amber-400', 'text-amber-800', 'Add capitals or symbols.'],
                 ['Fair', 'bg-amber-400', 'text-amber-800', 'Mix in another kind of character.'],
                 ['Good', 'bg-emerald-400', 'text-emerald-700', 'Longer passwords are even safer.'],
                 ['Strong', 'bg-emerald-600', 'text-emerald-800', 'Nice, hard to guess.'],
             ];
+            let judged = false;
+
+            const showStrength = (value) => {
+                const kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((pattern) => pattern.test(value)).length;
+                const level = Math.min(4, Math.max(1, kinds - 1 + (value.length >= 14 ? 1 : 0)));
+                const [label, bar, text, hint] = levels[level - 1];
+                const segments = [1, 2, 3, 4].map((step) => `<span class="h-1.5 flex-1 rounded-full ${step <= level ? bar : 'bg-rose-100'}"></span>`).join('');
+
+                strength.innerHTML = `<div class="flex gap-1">${segments}</div><p class="mt-1.5 text-xs font-semibold ${text}">${label} · <span class="font-medium text-slate-500">${hint}</span></p>`;
+            };
+
+            const check = () => {
+                const value = input.value;
+                let allMet = true;
+
+                list.querySelectorAll('[data-rule]').forEach((item) => {
+                    const met = rules[item.dataset.rule](value);
+                    const state = met ? 'met' : (judged ? 'missing' : '');
+                    allMet &&= met;
+
+                    if ((item.dataset.state ?? '') !== state) {
+                        if (state === '') {
+                            delete item.dataset.state;
+                        } else {
+                            item.dataset.state = state;
+                        }
+
+                        item.querySelector('[data-rule-state]').textContent = { met: ', done', missing: ', still needed' }[state] ?? '';
+                    }
+                });
+
+                input.setCustomValidity(value === '' || allMet ? '' : 'Use 10 or more characters, with a letter and a number.');
+                markInvalid(input, judged && !allMet);
+
+                if (strength) {
+                    strength.classList.toggle('hidden', !allMet);
+
+                    if (allMet) {
+                        showStrength(value);
+                    }
+                }
+            };
 
             input.addEventListener('input', () => {
-                const value = input.value;
-
-                if (value === '') {
-                    note.classList.add('hidden');
-
-                    return;
-                }
-
-                let level = 0;
-
-                if (value.length >= 10) {
-                    const kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((pattern) => pattern.test(value)).length;
-
-                    level = Math.min(4, Math.max(1, kinds - 1 + (value.length >= 14 ? 1 : 0)));
-                }
-
-                const [label, bar, text, hint] = levels[level];
-                const segments = [1, 2, 3, 4].map((step) => `<span class="h-1.5 flex-1 rounded-full ${step <= Math.max(level, 1) ? bar : 'bg-rose-100'}"></span>`).join('');
-
-                note.innerHTML = `<div class="flex gap-1">${segments}</div><p class="mt-1.5 text-xs font-semibold ${text}"><span data-strength-label></span> · <span class="font-medium text-slate-500" data-strength-hint></span></p>`;
-                note.querySelector('[data-strength-label]').textContent = label;
-                note.querySelector('[data-strength-hint]').textContent = hint;
-                note.classList.remove('hidden');
+                // An emptied field starts over.
+                judged &&= input.value !== '';
+                check();
+            });
+            whenJudged(input, () => {
+                judged = true;
+                check();
             });
         });
 
         document.querySelectorAll('input[data-password-match]').forEach((input) => {
             const source = document.getElementById(input.dataset.passwordMatch);
-            const note = addNote(input);
 
             if (!source) {
                 return;
             }
 
+            const note = addNote(input.closest('[data-password-field]') ?? input);
+            let judged = false;
+
             const check = () => {
-                if (input.value === '') {
+                const matches = input.value === source.value;
+                const text = matches ? '✓ Passwords match' : (input.value === '' ? 'Type the same password again' : 'Passwords do not match yet');
+
+                input.setCustomValidity(matches ? '' : 'Type the same password again.');
+                markInvalid(input, judged && !matches);
+
+                if (input.value === '' && (!judged || matches)) {
                     note.classList.add('hidden');
 
                     return;
                 }
 
-                const matches = input.value === source.value;
+                note.className = `mt-2 text-xs font-semibold ${matches ? 'text-emerald-700' : (judged ? 'text-rose-700' : 'text-slate-500')}`;
 
-                note.className = `mt-2 text-xs font-semibold ${matches ? 'text-emerald-700' : 'text-rose-700'}`;
-                note.textContent = matches ? '✓ Passwords match' : 'Passwords do not match yet';
+                if (note.textContent !== text) {
+                    note.textContent = text;
+                }
             };
 
-            input.addEventListener('input', check);
+            input.addEventListener('input', () => {
+                judged &&= input.value !== '';
+                check();
+            });
             source.addEventListener('input', check);
+            whenJudged(input, () => {
+                judged = true;
+                check();
+            });
         });
     })();
 </script>
