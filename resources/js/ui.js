@@ -289,9 +289,14 @@ function initCountUp() {
     });
 }
 
+/** The glide on screen now, so a quick second pick starts clean instead of on top of it. */
+let runningGlide = [];
+
 /**
- * Glide the highlight from the item that had it to the one just picked. Only paint moves: the item keeps its
- * own classes, so the page patching after a filter still sees it as unchanged.
+ * Glide the highlight from the item that had it to the one just picked; call it once the pick shows. Every item
+ * on the way paints only its own part of the highlight, together with its own word in the picked colour, so each
+ * letter stays readable while the edge crosses it. Only paint moves: the items keep their classes, so the page
+ * patching after a filter still sees them as unchanged.
  */
 function glideHighlight(from, to) {
     if (!from || !to || from === to || window.prefersReducedMotion() || typeof to.animate !== 'function') {
@@ -305,15 +310,73 @@ function glideHighlight(from, to) {
         return;
     }
 
-    const backgroundColor = getComputedStyle(from).backgroundColor;
-    const timing = { duration: 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' };
-    const layer = { opacity: 1, backgroundColor };
+    runningGlide.forEach((animation) => animation.cancel());
+    [from, to].forEach((item) => item.getAnimations().forEach((animation) => animation instanceof CSSTransition && animation.finish()));
 
-    to.animate([
-        { ...layer, left: `${start.left - end.left - to.clientLeft}px`, width: `${start.width}px` },
-        { ...layer, left: `${-to.clientLeft}px`, width: `${end.width}px` },
-    ], { ...timing, pseudoElement: '::before' });
-    to.animate([{ backgroundColor: 'transparent' }, { backgroundColor: 'transparent' }], timing);
+    let group = from.parentElement;
+
+    while (!group.contains(to)) {
+        group = group.parentElement;
+    }
+
+    // The items are the ones app.css gives a highlight layer.
+    const items = [...group.querySelectorAll(from.localName)]
+        .filter((item) => getComputedStyle(item, '::before').content === '""')
+        .map((item) => ({ item, box: item.getBoundingClientRect() }))
+        .filter(({ box }) => box.width > 0 && Math.abs(box.top - end.top) <= 4);
+
+    const read = (item) => {
+        const { backgroundColor, borderColor, color } = getComputedStyle(item);
+
+        return { backgroundColor, borderColor, color };
+    };
+    const [picked, plain] = [read(to), read(from)];
+    const timing = { duration: 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' };
+    const radius = Math.min(parseFloat(getComputedStyle(to).borderTopLeftRadius) || 0, end.height / 2);
+    const isSwitch = plain.backgroundColor === 'rgba(0, 0, 0, 0)';
+
+    runningGlide = items.flatMap(({ item, box }, index) => {
+        // Items without a background of their own share one track, so the highlight also fills the gap between them
+        // (half a pixel over, or a hairline shows where two parts meet).
+        const reach = isSwitch ? {
+            before: item.clientLeft + (index > 0 ? Math.max(0, box.left - items[index - 1].box.right) / 2 : 0),
+            after: item.clientLeft + (index < items.length - 1 ? Math.max(0, items[index + 1].box.left - box.right) / 2 + 0.5 : 0),
+            block: item.clientTop,
+        } : { before: 0, after: 0, block: 0 };
+        const [left, right] = [box.left + item.clientLeft - reach.before, box.right - item.clientLeft + reach.after];
+        const edge = isSwitch ? 0 : to.clientLeft;
+        const windowAt = (rect) => `inset(0 ${right - rect.right + edge}px 0 ${rect.left + edge - left}px round ${radius}px)`;
+
+        // Icons cannot be copied into the layer: there it slides under them instead.
+        const word = item.querySelector(':scope > :not(input)') ? null : item.textContent.trim().replace(/\s+/g, ' ');
+        const layer = {
+            opacity: 1,
+            zIndex: word ? 1 : -1,
+            top: `${-reach.block}px`,
+            bottom: `${-reach.block}px`,
+            left: `${-reach.before}px`,
+            width: `${right - left}px`,
+            paddingLeft: `${reach.before}px`,
+            paddingRight: `${reach.after}px`,
+            backgroundColor: picked.backgroundColor,
+            color: picked.color,
+            ...(isSwitch ? { borderRadius: '0px' } : {}),
+        };
+        const glide = [item.animate([{ ...layer, clipPath: windowAt(start) }, { ...layer, clipPath: windowAt(end) }], { ...timing, pseudoElement: '::before' })];
+
+        if (word) {
+            glide.push(item.animate([{ '--glide-word': JSON.stringify(word) }, { '--glide-word': JSON.stringify(word) }], timing));
+        }
+
+        if (item === to) {
+            // Until the highlight has settled, the picked item itself still looks like the others.
+            const waiting = { backgroundColor: plain.backgroundColor, borderColor: plain.borderColor, ...(word ? { color: plain.color } : {}) };
+            glide.push(item.animate([waiting, waiting], timing));
+            glide.push(item.animate([{ boxShadow: 'none', offset: 0 }, { boxShadow: 'none', offset: 0.7 }, { offset: 1 }], timing));
+        }
+
+        return glide;
+    });
 }
 
 window.glideHighlight = glideHighlight;
@@ -881,10 +944,15 @@ function initSoftNavigation(feedback) {
             return;
         }
 
-        glideHighlight(current, link);
+        // A smaller link in the same row (Cancelled on Unpaid sales) has its own look, so it waits for the page.
+        if (link.offsetHeight !== current.offsetHeight) {
+            return;
+        }
+
         const [onClass, offClass] = [current.className, link.className];
         link.className = onClass;
         current.className = offClass;
+        glideHighlight(current, link);
     };
 
     /** The address a link in the content leads to when it only changes this same page, otherwise null. */

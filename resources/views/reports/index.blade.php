@@ -449,8 +449,9 @@
 
                 tabs.forEach(function (tab, index) {
                     tab.button.addEventListener('click', function () {
-                        window.glideHighlight?.(tabs[1 - index].button.getAttribute('aria-selected') === 'true' ? tabs[1 - index].button : null, tab.button);
+                        const previous = tabs[1 - index].button.getAttribute('aria-selected') === 'true' ? tabs[1 - index].button : null;
                         chooseReport(index);
+                        window.glideHighlight?.(previous, tab.button);
                     });
                     tab.button.addEventListener('keydown', function (event) {
                         if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {

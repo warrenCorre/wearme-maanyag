@@ -721,21 +721,26 @@ html[data-soft-swapped] :is(.stack-table tbody > tr, [data-list-row]) {
 }
 
 /*
- * The pink highlight of tabs, filters and short choices glides to the one just picked (glideHighlight in
- * ui.js moves this layer, under the words). At rest it is invisible and the item's own colour shows.
+ * The pink highlight of tabs, filters and short choices glides to the one just picked. While it moves
+ * (glideHighlight in ui.js), each item shows its own part of it on this layer, with its own word in the picked
+ * colour. At rest the layer is empty and invisible, and the item's own colour shows.
  */
 :is([data-soft-region] :is(form, nav) a.rounded-full, .report-tab, label.rounded-full:has(> input[type='radio'].sr-only), input[type='radio'].peer.sr-only + span) {
     position: relative;
     isolation: isolate;
 
     &::before {
-        content: '';
+        content: var(--glide-word, '');
         position: absolute;
         inset-block: 0;
         left: 0;
         z-index: -1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
         width: 100%;
         border-radius: inherit;
+        white-space: nowrap;
         opacity: 0;
         pointer-events: none;
     }
