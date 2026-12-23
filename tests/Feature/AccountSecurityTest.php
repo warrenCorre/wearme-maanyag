@@ -135,7 +135,7 @@ class AccountSecurityTest extends TestCase
     {
         $owner = $this->createUser('store_owner', 'owner@example.test');
 
-        foreach (['profile.edit', 'profile.settings.edit', 'cashiers.create', 'products.create'] as $page) {
+        foreach (['profile.edit', 'cashiers.create', 'products.create'] as $page) {
             $html = $this->actingAs($owner)->get(route($page))->assertOk()->getContent();
             $form = Str::of($html)->after('data-guard-unsaved')->before('</form>')->toString();
             $afterSave = Str::afterLast($form, 'Save');
@@ -209,6 +209,20 @@ class AccountSecurityTest extends TestCase
             'email' => 'cashier@example.test', 'password' => 'synthetic-password-123',
         ])->assertSessionHasErrors(['email' => 'Your account is inactive.']);
         $this->assertGuest();
+    }
+
+    public function test_settings_are_grouped_and_one_save_bar_belongs_to_their_form(): void
+    {
+        $save = 'type="submit"[^>]*form="settings-form"|form="settings-form"[^>]*type="submit"';
+
+        foreach (['store_owner' => ['Look', 'Store', 'Account', 'Tools'], 'cashier' => ['Look', 'Account', 'More']] as $role => $titles) {
+            $page = $this->actingAs($this->createUser($role, $role.'@example.test'))->get(route('profile.settings.edit'))->assertOk()->getContent();
+            preg_match_all('/<h2[^>]*id="settings-[^>]*>([^<]*)</', $page, $found);
+
+            $this->assertSame($titles, $found[1]);
+            $this->assertSame(1, preg_match_all('/<button[^>]*(?:'.$save.')/', $page));
+            $this->assertStringContainsString('<form class="space-y-8" id="settings-form"', $page);
+        }
     }
 
     public function test_the_cashier_form_lists_what_a_new_password_needs(): void
