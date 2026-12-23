@@ -10,12 +10,12 @@
 @endsection
 
 @section('content')
-    <div class="grid gap-6 lg:grid-cols-[minmax(0,0.6fr)_minmax(0,1.6fr)]">
-        <div class="flex min-w-0 flex-col gap-6 self-start">
+    <div class="grid gap-6 short:gap-4 lg:grid-cols-[minmax(0,0.6fr)_minmax(0,1.6fr)]">
+        <div class="flex min-w-0 flex-col gap-6 self-start short:gap-4 xl:max-h-(--page-room)">
         <section class="rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6">
             <h2 class="mt-1 text-xl font-bold">New category</h2>
 
-            <form class="mt-6 space-y-4" method="POST" action="{{ route('categories.store') }}">
+            <form class="mt-6 space-y-4 short:mt-3 short:space-y-3" method="POST" action="{{ route('categories.store') }}">
                 @csrf
                 <div>
                     <label class="text-sm font-bold text-slate-700" for="category_name">Category name</label>
@@ -32,7 +32,7 @@
                 $mostProducts = $chartRows->max('products_count');
                 $emptyCount = $categories->where('products_count', 0)->count();
             @endphp
-            <section class="rounded-3xl border border-rose-100 bg-surface p-5 shadow-card max-lg:hidden sm:p-6" aria-labelledby="category-chart">
+            <section class="rounded-3xl border border-rose-100 bg-surface p-5 shadow-card max-lg:hidden sm:p-6 xl:relative xl:min-h-0 xl:overflow-y-auto" aria-labelledby="category-chart">
                 <h2 id="category-chart" class="text-lg font-bold">Products per category</h2>
                 <ul class="mt-4 space-y-3.5">
                     @foreach ($chartRows as $row)
@@ -54,7 +54,8 @@
         @endif
         </div>
 
-        <section class="min-w-0 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6">
+        {{-- A long list scrolls inside its card, so the form and chart beside it stay in view. --}}
+        <section class="min-w-0 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6 xl:flex xl:max-h-(--page-room) xl:min-h-0 xl:flex-col">
             <div class="flex items-center justify-between gap-4">
                 <div>
                     <h2 class="mt-1 text-xl font-bold">Categories</h2>
@@ -96,9 +97,9 @@
                     @endforeach
                 </ul>
 
-                <div class="relative mt-6 overflow-x-auto max-xl:hidden">
+                <div class="relative mt-6 min-h-0 overflow-auto short:mt-3 max-xl:hidden">
                     <table class="stack-table w-full min-w-[620px] text-left text-sm">
-                        <thead class="border-b border-rose-200 bg-rose-50/60 text-xs font-semibold text-rose-800/80">
+                        <thead class="sticky top-0 z-10 border-b border-rose-200 bg-rose-50 text-xs font-semibold text-rose-800/80">
                             <tr>
                                 <th class="px-3 py-3">Name</th>
                                 <th class="px-3 py-3">Status</th>

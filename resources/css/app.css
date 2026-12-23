@@ -1730,8 +1730,8 @@ dialog .maanyag-avatar :is(.mya-float, .mya-shadow, .mya-tag, .mya-sweat) { anim
     background-image: none;
 }
 
-/* On a laptop screen with room to spare, My profile's banner grows so the page is not left half empty. Edit keeps the short one, so it still fits. */
-@media (min-width: 1280px) and (min-height: 700px) {
+/* On a tall desktop screen with room to spare, My profile's banner grows so the page is not left half empty. Edit keeps the short one, so it still fits. */
+@media (min-width: 1280px) and (min-height: 900px) {
     .profile-cover.is-roomy {
         height: 13rem;
     }
