@@ -91,6 +91,25 @@
             @endif
 
             @if ($isOwner)
+                <div id="store-email" class="flex scroll-mt-8 items-center justify-between gap-6 py-5">
+                    <div class="min-w-0">
+                        <p class="text-sm font-bold text-slate-900">Store email</p>
+                        @if ($errors->has('store_email'))
+                            <p class="mt-1 text-xs font-semibold text-rose-700" role="alert">{{ $errors->first('store_email') }}</p>
+                        @elseif ($canSendEmail)
+                            <p class="mt-1 text-xs font-medium wrap-anywhere text-slate-500">Sends from {{ config('mail.from.address') }}. The test goes to your own email.</p>
+                        @else
+                            <p class="mt-1 text-xs font-semibold text-amber-700">Not set up yet, so password links and codes can't be sent.</p>
+                        @endif
+                    </div>
+                    @if ($canSendEmail)
+                        <form class="shrink-0" method="POST" action="{{ route('profile.settings.test-email') }}">
+                            @csrf
+                            <x-button type="submit" size="sm" variant="outline" icon="mail" aria-label="Send a test email to yourself">Test</x-button>
+                        </form>
+                    @endif
+                </div>
+
                 <div class="flex items-center justify-between gap-6 py-5">
                     <div class="min-w-0">
                         <p class="text-sm font-bold text-slate-900">Maanyag chats</p>

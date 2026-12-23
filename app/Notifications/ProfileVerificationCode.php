@@ -3,9 +3,8 @@
 namespace App\Notifications;
 
 use Illuminate\Notifications\Messages\MailMessage;
-use Illuminate\Notifications\Notification;
 
-class ProfileVerificationCode extends Notification
+class ProfileVerificationCode extends StoreNotification
 {
     public function __construct(
         public readonly string $code,
@@ -13,21 +12,16 @@ class ProfileVerificationCode extends Notification
         public readonly bool $newAddress = false,
     ) {}
 
-    /** @return list<string> */
-    public function via(object $notifiable): array
-    {
-        return ['mail'];
-    }
-
     public function toMail(object $notifiable): MailMessage
     {
-        $action = $this->newAddress ? 'verify your new email address' : "approve the change to your {$this->purpose}";
+        $action = $this->newAddress ? 'confirm your new email address' : "change your {$this->purpose}";
 
-        return (new MailMessage)
-            ->subject('Wear Me Maanyag verification code')
-            ->line("Use this code to {$action}.")
-            ->line("**{$this->code}**")
-            ->line('It expires in 10 minutes. Do not share it with anyone.')
-            ->line('If you did not request this change, leave the code unused and contact your store owner.');
+        return $this->storeMail(
+            'Your Wear Me Maanyag code',
+            'Your code',
+            ["Type this code in the store system to {$action}. It expires in 10 minutes."],
+            "Never share this code. Wasn't you? Leave it unused and change your password.",
+            code: $this->code,
+        );
     }
 }

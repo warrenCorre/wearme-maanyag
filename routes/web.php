@@ -38,12 +38,14 @@ Route::get('/forgot-password', [AuthController::class, 'showForgotPasswordForm']
     ->name('password.request');
 
 Route::post('/forgot-password', [AuthController::class, 'sendResetLinkEmail'])
+    ->middleware('throttle:5,1,password-email:')
     ->name('password.email');
 
 Route::get('/reset-password/{token}', [AuthController::class, 'showResetPasswordForm'])
     ->name('password.reset');
 
 Route::post('/reset-password', [AuthController::class, 'resetPassword'])
+    ->middleware('throttle:10,1,password-reset:')
     ->name('password.update');
 
 Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
@@ -90,6 +92,10 @@ Route::get('/profile/settings', [SettingsController::class, 'edit'])
 Route::patch('/profile/settings', [SettingsController::class, 'update'])
     ->middleware(['auth', 'role:store_owner,cashier'])
     ->name('profile.settings.update');
+
+Route::post('/profile/settings/test-email', [SettingsController::class, 'testEmail'])
+    ->middleware(['auth', 'role:store_owner', 'throttle:3,1,test-email:'])
+    ->name('profile.settings.test-email');
 
 Route::post('/profile/settings/backup', RecordsBackupController::class)
     ->middleware(['auth', 'role:store_owner', 'throttle:20,1'])

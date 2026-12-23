@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\AccountSessionService;
 use App\Services\ProfilePhotoService;
 use App\Services\StoreActivityRecorder;
+use App\Services\StoreMailer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -18,7 +19,7 @@ use Illuminate\View\View;
 
 class CashierController extends Controller
 {
-    public function __construct(private StoreActivityRecorder $activities, private AccountSessionService $sessions) {}
+    public function __construct(private StoreActivityRecorder $activities, private AccountSessionService $sessions, private StoreMailer $mailer) {}
 
     public function index(Request $request): View
     {
@@ -122,6 +123,8 @@ class CashierController extends Controller
             unset($validated['password']);
         }
 
+        $oldEmail = $cashier->email;
+
         DB::transaction(function () use ($cashier, $validated): void {
             $cashier->update($validated);
             if ($cashier->wasChanged(['name', 'email', 'phone', 'address', 'password'])) {
@@ -131,6 +134,12 @@ class CashierController extends Controller
                 $this->sessions->end($cashier);
             }
         });
+
+        foreach (['email', 'password'] as $signIn) {
+            if ($cashier->wasChanged($signIn)) {
+                $this->mailer->noticeOfChange($signIn === 'email' ? $oldEmail : $cashier->email, $signIn, byOwner: true);
+            }
+        }
 
         return redirect()->route('cashiers.index')
             ->with('status', 'Cashier account updated successfully.');

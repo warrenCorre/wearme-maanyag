@@ -6,21 +6,17 @@ use App\Models\User;
 use App\Notifications\ProfileVerificationCode;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
-use Throwable;
 
 class ProfileVerificationService
 {
     private const EXPIRED = 'This verification has expired or been replaced. Request a new code.';
 
-    public function __construct(private StoreActivityRecorder $activities) {}
+    public function __construct(private StoreActivityRecorder $activities, private StoreMailer $mailer) {}
 
     public function canDeliver(): bool
     {
-        $mailer = config('mail.default');
-
-        return in_array(config("mail.mailers.{$mailer}.transport"), ['smtp', 'ses', 'ses-v2', 'postmark', 'resend', 'mailgun', 'sendmail'], true);
+        return $this->mailer->canDeliver();
     }
 
     /** @return array{email: ?string, expires: int}|null */
@@ -67,12 +63,9 @@ class ProfileVerificationService
 
         try {
             Cache::forget($key);
-            try {
-                Notification::route('mail', $user->email)->notify(new ProfileVerificationCode($code, $purpose));
-                if ($other !== null) {
-                    Notification::route('mail', $newEmail)->notify(new ProfileVerificationCode($other, $purpose, true));
-                }
-            } catch (Throwable) {
+            $failed = $this->mailer->send($user->email, new ProfileVerificationCode($code, $purpose)) !== null
+                || ($other !== null && $this->mailer->send($newEmail, new ProfileVerificationCode($other, $purpose, true)) !== null);
+            if ($failed) {
                 return 'I could not send the verification email. Please try again in a minute.';
             }
 
@@ -116,7 +109,8 @@ class ProfileVerificationService
                 return self::EXPIRED;
             }
 
-            return DB::transaction(function () use ($user, $session, $purpose, $values, $challenge): ?string {
+            $oldEmail = $user->email;
+            $error = DB::transaction(function () use ($user, $session, $purpose, $values, $challenge): ?string {
                 $account = User::query()->lockForUpdate()->findOrFail($user->id);
                 if ($account->status !== 'active' || ! $this->matches($challenge, $account, $session, $purpose)) {
                     return self::EXPIRED;
@@ -136,6 +130,12 @@ class ProfileVerificationService
 
                 return null;
             });
+
+            if ($error === null) {
+                $this->mailer->noticeOfChange($oldEmail, $purpose);
+            }
+
+            return $error;
         } finally {
             $lock->release();
         }

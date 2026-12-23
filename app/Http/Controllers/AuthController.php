@@ -3,9 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Notifications\ResetPasswordLink;
 use App\Services\AccountSessionService;
 use App\Services\StoreActivityRecorder;
+use App\Services\StoreMailer;
 use Illuminate\Auth\Events\PasswordReset;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -14,6 +17,7 @@ use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password as PasswordRule;
+use Illuminate\View\View;
 
 class AuthController extends Controller
 {
@@ -26,51 +30,52 @@ class AuthController extends Controller
         return view('auth.login');
     }
 
-    public function showForgotPasswordForm()
+    public function showForgotPasswordForm(StoreMailer $mailer): View
     {
-        return view('auth.forgot-password');
+        return view('auth.forgot-password', ['available' => $mailer->canDeliver()]);
     }
 
-    public function sendResetLinkEmail(Request $request)
+    /** The answer is the same for every address, so nobody can find out who has an account here. */
+    public function sendResetLinkEmail(Request $request, StoreMailer $mailer): RedirectResponse
     {
         $validated = $request->validate([
-            'email' => ['required', 'email'],
+            'email' => ['required', 'string', 'email', 'max:150'],
         ]);
 
-        $status = Password::sendResetLink($validated);
-
-        if ($status === Password::RESET_LINK_SENT) {
-            return back()->with('status', 'If an account with that email exists, a password reset link has been sent.');
+        if (! $mailer->canDeliver()) {
+            return back()->withErrors(['email' => "The store's email isn't set up yet, so no link was sent."])->withInput();
         }
 
-        if ($status === Password::RESET_THROTTLED) {
-            return back()->withErrors([
-                'email' => 'A password reset link was recently requested. Please wait before requesting another.',
-            ])->withInput();
-        }
+        Password::sendResetLink([...$validated, 'status' => 'active'], function (User $user, string $token) use ($mailer): void {
+            $mailer->sendLater($user->email, new ResetPasswordLink($token, $user->email));
+        });
 
-        return back()->with('status', 'If an account with that email exists, a password reset link has been sent.');
+        return back()->with('status', 'If an active account uses that email, a link is on its way. Check your inbox and spam folder. You can ask for another after one minute.');
     }
 
-    public function showResetPasswordForm(Request $request, string $token)
+    public function showResetPasswordForm(Request $request, string $token): View
     {
+        $email = $request->query('email');
+        $user = is_string($email) ? User::query()->where('email', $email)->where('status', 'active')->first() : null;
+
         return view('auth.reset-password', [
             'token' => $token,
-            'email' => $request->query('email'),
+            'email' => $email,
+            'works' => $user !== null && Password::tokenExists($user, $token),
         ]);
     }
 
-    public function resetPassword(Request $request, StoreActivityRecorder $activities, AccountSessionService $sessions)
+    public function resetPassword(Request $request, StoreActivityRecorder $activities, AccountSessionService $sessions, StoreMailer $mailer): RedirectResponse
     {
         $validated = $request->validate([
-            'token' => ['required'],
-            'email' => ['required', 'email'],
+            'token' => ['required', 'string'],
+            'email' => ['required', 'string', 'email'],
             'password' => ['required', 'confirmed', PasswordRule::defaults()],
         ]);
 
         $status = Password::reset(
-            $validated,
-            function (User $user, string $password) use ($activities, $sessions): void {
+            [...$validated, 'status' => 'active'],
+            function (User $user, string $password) use ($activities, $sessions, $mailer): void {
                 DB::transaction(function () use ($user, $password, $activities, $sessions): void {
                     $user->forceFill([
                         'password' => Hash::make($password),
@@ -80,6 +85,7 @@ class AuthController extends Controller
                 });
 
                 event(new PasswordReset($user));
+                $mailer->noticeOfChange($user->email, 'password');
             }
         );
 
@@ -87,12 +93,8 @@ class AuthController extends Controller
             return redirect()->route('login')->with('status', 'Your password has been reset successfully.');
         }
 
-        $message = $status === Password::INVALID_TOKEN
-            ? 'This password reset link is invalid or expired.'
-            : 'Unable to reset the password with the provided information.';
-
         return back()->withErrors([
-            'email' => $message,
+            'email' => 'This password reset link is invalid or expired.',
         ])->withInput($request->only('email'));
     }
 
