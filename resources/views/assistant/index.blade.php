@@ -294,7 +294,12 @@
         window.addEventListener('resize', fitAssistantPanel);
 
         // Pressing Send must not take the cursor out of the box first: the keyboard layout would close under the finger and the tap would miss.
-        assistantSend.addEventListener('mousedown', (event) => event.preventDefault());
+        // The same goes for a press beside the text, so the keyboard stays open while Send still waits for words.
+        assistantQuestion.parentElement.addEventListener('mousedown', (event) => {
+            if (event.target !== assistantQuestion) {
+                event.preventDefault();
+            }
+        });
 
         /**
          * Phones and tablets: keep the message box just above the on-screen keyboard. iPhones and iPads lay the
@@ -326,6 +331,9 @@
             tallestScreen = Math.max(tallestScreen, visibleHeight);
 
             const root = document.documentElement;
+            root.toggleAttribute('data-chat-short', tallestScreen <= 704);
+            root.toggleAttribute('data-chat-shorter', tallestScreen <= 608);
+            root.toggleAttribute('data-chat-sideways', tallestScreen <= 480);
             const isTyping = onTouchScreen.matches && document.activeElement === assistantQuestion;
             // The height before the keyboard is unknown after a turn of the phone, so the screen's own height helps out.
             const isKeyboardOpen = isTyping && (tallestScreen - visibleHeight > 120 || visibleHeight < window.screen.height * 0.55);
@@ -353,6 +361,7 @@
         assistantQuestion.addEventListener('blur', followKeyboard);
         new ResizeObserver(fitAboveKeyboard).observe(pageWindow);
         fitAboveKeyboard();
+        window.setTimeout(() => document.documentElement.setAttribute('data-chat-glides', ''), 600);
 
         /** When the keyboard makes the chat shorter, the newest message stays in view, unless the Owner scrolled up. */
         let isAtNewestMessage = true;
@@ -409,7 +418,11 @@
         const growAssistantQuestion = () => {
             assistantQuestion.style.height = 'auto';
             assistantQuestion.style.height = `${assistantQuestion.scrollHeight}px`;
+            // While a reply is on its way the button is the spinner, so it stays as it is.
+            assistantSend.disabled = assistantQuestion.value.trim() === '' && assistantSend.getAttribute('aria-busy') !== 'true';
         };
+        // Send waits for words instead, so the browser's own "Please fill out this field" is not needed.
+        assistantQuestion.form.noValidate = true;
         assistantQuestion.addEventListener('input', growAssistantQuestion);
         growAssistantQuestion();
 
@@ -533,7 +546,8 @@
         const setAssistantBusy = (busy) => {
             assistantBusy = busy;
             assistantMessages.setAttribute('aria-busy', busy ? 'true' : 'false');
-            assistantSend?.setAttribute('aria-busy', busy ? 'true' : 'false');
+            assistantSend.setAttribute('aria-busy', busy ? 'true' : 'false');
+            assistantSend.disabled = !busy && assistantQuestion.value.trim() === '';
             document.querySelectorAll('[data-assistant-question-form] button[name="question"]').forEach((button) => {
                 button.disabled = busy;
                 button.classList.toggle('opacity-60', busy);

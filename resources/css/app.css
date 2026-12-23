@@ -2463,6 +2463,16 @@ dialog .maanyag-avatar :is(.mya-float, .mya-shadow, .mya-tag, .mya-sweat) { anim
     translate: 0 var(--visible-top, 0);
 }
 
+/* Nothing typed yet: Send waits, a little dimmed. A press on it then belongs to the box around it. */
+[data-assistant-send] {
+    transition: opacity 180ms cubic-bezier(0.4, 0, 0.2, 1), background-color 150ms, scale 150ms;
+}
+
+[data-assistant-send]:disabled {
+    opacity: 0.4;
+    pointer-events: none;
+}
+
 .chat-page-window {
     position: fixed;
     inset: 0;
@@ -2470,14 +2480,58 @@ dialog .maanyag-avatar :is(.mya-float, .mya-shadow, .mya-tag, .mya-sweat) { anim
     pointer-events: none;
 }
 
-/* While the browser's bars are still moving, the strip under the chat has the chat's own colour. */
+/* While the chat follows the keyboard, the strip under it has the chat's own colour. */
 [data-keyboard] body {
     background: var(--color-surface);
 }
 
+@media (max-width: 639.98px) {
+    html:has([data-assistant-layout]) body {
+        background: var(--color-surface);
+    }
+}
+
+/*
+ * The keyboard makes the page shorter in one step. The chat glides to its new height instead, and what gives way
+ * folds on the same time and curve, so the greeting hardly moves. Only from the first moment after loading
+ * (data-chat-glides), so the page never arrives moving. Browsers that cannot fold to "auto" just switch.
+ */
+[data-chat-glides] {
+    --glide: 340ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+[data-chat-glides] [data-assistant-layout] {
+    transition: height var(--glide);
+}
+
+[data-chat-glides] [data-assistant-layout] form:has(#question) {
+    transition: padding-bottom var(--glide);
+}
+
+.chat-note,
+.chat-starters {
+    flex-shrink: 0;
+    min-height: 0;
+    overflow: clip;
+    interpolate-size: allow-keywords;
+}
+
+/* Room for the focus ring of the buttons, which the clip would cut off. */
+.chat-starters {
+    overflow-clip-margin: 4px;
+}
+
+[data-chat-glides] .chat-note,
+[data-chat-glides] .chat-starters {
+    transition: height var(--glide), margin-top var(--glide), opacity 240ms cubic-bezier(0.4, 0, 0.2, 1), visibility 340ms;
+}
+
 [data-keyboard] .chat-note,
 [data-keyboard] .chat-starters {
-    display: none;
+    height: 0;
+    margin-top: 0 !important;
+    opacity: 0;
+    visibility: hidden;
 }
 
 [data-keyboard] [data-assistant-layout] form:has(#question) {
@@ -2508,67 +2562,68 @@ dialog .maanyag-avatar :is(.mya-float, .mya-shadow, .mya-tag, .mya-sweat) { anim
     }
 }
 
-/* Shorter phones: the greeting and all nine starters fit without scrolling. */
-@media (max-width: 639.98px) and (max-height: 44rem) {
-    #assistant-messages:has(#assistant-welcome) {
+/*
+ * Shorter phones: the greeting and all nine starters fit without scrolling. The script marks them by their height
+ * without the keyboard; a height query here would also resize the greeting whenever the keyboard opens.
+ */
+@media (max-width: 639.98px) {
+    [data-chat-short] #assistant-messages:has(#assistant-welcome) {
         padding-block: 0.75rem;
     }
 
-    #assistant-welcome .maanyag-avatar {
+    [data-chat-short] #assistant-welcome .maanyag-avatar {
         width: 3.25rem;
         height: 3.25rem;
     }
 
-    #assistant-welcome h3 {
+    [data-chat-short] #assistant-welcome h3 {
         margin-top: 0.5rem;
         font-size: 1.25rem;
     }
 
-    #assistant-welcome .chat-starters {
+    [data-chat-short] #assistant-welcome .chat-starters {
         margin-top: 0.75rem;
     }
 
-    #assistant-welcome .chat-starters button {
+    [data-chat-short] #assistant-welcome .chat-starters button {
         gap: 0.25rem;
         padding-block: 0.5rem;
     }
-}
 
-@media (max-width: 639.98px) and (max-height: 38rem) {
-    #assistant-welcome h3 + p,
-    #assistant-welcome h3 + p + p {
+    [data-chat-shorter] #assistant-welcome h3 + p,
+    [data-chat-shorter] #assistant-welcome h3 + p + p {
         display: none;
     }
 
-    #assistant-welcome .chat-starters button {
+    [data-chat-shorter] #assistant-welcome .chat-starters button {
         padding-block: 0.25rem;
     }
 }
 
 /* Phones on their side: less air, so the chat itself keeps most of the short screen. */
-@media (max-width: 1023.98px) and (max-height: 30rem) {
-    [data-app-bar],
-    [data-assistant-header] {
+@media (max-width: 1023.98px) {
+    [data-chat-sideways] [data-app-bar],
+    [data-chat-sideways] [data-assistant-header] {
         padding-block: 0.125rem;
     }
 
-    .chat-note {
+    [data-chat-sideways] .chat-note {
         display: none;
     }
 
-    #assistant-messages {
+    [data-chat-sideways] #assistant-messages {
         padding-block: 1rem;
     }
 
-    main:has([data-assistant-layout]) > div {
+    [data-chat-sideways] main:has([data-assistant-layout]) > div {
         padding-top: 0;
     }
 
-    main:has([data-assistant-layout]) .page-enter {
+    [data-chat-sideways] main:has([data-assistant-layout]) .page-enter {
         margin-top: 0;
     }
 
-    [data-assistant-layout] {
+    [data-chat-sideways] [data-assistant-layout] {
         border-top: 0;
         border-radius: 0;
     }
