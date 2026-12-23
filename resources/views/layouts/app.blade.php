@@ -225,7 +225,7 @@
             </div>
         </aside>
 
-        <main class="min-w-0 flex-1" id="main-content" tabindex="-1" @hasSection('soft_nav') data-soft-nav="@yield('soft_nav')" @endif>
+        <main class="min-w-0 flex-1" id="main-content" tabindex="-1" @unless (request()->routeIs('dashboard', 'assistant.*')) data-fit @endunless @hasSection('soft_nav') data-soft-nav="@yield('soft_nav')" @endif>
             <div class="mx-auto max-w-7xl px-4 py-5 sm:px-8 lg:px-6 lg:py-8 xl:px-10" data-soft-region>
                 <header class="flex flex-col gap-5 pb-2 sm:flex-row sm:items-end sm:justify-between" id="page-header" data-soft-keep>
                     <div>

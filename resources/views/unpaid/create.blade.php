@@ -16,10 +16,10 @@
         <div class="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900" role="alert">There are no active products with available stock. Add or restore a product before recording an unpaid sale.</div>
     @endif
 
-    <form class="space-y-6" method="POST" action="{{ route('unpaid.store') }}" data-guard-unsaved>
+    <form class="space-y-6 xl:flex xl:min-h-(--page-room) xl:flex-col short:space-y-4" method="POST" action="{{ route('unpaid.store') }}" data-guard-unsaved>
         @csrf
 
-        <section class="rounded-3xl border border-rose-100 bg-surface px-5 py-4 shadow-card sm:px-6">
+        <section class="rounded-3xl border border-rose-100 bg-surface px-5 py-4 shadow-card sm:px-6 short:py-3">
             {{-- One row on wide screens, so the products start high on the page. --}}
             <div class="flex flex-wrap items-center gap-x-8 gap-y-3">
                 <fieldset class="flex flex-wrap items-center gap-3">
@@ -53,12 +53,12 @@
                 </fieldset>
             </div>
 
-            <div class="mt-4 border-t border-rose-100 pt-4">
+            <div class="mt-4 border-t border-rose-100 pt-4 short:mt-3 short:pt-3">
                 <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                     <h2 class="text-sm font-bold text-slate-700">Customer details</h2>
-                    <p class=" text-xs font-medium text-slate-500" data-privacy-notice>Tell the customer: we keep their name and contact number only to follow up this balance. Only the store owner sees their contact details, and we clear them after the balance is settled and no longer needed.</p>
+                    <p class=" text-xs font-medium text-slate-500" data-privacy-notice>Tell the customer: we keep these only to follow up this balance. Only the store owner sees contact details, and we clear them once settled and no longer needed.</p>
                 </div>
-                <div class="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)]">
+                <div class="mt-3 grid gap-3 short:mt-2 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)]">
                     <div>
                         <label class="text-sm font-bold text-slate-700" for="customer_name">Customer name</label>
                         <input class="{{ $fieldClass }}" id="customer_name" name="customer_name" type="text" maxlength="150" value="{{ old('customer_name') }}" autocomplete="off" required>
@@ -75,16 +75,16 @@
             </div>
         </section>
 
-        <div class="grid items-start gap-6 xl:items-stretch xl:grid-cols-[minmax(0,1fr)_20rem] 2xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div class="grid items-start gap-6 short:gap-4 xl:grow xl:items-stretch xl:grid-cols-[minmax(0,1fr)_20rem] 2xl:grid-cols-[minmax(0,1fr)_22rem]">
             <x-product-picker :products="$products" :categories="$categories" name="products" />
 
             <aside class="min-w-0 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6 xl:flex xl:flex-col" aria-labelledby="summary-heading">
                 <h2 class="text-lg font-bold" id="summary-heading">Transaction summary</h2>
 
-                <ul class="relative mt-4 space-y-2 text-sm xl:max-h-[max(6rem,calc(100dvh-34rem))] xl:overflow-y-auto" data-summary-lines aria-live="polite"></ul>
+                <ul class="relative mt-4 space-y-2 text-sm empty:hidden xl:min-h-20 short:min-h-12 xl:flex-1 xl:basis-0 xl:overflow-y-auto" data-summary-lines aria-live="polite"></ul>
                 <p class="mt-4 text-sm font-medium text-slate-500" data-summary-empty>No products added yet. Use + to add items.</p>
 
-                <div class="mt-4 flex items-baseline justify-between xl:mt-auto border-t border-rose-100 pt-4">
+                <div class="mt-4 flex items-baseline justify-between xl:mt-auto border-t border-rose-100 pt-4 short:pt-3">
                     <span class="text-sm font-bold text-slate-700">Sale total <span class="font-medium text-slate-500" data-summary-count>(0 items)</span></span>
                     <span class="font-display text-xl font-extrabold tabular-nums text-slate-900" data-summary-total>₱0.00</span>
                 </div>
@@ -99,13 +99,13 @@
                     <p class="mt-1.5 hidden text-xs font-bold text-rose-700" data-summary-warning role="alert">This covers the whole sale. <a class="underline" href="{{ route('sales.create') }}">Record it as a paid sale</a> instead.</p>
                 </div>
 
-                <div class="mt-4 flex items-baseline justify-between border-t border-rose-100 pt-4">
+                <div class="mt-4 flex items-baseline justify-between border-t border-rose-100 pt-4 short:pt-3">
                     <span class="text-sm font-bold text-slate-700">Balance to collect</span>
                     <span class="font-display text-2xl font-extrabold tabular-nums text-rose-700" data-summary-balance aria-live="polite">₱0.00</span>
                 </div>
 
-                <x-button class="mt-5 w-full" type="submit" size="lg" icon="check" data-record-sale :disabled="true">Record sale</x-button>
-                <p class="mt-2 text-xs font-medium text-slate-500">Prices and the total are checked again against the database when you record.</p>
+                <x-button class="mt-5 w-full short:mt-3" type="submit" size="lg" icon="check" data-record-sale :disabled="true">Record sale</x-button>
+                <p class="mt-2 text-xs font-medium text-slate-500 short:sr-only">Prices are checked again when you record.</p>
             </aside>
         </div>
     </form>

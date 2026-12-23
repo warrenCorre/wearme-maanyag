@@ -10,18 +10,20 @@
 @endsection
 
 @section('content')
-    <section class="grid gap-4 sm:grid-cols-2">
+    {{-- Wide screens: the form on the left, the product and its history on the right, so nothing is below the fold. --}}
+    <div class="grid gap-6 short:gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] xl:grid-rows-[auto_minmax(0,1fr)]">
+    <section class="grid gap-4 sm:grid-cols-2 xl:col-start-2">
         <x-stat-card label="Product" :value="$product->product_name" :hint="$product->product_code" icon="tag" :index="0" />
         <x-stat-card label="Current stock" :value="$product->quantity" hint="Sales deduct stock through the sales workflow." icon="package" tone="alert" :index="1" />
     </section>
 
-    <section class="mt-6 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6">
+    <section class="rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6 xl:col-start-1 xl:row-span-2 xl:row-start-1 xl:self-start">
         <h2 class="text-xl font-bold text-slate-900">New adjustment</h2>
         <p class="mt-1 text-sm font-medium text-slate-600">Choose the direction, enter the number of units, and explain why the stock is changing.</p>
 
-        <form class="mt-6 grid gap-5 md:grid-cols-2" method="POST" action="{{ route('products.adjustments.store', $product) }}" data-guard-unsaved>
+        <form class="mt-6 grid gap-5 md:grid-cols-2 short:mt-4 short:gap-4" method="POST" action="{{ route('products.adjustments.store', $product) }}" data-guard-unsaved>
             @csrf
-            <fieldset>
+            <fieldset class="md:col-span-2">
                 <legend class="text-sm font-bold text-slate-700">Direction</legend>
                 <div class="mt-2 grid grid-cols-2 gap-3">
                     @foreach (['increase' => ['Add stock', 'Found, returned or restocked', 'text-emerald-700', 'has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50'], 'decrease' => ['Remove stock', 'Damaged, lost or pulled out', 'text-rose-700', 'has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50']] as $value => [$label, $hint, $tone, $checked])
@@ -39,11 +41,7 @@
                 <label class="text-sm font-bold text-slate-700" for="adjustment_quantity">Quantity</label>
                 <input class="mt-2 w-full rounded-xl border border-rose-200 bg-surface px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="number" id="adjustment_quantity" name="quantity" value="{{ old('quantity') }}" min="1" max="2147483647" required>
             </div>
-            <div class="md:col-span-2 rounded-2xl border border-rose-100 bg-rose-50/60 px-4 py-3 text-sm font-semibold text-slate-700" data-stock-preview data-current-stock="{{ $product->quantity }}" aria-live="polite">
-                Stock after this adjustment: <span class="font-display text-lg font-extrabold text-rose-700" data-stock-preview-value>{{ $product->quantity }}</span>
-                <span class="ml-1 text-xs font-medium text-slate-500" data-stock-preview-note>Choose a direction and quantity to preview.</span>
-            </div>
-            <div class="md:col-span-2">
+            <div>
                 <label class="text-sm font-bold text-slate-700" for="reason_kind">Reason type</label>
                 <select class="mt-2 w-full rounded-xl border border-rose-200 bg-surface px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="reason_kind" name="reason_kind" required>
                     <option value="">Select reason type</option>
@@ -51,29 +49,33 @@
                     <option value="other" @selected(old('reason_kind') === 'other')>Other non-sales reason</option>
                 </select>
             </div>
+            <div class="rounded-2xl border border-rose-100 bg-rose-50/60 px-4 py-3 text-sm font-semibold text-slate-700 md:col-span-2 short:py-2" data-stock-preview data-current-stock="{{ $product->quantity }}" aria-live="polite">
+                Stock after this adjustment: <span class="font-display text-lg font-extrabold text-rose-700" data-stock-preview-value>{{ $product->quantity }}</span>
+                <span class="ml-1 text-xs font-medium text-slate-500" data-stock-preview-note>Choose a direction and quantity to preview.</span>
+            </div>
             <div class="md:col-span-2">
                 <label class="text-sm font-bold text-slate-700" for="reason">Explanation</label>
-                <textarea class="mt-2 min-h-28 w-full rounded-xl border border-rose-200 bg-surface px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="reason" name="reason" maxlength="240" required>{{ old('reason') }}</textarea>
+                <textarea class="mt-2 block min-h-28 short:min-h-20 w-full rounded-xl border border-rose-200 bg-surface px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="reason" name="reason" maxlength="240" required>{{ old('reason') }}</textarea>
             </div>
-            <x-form-actions class="md:col-span-2">
+            <x-form-actions class="md:col-span-2 short:pt-4">
                 <x-button variant="outline" :href="$back['url']">Cancel</x-button>
                 <x-button type="submit" icon="check" data-primary-save>Save</x-button>
             </x-form-actions>
         </form>
     </section>
 
-    <section class="mt-6 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6">
+    <section class="flex min-h-0 flex-col rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6 xl:col-start-2 xl:max-h-[calc(var(--page-room)-8.5rem)]">
         <h2 class="text-xl font-bold text-slate-900">Adjustment history</h2>
         <p class="mt-1 text-sm font-medium text-slate-600">Past adjustments are read-only.</p>
 
         @if ($adjustments->isEmpty())
             <x-empty-state>No stock adjustments have been recorded for this product.</x-empty-state>
         @else
-            {{-- Phones, tablets and small laptops: one line per adjustment. --}}
-            <ul class="mt-4 divide-y divide-rose-100 xl:hidden" aria-label="Adjustment history">
+            {{-- One line per adjustment. On wide screens a long history scrolls inside its card. --}}
+            <ul class="relative mt-4 min-h-0 divide-y divide-rose-100 xl:overflow-y-auto" aria-label="Adjustment history">
                 @foreach ($adjustments as $adjustment)
                     <x-list-row :saved="\App\Services\StoreActivityRecorder::wasJustSaved('adjustment', $adjustment->id)">
-                        {{ $adjustment->reason }}
+                        <span class="whitespace-normal wrap-anywhere">{{ $adjustment->reason }}</span>
                         <x-slot:subtitle>{{ $adjustment->created_at->copy()->setTimezone('Asia/Manila')->format('M d, Y g:i A') }} · {{ $adjustment->adjustedBy->name }}</x-slot:subtitle>
                         <x-slot:aside>
                             <span class="text-sm font-extrabold tabular-nums {{ $adjustment->direction === 'increase' ? 'text-emerald-700' : 'text-rose-700' }}">{{ $adjustment->direction === 'increase' ? '+' : '-' }}{{ $adjustment->quantity }}</span>
@@ -83,35 +85,10 @@
                 @endforeach
             </ul>
 
-            <div class="relative mt-6 overflow-x-auto max-xl:hidden">
-                <table class="stack-table w-full min-w-[800px] text-left text-sm">
-                    <thead class="border-b border-rose-200 bg-rose-50/60 text-xs font-semibold text-rose-800/80">
-                        <tr>
-                            <th class="px-3 py-3">Recorded</th>
-                            <th class="px-3 py-3">Change</th>
-                            <th class="px-3 py-3">Before</th>
-                            <th class="px-3 py-3">After</th>
-                            <th class="px-3 py-3">Reason</th>
-                            <th class="px-3 py-3">Owner</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-rose-200/80">
-                        @foreach ($adjustments as $adjustment)
-                            <tr>
-                                <td data-label="Recorded" class="whitespace-nowrap px-3 py-4 text-slate-600">{{ $adjustment->created_at->copy()->setTimezone('Asia/Manila')->format('M d, Y g:i A') }}</td>
-                                <td data-label="Change" class="px-3 py-4 font-bold {{ $adjustment->direction === 'increase' ? 'text-emerald-700' : 'text-rose-700' }}">{{ $adjustment->direction === 'increase' ? '+' : '-' }}{{ $adjustment->quantity }}</td>
-                                <td data-label="Before" class="px-3 py-4 text-slate-600">{{ $adjustment->quantity_before }}</td>
-                                <td data-label="After" class="px-3 py-4 text-slate-600">{{ $adjustment->quantity_after }}</td>
-                                <td data-label="Reason" class="px-3 py-4 font-medium text-slate-700">{{ $adjustment->reason }}</td>
-                                <td data-label="Owner" class="px-3 py-4 text-slate-600">{{ $adjustment->adjustedBy->name }}</td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-            <div class="mt-6">{{ $adjustments->links() }}</div>
+            <div class="mt-4">{{ $adjustments->links() }}</div>
         @endif
     </section>
+    </div>
 @endsection
 
 @push('scripts')

@@ -22,11 +22,11 @@
         <div class="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900" role="alert">There are no active products with available stock. Add or restore a product before recording a sale.</div>
     @endif
 
-    <form class="space-y-6" method="POST" action="{{ route('sales.store') }}" id="sale-form" data-guard-unsaved>
+    <form class="space-y-6 xl:flex xl:min-h-(--page-room) xl:flex-col short:space-y-4" method="POST" action="{{ route('sales.store') }}" id="sale-form" data-guard-unsaved>
         @csrf
         <input type="hidden" name="payment_status" value="paid">
 
-        <section class="rounded-3xl border border-rose-100 bg-surface px-5 py-4 shadow-card sm:px-6">
+        <section class="rounded-3xl border border-rose-100 bg-surface px-5 py-4 shadow-card sm:px-6 short:py-3">
             {{-- One row on wide screens, so the products start high on the page. --}}
             <div class="flex flex-wrap items-center gap-x-8 gap-y-3">
                 <fieldset class="flex flex-wrap items-center gap-3">
@@ -82,22 +82,22 @@
             </div>
         </section>
 
-        <div class="grid items-start gap-6 xl:items-stretch xl:grid-cols-[minmax(0,1fr)_20rem] 2xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div class="grid items-start gap-6 short:gap-4 xl:grow xl:items-stretch xl:grid-cols-[minmax(0,1fr)_20rem] 2xl:grid-cols-[minmax(0,1fr)_22rem]">
             <x-product-picker :products="$products" :categories="$categories" name="items" />
 
             <aside class="rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6 xl:flex xl:flex-col" aria-labelledby="summary-heading">
                 <h2 class="text-lg font-bold" id="summary-heading">Transaction summary</h2>
 
-                <ul class="relative mt-4 space-y-2 text-sm xl:max-h-[max(6rem,calc(100dvh-34rem))] xl:overflow-y-auto" data-summary-lines aria-live="polite"></ul>
+                <ul class="relative mt-4 space-y-2 text-sm empty:hidden xl:min-h-20 xl:flex-1 xl:basis-0 xl:overflow-y-auto" data-summary-lines aria-live="polite"></ul>
                 <p class="mt-4 text-sm font-medium text-slate-500" data-summary-empty>No products added yet. Use + to add items.</p>
 
                 @if ($picks->isNotEmpty())
-                    <div class="mt-4" data-quick-picks>
+                    <div class="mt-4 short:mt-3 short:[form:has([value=online]:checked)_&]:hidden" data-quick-picks>
                         <p class="text-xs font-bold text-slate-500">{{ $isOwner ? 'Best sellers' : 'You often sell' }}</p>
-                        <ul class="mt-2 space-y-2">
+                        <ul class="mt-2 space-y-2 short:space-y-1.5">
                             @foreach ($picks as $pick)
                                 <li>
-                                    <button class="group flex w-full items-center gap-2.5 rounded-xl border border-rose-100 bg-rose-50/40 p-2 text-left transition hover:border-rose-300 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" type="button" data-quick-add="{{ $pick->id }}" aria-label="Add one {{ $pick->product_name }}">
+                                    <button class="group flex w-full items-center gap-2.5 rounded-xl border border-rose-100 bg-rose-50/40 p-2 text-left short:py-1 transition hover:border-rose-300 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" type="button" data-quick-add="{{ $pick->id }}" aria-label="Add one {{ $pick->product_name }}">
                                         @if ($pick->image)
                                             <img class="h-8 w-8 shrink-0 rounded-lg object-cover" src="{{ $pick->imageUrl() }}" alt="" width="32" height="32" loading="lazy">
                                         @endif
@@ -118,10 +118,10 @@
                     <span class="font-display text-2xl font-extrabold tabular-nums text-rose-700" data-summary-total aria-live="polite">₱0.00</span>
                 </div>
 
-                <x-button class="mt-5 w-full" type="submit" size="lg" icon="check" data-record-sale :disabled="true">Record sale</x-button>
-                <p class="mt-2 text-xs font-medium text-slate-500">Prices and the total are checked again against the database when you record.</p>
+                <x-button class="mt-5 w-full short:mt-3" type="submit" size="lg" icon="check" data-record-sale :disabled="true">Record sale</x-button>
+                <p class="mt-2 text-xs font-medium text-slate-500">Prices are checked again when you record.</p>
 
-                <div class="mt-4 border-t border-rose-100 pt-4" @if ($recordedSale) data-recorded-sale @endif>
+                <div class="mt-4 border-t border-rose-100 pt-4 short:mt-3 short:pt-3" @if ($recordedSale) data-recorded-sale @endif>
                     <p class="text-xs font-bold uppercase tracking-wide text-slate-500">After recording</p>
                     @if ($recordedSale)
                         <div class="mt-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3">
@@ -133,11 +133,11 @@
                             <x-button size="sm" variant="outline" icon="download" :href="route('receipts.download', $recordedSale)" aria-label="Download receipt">Download</x-button>
                         </div>
                     @else
-                        <div class="mt-3 grid grid-cols-2 gap-2">
+                        <div class="mt-3 grid grid-cols-2 gap-2 short:mt-2">
                             <x-button size="sm" variant="outline" icon="printer" :disabled="true" aria-label="Print receipt">Print</x-button>
                             <x-button size="sm" variant="outline" icon="download" :disabled="true" aria-label="Download receipt">Download</x-button>
                         </div>
-                        <p class="mt-2 text-xs font-medium text-slate-500">Available once the sale is recorded.</p>
+                        <p class="mt-2 text-xs font-medium text-slate-500 short:sr-only">Available once the sale is recorded.</p>
                     @endif
                 </div>
             </aside>

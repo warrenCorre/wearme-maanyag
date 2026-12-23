@@ -25,7 +25,7 @@
                 </div>
             </div>
 
-            <div class="mt-6 grid gap-5 md:grid-cols-2">
+            <div class="mt-6 grid gap-5 md:grid-cols-2 short:mt-4 short:gap-4">
                 <div>
                     <label class="text-sm font-bold text-slate-700" for="name">Full name</label>
                     <input class="mt-2 w-full rounded-xl border border-rose-200 bg-surface px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="text" id="name" name="name" value="{{ old('name', $cashier->name) }}" maxlength="150" required>
@@ -56,19 +56,19 @@
                 </div>
             </div>
 
-            <x-form-actions class="mt-6">
+            <x-form-actions class="mt-6 short:mt-4 short:pt-4">
                 <x-button variant="outline" :href="$back['url'] ?? route('cashiers.index')">Cancel</x-button>
                 <x-button type="submit" icon="check" data-primary-save>Save</x-button>
             </x-form-actions>
         </section>
 
-        <aside class="grid gap-6 xl:sticky xl:top-6">
+        <aside class="grid gap-6 short:gap-4 xl:sticky xl:top-6">
             {{-- Copied from the fields as they are typed, so screen readers can skip it. --}}
             <div class="flex flex-col items-center rounded-3xl border border-rose-100 bg-surface p-5 text-center shadow-card max-xl:hidden" aria-hidden="true" data-cashier-preview>
-                <span class="flex h-16 w-16 items-center justify-center rounded-full bg-rose-100 font-display text-xl font-extrabold text-rose-700" data-preview="initials"><x-icon name="cashiers" class="h-7 w-7" /></span>
-                <p class="mt-3 max-w-full truncate font-display text-lg font-bold text-slate-900" data-preview="name">Full name</p>
+                <span class="flex h-16 w-16 items-center justify-center rounded-full short:h-12 short:w-12 bg-rose-100 font-display text-xl font-extrabold text-rose-700 short:text-base" data-preview="initials"><x-icon name="cashiers" class="h-7 w-7" /></span>
+                <p class="mt-3 max-w-full short:mt-2 truncate font-display text-lg font-bold text-slate-900" data-preview="name">Full name</p>
                 <p class="mt-0.5 max-w-full truncate text-sm font-medium text-slate-500" data-preview="email">Email</p>
-                <span class="mt-3 rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700">Cashier</span>
+                <span class="mt-3 rounded-full bg-rose-50 short:mt-2 px-3 py-1 text-xs font-bold text-rose-700">Cashier</span>
             </div>
 
             <section class="rounded-3xl border border-rose-100 bg-surface p-5 shadow-card" aria-labelledby="cashier-access">
