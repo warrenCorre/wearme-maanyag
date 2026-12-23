@@ -35,9 +35,9 @@
             <h2 class="mt-1 text-xl font-bold">Sales</h2>
         </div>
 
-        @php($pillBase = 'shrink-0 whitespace-nowrap rounded-full border border-rose-200 px-4 py-1.5 text-sm font-bold transition')
-        @php($pillOn = 'bg-rose-600 text-white')
-        @php($pillOff = 'bg-surface text-slate-800 hover:bg-slate-100')
+        @php($pillBase = 'shrink-0 whitespace-nowrap rounded-full border px-4 py-1.5 text-sm font-bold transition')
+        @php($pillOn = 'border-transparent bg-rose-600 text-white')
+        @php($pillOff = 'border-rose-200 bg-surface text-slate-800 hover:bg-slate-100')
         <form method="GET" action="{{ route('sales') }}" class="mt-4 space-y-3">
             @if ($activeRange === 'custom')
                 <input type="hidden" name="range" value="custom">

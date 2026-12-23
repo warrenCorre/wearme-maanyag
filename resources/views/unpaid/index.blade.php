@@ -23,11 +23,11 @@
         $activeType = $filters['type'] ?? 'all';
         $isCustomRange = ($filters['range'] ?? null) === 'custom' || ! empty($filters['from']) || ! empty($filters['to']);
         $baseQuery = ['tab' => $isCancelled ? 'cancelled' : ($isHistory ? 'history' : 'transactions')];
-        $pillBase = 'shrink-0 whitespace-nowrap rounded-full border border-rose-200 px-4 py-1.5 text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2';
-        $pillOn = 'bg-rose-600 text-white';
-        $pillOff = 'bg-surface text-slate-800 hover:bg-slate-100';
+        $pillBase = 'shrink-0 whitespace-nowrap rounded-full border px-4 py-1.5 text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2';
+        $pillOn = 'border-transparent bg-rose-600 text-white';
+        $pillOff = 'border-rose-200 bg-surface text-slate-800 hover:bg-slate-100';
         $mainTabBase = 'inline-flex h-11 items-center rounded-full border px-3.5 text-sm sm:px-6 font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2';
-        $mainTabOn = 'border-rose-600 bg-rose-600 text-white';
+        $mainTabOn = 'border-transparent bg-rose-600 text-white';
         $longest = $followUps->first();
         $followUpClass = 'reveal group flex min-w-0 items-center gap-3 rounded-2xl border border-rose-100 bg-surface p-4 text-left shadow-card transition hover:border-rose-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500';
         $mainTabOff = 'border-rose-200 bg-surface text-slate-800 hover:border-rose-300 hover:bg-rose-50';

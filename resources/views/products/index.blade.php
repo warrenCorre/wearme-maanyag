@@ -41,9 +41,9 @@
         </div>
 
         @php
-            $pillBase = 'shrink-0 whitespace-nowrap rounded-full border border-rose-200 px-4 py-1.5 text-sm font-bold transition';
-            $pillOn = 'bg-rose-600 text-white';
-            $pillOff = 'bg-surface text-slate-800 hover:bg-slate-100';
+            $pillBase = 'shrink-0 whitespace-nowrap rounded-full border px-4 py-1.5 text-sm font-bold transition';
+            $pillOn = 'border-transparent bg-rose-600 text-white';
+            $pillOff = 'border-rose-200 bg-surface text-slate-800 hover:bg-slate-100';
         @endphp
         <form method="GET" action="{{ route('products.index') }}" class="mt-4 space-y-3">
             <input type="hidden" name="status" value="{{ $activeStatus }}">

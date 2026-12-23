@@ -336,28 +336,25 @@ function glideHighlight(from, to) {
     const isSwitch = plain.backgroundColor === 'rgba(0, 0, 0, 0)';
 
     runningGlide = items.flatMap(({ item, box }, index) => {
+        // The layer covers the item's border too, or a pale ring shows around the highlight. Not clientLeft: that rounds.
+        const border = parseFloat(getComputedStyle(item).borderLeftWidth) || 0;
         // Items without a background of their own share one track, so the highlight also fills the gap between them
         // (half a pixel over, or a hairline shows where two parts meet).
-        const reach = isSwitch ? {
-            before: item.clientLeft + (index > 0 ? Math.max(0, box.left - items[index - 1].box.right) / 2 : 0),
-            after: item.clientLeft + (index < items.length - 1 ? Math.max(0, items[index + 1].box.left - box.right) / 2 + 0.5 : 0),
-            block: item.clientTop,
-        } : { before: 0, after: 0, block: 0 };
-        const [left, right] = [box.left + item.clientLeft - reach.before, box.right - item.clientLeft + reach.after];
-        const edge = isSwitch ? 0 : to.clientLeft;
-        const windowAt = (rect) => `inset(0 ${right - rect.right + edge}px 0 ${rect.left + edge - left}px round ${radius}px)`;
+        const before = isSwitch && index > 0 ? Math.max(0, box.left - items[index - 1].box.right) / 2 : 0;
+        const after = isSwitch && index < items.length - 1 ? Math.max(0, items[index + 1].box.left - box.right) / 2 + 0.5 : 0;
+        const windowAt = (rect) => `inset(0 ${box.right + after - rect.right}px 0 ${rect.left - box.left + before}px round ${radius}px)`;
 
         // Icons cannot be copied into the layer: there it slides under them instead.
         const word = item.querySelector(':scope > :not(input)') ? null : item.textContent.trim().replace(/\s+/g, ' ');
         const layer = {
             opacity: 1,
             zIndex: word ? 1 : -1,
-            top: `${-reach.block}px`,
-            bottom: `${-reach.block}px`,
-            left: `${-reach.before}px`,
-            width: `${right - left}px`,
-            paddingLeft: `${reach.before}px`,
-            paddingRight: `${reach.after}px`,
+            top: `${-border}px`,
+            bottom: `${-border}px`,
+            left: `${-border - before}px`,
+            width: `${before + box.width + after}px`,
+            paddingLeft: `${before}px`,
+            paddingRight: `${after}px`,
             backgroundColor: picked.backgroundColor,
             color: picked.color,
             ...(isSwitch ? { borderRadius: '0px' } : {}),
@@ -664,7 +661,11 @@ function initPageSkeleton() {
         const distance = swap(current, link);
 
         if (!window.prefersReducedMotion()) {
-            pill.animate([{ translate: `0 ${distance}px` }, { translate: '0 0' }], { duration: 260, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+            const timing = { duration: 260, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' };
+            pill.animate([{ translate: `0 ${distance}px` }, { translate: '0 0' }], timing);
+            // Under the other items while it passes them, so it never covers their names.
+            link.animate([{ zIndex: -1 }, { zIndex: -1 }], timing);
+            link.closest('.sidebar-nav').animate([{ isolation: 'isolate' }, { isolation: 'isolate' }], timing);
         }
 
         undoHighlight = () => swap(link, current);

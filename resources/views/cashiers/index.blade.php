@@ -40,9 +40,9 @@
             <p class="text-xs font-bold text-slate-500">Deactivation blocks login without deleting history.</p>
         </div>
 
-        @php($pillBase = 'rounded-full border border-rose-200 px-4 py-1.5 text-sm font-bold transition')
-        @php($pillOn = 'bg-rose-600 text-white')
-        @php($pillOff = 'bg-surface text-slate-800 hover:bg-slate-100')
+        @php($pillBase = 'rounded-full border px-4 py-1.5 text-sm font-bold transition')
+        @php($pillOn = 'border-transparent bg-rose-600 text-white')
+        @php($pillOff = 'border-rose-200 bg-surface text-slate-800 hover:bg-slate-100')
         <form method="GET" action="{{ route('cashiers.index') }}" class="mt-4 space-y-3">
             <input type="hidden" name="status" value="{{ $activeStatus }}">
             <div class="flex flex-wrap items-center gap-2">

@@ -10,7 +10,7 @@
         $rowHeading = match ($period) { 'daily' => 'Hour', 'yearly' => 'Month', default => 'Day' };
         $outOfStockCount = $products->where('quantity', '<=', 0)->count();
         $runningLowCount = $lowStockCount - $outOfStockCount;
-        $tabClasses = 'h-10 rounded-full border px-5 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500 border-rose-200 bg-surface text-slate-700 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 aria-selected:border-rose-600 aria-selected:bg-rose-600 aria-selected:text-white aria-selected:shadow-card';
+        $tabClasses = 'h-10 rounded-full border px-5 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500 border-rose-200 bg-surface text-slate-700 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 aria-selected:border-transparent aria-selected:bg-rose-600 aria-selected:text-white aria-selected:shadow-card';
     @endphp
     <script>
         window.maanyagReportData = {!! Js::from([
