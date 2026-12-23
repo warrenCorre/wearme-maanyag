@@ -11,6 +11,7 @@ use App\Services\UnpaidPaymentService;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
@@ -180,6 +181,20 @@ class UnpaidPaymentServiceTest extends TestCase
 
         $this->assertDatabaseHas('tbl_sales_transactions', ['id' => $sale->id, 'customer_name' => 'Synthetic Customer', 'total_amount' => '10.00']);
         $this->assertDatabaseHas('tbl_unpaid_payments', ['id' => $payment->id, 'amount_paid' => '5.00', 'balance' => '5.00']);
+    }
+
+    public function test_a_new_sale_number_is_never_one_that_a_cancelled_sale_has(): void
+    {
+        $this->freezeTime();
+        [, $sale] = $this->createUnpaidSale(1);
+        $sale->update(['transaction_no' => 'WM'.now()->format('ymdHis').'AAA', 'payment_status' => SalesTransaction::CANCELLED]);
+        Str::createRandomStringsUsingSequence(['aaa', 'bbb']);
+
+        try {
+            $this->assertSame('WM'.now()->format('ymdHis').'BBB', SalesTransaction::newNumber());
+        } finally {
+            Str::createRandomStringsNormally();
+        }
     }
 
     /**

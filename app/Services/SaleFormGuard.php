@@ -66,7 +66,7 @@ class SaleFormGuard
         $isSameSale = $sale->recorded_by === $user->id
             && collect(['sale_type', 'online_platform', 'customer_name', 'customer_contact', 'delivery_address'])
                 ->every(fn (string $field): bool => (string) $sale->{$field} === (string) ($data[$field] ?? ''))
-            && $this->toCents($sale->unpaidPayment?->entries->where('entry_type', 'initial')->sum('amount')) === $this->toCents($data['amount_paid'] ?? 0)
+            && Money::toCents($sale->unpaidPayment?->entries->where('entry_type', 'initial')->sum('amount')) === Money::toCents($data['amount_paid'] ?? 0)
             && $sent === $saved;
 
         if (! $isSameSale) {
@@ -78,10 +78,5 @@ class SaleFormGuard
         }
 
         return ['sale' => $sale, 'repeated' => true];
-    }
-
-    private function toCents(string|int|float|null $amount): int
-    {
-        return (int) round((float) $amount * 100);
     }
 }

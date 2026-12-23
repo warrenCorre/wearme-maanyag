@@ -24,7 +24,7 @@ class SaleLineChecks
         $messages = [];
 
         foreach ($lines as ['product' => $product, 'expected_price' => $expectedPrice]) {
-            if ($expectedPrice !== null && round((float) $expectedPrice, 2) !== round((float) $product->price, 2)) {
+            if ($expectedPrice !== null && Money::toCents($expectedPrice) !== Money::toCents($product->price)) {
                 $messages[] = sprintf(
                     'The price of %s changed from ₱%s to ₱%s. Check the new total, then save again.',
                     $product->product_name, number_format((float) $expectedPrice, 2), number_format((float) $product->price, 2),
