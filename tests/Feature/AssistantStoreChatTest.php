@@ -84,6 +84,20 @@ class AssistantStoreChatTest extends TestCase
         });
     }
 
+    public function test_only_a_chat_without_earlier_messages_tells_gemini_that_nothing_was_said_before(): void
+    {
+        $this->gemini([$this->says('I do not see an earlier message in this chat.'), $this->says('You asked what you asked before.')]);
+
+        $this->postJson(route('assistant.ask'), ['question' => 'what did I ask you just before this?'])->assertOk();
+        $conversation = AssistantConversation::query()->sole();
+        $this->postJson(route('assistant.ask'), ['question' => 'and what did I ask you now?', 'conversation' => $conversation->id])->assertOk();
+
+        $sent = Http::recorded()->map(fn (array $pair): string => $pair[0]['system_instruction']);
+        $this->assertCount(2, $sent);
+        $this->assertStringContainsString('NOTHING EARLIER.', $sent[0]);
+        $this->assertStringNotContainsString('NOTHING EARLIER.', $sent[1]);
+    }
+
     public function test_one_question_can_use_several_lookups(): void
     {
         $this->product('Synthetic Tote', 280, 4);
