@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light" data-scheme="light">
+{{-- Edge and Mac browsers slide the whole page when a touchpad scrolls past its end, which showed where the circles stop. --}}
+<html class="pointer-fine:overscroll-none" lang="en" data-theme="light" data-scheme="light">
 <head>
     <meta charset="UTF-8">
     {{-- Nobody is signed in yet: light, unless someone on this computer chose Dark or Device in Settings. --}}
