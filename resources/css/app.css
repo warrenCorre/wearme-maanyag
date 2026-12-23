@@ -190,10 +190,17 @@
         cursor: pointer;
     }
 
-    /* The system's typing pointer can be white, which is lost on a white box. This is the same shape, dark with a white edge. */
+    /*
+     * The default typing pointer, in the opposite colour of the box: Windows can draw it white, which is lost on a
+     * white box, and a page cannot recolour the system's own. Black on light, white on dark.
+     */
     @media (any-pointer: fine) and (forced-colors: none) {
         :where(textarea, input:not([type='checkbox'], [type='radio'], [type='button'], [type='submit'], [type='reset'], [type='file'], [type='range'], [type='color'], [type='image'], [type='hidden'])) {
-            cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='none' stroke-linecap='round'%3E%3Cpath stroke='%23fff' stroke-width='3.6' d='M8 4c2.4 0 4 .7 4 2.2v11.6c0 1.5-1.6 2.2-4 2.2M16 4c-2.4 0-4 .7-4 2.2M16 20c-2.4 0-4-.7-4-2.2'/%3E%3Cpath stroke='%23111' stroke-width='1.6' d='M8 4c2.4 0 4 .7 4 2.2v11.6c0 1.5-1.6 2.2-4 2.2M16 4c-2.4 0-4 .7-4 2.2M16 20c-2.4 0-4-.7-4-2.2'/%3E%3C/svg%3E") 12 12, text;
+            cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='19' fill='none' stroke='%23000'%3E%3Cpath d='M1 .5h3M5 .5h3M4.5 1v17M1 18.5h3M5 18.5h3'/%3E%3C/svg%3E") 4 9, text;
+        }
+
+        :where([data-scheme='dark']) :where(textarea, input:not([type='checkbox'], [type='radio'], [type='button'], [type='submit'], [type='reset'], [type='file'], [type='range'], [type='color'], [type='image'], [type='hidden'])) {
+            cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='19' fill='none' stroke='%23fff'%3E%3Cpath d='M1 .5h3M5 .5h3M4.5 1v17M1 18.5h3M5 18.5h3'/%3E%3C/svg%3E") 4 9, text;
         }
     }
 }
