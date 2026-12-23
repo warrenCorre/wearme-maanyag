@@ -11,7 +11,8 @@
 
 @section('content')
     <div class="grid gap-6 lg:grid-cols-[minmax(0,0.6fr)_minmax(0,1.6fr)]">
-        <section class="min-w-0 self-start rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6">
+        <div class="flex min-w-0 flex-col gap-6 self-start">
+        <section class="rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6">
             <h2 class="mt-1 text-xl font-bold">New category</h2>
 
             <form class="mt-6 space-y-4" method="POST" action="{{ route('categories.store') }}">
@@ -23,6 +24,35 @@
                 <x-button class="w-full" type="submit" icon="plus">Add category</x-button>
             </form>
         </section>
+
+        {{-- Phones already show each count in the list below, so the chart is for wider screens. --}}
+        @if ($categories->sum('products_count') > 0)
+            @php
+                $chartRows = $categories->where('products_count', '>', 0)->sortByDesc('products_count')->take(8);
+                $mostProducts = $chartRows->max('products_count');
+                $emptyCount = $categories->where('products_count', 0)->count();
+            @endphp
+            <section class="rounded-3xl border border-rose-100 bg-surface p-5 shadow-card max-lg:hidden sm:p-6" aria-labelledby="category-chart">
+                <h2 id="category-chart" class="text-lg font-bold">Products per category</h2>
+                <ul class="mt-4 space-y-3.5">
+                    @foreach ($chartRows as $row)
+                        <li>
+                            <div class="flex items-baseline justify-between gap-3 text-sm">
+                                <span class="truncate font-semibold text-slate-700">{{ $row->category_name }}</span>
+                                <span class="font-bold tabular-nums text-slate-900">{{ $row->products_count }}</span>
+                            </div>
+                            <div class="mt-1.5 h-2 overflow-hidden rounded-full bg-rose-50" aria-hidden="true">
+                                <div class="grow-bar h-full rounded-full bg-rose-500" style="--i: {{ $loop->index }}; width: {{ round($row->products_count / $mostProducts * 100, 1) }}%"></div>
+                            </div>
+                        </li>
+                    @endforeach
+                </ul>
+                @if ($emptyCount > 0)
+                    <p class="mt-4 text-xs font-medium text-slate-500">{{ $emptyCount }} {{ $emptyCount === 1 ? 'category has' : 'categories have' }} no products yet.</p>
+                @endif
+            </section>
+        @endif
+        </div>
 
         <section class="min-w-0 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6">
             <div class="flex items-center justify-between gap-4">

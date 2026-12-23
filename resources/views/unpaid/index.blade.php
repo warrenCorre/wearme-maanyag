@@ -28,11 +28,13 @@
         $pillOff = 'bg-surface text-slate-800 hover:bg-slate-100';
         $mainTabBase = 'inline-flex h-11 items-center rounded-full border px-3.5 text-sm sm:px-6 font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2';
         $mainTabOn = 'border-rose-600 bg-rose-600 text-white';
+        $longest = $followUps->first();
+        $followUpClass = 'reveal group flex min-w-0 items-center gap-3 rounded-2xl border border-rose-100 bg-surface p-4 text-left shadow-card transition hover:border-rose-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500';
         $mainTabOff = 'border-rose-200 bg-surface text-slate-800 hover:border-rose-300 hover:bg-rose-50';
     @endphp
 
     @if ($isOwner)
-        {{-- Phones: the two figures as small tiles instead of tall cards. --}}
+        {{-- Phones: the figures as small tiles instead of tall cards. --}}
         <section class="mb-4 grid grid-cols-2 gap-2 sm:hidden" aria-label="Unpaid summary">
             <div class="rounded-2xl border border-rose-100 bg-surface px-3 py-2.5 shadow-card">
                 <span class="block font-display text-lg font-extrabold tabular-nums text-slate-900">{{ $pendingCount }}</span>
@@ -42,11 +44,23 @@
                 <span class="block font-display text-lg font-extrabold tabular-nums text-rose-700">₱{{ number_format($pendingBalance, 2) }}</span>
                 <span class="block text-[11px] font-semibold text-slate-500">Outstanding balance</span>
             </div>
+            @if ($longest)
+                <div class="col-span-2 flex items-center justify-between gap-3 rounded-2xl border border-amber-100 bg-surface px-3 py-2.5 shadow-card">
+                    <span class="min-w-0">
+                        <span class="block truncate text-sm font-bold text-slate-900">{{ $longest['name'] }}</span>
+                        <span class="block text-[11px] font-semibold text-slate-500">Waiting longest</span>
+                    </span>
+                    <span class="shrink-0 font-display text-lg font-extrabold tabular-nums text-amber-700">{{ $longest['wait'] }}</span>
+                </div>
+            @endif
         </section>
 
-        <section class="mb-6 grid grid-cols-2 gap-3 max-sm:hidden sm:gap-4">
-            <x-stat-card label="Unpaid sales" compact :value="$pendingCount" icon="clock" :index="0" />
-            <x-stat-card label="Outstanding balance" compact :value="'₱'.number_format($pendingBalance, 2)" icon="unpaid" tone="alert" :index="1" />
+        <section class="mb-6 grid {{ $longest ? 'grid-cols-3' : 'grid-cols-2' }} gap-3 max-sm:hidden sm:gap-4">
+            <x-stat-card label="Unpaid sales" compact :value="$pendingCount" hint="Not fully paid yet" icon="clock" :index="0" />
+            <x-stat-card label="Outstanding balance" compact :value="'₱'.number_format($pendingBalance, 2)" hint="Still to collect" icon="unpaid" tone="alert" :index="1" />
+            @if ($longest)
+                <x-stat-card label="Waiting longest" compact :value="$longest['wait']" :hint="$longest['name']" icon="calendar" tone="warn" :index="2" />
+            @endif
         </section>
     @endif
 
@@ -361,6 +375,34 @@
             </div>
         @endif
     </section>
+
+    {{-- With only a few unpaid sales the list above already shows them all, and the card names the first. --}}
+    @if ($followUps->isNotEmpty() && ! $isHistory && ! $isCancelled && $pendingCount > $followUps->count())
+        <section class="mt-6" aria-labelledby="follow-up-first">
+            <h2 id="follow-up-first" class="text-lg font-bold">Follow up first</h2>
+            <div class="mt-3 grid gap-3 sm:gap-4 md:grid-cols-3">
+                @foreach ($followUps as $followUp)
+                    @if ($transactions->contains('id', $followUp['id']))
+                        <button class="{{ $followUpClass }}" style="--i: {{ $loop->index }}" type="button" data-press-for="unpaid-update-{{ $followUp['id'] }}" aria-haspopup="dialog">
+                    @else
+                        <a class="{{ $followUpClass }}" style="--i: {{ $loop->index }}" href="{{ route('unpaid.index', ['page' => $followUp['page']]) }}">
+                    @endif
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700"><x-icon name="clock" /></span>
+                        <span class="min-w-0 flex-1">
+                            <span class="block truncate text-sm font-bold text-slate-900">{{ $followUp['name'] }}</span>
+                            <span class="block text-xs font-medium text-slate-500">{{ $followUp['wait'] === 'Today' ? 'Recorded today' : 'Waiting '.$followUp['wait'] }}</span>
+                        </span>
+                        <span class="shrink-0 text-sm font-extrabold tabular-nums text-rose-700">₱{{ number_format($followUp['balance'], 2) }}</span>
+                        <x-icon name="chevron-right" class="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5" />
+                    @if ($transactions->contains('id', $followUp['id']))
+                        </button>
+                    @else
+                        </a>
+                    @endif
+                @endforeach
+            </div>
+        </section>
+    @endif
 
     @if ($isOwner && ! $isHistory && ! $isCancelled && $transactions->isNotEmpty())
         <dialog

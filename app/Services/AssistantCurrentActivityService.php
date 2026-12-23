@@ -59,7 +59,7 @@ class AssistantCurrentActivityService
         $recentActions = $recentEvents
             ->map(fn (StoreActivity $event): string => sprintf(
                 '%s (%s Philippine time)',
-                $this->eventLabel($event->event_type),
+                self::eventLabel($event->event_type),
                 $event->created_at->setTimezone('Asia/Manila')->format('g:i A'),
             ))
             ->implode('; ');
@@ -145,7 +145,7 @@ class AssistantCurrentActivityService
         ];
     }
 
-    private function eventLabel(string $eventType): string
+    public static function eventLabel(string $eventType): string
     {
         return match ($eventType) {
             'product_created' => 'Product added',

@@ -43,5 +43,24 @@
         @include('profile.aside')
     </div>
 
+    <section class="reveal mt-5 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6" style="--i: 3" aria-labelledby="profile-activity">
+        <h2 id="profile-activity" class="text-lg font-bold">Your recent activity</h2>
+        @if ($activity->isEmpty())
+            <p class="mt-3 text-sm font-medium text-slate-500">What you add or change in the app will be listed here.</p>
+        @else
+            <ul class="mt-4 grid gap-x-8 gap-y-4 md:grid-cols-2 xl:grid-cols-3">
+                @foreach ($activity as $action)
+                    <li class="flex min-w-0 items-center gap-3">
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600"><x-icon :name="$action['icon']" /></span>
+                        <div class="min-w-0">
+                            <p class="truncate text-sm font-bold text-slate-900">{{ $action['label'] }}</p>
+                            <p class="truncate text-xs font-medium text-slate-500">{{ $action['name'] ? $action['name'].' · ' : '' }}{{ $action['time'] }}</p>
+                        </div>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+    </section>
+
     @include('profile.photo-dialog', ['editing' => false])
 @endsection

@@ -10,21 +10,26 @@
 @endsection
 
 @section('content')
-    {{-- Phones: the two counts as small tiles instead of tall cards. --}}
-    <section class="grid grid-cols-2 gap-2 sm:hidden" aria-label="Cashier summary">
+    {{-- Phones: the three counts as small tiles instead of tall cards. --}}
+    <section class="grid grid-cols-3 gap-2 sm:hidden" aria-label="Cashier summary">
         <div class="rounded-2xl border border-rose-100 bg-surface px-3 py-2.5 shadow-card">
             <span class="block font-display text-lg font-extrabold tabular-nums text-slate-900">{{ $totalCount }}</span>
-            <span class="block text-[11px] font-semibold text-slate-500">Total cashiers</span>
+            <span class="block text-[11px] font-semibold text-slate-500">Total</span>
         </div>
         <div class="rounded-2xl border border-emerald-100 bg-surface px-3 py-2.5 shadow-card">
             <span class="block font-display text-lg font-extrabold tabular-nums text-emerald-700">{{ $activeCount }}</span>
             <span class="block text-[11px] font-semibold text-slate-500">Active</span>
         </div>
+        <div class="rounded-2xl border border-rose-100 bg-surface px-3 py-2.5 shadow-card">
+            <span class="block font-display text-lg font-extrabold tabular-nums text-slate-900">{{ $totalCount - $activeCount }}</span>
+            <span class="block text-[11px] font-semibold text-slate-500">Inactive</span>
+        </div>
     </section>
 
-    <section class="grid grid-cols-2 gap-3 max-sm:hidden sm:gap-4">
+    <section class="grid grid-cols-3 gap-3 max-sm:hidden sm:gap-4">
         <x-stat-card label="Total cashiers" compact :value="$totalCount" hint="All cashier accounts" icon="cashiers" :index="0" />
         <x-stat-card label="Active" compact :value="$activeCount" hint="Cashiers able to log in" icon="user-check" tone="good" :index="1" />
+        <x-stat-card label="Inactive" compact :value="$totalCount - $activeCount" hint="Login blocked, history kept" icon="user-x" :index="2" />
     </section>
 
     <section class="mt-4 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:mt-6 sm:p-6">
@@ -82,6 +87,7 @@
                                     <div class="col-span-2"><dt class="text-xs font-semibold text-slate-500">Email</dt><dd class="break-all font-bold text-slate-800">{{ $cashier->email }}</dd></div>
                                     <div><dt class="text-xs font-semibold text-slate-500">Phone</dt><dd class="font-bold text-slate-800">{{ $cashier->phone ?: '—' }}</dd></div>
                                     <div><dt class="text-xs font-semibold text-slate-500">Status</dt><dd class="mt-0.5"><x-status-badge :status="$cashier->status" /></dd></div>
+                                    <div class="col-span-2"><dt class="text-xs font-semibold text-slate-500">Recorded this month</dt><dd class="font-bold tabular-nums text-slate-800">₱{{ number_format((float) $cashier->month_sales_total, 2) }} <span class="text-xs font-medium text-slate-500">· {{ $cashier->month_sales_count }} {{ Str::plural('sale', $cashier->month_sales_count) }}, unpaid included</span></dd></div>
                                 </x-slot:details>
                                 <x-button class="w-full" size="lg" variant="outline" icon="eye" :href="route('cashiers.show', $cashier)">View</x-button>
                                 <x-button class="w-full" size="lg" variant="outline" icon="pencil" :href="route('cashiers.edit', $cashier)">Edit</x-button>
@@ -112,6 +118,7 @@
                             <th class="px-3 py-3">Name</th>
                             <th class="px-3 py-3">Email</th>
                             <th class="px-3 py-3">Phone</th>
+                            <th class="px-3 py-3" title="Every sale this Cashier recorded this month, unpaid ones included">This month</th>
                             <th class="px-3 py-3">Status</th>
                             <th class="px-3 py-3">Actions</th>
                         </tr>
@@ -127,6 +134,10 @@
                                 </td>
                                 <td data-label="Email" class="px-3 py-4 font-semibold text-slate-600">{{ $cashier->email }}</td>
                                 <td data-label="Phone" class="px-3 py-4 font-semibold text-slate-600">{{ $cashier->phone ?: '—' }}</td>
+                                <td data-label="This month" class="whitespace-nowrap px-3 py-4">
+                                    <p class="font-bold tabular-nums text-slate-900">₱{{ number_format((float) $cashier->month_sales_total, 2) }}</p>
+                                    <p class="text-xs font-medium text-slate-500">{{ $cashier->month_sales_count }} {{ Str::plural('sale', $cashier->month_sales_count) }}</p>
+                                </td>
                                 <td data-label="Status" class="px-3 py-4">
                                     <x-status-badge :status="$cashier->status" />
                                 </td>

@@ -8,6 +8,8 @@ use App\Services\AccountSessionService;
 use App\Services\ProfilePhotoService;
 use App\Services\StoreActivityRecorder;
 use App\Services\StoreMailer;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -47,7 +49,15 @@ class CashierController extends Controller
             });
         }
 
-        $cashiers = $query->orderBy('status')->orderBy('name')->get();
+        $monthStart = CarbonImmutable::now('Asia/Manila')->startOfMonth();
+        $thisMonth = fn (Builder $sales): Builder => $sales
+            ->where('transaction_date', '>=', $monthStart->utc())
+            ->where('transaction_date', '<', $monthStart->addMonth()->utc());
+
+        $cashiers = $query
+            ->withCount(['salesTransactions as month_sales_count' => $thisMonth])
+            ->withSum(['salesTransactions as month_sales_total' => $thisMonth], 'total_amount')
+            ->orderBy('status')->orderBy('name')->get();
 
         $allCashiers = User::where('role', 'cashier');
         $totalCount = (clone $allCashiers)->count();

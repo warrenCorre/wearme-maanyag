@@ -9,21 +9,20 @@
 @endsection
 
 @section('content')
-    <section class="rounded-2xl border border-rose-300 bg-rose-50 p-5 shadow-card sm:p-6">
-        <p class="text-sm font-bold text-rose-700">Archive safety</p>
-        <p class="mt-2 text-sm font-semibold leading-relaxed text-rose-900">Archived products are hidden from active inventory. Products referenced by sales or unpaid-payment records cannot be permanently removed.</p>
-    </section>
-
-    <section class="mt-6 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6">
+    <section class="rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6">
         <div class="flex items-center justify-between gap-4">
             <div>
                 <h2 class="mt-1 text-xl font-bold">Archived products</h2>
+                <p class="mt-1 text-sm font-medium text-slate-500">Hidden from Products and New sale.</p>
             </div>
-            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">{{ $products->count() }} archived</span>
+            <span class="shrink-0 whitespace-nowrap rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">{{ $products->count() }} archived</span>
         </div>
 
         @if ($products->isEmpty())
-            <x-empty-state mood="sleeping" title="Nothing archived">The Archive is empty.</x-empty-state>
+            <x-empty-state mood="sleeping" title="Nothing archived">
+                Products you archive wait here until you need them again.
+                <x-slot:actions><x-button variant="outline" size="sm" icon="products" :href="route('products.index')">Products</x-button></x-slot:actions>
+            </x-empty-state>
         @else
             {{-- Phones, tablets and small laptops: compact rows; each opens Restore and Remove. --}}
             <ul class="mt-4 divide-y divide-rose-100 xl:hidden" aria-label="Archived products">
@@ -107,5 +106,21 @@
                 </table>
             </div>
         @endif
+    </section>
+
+    <section class="mt-6 grid gap-3 sm:gap-4 md:grid-cols-3" aria-label="What you can do here">
+        @foreach ([
+            ['icon' => 'restore', 'title' => 'Restore', 'text' => 'Puts the product back in Products with the same details and stock.'],
+            ['icon' => 'trash', 'title' => 'Remove', 'text' => 'Deletes it for good. Only for products that were never sold or adjusted.'],
+            ['icon' => 'receipt', 'title' => 'Sold before?', 'text' => 'Leave it here, so old sales and receipts keep the product name.'],
+        ] as $tip)
+            <div class="reveal flex items-start gap-3 rounded-2xl border border-rose-100 bg-surface p-4 shadow-card sm:p-5" style="--i: {{ $loop->index }}">
+                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600"><x-icon :name="$tip['icon']" /></span>
+                <div class="min-w-0">
+                    <h3 class="text-sm font-bold text-slate-900">{{ $tip['title'] }}</h3>
+                    <p class="mt-0.5 text-sm font-medium leading-relaxed text-slate-500">{{ $tip['text'] }}</p>
+                </div>
+            </div>
+        @endforeach
     </section>
 @endsection

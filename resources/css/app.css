@@ -597,6 +597,22 @@ html[data-soft-swapped] :is(.stack-table tbody > tr, [data-list-row]) {
     }
 }
 
+/* Small bar charts made of plain boxes: each bar grows from its start once. */
+.grow-bar {
+    transform-origin: left;
+    animation: grow-bar 520ms calc(80ms + var(--i, 0) * 45ms) var(--ease-out-expo) backwards;
+}
+
+html[data-soft-swapped] .grow-bar {
+    animation: none;
+}
+
+@keyframes grow-bar {
+    from {
+        transform: scaleX(0);
+    }
+}
+
 /* A line that was just added to a sale slides in; a line whose quantity changed gives a small nod. */
 .line-in {
     animation: line-in 280ms var(--ease-out-expo) both;

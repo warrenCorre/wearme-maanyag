@@ -188,8 +188,9 @@ class UnpaidPaymentControllerTest extends TestCase
             ->assertOk()->assertSee('Pending Buyer')->assertDontSee('Settled Buyer')
             ->assertSee('>History</a>', false);
 
+        $this->assertSame(['Settled Buyer'], $this->listedCustomers($owner, ['tab' => 'history']));
         $this->actingAs($owner)->get(route('unpaid.index', ['tab' => 'history']))
-            ->assertOk()->assertSee('Settled Buyer')->assertDontSee('Pending Buyer')
+            ->assertOk()->assertSee('Settled Buyer')
             ->assertSee('Paid')->assertSee(route('unpaid.receipt', $settled), false);
 
         $this->actingAs($owner)->get(route('unpaid.receipt', $settled))
@@ -229,6 +230,18 @@ class UnpaidPaymentControllerTest extends TestCase
         $this->actingAs($owner)->get(route('unpaid.receipt.pdf', $paidSale))->assertNotFound();
     }
 
+    /**
+     * The customers in the list itself. The page also names the longest-waiting customer in a card that filters do not change.
+     *
+     * @param  array<string, string>  $filters
+     * @return list<string>
+     */
+    private function listedCustomers(User $owner, array $filters): array
+    {
+        return $this->actingAs($owner)->get(route('unpaid.index', $filters))->assertOk()
+            ->viewData('transactions')->pluck('customer_name')->all();
+    }
+
     public function test_type_filter_search_and_manila_date_range_narrow_the_list(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-03 02:00:00', 'UTC'));
@@ -237,19 +250,13 @@ class UnpaidPaymentControllerTest extends TestCase
         $this->travelTo(CarbonImmutable::parse('2026-12-05 02:00:00', 'UTC'));
         $this->recordSale($owner, $products[1], ['customer_name' => 'Bravo Buyer', 'sale_type' => 'walk_in', 'online_platform' => null]);
 
-        $this->actingAs($owner)->get(route('unpaid.index', ['type' => 'online']))
-            ->assertSee('Alpha Buyer')->assertDontSee('Bravo Buyer');
-        $this->actingAs($owner)->get(route('unpaid.index', ['type' => 'walk_in']))
-            ->assertSee('Bravo Buyer')->assertDontSee('Alpha Buyer');
-        $this->actingAs($owner)->get(route('unpaid.index', ['q' => 'jacket']))
-            ->assertSee('Bravo Buyer')->assertDontSee('Alpha Buyer');
-        $this->actingAs($owner)->get(route('unpaid.index', ['q' => '%']))
-            ->assertDontSee('Alpha Buyer')->assertDontSee('Bravo Buyer');
+        $this->assertSame(['Alpha Buyer'], $this->listedCustomers($owner, ['type' => 'online']));
+        $this->assertSame(['Bravo Buyer'], $this->listedCustomers($owner, ['type' => 'walk_in']));
+        $this->assertSame(['Bravo Buyer'], $this->listedCustomers($owner, ['q' => 'jacket']));
+        $this->assertSame([], $this->listedCustomers($owner, ['q' => '%']));
 
-        $this->actingAs($owner)->get(route('unpaid.index', ['range' => 'custom', 'from' => '2026-12-03', 'to' => '2026-12-03']))
-            ->assertSee('Alpha Buyer')->assertDontSee('Bravo Buyer');
-        $this->actingAs($owner)->get(route('unpaid.index', ['from' => '2026-12-04']))
-            ->assertSee('Bravo Buyer')->assertDontSee('Alpha Buyer');
+        $this->assertSame(['Alpha Buyer'], $this->listedCustomers($owner, ['range' => 'custom', 'from' => '2026-12-03', 'to' => '2026-12-03']));
+        $this->assertSame(['Bravo Buyer'], $this->listedCustomers($owner, ['from' => '2026-12-04']));
     }
 
     public function test_summary_cards_ignore_filters_and_invalid_filters_fall_back_to_unfiltered_results(): void

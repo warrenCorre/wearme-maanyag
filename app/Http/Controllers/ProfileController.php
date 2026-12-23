@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\ProfileActivityService;
 use App\Services\ProfilePhotoService;
 use App\Services\StoreActivityRecorder;
 use Illuminate\Http\RedirectResponse;
@@ -13,9 +14,9 @@ use Illuminate\View\View;
 
 class ProfileController extends Controller
 {
-    public function show(): View
+    public function show(ProfileActivityService $activity): View
     {
-        return view('profile.show', ['user' => Auth::user()]);
+        return view('profile.show', ['user' => Auth::user(), 'activity' => $activity->recentFor(Auth::user())]);
     }
 
     public function edit(): View
