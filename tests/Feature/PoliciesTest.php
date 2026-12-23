@@ -16,7 +16,7 @@ class PoliciesTest extends TestCase
 
         $this->get(route('login'))->assertOk()->assertSee('href="'.route('policies').'"', false);
         $this->get(route('policies'))->assertOk()
-            ->assertSeeInOrder(['Terms of use', 'logs you out after one hour', 'store records, not official BIR invoices', 'Privacy', 'device and internet connection', 'an outside AI service', '45 days after the last message', 'Back to Login', 'Last updated'])
+            ->assertSeeInOrder(['These rules keep both safe.', 'Terms of use', 'logs you out after one hour', 'store records, not official BIR invoices', 'Privacy', 'device and internet connection', 'an outside AI service', '45 days after the last message', 'Back to Login', 'Last updated'])
             ->assertDontSee('aria-label="Back to settings"', false);
     }
 

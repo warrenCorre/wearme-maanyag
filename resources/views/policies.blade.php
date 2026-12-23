@@ -38,12 +38,15 @@
     @endphp
 
     @unless ($isSignedIn)
-        <h1 class="text-center text-3xl font-bold tracking-tight">Policies</h1>
+        <div class="text-center">
+            <h1 class="text-3xl font-bold tracking-tight">Policies</h1>
+            <p class="mt-2 text-sm font-medium leading-relaxed text-balance text-slate-500 lg:mt-1">You take care of the store, and we take care of your details. These rules keep both safe.</p>
+        </div>
     @endunless
 
     {{-- Side by side on laptops, one after the other on smaller screens. --}}
     <article class="{{ $isSignedIn ? '' : 'mt-6 lg:mt-4' }} rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-8 lg:px-8 lg:py-6">
-        <div class="grid gap-7 lg:grid-cols-[2fr_3fr] lg:gap-8">
+        <div class="grid gap-7 lg:grid-cols-[3fr_4fr] lg:gap-8">
         @foreach ($policies as $title => $points)
             <section class="{{ $loop->first ? '' : 'border-t border-rose-100 pt-7 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8' }}">
                 <h2 class="font-display text-lg font-extrabold sm:text-xl text-slate-900">{{ $title }}</h2>

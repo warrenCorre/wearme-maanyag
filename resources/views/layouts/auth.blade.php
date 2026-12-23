@@ -25,7 +25,7 @@
         <div class="signin-circle pointer-events-none absolute -bottom-32 -left-24 h-[28rem] w-[28rem] rounded-full bg-rose-200/40" aria-hidden="true"></div>
 
         {{-- A page to read (@section('wide', true)) gets the room of a laptop and a smaller logo; forms stay narrow. --}}
-        <main @class(['relative z-10 w-full max-w-md', 'sm:max-w-2xl lg:max-w-6xl' => View::hasSection('wide')])>
+        <main @class(['relative z-10 w-full max-w-md', 'sm:max-w-2xl lg:max-w-7xl' => View::hasSection('wide')])>
             <img @class(['signin-logo mx-auto h-28 w-28 drop-shadow-md sm:h-36 sm:w-36', 'lg:h-[4.5rem] lg:w-[4.5rem]' => View::hasSection('wide')]) src="{{ asset('images/wear-me-maanyag-logo.webp') }}" alt="Wear Me Maanyag logo" width="144" height="144">
 
             <div @class(['signin-content mt-6', 'lg:mt-3' => View::hasSection('wide')])>
