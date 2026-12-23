@@ -10,6 +10,7 @@ use App\Services\StoreMailer;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -25,14 +26,28 @@ class AuthController extends Controller
 
     private const LOGIN_LOCKOUT_SECONDS = 60;
 
+    /** The same wait as auth.passwords.users.throttle, so "Send again" is offered once it can work. */
+    private const RESEND_SECONDS = 60;
+
     public function showLoginForm()
     {
         return view('auth.login');
     }
 
-    public function showForgotPasswordForm(StoreMailer $mailer): View
+    public function showForgotPasswordForm(Request $request, StoreMailer $mailer): View
     {
-        return view('auth.forgot-password', ['available' => $mailer->canDeliver()]);
+        $sent = $request->boolean('new') ? null : $request->session()->get('reset_link');
+
+        // Reloading the page keeps the "Check your email" screen and its countdown.
+        if ($sent !== null) {
+            $request->session()->keep(['reset_link', 'status']);
+        }
+
+        return view('auth.forgot-password', [
+            'available' => $mailer->canDeliver(),
+            'sentTo' => $sent['email'] ?? null,
+            'wait' => $sent === null ? 0 : max(0, $sent['at'] + self::RESEND_SECONDS - now()->getTimestamp()),
+        ]);
     }
 
     /** The answer is the same for every address, so nobody can find out who has an account here. */
@@ -50,19 +65,35 @@ class AuthController extends Controller
             $mailer->sendLater($user->email, new ResetPasswordLink($token, $user->email));
         });
 
-        return back()->with('status', 'If an active account uses that email, a link is on its way. Check your inbox and spam folder. You can ask for another after one minute.');
+        return redirect()->route('password.request')
+            ->with('status', 'If an active account uses that email, a link is on its way. Check your inbox and spam folder. You can ask for another after one minute.')
+            ->with('reset_link', ['email' => $validated['email'], 'at' => now()->getTimestamp()]);
     }
 
-    public function showResetPasswordForm(Request $request, string $token): View
+    public function showResetPasswordForm(Request $request, string $token): Response
     {
         $email = $request->query('email');
         $user = is_string($email) ? User::query()->where('email', $email)->where('status', 'active')->first() : null;
 
-        return view('auth.reset-password', [
+        // The address of this page is the key to the account, so no other site may be told of it.
+        return response()->view('auth.reset-password', [
             'token' => $token,
-            'email' => $email,
+            'email' => $user?->email,
+            'shownEmail' => $user === null ? null : Str::substr($user->email, 0, 1).'•••@'.Str::after($user->email, '@'),
             'works' => $user !== null && Password::tokenExists($user, $token),
-        ]);
+        ])->header('Referrer-Policy', 'same-origin');
+    }
+
+    /** Shown once after a reset, often on a phone while the person works on another device. */
+    public function showPasswordChanged(Request $request): View|RedirectResponse
+    {
+        if (! $request->session()->has('signin_email')) {
+            return redirect()->route('login');
+        }
+
+        $request->session()->keep('signin_email');
+
+        return view('auth.password-changed');
     }
 
     public function resetPassword(Request $request, StoreActivityRecorder $activities, AccountSessionService $sessions, StoreMailer $mailer): RedirectResponse
@@ -71,7 +102,7 @@ class AuthController extends Controller
             'token' => ['required', 'string'],
             'email' => ['required', 'string', 'email'],
             'password' => ['required', 'confirmed', PasswordRule::defaults()],
-        ]);
+        ], ['password.confirmed' => 'The two passwords do not match.']);
 
         $status = Password::reset(
             [...$validated, 'status' => 'active'],
@@ -90,7 +121,14 @@ class AuthController extends Controller
         );
 
         if ($status === Password::PASSWORD_RESET) {
-            return redirect()->route('login')->with('status', 'Your password has been reset successfully.');
+            // This browser may have been signed in too. Its session has just ended, so the next page needs a new one.
+            if (Auth::check()) {
+                Auth::logout();
+            }
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return redirect()->route('password.changed')->with('signin_email', $validated['email']);
         }
 
         return back()->withErrors([

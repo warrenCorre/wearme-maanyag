@@ -190,7 +190,7 @@ class AccountSecurityTest extends TestCase
         $this->post(route('password.update'), [
             'token' => Password::createToken($owner), 'email' => $owner->email,
             'password' => 'Fresh-password-2026', 'password_confirmation' => 'Fresh-password-2026',
-        ])->assertRedirect(route('login'));
+        ])->assertRedirect(route('password.changed'));
 
         $this->assertDatabaseMissing('sessions', ['id' => 'owner-session']);
     }

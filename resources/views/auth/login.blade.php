@@ -32,9 +32,9 @@
                 type="email"
                 id="email"
                 name="email"
-                value="{{ old('email') }}"
+                value="{{ old('email', session('signin_email')) }}"
                 placeholder="you@example.com"
-                autocomplete="email"
+                autocomplete="username"
                 required
             >
         </div>
@@ -55,7 +55,13 @@
         <x-button class="mt-6 w-full" type="submit" size="lg">Login</x-button>
 
         <p class="mt-5 text-center text-sm font-medium text-slate-500">
-            <a class="font-bold text-rose-600 transition hover:text-rose-600 hover:underline" href="{{ route('password.request') }}">Forgot your password?</a>
+            <a class="font-bold text-rose-600 transition hover:text-rose-600 hover:underline" href="{{ route('password.request') }}" data-carry-email>Forgot your password?</a>
         </p>
     </form>
+    {{-- What is already typed here is waiting on the next page. It stays in this tab and never goes into the address. --}}
+    <script>
+        document.querySelector('[data-carry-email]').addEventListener('click', () => {
+            try { sessionStorage.setItem('wm.signin-email', document.getElementById('email').value.trim()); } catch (error) {}
+        });
+    </script>
 @endsection

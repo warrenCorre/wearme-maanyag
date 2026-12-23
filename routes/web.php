@@ -51,6 +51,9 @@ Route::post('/reset-password', [AuthController::class, 'resetPassword'])
     ->middleware('throttle:10,1,password-reset:')
     ->name('password.update');
 
+Route::get('/password-changed', [AuthController::class, 'showPasswordChanged'])
+    ->name('password.changed');
+
 Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
 
 Route::post('/login', [AuthController::class, 'login'])->name('login.authenticate');

@@ -103,11 +103,54 @@ class StoreEmailTest extends TestCase
         $this->get($link->url)->assertOk()->assertSee('Save password')->assertSee('At least 10 characters');
         $this->post(route('password.update'), [
             'token' => $link->token, 'email' => 'owner@example.test', 'password' => 'Fresh-password-2026', 'password_confirmation' => 'Fresh-password-2026',
-        ])->assertRedirect(route('login'));
+        ])->assertRedirect(route('password.changed'));
 
         $this->assertTrue(Hash::check('Fresh-password-2026', $this->owner->fresh()->password));
         $this->assertSame('owner@example.test', $this->sentTo(AccountChanged::class));
         $this->get($link->url)->assertOk()->assertSee('This link no longer works')->assertSee('Get a new link')->assertDontSee('Save password');
+    }
+
+    public function test_after_sending_the_page_says_to_check_the_email_and_offers_another_after_a_minute(): void
+    {
+        Notification::fake();
+        $this->freezeSecond();
+
+        foreach (['owner@example.test', 'nobody@example.test'] as $email) {
+            $this->followingRedirects()->post(route('password.email'), ['email' => $email])
+                ->assertOk()->assertSee('Check your email')->assertSee($email)->assertSee('data-wait="60"', false)->assertDontSee('Send link');
+        }
+
+        $this->travel(20)->seconds();
+        $this->get(route('password.request'))->assertSee('Check your email')->assertSee('data-wait="40"', false);
+        $this->travel(2)->minutes();
+        $this->get(route('password.request'))->assertSee('data-wait="0"', false);
+        $this->get(route('password.request', ['new' => 1]))->assertSee('Send link')->assertDontSee('Check your email');
+    }
+
+    public function test_the_new_password_page_shows_no_email_box_and_keeps_its_address_private(): void
+    {
+        $page = $this->get(route('password.reset', ['token' => Password::createToken($this->owner), 'email' => 'owner@example.test']))
+            ->assertOk()->assertHeader('Referrer-Policy', 'same-origin')->assertSee('o•••@example.test')->assertDontSee('for="email"', false);
+
+        $this->assertMatchesRegularExpression('/<input class="sr-only"[^>]*name="email" value="owner@example\.test" autocomplete="username"[^>]*readonly>/', $page->getContent());
+        $this->post(route('password.update'), ['token' => 'any', 'email' => 'owner@example.test', 'password' => 'Fresh-password-2026', 'password_confirmation' => 'Other-password-2026'])
+            ->assertSessionHasErrors(['password' => 'The two passwords do not match.']);
+        $this->get(route('password.reset', ['token' => 'wrong', 'email' => 'owner@example.test']))->assertSee('This link no longer works')->assertDontSee('o•••@example.test');
+    }
+
+    public function test_after_a_reset_a_signed_in_browser_sees_the_changed_page_and_logs_in_again(): void
+    {
+        config(['session.driver' => 'database']);
+        $this->get(route('password.changed'))->assertRedirect(route('login'));
+
+        $this->actingAs($this->owner)->post(route('password.update'), [
+            'token' => Password::createToken($this->owner), 'email' => 'owner@example.test', 'password' => 'Fresh-password-2026', 'password_confirmation' => 'Fresh-password-2026',
+        ])->assertRedirect(route('password.changed'));
+
+        $this->assertGuest();
+        $this->get(route('password.changed'))->assertOk()->assertSee('Password changed')->assertSee('Log in here')->assertDontSee('owner@example.test');
+        $this->get(route('login'))->assertOk()->assertSee('value="owner@example.test"', false);
+        $this->get(route('login'))->assertDontSee('owner@example.test');
     }
 
     public function test_an_expired_link_or_an_inactive_account_cannot_reset(): void
