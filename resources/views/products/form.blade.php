@@ -19,7 +19,8 @@
             @method('PUT')
         @endif
 
-        <section class="rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6">
+        <div class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">
+        <section class="min-w-0 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6">
             <div class="flex items-center gap-3 border-b border-rose-100 pb-4">
                 <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600"><x-icon name="tag" /></div>
                 <div>
@@ -106,6 +107,29 @@
                 @endunless
             </x-form-actions>
         </section>
+
+        {{-- A picture of the result, copied from the fields as they are filled in. Screen readers already have the fields. --}}
+        <aside class="sticky top-6 max-xl:hidden" aria-hidden="true" data-product-preview>
+            <div class="overflow-hidden rounded-3xl border border-rose-100 bg-surface shadow-card">
+                <div class="flex aspect-square items-center justify-center bg-rose-50 text-rose-300">
+                    <img class="{{ $product->image ? '' : 'hidden' }} h-full w-full object-cover" src="{{ $product->imageUrl() ?? '' }}" alt="" data-preview-image>
+                    <x-icon name="products" class="{{ $product->image ? 'hidden' : '' }} h-16 w-16" data-preview-placeholder />
+                </div>
+                <div class="p-5">
+                    <p class="text-xs font-semibold text-slate-500"><span data-preview="category">Category</span> · <span data-preview="code">Code</span></p>
+                    <p class="mt-1 wrap-anywhere font-display text-lg font-bold leading-snug text-slate-900" data-preview="name">Product name</p>
+                    <p class="mt-2 font-display text-xl font-extrabold tabular-nums text-rose-700" data-preview="price">₱0.00</p>
+                    <div class="mt-4 flex items-center justify-between gap-3 border-t border-rose-100 pt-4">
+                        <span class="whitespace-nowrap text-sm font-semibold text-slate-600" data-preview="stock">No stock yet</span>
+                        @foreach (['available', 'low_stock', 'out_of_stock'] as $previewStatus)
+                            <x-status-badge class="hidden!" :status="$previewStatus" data-preview-status="{{ $previewStatus }}" />
+                        @endforeach
+                    </div>
+                </div>
+            </div>
+            <p class="mt-3 text-center text-xs font-medium text-slate-500">Preview</p>
+        </aside>
+        </div>
     </form>
 @endsection
 
@@ -143,6 +167,9 @@
                 preview.src = URL.createObjectURL(file);
                 preview.classList.remove('hidden');
                 placeholder.classList.add('hidden');
+                document.querySelector('[data-preview-image]').src = preview.src;
+                document.querySelector('[data-preview-image]').classList.remove('hidden');
+                document.querySelector('[data-preview-placeholder]').classList.add('hidden');
             };
 
             input.addEventListener('change', showFile);
@@ -163,6 +190,37 @@
                     showFile();
                 }
             });
+        })();
+
+        // The preview card repeats the fields while they are typed. Nothing is saved from it.
+        (() => {
+            const form = document.querySelector('[data-product-preview]').closest('form');
+            const field = (name) => form.elements[name]?.value.trim() ?? '';
+            const show = (part, text) => {
+                form.querySelector(`[data-preview="${part}"]`).textContent = text;
+            };
+            const savedQuantity = @js($product->exists ? (string) $product->quantity : null);
+
+            const render = () => {
+                const category = form.elements.category_id;
+                const quantity = savedQuantity ?? field('quantity');
+                const units = Number(quantity);
+                const status = quantity === '' ? null : (units <= 0 ? 'out_of_stock' : (units <= Number(field('low_stock_threshold')) ? 'low_stock' : 'available'));
+
+                show('name', field('product_name') || 'Product name');
+                show('code', field('product_code') || 'Code');
+                show('category', category.value ? category.selectedOptions[0].textContent : 'Category');
+                show('price', '₱' + Number(field('price')).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+                show('stock', quantity === '' ? 'No stock yet' : `${units} in stock`);
+                form.querySelectorAll('[data-preview-status]').forEach((badge) => {
+                    badge.classList.toggle('hidden!', badge.dataset.previewStatus !== status);
+                });
+            };
+
+            form.addEventListener('input', render);
+            form.addEventListener('change', render);
+            window.addEventListener('pageshow', render);
+            render();
         })();
     </script>
 @endpush

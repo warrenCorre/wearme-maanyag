@@ -91,6 +91,28 @@
                 <ul class="relative mt-4 space-y-2 text-sm xl:max-h-[max(6rem,calc(100dvh-34rem))] xl:overflow-y-auto" data-summary-lines aria-live="polite"></ul>
                 <p class="mt-4 text-sm font-medium text-slate-500" data-summary-empty>No products added yet. Use + to add items.</p>
 
+                @if ($picks->isNotEmpty())
+                    <div class="mt-4" data-quick-picks>
+                        <p class="text-xs font-bold text-slate-500">{{ $isOwner ? 'Best sellers' : 'You often sell' }}</p>
+                        <ul class="mt-2 space-y-2">
+                            @foreach ($picks as $pick)
+                                <li>
+                                    <button class="group flex w-full items-center gap-2.5 rounded-xl border border-rose-100 bg-rose-50/40 p-2 text-left transition hover:border-rose-300 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500" type="button" data-quick-add="{{ $pick->id }}" aria-label="Add one {{ $pick->product_name }}">
+                                        @if ($pick->image)
+                                            <img class="h-8 w-8 shrink-0 rounded-lg object-cover" src="{{ $pick->imageUrl() }}" alt="" width="32" height="32" loading="lazy">
+                                        @endif
+                                        <span class="min-w-0 flex-1">
+                                            <span class="block truncate text-sm font-bold leading-tight text-slate-900">{{ $pick->product_name }}</span>
+                                            <span class="block text-xs font-medium tabular-nums text-slate-500">₱{{ number_format((float) $pick->price, 2) }}</span>
+                                        </span>
+                                        <x-icon name="plus" class="h-4 w-4 shrink-0 text-rose-600 transition-transform group-hover:scale-125" />
+                                    </button>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+
                 <div class="mt-4 flex items-baseline justify-between xl:mt-auto border-t border-rose-100 pt-4">
                     <span class="text-sm font-bold text-slate-700">Total <span class="font-medium text-slate-500" data-summary-count>(0 items)</span></span>
                     <span class="font-display text-2xl font-extrabold tabular-nums text-rose-700" data-summary-total aria-live="polite">₱0.00</span>

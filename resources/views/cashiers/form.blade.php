@@ -15,7 +15,8 @@
             @method('PUT')
         @endif
 
-        <section class="rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6">
+        <div class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">
+        <section class="min-w-0 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6">
             <div class="flex items-center gap-3 border-b border-rose-100 pb-4">
                 <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600"><x-icon name="cashiers" /></div>
                 <div>
@@ -60,8 +61,63 @@
                 <x-button type="submit" icon="check" data-primary-save>Save</x-button>
             </x-form-actions>
         </section>
+
+        <aside class="grid gap-6 xl:sticky xl:top-6">
+            {{-- Copied from the fields as they are typed, so screen readers can skip it. --}}
+            <div class="flex flex-col items-center rounded-3xl border border-rose-100 bg-surface p-5 text-center shadow-card max-xl:hidden" aria-hidden="true" data-cashier-preview>
+                <span class="flex h-16 w-16 items-center justify-center rounded-full bg-rose-100 font-display text-xl font-extrabold text-rose-700" data-preview="initials"><x-icon name="cashiers" class="h-7 w-7" /></span>
+                <p class="mt-3 max-w-full truncate font-display text-lg font-bold text-slate-900" data-preview="name">Full name</p>
+                <p class="mt-0.5 max-w-full truncate text-sm font-medium text-slate-500" data-preview="email">Email</p>
+                <span class="mt-3 rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700">Cashier</span>
+            </div>
+
+            <section class="rounded-3xl border border-rose-100 bg-surface p-5 shadow-card" aria-labelledby="cashier-access">
+                <h2 id="cashier-access" class="text-base font-bold">What a Cashier can do</h2>
+                <ul class="mt-3 space-y-2 text-sm font-medium text-slate-700">
+                    @foreach (['Record paid and unpaid sales', 'Take payments for unpaid sales', 'Print receipts', 'Edit their own profile'] as $can)
+                        <li class="flex items-start gap-2"><x-icon name="check" class="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />{{ $can }}</li>
+                    @endforeach
+                </ul>
+                <h3 class="mt-4 border-t border-rose-100 pt-4 text-sm font-bold">Only you can</h3>
+                <ul class="mt-3 space-y-2 text-sm font-medium text-slate-600">
+                    @foreach (['See the Dashboard, Reports and past sales', 'Change products, prices and stock', 'Refund or cancel a sale', 'Manage Cashiers and use Maanyag'] as $ownerOnly)
+                        <li class="flex items-start gap-2"><x-icon name="lock" class="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />{{ $ownerOnly }}</li>
+                    @endforeach
+                </ul>
+            </section>
+        </aside>
+        </div>
     </form>
 @endsection
+
+@push('scripts')
+    <script>
+        // The preview card repeats the name and email while they are typed. Nothing is saved from it.
+        (() => {
+            const card = document.querySelector('[data-cashier-preview]');
+            const form = card.closest('form');
+            const part = (name) => card.querySelector(`[data-preview="${name}"]`);
+            const emptyPicture = part('initials').innerHTML;
+
+            const render = () => {
+                const name = form.elements.name.value.trim();
+                const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => Array.from(word)[0].toUpperCase()).join('');
+
+                part('name').textContent = name || 'Full name';
+                part('email').textContent = form.elements.email.value.trim() || 'Email';
+                if (initials) {
+                    part('initials').textContent = initials;
+                } else {
+                    part('initials').innerHTML = emptyPicture;
+                }
+            };
+
+            form.addEventListener('input', render);
+            window.addEventListener('pageshow', render);
+            render();
+        })();
+    </script>
+@endpush
 
 @push('overlays')
     <x-phone-submit-bar label="Save" button="[data-primary-save]" />

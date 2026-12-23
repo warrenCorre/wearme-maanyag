@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Product;
 use App\Models\SalesTransaction;
+use App\Services\QuickPickService;
 use App\Services\SalesTransactionService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -116,7 +117,7 @@ class SalesTransactionController extends Controller
         }
     }
 
-    public function create(Request $request): View
+    public function create(Request $request, QuickPickService $quickPicks): View
     {
         $products = Product::with('category')
             ->where('status', 'active')
@@ -131,7 +132,9 @@ class SalesTransactionController extends Controller
             $recordedSale = SalesTransaction::query()->where('payment_status', 'paid')->find($recordedId);
         }
 
-        return view('sales.create', compact('products', 'categories', 'recordedSale'));
+        $picks = $quickPicks->for($request->user(), $products);
+
+        return view('sales.create', compact('products', 'categories', 'recordedSale', 'picks'));
     }
 
     public function store(Request $request, SalesTransactionService $salesTransactionService): RedirectResponse

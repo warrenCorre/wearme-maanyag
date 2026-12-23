@@ -1,7 +1,7 @@
 {{--
     The product table used to record a sale: search, category filter and a quantity for each product.
     The form around it supplies the summary elements (data-summary-lines, -empty, -total, -count) and a
-    data-record-sale button. "picker:change" fires on the section with the new total and unit count.
+    data-record-sale button. It may also offer data-quick-picks with data-quick-add="product id" buttons. "picker:change" fires on the section with the new total and unit count.
 --}}
 @props(['products', 'categories', 'name'])
 
@@ -90,6 +90,7 @@
             const summaryTotal = document.querySelector('[data-summary-total]');
             const summaryCount = document.querySelector('[data-summary-count]');
             const recordButton = document.querySelector('[data-record-sale]');
+            const quickPicks = document.querySelector('[data-quick-picks]');
             const noMatch = document.querySelector('[data-no-match]');
             const formatMoney = (value) => '₱' + Number(value).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -142,6 +143,32 @@
                 row.toggleAttribute('data-selected', clamped > 0);
             }
 
+            /** One-tap products leave the list once they are in the sale, and step aside when the sale gets longer. */
+            function refreshQuickPicks(quantities) {
+                if (!quickPicks) {
+                    return;
+                }
+
+                const buttons = Array.from(quickPicks.querySelectorAll('[data-quick-add]'));
+                buttons.forEach((button) => {
+                    button.closest('li').hidden = Array.from(quantities.keys()).some((row) => row.dataset.productId === button.dataset.quickAdd);
+                });
+                quickPicks.hidden = quantities.size > 3 || buttons.every((button) => button.closest('li').hidden);
+            }
+
+            quickPicks?.addEventListener('click', (event) => {
+                const button = event.target.closest('[data-quick-add]');
+                const row = rows.find((candidate) => candidate.dataset.productId === button?.dataset.quickAdd);
+
+                if (row) {
+                    setQuantity(row, quantityOf(row) + 1);
+                    refreshSummary();
+                    filterProducts();
+                    // The pressed button is gone now, so keyboard users continue on the next one, or on the product's quantity.
+                    (quickPicks.querySelector('li:not([hidden]) [data-quick-add]:not([hidden])') ?? row.querySelector('[data-quantity-input]')).focus({ preventScroll: true });
+                }
+            });
+
             function refreshSummary() {
                 let total = 0;
                 let units = 0;
@@ -174,6 +201,7 @@
                 });
 
                 summaryEmpty.hidden = units > 0;
+                refreshQuickPicks(quantities);
                 rollTotal(total);
                 shownQuantities = quantities;
                 summaryCount.textContent = units === 1 ? '(1 item)' : `(${units} items)`;
