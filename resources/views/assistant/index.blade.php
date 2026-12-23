@@ -8,6 +8,9 @@
     <span class="text-[15px] sm:text-lg">Your smart assistant, <span class="text-rose-600">Maanyag</span></span>
 @endsection
 
+{{-- Android: the page itself gets shorter when the keyboard opens. iPhones need the script below. --}}
+@section('viewport', ', interactive-widget=resizes-content')
+
 @section('content')
     @php
         $starterPrompts = [
@@ -40,7 +43,7 @@
     {{-- Laptops: chats beside the conversation. Below that, a full-screen chat like a phone app; the chats slide in from the side (see app.css). --}}
     <div class="grid grid-cols-1 overflow-clip rounded-3xl border border-rose-200 bg-surface shadow-card lg:h-[max(32rem,calc(100dvh-var(--assistant-panel-top,2rem)-1rem))] xl:grid-cols-[17rem_minmax(0,1fr)]" data-assistant-layout>
         <aside id="assistant-chats" class="order-2 flex min-h-0 flex-col border-t border-rose-100 bg-rose-50/50 xl:order-1 xl:border-r xl:border-t-0" aria-label="Maanyag chats" data-assistant-chats>
-            <div class="relative px-4 pb-2 pt-5">
+            <div class="chat-list-head relative px-4 pb-2 pt-5">
                 <button class="absolute right-3 top-3.5 flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-2 focus-visible:outline-rose-500 xl:hidden" type="button" popovertarget="assistant-chats" popovertargetaction="hide" aria-label="Close chats">
                     <x-icon name="x" class="h-5 w-5" />
                 </button>
@@ -52,7 +55,7 @@
                 <p class="mt-2 px-3 text-xs font-medium leading-relaxed text-slate-500">Your chats stay here for {{ $retentionDays }} days. Pick one to continue where you left off.</p>
             </div>
 
-            <nav class="relative min-h-0 flex-1 overflow-y-auto px-2 pb-3 pt-2 [scrollbar-width:thin]" aria-label="Saved chats" data-chat-list>
+            <nav class="scroll-fade relative min-h-0 flex-1 overflow-y-auto px-2 pb-3 pt-2 [scrollbar-width:thin]" aria-label="Saved chats" data-chat-list data-scroll-fade>
                 <section class="{{ $savedReports->isEmpty() ? 'hidden' : '' }} mb-3" data-saved-reports>
                     <h3 class="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">Saved reports</h3>
                     <ul class="space-y-0.5" data-saved-report-list>
@@ -95,7 +98,7 @@
                 </a>
             </header>
 
-            <div id="assistant-messages" class="relative flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-5 py-6 sm:px-8" aria-live="polite">
+            <div id="assistant-messages" class="scroll-fade relative flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-5 py-6 sm:px-8" aria-live="polite" data-scroll-fade>
                 @foreach ($savedMessages as $savedMessage)
                     @if ($savedMessage->role === 'owner')
                         <x-assistant.question>{{ $savedMessage->body }}</x-assistant.question>
@@ -122,7 +125,7 @@
                             @endif
                         </div>
                         {{-- Always three by three and equally wide: the icon sits beside the label, or above it on phones. --}}
-                        <form class="mx-auto mt-6 grid w-full max-w-2xl grid-cols-3 gap-2 sm:gap-2.5" method="POST" action="{{ route('assistant.ask') }}" data-assistant-question-form aria-label="Suggested questions">
+                        <form class="chat-starters mx-auto mt-6 grid w-full max-w-2xl grid-cols-3 gap-2 sm:gap-2.5" method="POST" action="{{ route('assistant.ask') }}" data-assistant-question-form aria-label="Suggested questions">
                             @csrf
                             <input type="hidden" name="conversation" value="{{ $activeConversationId }}" data-assistant-conversation-input>
                             @foreach ($starterPrompts as $starterPrompt)
@@ -191,21 +194,22 @@
                 <label class="sr-only" for="question">Ask Maanyag</label>
                 <div class="flex items-end gap-2 rounded-[1.6rem] border border-slate-300 bg-surface py-1.5 pl-5 pr-1.5 shadow-sm transition-[border-color,box-shadow] focus-within:border-rose-400 focus-within:shadow-[0_0_0_4px_rgb(252_207_223/0.55)]">
                     <textarea
-                        class="max-h-32 min-h-9 min-w-0 flex-1 resize-none border-0 bg-transparent py-1.5 text-sm font-medium leading-6 text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                        class="max-h-32 min-h-9 min-w-0 flex-1 resize-none border-0 bg-transparent py-1.5 text-sm pointer-coarse:py-2.5 font-medium leading-6 text-slate-900 placeholder:text-slate-400 focus:outline-none"
                         id="question"
                         name="question"
                         rows="1"
+                        enterkeyhint="send"
                         maxlength="500"
                         required
                         placeholder="Ask Maanyag…"
                     >{{ old('question', \Illuminate\Support\Str::limit((string) request()->query('draft', ''), 500, '')) }}</textarea>
-                    <button class="group/send flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-rose-600 transition hover:bg-rose-50 active:scale-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500 aria-busy:cursor-wait aria-busy:text-rose-300" type="submit" aria-label="Send question" data-assistant-send>
+                    <button class="group/send flex h-9 w-9 shrink-0 pointer-coarse:h-11 pointer-coarse:w-11 items-center justify-center rounded-full text-rose-600 transition hover:bg-rose-50 active:scale-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500 aria-busy:cursor-wait aria-busy:text-rose-300" type="submit" aria-label="Send question" data-assistant-send>
                         <svg class="h-6 w-6 transition-transform group-hover/send:translate-x-0.5 group-aria-busy/send:hidden" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21.85 12.5a.55.55 0 0 0 0-1L3.4 3.6a.55.55 0 0 0-.76.62L4.6 11l9.4 1-9.4 1-1.96 6.78a.55.55 0 0 0 .76.62Z" /></svg>
                         <svg class="hidden h-5 w-5 animate-spin group-aria-busy/send:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9" /></svg>
                     </button>
                 </div>
-                <p class="mt-2 px-2 text-[11px] font-medium text-slate-500 max-sm:hidden">Maanyag only reads your records. Please don't type customer names, phone numbers or passwords; it may not catch them all.</p>
-                <p class="mt-1.5 px-2 text-[11px] font-medium text-slate-500 sm:hidden">Don't type customer details or passwords.</p>
+                <p class="chat-note mt-2 px-2 text-[11px] font-medium text-slate-500 max-sm:hidden">Maanyag only reads your records. Please don't type customer names, phone numbers or passwords; it may not catch them all.</p>
+                <p class="chat-note mt-1.5 px-2 text-[11px] font-medium text-slate-500 sm:hidden">Don't type customer details or passwords.</p>
             </form>
         </section>
     </div>
@@ -275,6 +279,66 @@
         };
         fitAssistantPanel();
         window.addEventListener('resize', fitAssistantPanel);
+
+        /**
+         * Phones and tablets: keep the message box just above the on-screen keyboard. iPhones and iPads lay the
+         * keyboard over the page and slide the page up behind it, so the chat follows the part that is really visible.
+         */
+        const onTouchScreen = window.matchMedia('(pointer: coarse)');
+        const visibleScreen = window.visualViewport;
+        let tallestScreen = 0;
+        let screenWidth = 0;
+        const fitAboveKeyboard = () => {
+            // A pinch zoom also shrinks the visible part, but the page should stay as it is then.
+            if (!visibleScreen || visibleScreen.scale > 1.05) {
+                return;
+            }
+
+            if (visibleScreen.width !== screenWidth) {
+                screenWidth = visibleScreen.width;
+                tallestScreen = 0;
+            }
+            tallestScreen = Math.max(tallestScreen, visibleScreen.height);
+
+            const root = document.documentElement;
+            const isTyping = onTouchScreen.matches && document.activeElement === assistantQuestion;
+            // The height before the keyboard is unknown after a turn of the phone, so the screen's own height helps out.
+            const isKeyboardOpen = isTyping && (tallestScreen - visibleScreen.height > 120 || visibleScreen.height < window.screen.height * 0.55);
+
+            root.toggleAttribute('data-keyboard', isKeyboardOpen);
+            root.toggleAttribute('data-keyboard-tight', isKeyboardOpen && visibleScreen.height < 380);
+            root.style.setProperty('--visible-height', `${Math.round(visibleScreen.height)}px`);
+            root.style.setProperty('--visible-top', isKeyboardOpen ? `${Math.round(visibleScreen.offsetTop)}px` : '0px');
+            fitAssistantPanel();
+        };
+        visibleScreen?.addEventListener('resize', fitAboveKeyboard);
+        visibleScreen?.addEventListener('scroll', fitAboveKeyboard);
+        assistantQuestion.addEventListener('focus', fitAboveKeyboard);
+        assistantQuestion.addEventListener('blur', fitAboveKeyboard);
+        fitAboveKeyboard();
+
+        /** When the keyboard makes the chat shorter, the newest message stays in view, unless the Owner scrolled up. */
+        let isAtNewestMessage = true;
+        assistantMessages.addEventListener('scroll', () => {
+            isAtNewestMessage = assistantMessages.scrollHeight - assistantMessages.scrollTop - assistantMessages.clientHeight < 80;
+        }, { passive: true });
+        new ResizeObserver(() => {
+            if (isAtNewestMessage && !document.getElementById('assistant-welcome')) {
+                assistantMessages.scrollTop = assistantMessages.scrollHeight;
+            }
+        }).observe(assistantMessages);
+
+        /** Soften the edge of a list only where more of it waits past that edge. */
+        document.querySelectorAll('[data-scroll-fade]').forEach((list) => {
+            const markEdges = () => {
+                list.toggleAttribute('data-more-above', list.scrollTop > 4);
+                list.toggleAttribute('data-more-below', list.scrollHeight - list.scrollTop - list.clientHeight > 4);
+            };
+            list.addEventListener('scroll', markEdges, { passive: true });
+            new ResizeObserver(markEdges).observe(list);
+            new MutationObserver(markEdges).observe(list, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
+            markEdges();
+        });
 
         /**
          * Below laptop width the saved chats become a drawer: a native popover, so a tap outside or Escape closes
@@ -948,6 +1012,12 @@
                 }
 
                 const typedInBox = form === assistantQuestion.form;
+
+                // Sending puts the phone's keyboard away, so the answer gets the whole screen.
+                if (onTouchScreen.matches) {
+                    assistantQuestion.blur();
+                }
+
                 const restoreTypedQuestion = () => {
                     if (assistantQuestion.value.trim() === '') {
                         assistantQuestion.value = question;
@@ -1010,7 +1080,10 @@
                 } finally {
                     showTyping(false);
                     setAssistantBusy(false);
-                    assistantQuestion.focus({ preventScroll: true });
+                    // On a phone this would open the keyboard over the answer.
+                    if (!onTouchScreen.matches) {
+                        assistantQuestion.focus({ preventScroll: true });
+                    }
                     scrollAssistantToEnd();
                 }
             });

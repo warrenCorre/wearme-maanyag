@@ -65,7 +65,7 @@
     {{-- The sidebar's fold, remembered on this device; small laptops and tablets in landscape start on the icon rail until it is opened once. --}}
     <script>try { const saved = localStorage.getItem('wm.sidebar'); if (saved === 'collapsed' || (saved === null && innerWidth >= 1024 && innerWidth < 1280)) { document.documentElement.dataset.sidebar = 'collapsed'; } } catch (error) {}</script>
     <script>(() => { const root = document.documentElement; if (root.dataset.theme !== 'device') { return; } const dark = matchMedia('(prefers-color-scheme: dark)'); const apply = () => { root.dataset.scheme = dark.matches ? 'dark' : 'light'; }; apply(); dark.addEventListener('change', apply); })();</script>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0@yield('viewport')">
     <title>@yield('title', 'Wear Me Maanyag')</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
