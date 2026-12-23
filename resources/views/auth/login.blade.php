@@ -46,7 +46,7 @@
                 type="password"
                 id="password"
                 name="password"
-                placeholder="••••••••"
+                placeholder="Your password"
                 autocomplete="current-password"
                 required
             >

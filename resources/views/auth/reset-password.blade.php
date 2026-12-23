@@ -49,7 +49,7 @@
                 type="password"
                 id="password"
                 name="password"
-                placeholder="••••••••"
+                placeholder="New password"
                 minlength="10"
                 autocomplete="new-password"
                 aria-describedby="password-rules"
@@ -65,7 +65,7 @@
                 type="password"
                 id="password_confirmation"
                 name="password_confirmation"
-                placeholder="••••••••"
+                placeholder="Same password again"
                 autocomplete="new-password"
                 required
             >
