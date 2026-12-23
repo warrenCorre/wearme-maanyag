@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Product;
 use App\Models\SalesTransaction;
 use App\Models\UnpaidPayment;
+use App\Services\SaleFormGuard;
 use App\Services\UnpaidPaymentService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
@@ -198,9 +199,10 @@ class UnpaidPaymentController extends Controller
         return view('unpaid.create', compact('products', 'categories'));
     }
 
-    public function store(Request $request, UnpaidPaymentService $unpaidPaymentService): RedirectResponse
+    public function store(Request $request, UnpaidPaymentService $unpaidPaymentService, SaleFormGuard $saleForms): RedirectResponse
     {
         $validated = $request->validate([
+            'form_key' => ['nullable', 'uuid'],
             'sale_type' => ['required', Rule::in(['walk_in', 'online'])],
             'online_platform' => [
                 'nullable',
@@ -231,15 +233,16 @@ class UnpaidPaymentController extends Controller
             'online_platform' => 'online platform',
         ]);
 
-        $transaction = $unpaidPaymentService->recordPendingItems(
-            $validated,
-            Auth::user()
+        ['sale' => $transaction, 'repeated' => $repeated] = $saleForms->record(
+            $validated, $validated['products'], Auth::user(),
+            fn (): SalesTransaction => $unpaidPaymentService->recordPendingItems($validated, Auth::user()),
         );
 
         return redirect()->route('unpaid.index')
             ->with(
                 'status',
-                "Unpaid transaction for {$this->customerLabel($request, $transaction->customer_name)} recorded successfully."
+                "Unpaid transaction for {$this->customerLabel($request, $transaction->customer_name)} "
+                    .($repeated ? 'was already recorded, so it was not saved twice.' : 'recorded successfully.')
             );
     }
 

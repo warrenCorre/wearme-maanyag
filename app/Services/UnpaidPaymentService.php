@@ -82,6 +82,7 @@ class UnpaidPaymentService
                     : 'unpaid',
                 'recorded_by' => $updatedBy->id,
                 'transaction_date' => now(),
+                'form_key' => $data['form_key'] ?? null,
             ]);
 
             foreach ($items as $item) {

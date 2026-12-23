@@ -48,6 +48,11 @@ class SalesTransaction extends Model
         'payment_status',
         'recorded_by',
         'transaction_date',
+        'form_key',
+    ];
+
+    protected $hidden = [
+        'form_key',
     ];
 
     public $timestamps = false;

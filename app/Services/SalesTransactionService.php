@@ -96,6 +96,7 @@ class SalesTransactionService
                 'payment_status' => 'paid',
                 'recorded_by' => $recordedBy->id,
                 'transaction_date' => now(),
+                'form_key' => $data['form_key'] ?? null,
             ]);
 
             foreach ($preparedItems as $preparedItem) {

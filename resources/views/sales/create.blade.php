@@ -24,6 +24,8 @@
 
     <form class="space-y-6 xl:flex xl:min-h-(--page-room) xl:flex-col short:space-y-4" method="POST" action="{{ route('sales.store') }}" id="sale-form" data-guard-unsaved>
         @csrf
+        {{-- New on every visit: the same form sent twice is one sale (SaleFormGuard). --}}
+        <input type="hidden" name="form_key" value="{{ Str::uuid() }}">
         <input type="hidden" name="payment_status" value="paid">
 
         <section class="rounded-3xl border border-rose-100 bg-surface px-5 py-4 shadow-card sm:px-6 short:py-3">
