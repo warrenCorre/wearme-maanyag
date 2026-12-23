@@ -24,15 +24,16 @@
         <div class="signin-circle pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-rose-200/50" aria-hidden="true"></div>
         <div class="signin-circle pointer-events-none absolute -bottom-32 -left-24 h-[28rem] w-[28rem] rounded-full bg-rose-200/40" aria-hidden="true"></div>
 
-        <main class="relative z-10 w-full max-w-md">
-            <img class="signin-logo mx-auto h-28 w-28 drop-shadow-md sm:h-36 sm:w-36" src="{{ asset('images/wear-me-maanyag-logo.webp') }}" alt="Wear Me Maanyag logo" width="144" height="144">
+        {{-- A page to read (@section('wide', true)) gets the room of a laptop and a smaller logo; forms stay narrow. --}}
+        <main @class(['relative z-10 w-full max-w-md', 'sm:max-w-2xl lg:max-w-6xl' => View::hasSection('wide')])>
+            <img @class(['signin-logo mx-auto h-28 w-28 drop-shadow-md sm:h-36 sm:w-36', 'lg:h-[4.5rem] lg:w-[4.5rem]' => View::hasSection('wide')]) src="{{ asset('images/wear-me-maanyag-logo.webp') }}" alt="Wear Me Maanyag logo" width="144" height="144">
 
-            <div class="signin-content mt-6">
+            <div @class(['signin-content mt-6', 'lg:mt-3' => View::hasSection('wide')])>
                 @yield('content')
             </div>
         </main>
 
-        <p class="signin-footer relative z-10 mt-6 text-xs sm:mt-10 font-medium text-slate-500">&copy; {{ date('Y') }} Wear Me Maanyag Thrift Store @unless (request()->routeIs('policies')) &middot; <a class="font-bold text-rose-600 transition hover:underline" href="{{ route('policies') }}">Policies</a> @endunless</p>
+        <p @class(['signin-footer relative z-10 mt-6 text-xs font-medium text-slate-500 sm:mt-10', 'lg:mt-3' => View::hasSection('wide')])>&copy; {{ date('Y') }} Wear Me Maanyag Thrift Store @unless (request()->routeIs('policies')) &middot; <a class="font-bold text-rose-600 transition hover:underline" href="{{ route('policies') }}">Policies</a> @endunless</p>
     </div>
     <x-password-toggle />
     <x-signin-feedback />
