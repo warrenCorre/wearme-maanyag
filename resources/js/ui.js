@@ -580,6 +580,9 @@ function initPageSkeleton() {
     let timer = null;
     let layer = null;
     let undoHighlight = null;
+    /** The menu item the highlight was moved to, and whether that is only a press so far. */
+    let highlighted = null;
+    let pressed = null;
     let oldBarTitle = null;
 
     const reset = () => {
@@ -588,6 +591,8 @@ function initPageSkeleton() {
         layer = null;
         undoHighlight?.();
         undoHighlight = null;
+        highlighted = null;
+        pressed = null;
 
         if (oldBarTitle !== null) {
             barTitle.innerHTML = oldBarTitle;
@@ -633,42 +638,56 @@ function initPageSkeleton() {
         }
     };
 
+    /** Move the highlight of the menu to another item. It slides from where it is seen now, also halfway a slide. */
+    const slide = (pill, from, to) => {
+        const start = pill.getBoundingClientRect();
+        pill.getAnimations().forEach((animation) => animation.cancel());
+        const [fromIcon, toIcon] = [from, to].map((item) => item.querySelector(':scope > span:not([data-nav-pill], .rail-label)'));
+        [from.className, to.className] = [to.className, from.className];
+        [fromIcon.className, toIcon.className] = [toIcon.className, fromIcon.className];
+        from.removeAttribute('aria-current');
+        to.setAttribute('aria-current', 'page');
+        to.prepend(pill);
+
+        if (window.prefersReducedMotion()) {
+            return;
+        }
+
+        // Most of the way in the first few frames: the page may change any moment, and a slide cut in half stutters.
+        const timing = { duration: 180, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' };
+        pill.animate([{ translate: `0 ${start.top - pill.getBoundingClientRect().top}px` }, { translate: '0 0' }], timing);
+        // Under the other items while it passes them, so it never covers their names.
+        to.animate([{ zIndex: -1 }, { zIndex: -1 }], timing);
+        to.closest('.sidebar-nav').animate([{ isolation: 'isolate' }, { isolation: 'isolate' }], timing);
+    };
+
     const highlight = (link) => {
         const current = document.querySelector('.sidebar-nav a[aria-current="page"]');
-
-        if (!link.matches('.sidebar-nav a') || link === current) {
-            return;
-        }
-
         const pill = current?.querySelector('[data-nav-pill]');
 
-        if (!pill) {
+        if (!link.matches('.sidebar-nav a') || link === current || !pill) {
             return;
         }
 
-        const swap = (from, to) => {
-            const start = pill.getBoundingClientRect();
-            const [fromIcon, toIcon] = [from, to].map((item) => item.querySelector(':scope > span:not([data-nav-pill], .rail-label)'));
-            [from.className, to.className] = [to.className, from.className];
-            [fromIcon.className, toIcon.className] = [toIcon.className, fromIcon.className];
-            from.removeAttribute('aria-current');
-            to.setAttribute('aria-current', 'page');
-            to.prepend(pill);
+        slide(pill, current, link);
+        highlighted = link;
+        undoHighlight = () => slide(pill, link, current);
+    };
 
-            return start.top - pill.getBoundingClientRect().top;
-        };
-        const distance = swap(current, link);
+    // With a mouse the highlight leaves on the press, so it has arrived by the time the page changes.
+    document.addEventListener('pointerdown', (event) => {
+        const link = event.target instanceof Element ? event.target.closest('.sidebar-nav a[href]') : null;
 
-        if (!window.prefersReducedMotion()) {
-            const timing = { duration: 260, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' };
-            pill.animate([{ translate: `0 ${distance}px` }, { translate: '0 0' }], timing);
-            // Under the other items while it passes them, so it never covers their names.
-            link.animate([{ zIndex: -1 }, { zIndex: -1 }], timing);
-            link.closest('.sidebar-nav').animate([{ isolation: 'isolate' }, { isolation: 'isolate' }], timing);
+        if (!link || event.pointerType !== 'mouse' || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+            return;
         }
 
-        undoHighlight = () => swap(link, current);
-    };
+        reset();
+        highlight(link);
+        pressed = highlighted;
+    });
+    // Let go somewhere else, or dragged away: nothing was chosen. A click comes before the timer.
+    ['pointerup', 'pointercancel'].forEach((type) => document.addEventListener(type, () => window.setTimeout(() => pressed && reset())));
 
     document.addEventListener('click', (event) => {
         const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
@@ -678,6 +697,8 @@ function initPageSkeleton() {
             return;
         }
 
+        // Chosen: the press no longer takes itself back.
+        pressed = null;
         const next = new URL(link.href);
         const page = pages.find(({ pattern }) => pattern.test(next.pathname));
 
@@ -687,16 +708,30 @@ function initPageSkeleton() {
 
         // After every other handler, which may keep the person here (unsaved work, a filter on this page).
         window.setTimeout(() => {
+            const isShown = highlighted === link;
+
+            if (event.defaultPrevented || !isShown) {
+                reset();
+            }
+
             if (event.defaultPrevented) {
                 return;
             }
 
-            reset();
-            highlight(link);
+            if (!isShown) {
+                highlight(link);
+            }
+
+            window.clearTimeout(timer);
             timer = window.setTimeout(() => show(page), 300);
         });
     });
 
+    // The browser is about to photograph this page for the change to the next. The slide is completed first: the
+    // photo can lag behind what is on screen, and the highlight would hop back before going on.
+    window.addEventListener('pageswap', () => {
+        document.querySelector('[data-nav-pill]')?.getAnimations().forEach((slide) => slide.finish());
+    });
     window.addEventListener('pageshow', reset);
     // The visit was stopped, or turned out to be a file.
     window.navigation?.addEventListener('navigateerror', reset);

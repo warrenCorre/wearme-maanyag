@@ -990,10 +990,6 @@ dialog .maanyag-avatar :is(.mya-float, .mya-shadow, .mya-tag, .mya-sweat) { anim
             view-transition-name: app-sidebar;
         }
 
-        [data-nav-pill] {
-            view-transition-name: nav-pill;
-        }
-
         [data-maanyag-sidebar] {
             view-transition-name: maanyag-card;
         }
@@ -1004,35 +1000,14 @@ dialog .maanyag-avatar :is(.mya-float, .mya-shadow, .mya-tag, .mya-sweat) { anim
         animation-duration: 160ms;
     }
 
-    /* The sidebar never cross-fades: the new one replaces the old in place, so it reads as the same panel. */
+    /* The sidebar never cross-fades: the new one replaces the old in place, so it reads as the same panel.
+       The highlight has already slid to the new page by then (slide in ui.js). */
     ::view-transition-old(app-sidebar) {
         display: none;
     }
 
     ::view-transition-new(app-sidebar) {
         animation: none;
-    }
-
-    /* The active-page pill glides to the new link; multiply keeps the link labels readable underneath. */
-    ::view-transition-group(nav-pill) {
-        animation-duration: 220ms;
-        animation-timing-function: var(--ease-out-expo);
-        mix-blend-mode: multiply;
-    }
-
-    /* In Dark the labels are lighter than the pill, so keep the lighter colour instead of darkening. */
-    :root[data-scheme='dark']::view-transition-group(nav-pill) {
-        mix-blend-mode: lighten;
-    }
-
-    ::view-transition-old(nav-pill),
-    ::view-transition-new(nav-pill) {
-        animation: none;
-        height: 100%;
-    }
-
-    ::view-transition-old(nav-pill) {
-        display: none;
     }
 
     /*
@@ -2399,6 +2374,9 @@ body:is(.overflow-hidden, :has(dialog[open])) .ask-buddy:not(.is-entering, .is-g
         --rail-pad: 0.75rem;
         overflow-x: hidden;
         transition: width var(--rail-time) var(--rail-ease);
+        /* It still scrolls on a short screen. A bar would come and go with the height of Maanyag's card and squeeze
+           the whole menu 15px narrower on some pages only. */
+        scrollbar-width: none;
     }
 
     .sidebar-brand {
