@@ -192,15 +192,18 @@
 
     /*
      * The default typing pointer, in the opposite colour of the box: Windows can draw it white, which is lost on a
-     * white box, and a page cannot recolour the system's own. Black on light, white on dark.
+     * white box, and a page cannot recolour the system's own. Black on light, white on dark. The same 7 by 16 pixels
+     * as Windows, which does not enlarge its own at 125% display scaling either.
      */
     @media (any-pointer: fine) and (forced-colors: none) {
         :where(textarea, input:not([type='checkbox'], [type='radio'], [type='button'], [type='submit'], [type='reset'], [type='file'], [type='range'], [type='color'], [type='image'], [type='hidden'])) {
-            cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='19' fill='none' stroke='%23000'%3E%3Cpath d='M1 .5h3M5 .5h3M4.5 1v17M1 18.5h3M5 18.5h3'/%3E%3C/svg%3E") 4 9, text;
+            cursor: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAcAAAAQCAQAAABwiK17AAAAF0lEQVR42mNg+A+GDHAaDOCMYcBF8SAAGIEZ5xaG0g8AAAAASUVORK5CYII=") 3 7, text;
+            cursor: image-set(url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAcAAAAQCAQAAABwiK17AAAAF0lEQVR42mNg+A+GDHAaDOCMYcBF8SAAGIEZ5xaG0g8AAAAASUVORK5CYII=") 1x, url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAcAAAAQCAQAAABwiK17AAAAF0lEQVR42mNg+A+GDHAaDOCMYcBF8SAAGIEZ5xaG0g8AAAAASUVORK5CYII=") 1.25x) 3 7, text;
         }
 
         :where([data-scheme='dark']) :where(textarea, input:not([type='checkbox'], [type='radio'], [type='button'], [type='submit'], [type='reset'], [type='file'], [type='range'], [type='color'], [type='image'], [type='hidden'])) {
-            cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='19' fill='none' stroke='%23fff'%3E%3Cpath d='M1 .5h3M5 .5h3M4.5 1v17M1 18.5h3M5 18.5h3'/%3E%3C/svg%3E") 4 9, text;
+            cursor: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAcAAAAQCAQAAABwiK17AAAAFklEQVR42mP4DwEMMAoCoaxhwUXxIACe1Yl3OAZo3QAAAABJRU5ErkJggg==") 3 7, text;
+            cursor: image-set(url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAcAAAAQCAQAAABwiK17AAAAFklEQVR42mP4DwEMMAoCoaxhwUXxIACe1Yl3OAZo3QAAAABJRU5ErkJggg==") 1x, url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAcAAAAQCAQAAABwiK17AAAAFklEQVR42mP4DwEMMAoCoaxhwUXxIACe1Yl3OAZo3QAAAABJRU5ErkJggg==") 1.25x) 3 7, text;
         }
     }
 }
