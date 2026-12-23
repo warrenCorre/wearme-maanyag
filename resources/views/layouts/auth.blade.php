@@ -28,7 +28,7 @@
             </div>
         </main>
 
-        <p class="relative z-10 mt-10 text-xs font-medium text-slate-500">&copy; {{ date('Y') }} Wear Me Maanyag Thrift Store</p>
+        <p class="relative z-10 mt-10 text-xs font-medium text-slate-500">&copy; {{ date('Y') }} Wear Me Maanyag Thrift Store @unless (request()->routeIs('policies')) &middot; <a class="font-bold text-rose-600 transition hover:underline" href="{{ route('policies') }}">Policies</a> @endunless</p>
     </div>
     <x-password-toggle />
 </body>

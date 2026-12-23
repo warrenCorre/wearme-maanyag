@@ -145,6 +145,14 @@
                     </form>
                 </div>
             @endif
+
+            <div class="flex items-center justify-between gap-6 py-5">
+                <div class="min-w-0">
+                    <p class="text-sm font-bold text-slate-900">Policies</p>
+                    <p class="mt-1 text-xs font-medium text-slate-500">Terms of use and privacy.</p>
+                </div>
+                <x-button variant="outline" size="sm" :href="route('policies')" aria-label="View policies">View</x-button>
+            </div>
         </section>
     </div>
 @endsection

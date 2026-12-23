@@ -34,6 +34,8 @@ Route::get('/', function () {
     };
 });
 
+Route::view('/policies', 'policies')->name('policies');
+
 Route::get('/forgot-password', [AuthController::class, 'showForgotPasswordForm'])
     ->name('password.request');
 
