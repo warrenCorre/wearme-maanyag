@@ -560,7 +560,7 @@ body:has(dialog[open]) {
 }
 
 /* Maanyag avatar (x-maanyag-avatar): idle float, blink, tag swing and per-mood motion. */
-.maanyag-avatar :is(.mya-float, .mya-shadow, .mya-eye, .mya-tag, .mya-wave, .mya-mouth-talk, .mya-dots circle, .mya-sparkles path, .mya-zzz text, .mya-sweat, .mya-heart) {
+.maanyag-avatar :is(.mya-float, .mya-shadow, .mya-tag, .mya-wave, .mya-dots circle, .mya-sparkles path, .mya-zzz text, .mya-sweat, .mya-heart) {
     transform-box: fill-box;
     transform-origin: center;
 }
@@ -585,6 +585,9 @@ body:has(dialog[open]) {
 .maanyag-avatar[data-mood="happy"] .mya-float { animation: mya-hop 0.9s ease-in-out infinite; }
 .maanyag-avatar[data-mood="thinking"] .mya-body { transform-box: fill-box; transform-origin: 50% 100%; transform: rotate(-4deg); }
 
+/* For the same reason, the bag in a window blinks but does not float. */
+dialog .maanyag-avatar :is(.mya-float, .mya-shadow, .mya-tag, .mya-sweat) { animation: none; }
+
 .maanyag-avatar.mya-compact :is(.mya-tag, .mya-shadow) { display: none; }
 .maanyag-avatar.mya-still,
 .maanyag-avatar.mya-still * { animation: none !important; }
@@ -592,10 +595,12 @@ body:has(dialog[open]) {
 @keyframes mya-float { 50% { transform: translateY(-4px); } }
 @keyframes mya-shadow { 50% { transform: scaleX(0.82); opacity: 0.09; } }
 @keyframes mya-hop { 0%, 100% { transform: translateY(0) scale(1, 1); } 15% { transform: translateY(0) scale(1.04, 0.95); } 50% { transform: translateY(-7px) scale(0.98, 1.03); } }
-@keyframes mya-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
+/* The eyes and mouth change their height (ry) instead of using transform: a transform gives each one its own
+   drawing layer, and Chrome could then leave a small black mark on the dimmed page behind a window. */
+@keyframes mya-blink { 0%, 93%, 100% { ry: 6.4px; } 96% { ry: 0.64px; } }
 @keyframes mya-tag { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
 @keyframes mya-wave { 0%, 100% { transform: rotate(-10deg); } 50% { transform: rotate(18deg); } }
-@keyframes mya-talk { from { transform: scaleY(0.35); } to { transform: scaleY(1); } }
+@keyframes mya-talk { from { ry: 1.33px; } to { ry: 3.8px; } }
 @keyframes mya-dot { 0%, 100% { opacity: 0.25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-2px); } }
 @keyframes mya-sparkle { 0%, 100% { opacity: 0.2; transform: scale(0.6) rotate(0deg); } 50% { opacity: 1; transform: scale(1.1) rotate(25deg); } }
 @keyframes mya-zzz { 0% { opacity: 0; transform: translate(0, 4px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(4px, -8px); } }
