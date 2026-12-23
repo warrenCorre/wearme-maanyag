@@ -598,6 +598,23 @@ class AssistantStoreChatTest extends TestCase
         $this->assertStringContainsString('Which report do you want', Http::recorded()[0][0]->body());
     }
 
+    public function test_the_choices_also_come_with_geminis_own_question(): void
+    {
+        $this->gemini([$this->says('Which report would you like as a PDF?')]);
+        $this->postJson(route('assistant.ask'), ['question' => 'What sells best?'])->assertOk();
+        $this->postJson(route('assistant.ask'), ['question' => 'generate me a pdf', 'conversation' => AssistantConversation::query()->sole()->id])
+            ->assertOk()->assertJsonPath('result.message', 'Which report would you like as a PDF?')->assertJsonCount(4, 'result.suggestions')->assertJsonMissingPath('result.download');
+    }
+
+    public function test_a_caption_does_not_name_the_report(): void
+    {
+        $this->gemini([$this->says('Grab our best tote today!')]);
+        $this->postJson(route('assistant.ask'), ['question' => 'Write a short caption for my best seller'])->assertOk();
+        $this->postJson(route('assistant.ask'), ['question' => 'generate me a pdf', 'conversation' => AssistantConversation::query()->sole()->id])
+            ->assertOk()->assertJsonCount(4, 'result.suggestions')->assertJsonMissingPath('result.download');
+        Http::assertSentCount(1);
+    }
+
     public function test_a_file_still_follows_the_topic_of_the_chat(): void
     {
         $this->gemini([[$this->looksUp('make_file', ['report' => 'custom', 'format' => 'pdf', 'sections' => ['products_sold'], 'period' => 'this_month'], 'a')], $this->says('Your best sellers are below, ready to download.')]);

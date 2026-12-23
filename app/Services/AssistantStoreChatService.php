@@ -52,6 +52,8 @@ class AssistantStoreChatService
     /** "Generate me a PDF", "himoa kog report", "gawan mo ako ng Excel": a file, perhaps with its period, but not a word on what it is about. */
     private const FILE_WITHOUT_TOPIC = '/^(?:(?:hi|hello|hey|ok|okay|maanyag|please|pls|can|could|would|will|you|i|d|want|need|like|to|make|generate|create|give|send|get|prepare|produce|export|download|print|have|do|me|us|my|a|an|the|one|some|new|another|just|now|file|report|as|in|pwede|pwedeng|puwede|puwedeng|ba|ka|ko|kog|ko\'g|akong|akoa|nako|himo|himoa|himoi|himoan|paghimo|buhati|buhat|hatagi|tagai|og|ug|na|nga|sa|gusto|ganahan|kailangan|gawa|gawan|gawin|gumawa|igawa|bigyan|mo|ako|akin|ng|nang|isang|usa|po|naman|this|last|month|week|year|today|yesterday|karong?|adlawa|bulana?|semanaha?|tuiga?|niaging|miaging|gahapon|ngayong?|araw|buwan|linggo|taon|nakaraang|kahapon)[\s,.!?\'’]+)*(?<format>pdf|excel|spreadsheet|word|docx|file|document|report)(?:[\s,.!?]+(?:please|pls|file|report|document|format|version|for|me|now|na|lang|ko|nako|ako|po|naman|ba|beh|bi|thanks|thank|you|salamat|of|sa|ng|para|this|last|month|week|year|today|yesterday|karong?|adlawa|bulana?|semanaha?|tuiga?|niaging|miaging|gahapon|ngayong?|araw|buwan|linggo|taon|nakaraang|kahapon))*[\s,.!?]*$/iu';
 
+    private const WRITING_REQUEST = '/(?<!\pL)(?:captions?|posts?|hashtags?|tips?|ideas?|slogans?|write|draft|reply|sulat\pL*|isulat)(?!\pL)/iu';
+
     /** One customer's sale is only ever shown on this page, never sent to Gemini. */
     private const SINGLE_UNPAID_SALE = '/(?<!\pL)(?:latest|last|newest|most recent|pinakabago|pinakaulahi)(?:\s+\pL+){0,3}\s+(?:unpaid|utang)/iu';
 
@@ -70,7 +72,7 @@ class AssistantStoreChatService
 
         HELP WITH WRITING. For captions, promo ideas, replies to buyers and similar, write the thing itself, ready to copy, in the tone and language asked for. Look up real products first when the Owner wants to promote what is in the store. When they ask for a change, return the whole new version, and keep every price and name correct. Write a message for buyers as if the Owner is sending it. A message to someone who has not paid is for one buyer at a time: leave [name] and [balance] for the Owner to fill in from Unpaid sales, and never put the total or the items of all unpaid sales in it.
 
-        MAKE REPORTS. When the Owner asks for a report, a PDF, Excel, Word, a file or something to print, call make_file, then say in one or two sentences which report it is, its period and its format, the main result if there is one, and that it is below, ready to download. Describe it only by the title, period, limits and contents that make_file returned, never by what was asked. Take the topic and period from the chat: after talking about last month's sales, "make that a PDF" is the sales report of last month; "now for November", "Excel instead" or "add best sellers" changes only that part of the last file: call change_last_file with just the change. If neither the message nor the chat names a topic ("generate a PDF", "make me a report", also with only a format or a period), do not choose one and do not call make_file: ask in one short question which report they want, such as sales, best sellers, stock or unpaid sales. Every new or changed file needs a new call, one file per reply. When the Owner wants insights, advice or recommendations in the file, set with_notes and then send your notes as make_file asks. When asked what is in a file, describe only what make_file says it contains. Most specific requests fit the custom report, but never call a file "custom" to the Owner, use its title: choose its sections, dates, category, channel and comparison to match exactly what was asked. Only if part of it is impossible, make the closest one and say plainly what is missing. A question that only wants figures needs no file.
+        MAKE REPORTS. When the Owner asks for a report, a PDF, Excel, Word, a file or something to print, call make_file, then say in one or two sentences which report it is, its period and its format, the main result if there is one, and that it is below, ready to download. Describe it only by the title, period, limits and contents that make_file returned, never by what was asked. Take the topic and period from the chat: after talking about last month's sales, "make that a PDF" is the sales report of last month; "now for November", "Excel instead" or "add best sellers" changes only that part of the last file: call change_last_file with just the change. When the chat was just about figures of the store (sales, best sellers, stock, unpaid sales), "generate a PDF" means those same figures and period: make it at once, do not ask. A caption, tips or small talk is not such a topic. If neither the message nor the chat names a topic ("generate a PDF", "make me a report", also with only a format or a period), do not choose one and do not call make_file: ask in one short question which report they want, such as sales, best sellers, stock or unpaid sales. Every new or changed file needs a new call, one file per reply. When the Owner wants insights, advice or recommendations in the file, set with_notes and then send your notes as make_file asks. When asked what is in a file, describe only what make_file says it contains. Most specific requests fit the custom report, but never call a file "custom" to the Owner, use its title: choose its sections, dates, category, channel and comparison to match exactly what was asked. Only if part of it is impossible, make the closest one and say plainly what is missing. A question that only wants figures needs no file.
 
         LANGUAGE. Reply in the language of the Owner's latest message: English, Cebuano (Bisaya) or Taglish, the way people really chat. Tagalog words such as "walang benta", "magkano" or "ngayon" mean Taglish, not Bisaya; Bisaya sounds like "walay halin", "pila" or "karon". If that message is too short to tell, keep the language of the chat. Call the Owner "you"; never use ma'am, sir, boss or bro. If they share how they feel, respond to that first, warmly. If asked, say plainly that you are an AI.
 
@@ -288,7 +290,7 @@ class AssistantStoreChatService
             return $file === null ? null : $this->fileAnswer($this->plainFileReply($this->parser->language($turn, $context), $lacksNotes), $turn, $used, $context, $now, $file);
         }
 
-        if ($file === null && $lacksTopic && $used === []) {
+        if ($file === null && $lacksTopic && str_contains($reply, '?')) {
             return $this->askWhichReport($turn, $context, $now, $reply);
         }
 
@@ -529,11 +531,13 @@ class AssistantStoreChatService
     }
 
     /**
+     * Whether the Owner asked about figures that a report can hold. A caption for the best seller is not such a question.
+     *
      * @param  list<array{role: string, text: string}>  $chat
      */
     private function hasTopic(array $chat): bool
     {
-        return collect($chat)->contains(fn (array $message): bool => $message['role'] === 'owner' && $this->parser->parse($message['text'])['topics'] !== []);
+        return collect($chat)->contains(fn (array $message): bool => $message['role'] === 'owner' && preg_match(self::WRITING_REQUEST, $message['text']) !== 1 && $this->parser->parse($message['text'])['topics'] !== []);
     }
 
     /**
