@@ -59,6 +59,7 @@ The assistant is called **Maanyag**. It reads store records to answer questions 
 | Maanyag Assistant | Yes | No |
 | Store settings and records backup | Yes | No |
 | Own profile, photo and password | Yes | Yes |
+| Activity page: who did what, and when | Yes | No |
 
 Every route is assigned to a role, and a test fails when a new one is not. A deactivated account is signed out on its next request.
 

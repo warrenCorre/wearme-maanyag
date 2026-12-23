@@ -2,25 +2,14 @@
 
 namespace App\Services;
 
-use App\Models\Category;
-use App\Models\Product;
 use App\Models\StoreActivity;
 use App\Models\User;
-use App\Services\Assistant\AssistantCurrentActivityService;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
 class ProfileActivityService
 {
-    /** @var array<string, string> */
-    private const ICONS = [
-        'product' => 'products',
-        'category' => 'tag',
-        'adjustment' => 'sliders',
-        'sale' => 'sales',
-        'cashier' => 'cashiers',
-        'store_setting' => 'settings',
-        'record_backup' => 'download',
-    ];
+    public function __construct(private StoreActivityHistoryService $history) {}
 
     /**
      * The person's own latest actions, newest first. Names of the records are for the Store Owner only,
@@ -32,39 +21,22 @@ class ProfileActivityService
     {
         $events = StoreActivity::query()
             ->where('actor_id', $user->id)
+            ->whereNotIn('event_type', StoreActivityHistoryService::AUTOMATIC)
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->limit($limit)
             ->get();
-        $names = $user->isStoreOwner() ? $this->names($events) : [];
 
-        return $events->map(fn (StoreActivity $event): array => [
-            'label' => AssistantCurrentActivityService::eventLabel($event->event_type),
-            'name' => $names[$event->subject_type][$event->subject_id] ?? null,
-            'icon' => self::ICONS[$event->subject_type] ?? 'user-check',
-            'time' => $this->time($event),
-        ])->toBase();
+        return $this->history->describe($events)->map(fn (array $row): array => [
+            'label' => $row['label'],
+            'name' => $user->isStoreOwner() ? $row['name'] : null,
+            'icon' => $row['icon'],
+            'time' => $this->time($row['at']),
+        ]);
     }
 
-    /**
-     * @param  Collection<int, StoreActivity>  $events
-     * @return array<string, array<int, string>>
-     */
-    private function names(Collection $events): array
+    private function time(CarbonImmutable $at): string
     {
-        $ids = fn (string $type): array => $events->where('subject_type', $type)->pluck('subject_id')->unique()->all();
-
-        return [
-            'product' => Product::withTrashed()->whereIn('id', $ids('product'))->pluck('product_name', 'id')->all(),
-            'category' => Category::query()->whereIn('id', $ids('category'))->pluck('category_name', 'id')->all(),
-            'cashier' => User::withTrashed()->whereIn('id', $ids('cashier'))->pluck('name', 'id')->all(),
-        ];
-    }
-
-    private function time(StoreActivity $event): string
-    {
-        $at = $event->created_at->copy()->setTimezone('Asia/Manila');
-
         return match (true) {
             $at->isToday() => 'Today, '.$at->format('g:i A'),
             $at->isYesterday() => 'Yesterday, '.$at->format('g:i A'),

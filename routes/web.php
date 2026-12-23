@@ -18,6 +18,7 @@ use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SaleRefundController;
 use App\Http\Controllers\SalesTransactionController;
 use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\StoreActivityController;
 use App\Http\Controllers\UnpaidPaymentController;
 use Illuminate\Support\Facades\Route;
 
@@ -98,6 +99,10 @@ Route::post('/profile/photo', [ProfilePhotoController::class, 'update'])
 Route::delete('/profile/photo', [ProfilePhotoController::class, 'destroy'])
     ->middleware(['auth', 'role:store_owner,cashier'])
     ->name('profile.photo.destroy');
+
+Route::get('/profile/activity', StoreActivityController::class)
+    ->middleware(['auth', 'role:store_owner'])
+    ->name('profile.activity');
 
 Route::get('/profile/settings', [SettingsController::class, 'edit'])
     ->middleware(['auth', 'role:store_owner,cashier'])

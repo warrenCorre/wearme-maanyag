@@ -38,6 +38,7 @@ class RouteAuthorizationMatrixTest extends TestCase
         'logout' => self::SIGNED_IN,
         'session.touch' => self::SIGNED_IN,
         'profile.show' => self::BOTH,
+        'profile.activity' => self::OWNER,
         'profile.edit' => self::BOTH,
         'profile.update' => self::BOTH,
         'profile.verification.show' => self::BOTH,

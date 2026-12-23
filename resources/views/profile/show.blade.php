@@ -44,7 +44,12 @@
     </div>
 
     <section class="reveal mt-5 short:mt-3 rounded-3xl border border-rose-100 bg-surface p-5 shadow-card sm:p-6" style="--i: 3" aria-labelledby="profile-activity">
-        <h2 id="profile-activity" class="text-lg font-bold">Your recent activity</h2>
+        <div class="flex items-center justify-between gap-3">
+            <h2 id="profile-activity" class="text-lg font-bold">Your recent activity</h2>
+            @if ($user->isStoreOwner())
+                <x-button class="-my-1.5" variant="outline" size="sm" :href="route('profile.activity')" aria-label="View everyone's activity">View all</x-button>
+            @endif
+        </div>
         @if ($activity->isEmpty())
             <p class="mt-3 text-sm font-medium text-slate-500">What you add or change in the app will be listed here.</p>
         @else
