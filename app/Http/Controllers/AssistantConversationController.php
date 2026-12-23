@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\AssistantConversationRenameRequest;
 use App\Models\AssistantConversation;
+use App\Services\AssistantChatTitleService;
 use App\Services\AssistantSavedChatService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -26,6 +27,17 @@ class AssistantConversationController extends Controller
         }
 
         return redirect()->route('assistant.chats.show', $savedConversation)->with('status', 'Chat renamed.');
+    }
+
+    /**
+     * Name a new chat after its topic. The page asks for this once Maanyag's answer is shown.
+     */
+    public function title(Request $request, AssistantConversation $conversation, AssistantSavedChatService $savedChats, AssistantChatTitleService $titles): JsonResponse
+    {
+        $savedConversation = $savedChats->findFor($request->user(), $conversation->id);
+        abort_if($savedConversation === null, 404);
+
+        return response()->json(['conversation' => ['id' => $savedConversation->id, 'title' => $titles->name($savedConversation)]]);
     }
 
     public function destroy(Request $request, AssistantConversation $conversation): RedirectResponse

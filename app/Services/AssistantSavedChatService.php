@@ -7,7 +7,6 @@ use App\Models\AssistantMessage;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 /**
  * Saves Maanyag chats for the Store Owner so they can be reopened later.
@@ -141,7 +140,7 @@ class AssistantSavedChatService
         return DB::transaction(function () use ($owner, $conversation, $savedQuestion, $result, $isPrivateDetail, $chatMemory): AssistantConversation {
             $conversation ??= AssistantConversation::query()->create([
                 'user_id' => $owner->id,
-                'title' => $this->titleFrom($savedQuestion),
+                'title' => AssistantChatTitleService::plainTitle($savedQuestion),
                 'last_message_at' => now(),
             ]);
 
@@ -159,7 +158,12 @@ class AssistantSavedChatService
                 'download' => $isPrivateDetail || ! isset($result['download'], $result['download_name'], $result['download_type']) ? null : ['url' => $result['download'], 'name' => $result['download_name'], 'type' => $result['download_type'], 'options' => $result['download_options'] ?? null],
             ]);
 
+            // A chat that began with only a greeting is named by the first real question.
+            $title = $conversation->title === AssistantChatTitleService::UNTITLED
+                ? AssistantChatTitleService::plainTitle($savedQuestion) : $conversation->title;
+
             $conversation->forceFill([
+                'title' => $title,
                 'chat_memory' => $chatMemory,
                 'last_message_at' => now(),
             ])->save();
@@ -180,17 +184,6 @@ class AssistantSavedChatService
             'redacted' => (string) $screen['text'],
             default => $question,
         };
-    }
-
-    private function titleFrom(string $savedQuestion): string
-    {
-        if ($savedQuestion === self::HIDDEN_QUESTION_PLACEHOLDER) {
-            return 'New chat';
-        }
-
-        $title = Str::limit(Str::squish($savedQuestion), 60, '…', preserveWords: true);
-
-        return $title === '' ? 'New chat' : Str::ucfirst($title);
     }
 
     /**

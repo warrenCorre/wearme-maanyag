@@ -745,6 +745,8 @@
             if (isNewChat) {
                 assistantTitle.textContent = conversation.title;
                 window.history.replaceState(null, '', conversation.url);
+            } else {
+                showChatTitle(conversation.id, conversation.title);
             }
 
             if (!chatList || !chatItemTemplate) {
@@ -784,6 +786,51 @@
 
             chatList.querySelector('[data-chat-empty]')?.classList.add('hidden');
             markActiveChat(item);
+        };
+
+        /** Show a chat's new name in the list and, when it is open, at the top. */
+        const showChatTitle = (id, title) => {
+            const item = chatList?.querySelector(`[data-chat-item="${id}"]`);
+            const places = [item?.querySelector('[data-chat-title]'), id === assistantConversationId ? assistantTitle : null];
+
+            item?.querySelector('[data-chat-link]').setAttribute('title', title);
+            places.filter((place) => place && place.textContent !== title).forEach((place) => {
+                place.textContent = title;
+                place.classList.remove('title-in');
+                void place.offsetWidth;
+                place.classList.add('title-in');
+            });
+        };
+
+        /** Name a new chat after its topic, quietly: if it fails, the chat keeps the title it has. */
+        const nameChat = async ({ id, title, title_url: url }) => {
+            if (!url) {
+                return;
+            }
+
+            try {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        Accept: 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': document.querySelector('input[name="_token"]')?.value ?? '',
+                    },
+                });
+
+                if (response.ok) {
+                    const named = (await response.json()).conversation.title;
+                    const shown = chatList?.querySelector(`[data-chat-item="${id}"] [data-chat-title]`)?.textContent.trim();
+
+                    // Renamed by hand while the title was on its way: keep what the Owner typed.
+                    if (shown === undefined || shown === title) {
+                        showChatTitle(id, named);
+                    }
+                }
+            } catch {
+                // Nothing to tell: the title is a nicety.
+            }
         };
 
         /** Rename a chat in place: Enter or leaving the box saves, Escape cancels. */
@@ -947,6 +994,7 @@
 
                     if (conversation) {
                         rememberAssistantConversation(conversation);
+                        nameChat(conversation);
                     }
                     playAssistantMoods([['talking', Math.max(1200, typingFor)], [assistantReplyMoodFor(result), result.mood === 'caring' ? 6000 : 3000], ['idle']]);
                     if (result.status === 'unavailable') {

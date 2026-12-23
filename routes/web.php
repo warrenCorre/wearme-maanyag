@@ -202,6 +202,11 @@ Route::patch('/assistant/chats/{conversation}', [AssistantConversationController
     ->whereNumber('conversation')
     ->name('assistant.chats.update');
 
+Route::post('/assistant/chats/{conversation}/title', [AssistantConversationController::class, 'title'])
+    ->middleware(['auth', 'role:store_owner', 'throttle:20,1,chat-title:'])
+    ->whereNumber('conversation')
+    ->name('assistant.chats.title');
+
 Route::delete('/assistant/chats/{conversation}', [AssistantConversationController::class, 'destroy'])
     ->middleware(['auth', 'role:store_owner'])
     ->whereNumber('conversation')

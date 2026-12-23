@@ -822,6 +822,15 @@ dialog .maanyag-avatar :is(.mya-float, .mya-shadow, .mya-tag, .mya-sweat) { anim
     transform-origin: bottom right;
 }
 
+/* A chat's topic title settling in place of its first words. */
+.title-in {
+    animation: title-in 420ms var(--ease-out-expo) both;
+}
+
+@keyframes title-in {
+    from { opacity: 0; filter: blur(3px); }
+}
+
 @keyframes chat-rise {
     from { opacity: 0; transform: translateY(10px) scale(0.97); }
 }

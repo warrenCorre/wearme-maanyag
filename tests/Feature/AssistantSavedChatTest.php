@@ -26,7 +26,7 @@ class AssistantSavedChatTest extends TestCase
 
         $first = $this->actingAs($owner)->postJson(route('assistant.ask'), ['question' => 'Hi!', 'conversation' => ''])
             ->assertJsonPath('result.status', 'social')
-            ->assertJsonPath('conversation.title', 'Hi!');
+            ->assertJsonPath('conversation.title', 'New chat');
 
         $conversationId = $first->json('conversation.id');
         $first->assertJsonPath('conversation.url', '/assistant/chats/'.$conversationId);
@@ -52,7 +52,7 @@ class AssistantSavedChatTest extends TestCase
         $this->actingAs($owner)->postJson(route('assistant.ask'), ['question' => 'Hi!', 'conversation' => '']);
         $this->postJson(route('assistant.ask'), ['question' => 'Good evening', 'conversation' => '']);
 
-        $this->assertSame(['Good evening', 'Hi!'], AssistantConversation::query()->orderByDesc('id')->pluck('title')->all());
+        $this->assertSame(['Hi!', 'Good evening'], AssistantConversation::query()->orderBy('id')->get()->map(fn (AssistantConversation $chat): string => $chat->messages()->first()->body)->all());
     }
 
     public function test_saved_chats_are_listed_newest_first_and_can_be_reopened(): void
