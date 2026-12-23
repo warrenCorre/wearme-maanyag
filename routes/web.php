@@ -295,10 +295,6 @@ Route::post('/unpaid-transactions', [UnpaidPaymentController::class, 'store'])
     ->middleware(['auth', 'role:store_owner,cashier'])
     ->name('unpaid.store');
 
-Route::patch('/unpaid-transactions/{unpaidPayment}/payment', [UnpaidPaymentController::class, 'updatePayment'])
-    ->middleware(['auth', 'role:store_owner,cashier'])
-    ->name('unpaid.payment.update');
-
 Route::patch('/unpaid-transactions/{transaction}/update', [UnpaidPaymentController::class, 'updateTransaction'])
     ->middleware(['auth', 'role:store_owner,cashier'])
     ->name('unpaid.transaction.update');

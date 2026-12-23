@@ -247,26 +247,6 @@ class UnpaidPaymentController extends Controller
             );
     }
 
-    public function updatePayment(Request $request, UnpaidPayment $unpaidPayment, UnpaidPaymentService $unpaidPaymentService): RedirectResponse
-    {
-        $validated = $request->validate([
-            'amount_paid' => ['required', 'decimal:0,2', 'min:0', 'max:99999999.99'],
-        ]);
-
-        $payment = $unpaidPaymentService->updateCumulativePayment(
-            $unpaidPayment,
-            (int) round(((float) $validated['amount_paid']) * 100),
-            Auth::user(),
-        );
-
-        $customer = $this->customerLabel($request, $payment->salesTransaction->customer_name);
-
-        return redirect()->route('unpaid.index')
-            ->with('status', $payment->status === 'settled'
-                ? "Payment for {$customer} is settled."
-                : "Payment for {$customer} was updated.");
-    }
-
     public function updateTransaction(
         Request $request,
         SalesTransaction $transaction,
@@ -280,37 +260,16 @@ class UnpaidPaymentController extends Controller
             'customer_contact' => [$customerRule, 'string', 'max:20'],
             'delivery_address' => ['nullable', 'string', 'max:255'],
 
-            'products' => [$isOwner ? 'nullable' : 'prohibited', 'array'],
-            'products.*.product_id' => [
-                'required',
-                'integer',
-                Rule::exists('tbl_products', 'id')->where(function ($query) {
-                    $query->where('status', 'active');
-                }),
-            ],
-            'products.*.quantity' => ['required', 'integer', 'min:1', 'max:100000'],
-
-            'amount_paid' => ['nullable', 'decimal:0,2', 'min:0', 'max:99999999.99', 'required_without:expected_amount_paid'],
-            'expected_amount_paid' => ['nullable', 'decimal:0,2', 'min:0', 'max:99999999.99', 'required_without:amount_paid', 'required_with:payment_amount'],
+            'expected_amount_paid' => ['nullable', 'decimal:0,2', 'min:0', 'max:99999999.99', 'required_with:payment_amount'],
             'payment_amount' => ['nullable', 'decimal:0,2', 'min:0.01', 'max:99999999.99'],
         ], [], [
-            'products.*.product_id' => 'product',
-            'products.*.quantity' => 'quantity',
             'customer_contact' => 'contact number',
-            'online_platform' => 'online platform',
         ]);
 
         if (! $isOwner) {
             $validated['customer_name'] = $transaction->customer_name;
             $validated['customer_contact'] = $transaction->customer_contact;
             $validated['delivery_address'] = $transaction->delivery_address;
-        }
-
-        if (isset($validated['payment_amount'])) {
-            unset($validated['amount_paid']);
-        } else {
-            unset($validated['payment_amount']);
-            $validated['amount_paid'] ??= $validated['expected_amount_paid'];
         }
 
         $updatedTransaction = $unpaidPaymentService->updateTransaction(

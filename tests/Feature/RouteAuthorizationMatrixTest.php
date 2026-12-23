@@ -94,7 +94,6 @@ class RouteAuthorizationMatrixTest extends TestCase
         'unpaid.receipt.pdf' => self::OWNER,
         'unpaid.create' => self::BOTH,
         'unpaid.store' => self::BOTH,
-        'unpaid.payment.update' => self::BOTH,
         'unpaid.transaction.update' => self::BOTH,
         'unpaid.cancel' => self::OWNER,
         'cashiers.index' => self::OWNER,

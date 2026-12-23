@@ -113,12 +113,18 @@ class UnpaidPaymentServiceTest extends TestCase
         [$owner, $sale, $payment, $products] = $this->createUnpaidSale(2);
         $service = app(UnpaidPaymentService::class);
 
-        $service->updateCumulativePayment($payment, 1000, $owner);
+        $service->updateTransaction($sale, [
+            ...$sale->only(['customer_name', 'customer_contact', 'delivery_address']),
+            'payment_amount' => '5.00', 'expected_amount_paid' => '5.00',
+        ], $owner);
 
         $this->assertSame('partially_paid', $sale->fresh()->payment_status);
         $this->assertDatabaseHas('tbl_unpaid_payments', ['id' => $payment->id, 'amount_paid' => '10.00', 'balance' => '10.00', 'status' => 'pending']);
 
-        $service->updateCumulativePayment($payment, 2000, $owner);
+        $service->updateTransaction($sale, [
+            ...$sale->only(['customer_name', 'customer_contact', 'delivery_address']),
+            'payment_amount' => '10.00', 'expected_amount_paid' => '10.00',
+        ], $owner);
 
         $this->assertSame('paid', $sale->fresh()->payment_status);
         $this->assertDatabaseHas('tbl_unpaid_payments', ['id' => $payment->id, 'amount_paid' => '20.00', 'balance' => '0.00', 'status' => 'settled']);
@@ -136,53 +142,44 @@ class UnpaidPaymentServiceTest extends TestCase
         }
     }
 
-    public function test_adding_an_item_updates_the_same_balance_and_deducts_only_the_new_stock(): void
+    public function test_correcting_customer_details_leaves_the_items_total_and_balance_alone(): void
     {
         [$owner, $sale, $payment, $products] = $this->createUnpaidSale(1);
-        $newProduct = $this->createProduct($owner, 'SYN-EXTRA');
 
         $updated = app(UnpaidPaymentService::class)->updateTransaction($sale, [
             'customer_name' => 'Updated Synthetic Customer',
             'customer_contact' => '0000000002',
             'delivery_address' => null,
-            'products' => [['product_id' => $newProduct->id, 'quantity' => 1]],
-            'amount_paid' => '15.00',
         ], $owner);
 
         $this->assertSame($payment->id, $updated->unpaidPayment->id);
-        $this->assertDatabaseCount('tbl_unpaid_payments', 1);
-        $this->assertDatabaseCount('tbl_sales_transaction_items', 2);
-        $this->assertDatabaseHas('tbl_sales_transactions', ['id' => $sale->id, 'customer_name' => 'Updated Synthetic Customer', 'customer_contact' => '0000000002', 'delivery_address' => null, 'total_amount' => '20.00', 'payment_status' => 'partially_paid']);
-        $this->assertDatabaseHas('tbl_unpaid_payments', ['id' => $payment->id, 'amount_paid' => '15.00', 'balance' => '5.00', 'status' => 'pending']);
+        $this->assertDatabaseHas('tbl_sales_transactions', ['id' => $sale->id, 'customer_name' => 'Updated Synthetic Customer', 'customer_contact' => '0000000002', 'delivery_address' => null, 'total_amount' => '10.00', 'payment_status' => 'partially_paid']);
+        $this->assertDatabaseHas('tbl_unpaid_payments', ['id' => $payment->id, 'amount_paid' => '5.00', 'balance' => '5.00', 'status' => 'pending']);
+        $this->assertSame(1, $payment->entries()->count());
         $this->assertSame(2, $products[0]->fresh()->quantity);
-        $this->assertSame(2, $newProduct->fresh()->quantity);
         $this->assertDatabaseHas('tbl_store_activity_events', [
             'event_type' => 'sale_updated', 'subject_id' => $sale->id, 'actor_id' => $owner->id,
         ]);
     }
 
-    public function test_invalid_cumulative_payment_rolls_back_new_items_and_stock(): void
+    public function test_an_overpayment_is_refused_and_keeps_the_old_customer_details(): void
     {
         [$owner, $sale, $payment] = $this->createUnpaidSale(1);
-        $newProduct = $this->createProduct($owner, 'SYN-EXTRA');
 
         try {
             app(UnpaidPaymentService::class)->updateTransaction($sale, [
                 'customer_name' => 'Changed Name',
                 'customer_contact' => '0000000002',
-                'products' => [['product_id' => $newProduct->id, 'quantity' => 1]],
-                'amount_paid' => '25.00',
+                'payment_amount' => '20.00',
+                'expected_amount_paid' => '5.00',
             ], $owner);
             $this->fail('An overpayment must be rejected.');
         } catch (ValidationException $exception) {
-            $this->assertArrayHasKey('amount_paid', $exception->errors());
+            $this->assertArrayHasKey('payment_amount', $exception->errors());
         }
 
-        $this->assertDatabaseCount('tbl_sales_transaction_items', 1);
-        $this->assertDatabaseCount('tbl_unpaid_payments', 1);
         $this->assertDatabaseHas('tbl_sales_transactions', ['id' => $sale->id, 'customer_name' => 'Synthetic Customer', 'total_amount' => '10.00']);
         $this->assertDatabaseHas('tbl_unpaid_payments', ['id' => $payment->id, 'amount_paid' => '5.00', 'balance' => '5.00']);
-        $this->assertSame(3, $newProduct->fresh()->quantity);
     }
 
     /**

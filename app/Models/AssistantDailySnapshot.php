@@ -80,19 +80,6 @@ class AssistantDailySnapshot extends Model
         return $this->status === 'stale';
     }
 
-    public function isInvalid(): bool
-    {
-        return $this->status === 'invalid';
-    }
-
-    public function hasVerifiedSales(): bool
-    {
-        return $this->isFinal()
-            && $this->sales_accuracy === 'exact'
-            && $this->sales_transaction_count !== null
-            && $this->sales_total !== null;
-    }
-
     public function hasVerifiedInventory(): bool
     {
         return $this->isFinal()

@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductInventoryRevision;
-use App\Models\SalesTransaction;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -59,14 +58,6 @@ class InputBoundsAndRevisionActorTest extends TestCase
         $this->assertDatabaseCount('tbl_sales_transactions', 0);
         $this->assertSame(2, $product->fresh()->quantity);
 
-        $this->post(route('unpaid.store'), [...$buyer, 'products' => [['product_id' => $product->id, 'quantity' => 1]], 'amount_paid' => '0'])->assertSessionHasNoErrors();
-        $sale = SalesTransaction::query()->sole();
-        $this->patch(route('unpaid.transaction.update', $sale), [
-            ...$buyer, 'products' => [['product_id' => $product->id, 'quantity' => 1]], 'amount_paid' => '0',
-        ])->assertSessionHasErrors('products');
-
-        $this->assertSame('50000000.00', $sale->fresh()->total_amount);
-        $this->assertSame(1, $product->fresh()->quantity);
     }
 
     public function test_each_product_revision_records_who_made_the_change(): void

@@ -12,6 +12,7 @@ use App\Services\DashboardService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 class UnpaidPaymentControllerTest extends TestCase
@@ -100,16 +101,14 @@ class UnpaidPaymentControllerTest extends TestCase
     {
         [$owner, $products] = $this->createOwnerAndProducts();
         $this->actingAs($owner)->post(route('unpaid.store'), $this->salePayload($products));
+        $sale = SalesTransaction::query()->sole();
         $payment = UnpaidPayment::query()->firstOrFail();
 
-        $this->actingAs($owner)->patch(route('unpaid.payment.update', $payment), ['amount_paid' => '10.00'])
-            ->assertRedirect(route('unpaid.index'))->assertSessionHasNoErrors();
+        $this->pay($owner, $sale, '5.00')->assertRedirect(route('unpaid.index'))->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('tbl_unpaid_payments', ['id' => $payment->id, 'amount_paid' => '10.00', 'balance' => '10.00']);
-        $this->actingAs($owner)->patch(route('unpaid.payment.update', $payment), ['amount_paid' => '4.00'])
-            ->assertSessionHasErrors('amount_paid');
-        $this->actingAs($owner)->patch(route('unpaid.payment.update', $payment), ['amount_paid' => '20.00'])
-            ->assertRedirect(route('unpaid.index'))->assertSessionHasNoErrors();
+        $this->pay($owner, $sale, '5.00')->assertSessionHasErrors('payment_amount');
+        $this->pay($owner, $sale, '10.00', '10.00')->assertRedirect(route('unpaid.index'))->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('tbl_unpaid_payments', ['id' => $payment->id, 'amount_paid' => '20.00', 'balance' => '0.00', 'status' => 'settled']);
         $this->assertDatabaseCount('tbl_sales_transaction_items', 2);
@@ -128,7 +127,7 @@ class UnpaidPaymentControllerTest extends TestCase
             'customer_name' => 'Updated Synthetic Customer',
             'customer_contact' => '0000000002',
             'delivery_address' => null,
-            'amount_paid' => '20.00',
+            'payment_amount' => '15.00', 'expected_amount_paid' => '5.00',
         ])->assertRedirect(route('unpaid.index'))->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('tbl_sales_transactions', ['id' => $sale->id, 'customer_name' => 'Updated Synthetic Customer', 'customer_contact' => '0000000002', 'delivery_address' => null, 'payment_status' => 'paid']);
@@ -181,7 +180,7 @@ class UnpaidPaymentControllerTest extends TestCase
         [$owner, $products] = $this->createOwnerAndProducts();
         $pending = $this->recordSale($owner, $products[0], ['customer_name' => 'Pending Buyer']);
         $settled = $this->recordSale($owner, $products[1], ['customer_name' => 'Settled Buyer']);
-        $this->actingAs($owner)->patch(route('unpaid.payment.update', $settled->unpaidPayment), ['amount_paid' => '10.00']);
+        $this->pay($owner, $settled, '5.00');
         $this->flushSession();
 
         $this->actingAs($owner)->get(route('unpaid.index'))
@@ -204,7 +203,7 @@ class UnpaidPaymentControllerTest extends TestCase
         [$owner, $products] = $this->createOwnerAndProducts();
         $pending = $this->recordSale($owner, $products[0], ['customer_name' => 'Pending Buyer']);
         $settled = $this->recordSale($owner, $products[1], ['customer_name' => 'Settled Buyer']);
-        $this->actingAs($owner)->patch(route('unpaid.payment.update', $settled->unpaidPayment), ['amount_paid' => '10.00']);
+        $this->pay($owner, $settled, '5.00');
 
         foreach (['80', '58'] as $width) {
             $response = $this->actingAs($owner)->get(route('unpaid.receipt.pdf', [$settled, 'width' => $width]))->assertOk();
@@ -296,9 +295,9 @@ class UnpaidPaymentControllerTest extends TestCase
         $second = $this->recordSale($owner, $products[1], ['customer_name' => 'Recorded Second']);
 
         $this->travelTo(CarbonImmutable::parse('2026-12-04 02:00:00', 'UTC'));
-        $this->actingAs($owner)->patch(route('unpaid.payment.update', $second->unpaidPayment), ['amount_paid' => '10.00']);
+        $this->pay($owner, $second, '5.00');
         $this->travelTo(CarbonImmutable::parse('2026-12-05 02:00:00', 'UTC'));
-        $this->actingAs($owner)->patch(route('unpaid.payment.update', $first->unpaidPayment), ['amount_paid' => '10.00']);
+        $this->pay($owner, $first, '5.00');
         $this->flushSession();
 
         $this->actingAs($owner)->get(route('unpaid.index', ['tab' => 'history']))->assertOk()
@@ -320,7 +319,7 @@ class UnpaidPaymentControllerTest extends TestCase
         $this->actingAs($owner)->patch(route('unpaid.transaction.update', $sale), $this->detailsPayload() + [
             'payment_amount' => '2.50', 'expected_amount_paid' => '3.00',
         ])->assertSessionHasNoErrors();
-        $this->actingAs($owner)->patch(route('unpaid.payment.update', $payment), ['amount_paid' => '10.00'])->assertSessionHasNoErrors();
+        $this->pay($owner, $sale, '4.50', '5.50')->assertSessionHasNoErrors();
 
         $entries = $payment->fresh()->entries;
         $this->assertSame(['initial', 'payment', 'payment'], $entries->pluck('entry_type')->all());
@@ -400,7 +399,7 @@ class UnpaidPaymentControllerTest extends TestCase
         $this->assertSame($payment->id, $factoryEntry->unpaidPayment->id);
     }
 
-    public function test_cashier_records_a_payment_but_cannot_rename_the_customer_or_add_items(): void
+    public function test_cashier_records_a_payment_but_cannot_rename_the_customer_and_nobody_can_add_items(): void
     {
         [$owner, $products] = $this->createOwnerAndProducts();
         $sale = $this->recordSale($owner, $products[0], ['customer_name' => 'Original Buyer', 'customer_contact' => '0000000001']);
@@ -414,11 +413,22 @@ class UnpaidPaymentControllerTest extends TestCase
         $this->assertSame('Unpaid transaction for Original B. updated successfully.', session('status'));
         $this->assertDatabaseHas('tbl_unpaid_payment_entries', ['entry_type' => 'payment', 'amount' => '1.00', 'recorded_by' => $cashier->id]);
 
-        $this->actingAs($cashier)->patch(route('unpaid.transaction.update', $sale), [
-            'expected_amount_paid' => '6.00',
-            'products' => [['product_id' => $products[1]->id, 'quantity' => 1]],
-        ])->assertSessionHasErrors('products');
+        foreach ([$cashier, $owner] as $user) {
+            $this->actingAs($user)->patch(route('unpaid.transaction.update', $sale), $this->detailsPayload() + [
+                'expected_amount_paid' => '6.00', 'products' => [['product_id' => $products[1]->id, 'quantity' => 1]],
+            ])->assertSessionHasNoErrors();
+        }
         $this->assertSame(1, $sale->items()->count());
+        $this->assertSame('10.00', $sale->fresh()->total_amount);
+        $this->assertSame(3, $products[1]->fresh()->quantity);
+    }
+
+    private function pay(User $user, SalesTransaction $sale, string $amount, string $alreadyPaid = '5.00'): TestResponse
+    {
+        return $this->actingAs($user)->patch(route('unpaid.transaction.update', $sale), [
+            ...$sale->only(['customer_name', 'customer_contact', 'delivery_address']),
+            'payment_amount' => $amount, 'expected_amount_paid' => $alreadyPaid,
+        ]);
     }
 
     /** @return array<string, string> */

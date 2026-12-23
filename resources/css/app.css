@@ -1482,10 +1482,6 @@ dialog .maanyag-avatar :is(.mya-float, .mya-shadow, .mya-tag, .mya-sweat) { anim
         }
     }
 
-    .note-pop {
-        animation: note-pop 260ms var(--ease-out-expo) 120ms both;
-    }
-
     .stagger-in > * {
         animation: page-enter 380ms var(--ease-out-expo) both;
         animation-delay: calc(320ms + var(--row, 0) * 55ms);
@@ -1511,13 +1507,6 @@ dialog .maanyag-avatar :is(.mya-float, .mya-shadow, .mya-tag, .mya-sweat) { anim
 @keyframes watermark-scroll {
     to {
         transform: rotate(28deg) translateY(-3rem);
-    }
-}
-
-@keyframes note-pop {
-    from {
-        opacity: 0;
-        transform: scale(0.94);
     }
 }
 
