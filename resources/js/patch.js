@@ -106,6 +106,15 @@ export function patchChildren(current, next, keepLive) {
         }
     });
 
+    // Before placing anything: a leftover in between would make the parts that stay move past it, and moving an
+    // element stops what is animating in it (the highlight of a filter).
+    available.forEach((leftover) => {
+        // A message that is still on screen finishes its own time.
+        if (!(isElement(leftover) && leftover.hasAttribute('data-toast-region'))) {
+            leftover.remove();
+        }
+    });
+
     let position = current.firstChild;
 
     next.childNodes.forEach((node) => {
@@ -115,13 +124,6 @@ export function patchChildren(current, next, keepLive) {
             position = position.nextSibling;
         } else {
             current.insertBefore(wanted, position);
-        }
-    });
-
-    available.forEach((leftover) => {
-        // A message that is still on screen finishes its own time.
-        if (!(isElement(leftover) && leftover.hasAttribute('data-toast-region'))) {
-            leftover.remove();
         }
     });
 }
