@@ -97,8 +97,8 @@
             const strength = input.hasAttribute('data-password-strength') ? addNote(list) : null;
             const levels = [
                 ['Weak', 'bg-amber-400', 'text-amber-800', 'Add capitals or symbols.'],
-                ['Fair', 'bg-amber-400', 'text-amber-800', 'Mix in another kind of character.'],
-                ['Good', 'bg-emerald-400', 'text-emerald-700', 'Longer passwords are even safer.'],
+                ['Fair', 'bg-amber-400', 'text-amber-800', 'Longer is stronger.'],
+                ['Good', 'bg-emerald-400', 'text-emerald-700', 'Longer is even safer.'],
                 ['Strong', 'bg-emerald-600', 'text-emerald-800', 'Nice, hard to guess.'],
             ];
             let judged = false;
@@ -109,7 +109,7 @@
                 const [label, bar, text, hint] = levels[level - 1];
                 const segments = [1, 2, 3, 4].map((step) => `<span class="h-1.5 flex-1 rounded-full ${step <= level ? bar : 'bg-rose-100'}"></span>`).join('');
 
-                strength.innerHTML = `<div class="flex gap-1">${segments}</div><p class="mt-1.5 text-xs font-semibold ${text}">${label} · <span class="font-medium text-slate-500">${hint}</span></p>`;
+                strength.innerHTML = `<div class="flex items-center gap-3"><div class="flex flex-1 gap-1">${segments}</div><p class="text-xs font-semibold ${text}">${label} · <span class="font-medium text-slate-500">${hint}</span></p></div>`;
             };
 
             const check = () => {

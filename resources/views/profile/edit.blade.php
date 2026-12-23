@@ -16,12 +16,14 @@
 @endif
 
 @section('header_actions')
-    <x-button variant="outline" icon="arrow-left" :href="$back">Back</x-button>
+    {{-- On phones Cancel in the card does the same, and the row it saves keeps the steps on one screen. --}}
+    <x-button :class="isset($purpose) && $available ? 'max-sm:hidden' : ''" variant="outline" icon="arrow-left" :href="$back">Back</x-button>
 @endsection
 
 @section('content')
     @if (isset($purpose))
-        <section class="mx-auto mt-4 max-w-lg overflow-hidden rounded-3xl border border-rose-100 bg-surface shadow-card">
+        @php $setsPassword = $pending && $purpose === 'password'; @endphp
+        <section @class(['mx-auto overflow-hidden rounded-3xl border border-rose-100 bg-surface shadow-card sm:mt-4 short:mt-0', $setsPassword ? 'max-w-2xl' : 'max-w-lg']) @if ($pending) data-second-step @endif>
             <div class="profile-cloth is-strip" data-cloth>
                 <canvas aria-hidden="true"></canvas>
                 <div class="hang-tag" data-hang-tag>
@@ -29,7 +31,7 @@
                 </div>
             </div>
 
-            <div class="p-5 sm:p-7">
+            <div class="px-5 py-4 sm:p-7 short:py-5">
                 @if (! $available)
                     <h2 class="font-display text-xl font-extrabold text-slate-900">Email delivery is unavailable</h2>
                     <p class="mt-2 text-sm leading-relaxed text-slate-600">We send a code to your email before changing your {{ $purpose }}, and the store's email isn't set up yet. Nothing has changed. Ask whoever manages this app to set it up.</p>
@@ -57,30 +59,29 @@
                     </form>
                 @else
                     <h2 class="font-display text-xl font-extrabold text-slate-900">Check your email</h2>
-                    <p class="mt-2 text-sm leading-relaxed text-slate-600">
-                        The code works for 10 minutes and up to five tries. Nothing there after a minute?
-                        <a class="font-bold text-rose-700 underline decoration-rose-300 underline-offset-4 hover:decoration-rose-700" href="{{ route('profile.verification.show', ['purpose' => $purpose, 'restart' => 1]) }}">Start again</a>.
-                    </p>
-                    <form method="POST" action="{{ route('profile.verification.confirm', $purpose) }}" class="mt-6 space-y-5">
+                    <p class="mt-1 text-sm leading-relaxed text-slate-600 sm:mt-2">The code works for 10 minutes, up to five tries.</p>
+                    <form method="POST" action="{{ route('profile.verification.confirm', $purpose) }}" class="mt-4 space-y-4 sm:mt-6 sm:space-y-5 short:mt-5">
                         @csrf
                         @method('PATCH')
                         <div>
                             <label class="text-sm font-bold wrap-anywhere text-slate-700" for="code">Code sent to {{ $pending['email'] ?? $user->email }}</label>
                             <input class="code-field mt-2" id="code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" aria-describedby="code-help" required autofocus>
-                            <p class="mt-2 text-xs font-medium text-slate-500" id="code-help">Can't find it? Check your spam folder too.</p>
+                            <p class="mt-2 text-xs font-medium text-slate-500" id="code-help">Can't find it? Check your spam folder, or <a class="font-bold text-rose-700 underline decoration-rose-300 underline-offset-4 hover:decoration-rose-700" href="{{ route('profile.verification.show', ['purpose' => $purpose, 'restart' => 1]) }}">start again</a>.</p>
                         </div>
                         @if ($purpose === 'password')
-                            <div>
-                                <label class="text-sm font-bold text-slate-700" for="password">New password</label>
-                                <input class="{{ $field }} mt-2" type="password" id="password" data-password-new data-password-strength name="password" autocomplete="new-password" aria-describedby="password-rules" required>
-                                <x-password-rules />
-                            </div>
-                            <div>
-                                <label class="text-sm font-bold text-slate-700" for="password_confirmation">Confirm new password</label>
-                                <input class="{{ $field }} mt-2" type="password" id="password_confirmation" data-password-match="password" name="password_confirmation" autocomplete="new-password" required>
+                            <div class="grid gap-4 sm:grid-cols-2 sm:gap-5">
+                                <div>
+                                    <label class="text-sm font-bold text-slate-700" for="password">New password</label>
+                                    <input class="{{ $field }} mt-2 max-sm:py-2.5" type="password" id="password" data-password-new data-password-strength name="password" autocomplete="new-password" aria-describedby="password-rules" required>
+                                    <x-password-rules />
+                                </div>
+                                <div>
+                                    <label class="text-sm font-bold text-slate-700" for="password_confirmation">Confirm new password</label>
+                                    <input class="{{ $field }} mt-2 max-sm:py-2.5" type="password" id="password_confirmation" data-password-match="password" name="password_confirmation" autocomplete="new-password" required>
+                                </div>
                             </div>
                         @endif
-                        <x-form-actions>
+                        <x-form-actions class="max-sm:pt-4">
                             <x-button variant="outline" :href="$back">Cancel</x-button>
                             <x-button type="submit" icon="check" aria-label="Save new {{ $purpose }}">Save</x-button>
                         </x-form-actions>

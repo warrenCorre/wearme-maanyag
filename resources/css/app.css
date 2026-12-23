@@ -2198,6 +2198,39 @@ body:is(.overflow-hidden, :has(dialog[open])) .ask-buddy:not(.is-entering, .is-g
     height: 2.4rem;
 }
 
+/* Small screens: a shorter banner, so both steps of a change fit without scrolling. */
+@media (max-width: 639px), (min-width: 80rem) and (max-height: 56.24rem) {
+    .profile-cloth.is-strip {
+        height: 6rem;
+    }
+
+    .is-strip .hang-tag {
+        padding-top: 0.5rem;
+    }
+
+    .is-strip .hang-tag::before {
+        height: 1.4rem;
+    }
+}
+
+/* The first step already said that other devices are signed out. */
+@media (max-width: 639px) {
+    main:has([data-second-step]) {
+        /* Only the name for screen readers is left in it, so it takes no room. */
+        & #page-header {
+            position: absolute;
+        }
+
+        & #page-header p {
+            display: none;
+        }
+
+        & .page-enter {
+            margin-top: 0;
+        }
+    }
+}
+
 /* One field that looks like six, so pasting and the phone's code suggestion still work. */
 .code-field {
     --slot: 2.75rem;
