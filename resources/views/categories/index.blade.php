@@ -38,7 +38,7 @@
                 {{-- Phones, tablets and small laptops: compact rows; each opens rename and on/off. --}}
                 <ul class="mt-4 divide-y divide-rose-100 xl:hidden" aria-label="Categories">
                     @foreach ($categories as $category)
-                        <x-list-row :sheet="'category-sheet-'.$category->id">
+                        <x-list-row :saved="\App\Services\StoreActivityRecorder::wasJustSaved('category', $category->id)" :sheet="'category-sheet-'.$category->id">
                             <x-slot:media>
                                 <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-500"><x-icon name="tag" /></span>
                             </x-slot:media>
@@ -78,7 +78,7 @@
                         </thead>
                         <tbody class="divide-y divide-rose-200/80">
                             @foreach ($categories as $category)
-                                <tr>
+                                <tr @if (\App\Services\StoreActivityRecorder::wasJustSaved('category', $category->id)) data-just-saved @endif>
                                     <td data-label="Name" class="px-3 py-3">
                                         <form class="flex flex-wrap items-center gap-2" method="POST" action="{{ route('categories.update', $category) }}" data-rename-form>
                                             @csrf

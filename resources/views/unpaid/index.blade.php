@@ -144,7 +144,7 @@
                         $cancelReason = \App\Models\SalesTransaction::CANCEL_REASONS[$payment?->cancel_reason] ?? 'No reason';
                     @endphp
                     @if ($isCancelled)
-                        <x-list-row :sheet="'unpaid-sheet-'.$transaction->id">
+                        <x-list-row :saved="\App\Services\StoreActivityRecorder::wasJustSaved('sale', $transaction->id)" :sheet="'unpaid-sheet-'.$transaction->id">
                             {{ $rowName }}
                             <x-slot:subtitle>Cancelled {{ $cancelledAt?->format('M d') ?? '—' }} · {{ $cancelReason }}</x-slot:subtitle>
                             <x-slot:aside><span class="text-sm font-extrabold tabular-nums text-slate-500 line-through">₱{{ number_format((float) $transaction->total_amount, 2) }}</span></x-slot:aside>
@@ -161,7 +161,7 @@
                             </x-slot:sheet_content>
                         </x-list-row>
                     @elseif ($isHistory)
-                        <x-list-row :press="'unpaid-receipt-'.$transaction->id">
+                        <x-list-row :saved="\App\Services\StoreActivityRecorder::wasJustSaved('sale', $transaction->id)" :press="'unpaid-receipt-'.$transaction->id">
                             {{ $rowName }}
                             <x-slot:subtitle>Settled {{ $settledAt?->format('M d, Y') ?? '—' }} · {{ $rowType }}</x-slot:subtitle>
                             <x-slot:aside>
@@ -170,7 +170,7 @@
                             </x-slot:aside>
                         </x-list-row>
                     @else
-                        <x-list-row :press="'unpaid-update-'.$transaction->id">
+                        <x-list-row :saved="\App\Services\StoreActivityRecorder::wasJustSaved('sale', $transaction->id)" :press="'unpaid-update-'.$transaction->id">
                             {{ $rowName }}
                             <x-slot:subtitle>{{ $rowType }}@if ($transaction->online_platform) ({{ $transaction->online_platform }})@endif · {{ $recordedAt?->format('M d') ?? '—' }}</x-slot:subtitle>
                             <x-slot:aside>
@@ -231,7 +231,7 @@
                                     && $transaction->payment_status === 'unpaid' && (float) ($payment?->amount_paid ?? 0) === 0.0;
                             @endphp
 
-                            <tr class="transition hover:bg-rose-50/40">
+                            <tr class="transition hover:bg-rose-50/40" @if (\App\Services\StoreActivityRecorder::wasJustSaved('sale', $transaction->id)) data-just-saved @endif>
                                 <td data-label="Customer" class="px-3 py-4"><div>
                                     <p class="font-bold text-slate-900" data-customer-label>
                                         {{ $customerName }}

@@ -95,7 +95,7 @@
                         $isLowStock = $product->quantity <= $product->low_stock_threshold;
                         $collectionLabel = $product->collection_date ? ($collectionLabels[$product->collection_date->toDateString()] ?? null) : null;
                     @endphp
-                    <x-list-row :sheet="'product-sheet-'.$product->id">
+                    <x-list-row :saved="\App\Services\StoreActivityRecorder::wasJustSaved('product', $product->id)" :sheet="'product-sheet-'.$product->id">
                         <x-slot:media>
                             @if ($product->image)
                                 <img class="h-11 w-11 shrink-0 rounded-xl border border-slate-200 object-cover" src="{{ $product->imageUrl() }}" alt="" loading="lazy">
@@ -147,7 +147,7 @@
                         @foreach ($products as $product)
                             @php($isOut = $product->quantity <= 0)
                             @php($isLowStock = $product->quantity <= $product->low_stock_threshold)
-                            <tr class="transition hover:bg-rose-50/40">
+                            <tr class="transition hover:bg-rose-50/40" @if (\App\Services\StoreActivityRecorder::wasJustSaved('product', $product->id)) data-just-saved @endif>
                                 <td data-label="Photo" class="px-3 py-4">
                                     @if ($product->image)
                                         <img class="h-11 w-11 rounded-xl border border-slate-200 object-cover" src="{{ $product->imageUrl() }}" alt="{{ $product->product_name }}">

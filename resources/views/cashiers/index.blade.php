@@ -69,7 +69,7 @@
                 @foreach ($cashiers as $cashier)
                     @php($initials = \Illuminate\Support\Str::of($cashier->name)->explode(' ')->filter()->take(2)->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))->implode(''))
                     @php($isActive = $cashier->status === 'active')
-                    <x-list-row :sheet="'cashier-sheet-'.$cashier->id">
+                    <x-list-row :saved="\App\Services\StoreActivityRecorder::wasJustSaved('cashier', $cashier->id)" :sheet="'cashier-sheet-'.$cashier->id">
                         <x-slot:media>
                             <x-user-avatar class="h-11 w-11 shrink-0 font-display text-sm font-extrabold {{ $isActive ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-500' }}" :user="$cashier" :initials="$initials" />
                         </x-slot:media>
@@ -118,7 +118,7 @@
                     </thead>
                     <tbody class="divide-y divide-rose-200/80">
                         @foreach ($cashiers as $cashier)
-                            <tr class="transition hover:bg-rose-50/40">
+                            <tr class="transition hover:bg-rose-50/40" @if (\App\Services\StoreActivityRecorder::wasJustSaved('cashier', $cashier->id)) data-just-saved @endif>
                                 <td data-label="Name" class="px-3 py-4">
                                     <div class="flex items-center gap-3">
                                         <x-user-avatar class="h-9 w-9 font-display text-xs font-extrabold {{ $cashier->status === 'active' ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-500' }}" :user="$cashier" :initials="\Illuminate\Support\Str::of($cashier->name)->explode(' ')->filter()->take(2)->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))->implode('')" />

@@ -439,7 +439,10 @@
                 };
 
                 tabs.forEach(function (tab, index) {
-                    tab.button.addEventListener('click', function () { showReport(index); });
+                    tab.button.addEventListener('click', function () {
+                        window.glideHighlight?.(tabs[1 - index].button.getAttribute('aria-selected') === 'true' ? tabs[1 - index].button : null, tab.button);
+                        showReport(index);
+                    });
                     tab.button.addEventListener('keydown', function (event) {
                         if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
                             event.preventDefault();

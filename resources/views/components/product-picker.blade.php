@@ -93,6 +93,42 @@
             const noMatch = document.querySelector('[data-no-match]');
             const formatMoney = (value) => '₱' + Number(value).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+            let shownTotal = 0;
+            let shownQuantities = null;
+            let rolling = 0;
+
+            /** The total rolls to its new value; screen readers hear only the final one. */
+            function rollTotal(total) {
+                cancelAnimationFrame(rolling);
+                const live = summaryTotal.dataset.live ??= summaryTotal.getAttribute('aria-live') ?? 'off';
+                const from = shownTotal;
+                const started = performance.now();
+
+                if (shownQuantities === null || from === total || window.prefersReducedMotion?.()) {
+                    shownTotal = total;
+                    summaryTotal.setAttribute('aria-live', live);
+                    summaryTotal.textContent = formatMoney(total);
+
+                    return;
+                }
+
+                summaryTotal.setAttribute('aria-live', 'off');
+                const step = (now) => {
+                    const progress = Math.min(1, Math.max(0, (now - started) / 320));
+                    shownTotal = progress < 1 ? from + (total - from) * (1 - Math.pow(1 - progress, 3)) : total;
+
+                    if (progress === 1) {
+                        summaryTotal.setAttribute('aria-live', live);
+                    }
+                    summaryTotal.textContent = formatMoney(shownTotal);
+
+                    if (progress < 1) {
+                        rolling = requestAnimationFrame(step);
+                    }
+                };
+                rolling = requestAnimationFrame(step);
+            }
+
             const quantityOf = (row) => Math.max(0, parseInt(row.querySelector('[data-quantity-input]').value, 10) || 0);
 
             function setQuantity(row, quantity) {
@@ -109,6 +145,7 @@
             function refreshSummary() {
                 let total = 0;
                 let units = 0;
+                const quantities = new Map();
                 summaryLines.replaceChildren();
 
                 rows.forEach((row) => {
@@ -122,6 +159,10 @@
 
                     const line = document.createElement('li');
                     line.className = 'flex items-baseline justify-between gap-3';
+                    quantities.set(row, quantity);
+                    if (shownQuantities && shownQuantities.get(row) !== quantity) {
+                        line.classList.add(shownQuantities.has(row) ? 'line-nod' : 'line-in');
+                    }
                     const name = document.createElement('span');
                     name.className = 'font-semibold text-slate-700';
                     name.textContent = `${row.dataset.label} ×${quantity}`;
@@ -133,7 +174,8 @@
                 });
 
                 summaryEmpty.hidden = units > 0;
-                summaryTotal.textContent = formatMoney(total);
+                rollTotal(total);
+                shownQuantities = quantities;
                 summaryCount.textContent = units === 1 ? '(1 item)' : `(${units} items)`;
                 recordButton.disabled = units < 1;
                 picker.dispatchEvent(new CustomEvent('picker:change', { detail: { total, units } }));

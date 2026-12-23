@@ -289,6 +289,63 @@ function initCountUp() {
     });
 }
 
+/**
+ * Glide the highlight from the item that had it to the one just picked. Only paint moves: the item keeps its
+ * own classes, so the page patching after a filter still sees it as unchanged.
+ */
+function glideHighlight(from, to) {
+    if (!from || !to || from === to || window.prefersReducedMotion() || typeof to.animate !== 'function') {
+        return;
+    }
+
+    const [start, end] = [from.getBoundingClientRect(), to.getBoundingClientRect()];
+
+    // Hidden, or wrapped onto another line: a straight glide would look wrong there.
+    if (start.width === 0 || end.width === 0 || Math.abs(start.top - end.top) > 4) {
+        return;
+    }
+
+    const backgroundColor = getComputedStyle(from).backgroundColor;
+    const timing = { duration: 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' };
+    const layer = { opacity: 1, backgroundColor };
+
+    to.animate([
+        { ...layer, left: `${start.left - end.left - to.clientLeft}px`, width: `${start.width}px` },
+        { ...layer, left: `${-to.clientLeft}px`, width: `${end.width}px` },
+    ], { ...timing, pseudoElement: '::before' });
+    to.animate([{ backgroundColor: 'transparent' }, { backgroundColor: 'transparent' }], timing);
+}
+
+window.glideHighlight = glideHighlight;
+
+/** Short choices built from radio buttons (Settings, the report period, the sale type) glide the same way. */
+function initRadioGlide() {
+    const highlightOf = (radio) => (radio.classList.contains('peer') ? radio.nextElementSibling : radio.closest('label'));
+    const groupOf = (radio) => `${radio.form?.id ?? ''}:${radio.name}`;
+    const current = new Map();
+
+    document.querySelectorAll('input[type="radio"].sr-only:checked').forEach((radio) => current.set(groupOf(radio), radio));
+    document.addEventListener('change', (event) => {
+        const radio = event.target;
+
+        if (radio instanceof HTMLInputElement && radio.type === 'radio' && radio.classList.contains('sr-only')) {
+            const previous = current.get(groupOf(radio));
+            current.set(groupOf(radio), radio);
+
+            if (previous?.isConnected) {
+                glideHighlight(highlightOf(previous), highlightOf(radio));
+            }
+        }
+    }, true);
+}
+
+/** Bring the row that was just saved into view, and leave the page alone when it already is. */
+function initJustSaved() {
+    const row = Array.from(document.querySelectorAll('[data-just-saved]')).find((element) => element.offsetParent !== null);
+
+    row?.scrollIntoView({ block: 'nearest', behavior: window.prefersReducedMotion() ? 'auto' : 'smooth' });
+}
+
 /** Wrap each word of an element's text in a span so CSS can reveal them one after another. */
 function splitIntoWords(element) {
     let index = 0;
@@ -687,6 +744,7 @@ function initSoftNavigation(feedback) {
             return;
         }
 
+        glideHighlight(current, link);
         const [onClass, offClass] = [current.className, link.className];
         link.className = onClass;
         current.className = offClass;
@@ -843,5 +901,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initConfirmations();
     initUnsavedGuard();
     initCountUp();
+    initRadioGlide();
+    initJustSaved();
     initMaanyagCard();
 });

@@ -450,15 +450,34 @@ button[aria-busy="true"] {
 }
 
 dialog[open] {
-    animation: dialog-in 200ms var(--ease-out-expo) both;
+    animation: dialog-in 200ms var(--ease-out-expo) backwards;
 }
 
 dialog[open]::backdrop {
-    animation: backdrop-in 200ms var(--ease-standard) both;
+    animation: backdrop-in 200ms var(--ease-standard) backwards;
 }
 
 body:has(dialog[open]) {
     overflow: hidden;
+}
+
+/* Leaving is quicker than arriving. Browsers without discrete transitions close at once, as before. */
+dialog {
+    transition: opacity 160ms ease-in, transform 160ms ease-in, display 160ms allow-discrete, overlay 160ms allow-discrete;
+}
+
+dialog::backdrop {
+    transition: opacity 160ms ease-in, display 160ms allow-discrete, overlay 160ms allow-discrete;
+}
+
+dialog:not([open]) {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+    pointer-events: none;
+}
+
+dialog:not([open])::backdrop {
+    opacity: 0;
 }
 
 /* Phones: windows marked .sheet-dialog rise from the bottom edge, where a thumb can reach them. */
@@ -474,7 +493,13 @@ body:has(dialog[open]) {
     }
 
     dialog.sheet-dialog[open] {
-        animation: sheet-up 340ms var(--ease-out-expo) both;
+        animation: sheet-up 340ms var(--ease-out-expo) backwards;
+    }
+
+    dialog.sheet-dialog:not([open]) {
+        opacity: 1;
+        transform: translateY(100%);
+        transition-duration: 220ms;
     }
 
     dialog.sheet-dialog > .sheet-dialog__panel {
@@ -506,6 +531,91 @@ body:has(dialog[open]) {
 
     to {
         opacity: 1;
+    }
+}
+
+/*
+ * Lists arrive row by row, the first nine only, so long lists never wait. The row that was just added or
+ * edited glows once, so the eye finds it (data-just-saved, see StoreActivityRecorder).
+ */
+.stack-table tbody > tr,
+[data-list-row] {
+    --row-wait: 0ms;
+    animation: row-in 260ms var(--ease-out-expo) var(--row-wait) backwards;
+}
+
+:is(.stack-table tbody > tr, [data-list-row]) {
+    &:nth-child(2) { --row-wait: 28ms; }
+    &:nth-child(3) { --row-wait: 56ms; }
+    &:nth-child(4) { --row-wait: 84ms; }
+    &:nth-child(5) { --row-wait: 112ms; }
+    &:nth-child(6) { --row-wait: 140ms; }
+    &:nth-child(7) { --row-wait: 168ms; }
+    &:nth-child(8) { --row-wait: 196ms; }
+    &:nth-child(n + 9) { --row-wait: 224ms; }
+
+    &[data-just-saved] {
+        animation: row-in 260ms var(--ease-out-expo) var(--row-wait) backwards, row-glow 2.6s ease-out 320ms;
+    }
+}
+
+html[data-soft-swapped] :is(.stack-table tbody > tr, [data-list-row]) {
+    animation: none;
+}
+
+@keyframes row-in {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+}
+
+@keyframes row-glow {
+    0%, 45% {
+        background-color: var(--color-rose-100);
+    }
+}
+
+/*
+ * The pink highlight of tabs, filters and short choices glides to the one just picked (glideHighlight in
+ * ui.js moves this layer, under the words). At rest it is invisible and the item's own colour shows.
+ */
+:is([data-soft-region] :is(form, nav) a.rounded-full, .report-tab, label.rounded-full:has(> input[type='radio'].sr-only), input[type='radio'].peer.sr-only + span) {
+    position: relative;
+    isolation: isolate;
+
+    &::before {
+        content: '';
+        position: absolute;
+        inset-block: 0;
+        left: 0;
+        z-index: -1;
+        width: 100%;
+        border-radius: inherit;
+        opacity: 0;
+        pointer-events: none;
+    }
+}
+
+/* A line that was just added to a sale slides in; a line whose quantity changed gives a small nod. */
+.line-in {
+    animation: line-in 280ms var(--ease-out-expo) both;
+}
+
+.line-nod > :last-child {
+    animation: line-nod 260ms var(--ease-settle);
+}
+
+@keyframes line-in {
+    from {
+        opacity: 0;
+        transform: translateX(-14px);
+    }
+}
+
+@keyframes line-nod {
+    from {
+        transform: translateY(-4px);
     }
 }
 

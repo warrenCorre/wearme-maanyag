@@ -72,7 +72,7 @@
             {{-- Phones, tablets and small laptops: one line per adjustment. --}}
             <ul class="mt-4 divide-y divide-rose-100 xl:hidden" aria-label="Adjustment history">
                 @foreach ($adjustments as $adjustment)
-                    <x-list-row>
+                    <x-list-row :saved="\App\Services\StoreActivityRecorder::wasJustSaved('adjustment', $adjustment->id)">
                         {{ $adjustment->reason }}
                         <x-slot:subtitle>{{ $adjustment->created_at->copy()->setTimezone('Asia/Manila')->format('M d, Y g:i A') }} · {{ $adjustment->adjustedBy->name }}</x-slot:subtitle>
                         <x-slot:aside>

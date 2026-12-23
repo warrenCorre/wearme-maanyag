@@ -89,7 +89,7 @@
                     @php($itemCount = $transaction->items->sum('quantity'))
                     @php($saleType = $transaction->sale_type === 'walk_in' ? 'Walk-in' : 'Online')
                     @php($statusTone = ['paid' => 'text-emerald-700', 'partially_paid' => 'text-blue-700', 'unpaid' => 'text-amber-800'][$transaction->displayStatus()] ?? 'text-slate-600')
-                    <x-list-row :sheet="'sale-sheet-'.$transaction->id">
+                    <x-list-row :saved="\App\Services\StoreActivityRecorder::wasJustSaved('sale', $transaction->id)" :sheet="'sale-sheet-'.$transaction->id">
                         {{ $transaction->transaction_no }}
                         <x-slot:subtitle>{{ $soldAt?->format('M d, g:i A') }} · {{ $saleType }} · {{ $itemCount }} {{ Str::plural('item', $itemCount) }}</x-slot:subtitle>
                         <x-slot:aside>
@@ -138,7 +138,7 @@
                     </thead>
                     <tbody class="divide-y divide-rose-200/80">
                         @foreach ($transactions as $transaction)
-                            <tr class="transition hover:bg-rose-50/40">
+                            <tr class="transition hover:bg-rose-50/40" @if (\App\Services\StoreActivityRecorder::wasJustSaved('sale', $transaction->id)) data-just-saved @endif>
                                 <td data-label="Transaction no." class="px-3 py-4 font-bold text-slate-900">{{ $transaction->transaction_no }}</td>
                                 <td data-label="Date and time" class="whitespace-nowrap xl:max-2xl:whitespace-normal px-3 py-4 text-slate-600">{{ $transaction->transaction_date?->copy()?->setTimezone('Asia/Manila')?->format('M d, Y g:i A') }}</td>
                                 <td data-label="Items" class="px-3 py-4 font-bold text-slate-700">{{ $transaction->items->sum('quantity') }}</td>
