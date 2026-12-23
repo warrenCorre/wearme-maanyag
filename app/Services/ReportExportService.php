@@ -17,6 +17,7 @@ class ReportExportService
         private AssistantCurrentActivityService $currentActivityService,
         private ReportPdf $pdf,
         private StandardReportContent $content,
+        private ReportDocument $document,
     ) {}
 
     public function salesReport(CarbonInterface $date, string $format, ?string $period = null): Response
@@ -45,7 +46,7 @@ class ReportExportService
             ])->download($filename.'.pdf');
         }
 
-        return Excel::download(new ReportWorkbook($this->content->sales($reports)), $filename.'.xlsx');
+        return $this->editable($this->content->sales($reports), $format, $filename);
     }
 
     public function salesPeriodPdf(string $period, CarbonInterface $date): Response
@@ -94,6 +95,16 @@ class ReportExportService
             ])->download($filename.'.pdf');
         }
 
-        return Excel::download(new ReportWorkbook($this->content->stock($products, $this->reportService->lazyInventoryAdjustments(), $stats, $soldQuantities, $soldLabel)), $filename.'.xlsx');
+        return $this->editable($this->content->stock($products, $this->reportService->lazyInventoryAdjustments(), $stats, $soldQuantities, $soldLabel), $format, $filename);
+    }
+
+    /**
+     * The report as an Excel or a Word file.
+     *
+     * @param  array<string, mixed>  $report
+     */
+    public function editable(array $report, string $format, string $filename): Response
+    {
+        return $format === 'word' ? $this->document->download($report, $filename.'.docx') : Excel::download(new ReportWorkbook($report), $filename.'.xlsx');
     }
 }

@@ -4,7 +4,8 @@
 <div {{ $attributes->class(['mt-3 max-w-md']) }} data-assistant-file>
     <div class="flex items-center gap-3 rounded-2xl border border-rose-200 bg-surface p-3 max-sm:gap-1.5 max-sm:pl-4">
         <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 max-sm:hidden">
-            <x-icon name="file-text" class="h-5 w-5 {{ $type === 'Excel' ? 'hidden' : '' }}" data-file-icon="PDF" />
+            <x-icon name="file-text" class="h-5 w-5 {{ $type === 'PDF' ? '' : 'hidden' }}" data-file-icon="PDF" />
+            <x-icon name="file-pen" class="h-5 w-5 {{ $type === 'Word' ? '' : 'hidden' }}" data-file-icon="Word" />
             <x-icon name="sheet" class="h-5 w-5 {{ $type === 'Excel' ? '' : 'hidden' }}" data-file-icon="Excel" />
         </span>
         <span class="min-w-0 flex-1">

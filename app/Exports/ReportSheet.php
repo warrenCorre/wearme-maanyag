@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use App\Services\ReportValue;
 use Maatwebsite\Excel\Concerns\FromArray;
 use Maatwebsite\Excel\Concerns\WithColumnWidths;
 use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
@@ -22,8 +23,6 @@ class ReportSheet extends DefaultValueBinder implements FromArray, WithColumnWid
 
     /** The title and the note need this much room even when the table is narrow. */
     private const MIN_COLUMNS = 6;
-
-    private const STATUS_COLOURS = ['Out of stock' => ['B91C1C', 'FEE2E2'], 'Low stock' => ['92400E', 'FEF3C7'], 'Available' => ['065F46', 'D1FAE5']];
 
     /** @param array<string, mixed> $section */
     public function __construct(private string $reportTitle, private array $section) {}
@@ -128,7 +127,7 @@ class ReportSheet extends DefaultValueBinder implements FromArray, WithColumnWid
     {
         foreach ($rows[0] ?? [] as $column => [, $usual]) {
             $letter = Coordinate::stringFromColumnIndex($column + 1);
-            $isNumber = ! in_array($usual, ['text', 'status', 'date', 'datetime'], true) || str_ends_with($this->section['columns'][$column], '%');
+            $isNumber = ! in_array($usual, ReportValue::LEFT_ALIGNED, true) || str_ends_with($this->section['columns'][$column], '%');
 
             // The whole column at once; only cells that differ get their own style, which keeps long lists quick.
             if (isset(self::NUMBER_FORMATS[$usual])) {
@@ -148,8 +147,8 @@ class ReportSheet extends DefaultValueBinder implements FromArray, WithColumnWid
 
                 if (str_ends_with($format, '_change') && $value != 0) {
                     $sheet->getStyle($cell)->getFont()->getColor()->setRGB($value > 0 ? '047857' : 'B91C1C');
-                } elseif ($format === 'status' && isset(self::STATUS_COLOURS[$value])) {
-                    [$ink, $fill] = self::STATUS_COLOURS[$value];
+                } elseif ($format === 'status' && isset(ReportValue::STATUS_COLOURS[$value])) {
+                    [$ink, $fill] = ReportValue::STATUS_COLOURS[$value];
                     $sheet->getStyle($cell)->applyFromArray(['font' => ['bold' => true, 'size' => 9, 'color' => ['rgb' => $ink]], 'fill' => ['fillType' => 'solid', 'startColor' => ['rgb' => $fill]], 'alignment' => ['horizontal' => 'center', 'indent' => 0]]);
                 }
             }

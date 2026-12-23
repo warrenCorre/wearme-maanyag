@@ -29,6 +29,9 @@ class AssistantChatFileMaker
 
     public const CHANGE = 'change_last_file';
 
+    /** @var array<string, string> Each format and how the card names it. */
+    public const FORMATS = ['pdf' => 'PDF', 'excel' => 'Excel', 'word' => 'Word'];
+
     /** Only the custom report can hold notes or be changed part by part, so these take the place of the fixed reports. */
     private const FIXED_AS_SECTIONS = [
         'sales' => ['sales_totals', 'sales_by_day', 'products_sold'],
@@ -56,7 +59,7 @@ class AssistantChatFileMaker
                 .'There is no report of customers, staff, costs or profit. Only the custom report can hold written insights: set with_notes when the Owner asks for insights, advice, recommendations or an analysis in the file.',
             'parameters' => ['type' => 'object', 'properties' => [
                 'report' => ['type' => 'string', 'enum' => ['custom', 'sales', 'stock', 'overview']],
-                'format' => ['type' => 'string', 'enum' => ['pdf', 'excel'], 'description' => 'Use pdf unless the Owner wants Excel, a spreadsheet or CSV.'],
+                'format' => ['type' => 'string', 'enum' => array_keys(self::FORMATS), 'description' => 'Use pdf unless the Owner wants Excel, a spreadsheet or CSV (excel), or Word, DOCX or a file to edit (word).'],
                 'period' => ['type' => 'string', 'description' => 'today, yesterday, this_week, last_week, this_month, last_month, this_year, last_year, month:YYYY-MM or day:YYYY-MM-DD. A custom report also takes last_7_days, last_30_days, last_90_days, or any dates as YYYY-MM-DD to YYYY-MM-DD.'],
                 'sections' => ['type' => 'array', 'items' => ['type' => 'string', 'enum' => array_keys(AssistantReportBuilder::SECTIONS)],
                     'description' => 'Custom only. Choose just what was asked. products_sold is the best sellers. For a comparison use sales_totals and products_sold with compare_with. For a business report use sales_totals, sales_by_day, sales_by_channel, products_sold, products_not_sold, low_stock and unpaid. low_stock, stock_list and unpaid show the store right now.'],
@@ -83,9 +86,9 @@ class AssistantChatFileMaker
         return [
             'type' => 'function', 'name' => self::CHANGE,
             'description' => 'Change the last file of this chat, "'.$last['name'].'" ('.$last['type'].'), and prepare it again. Its options now: '.json_encode($options, JSON_UNESCAPED_UNICODE)
-                .'. Give only what the Owner wants different; everything you leave out stays the same. Use this and not make_file for short changes such as "make it Excel", "add best sellers", "take out the unpaid part", "same but last month", "only dresses" or "add your advice". For a report about something else use make_file.',
+                .'. Give only what the Owner wants different; everything you leave out stays the same. Use this and not make_file for short changes such as "make it Excel", "make it Word", "add best sellers", "take out the unpaid part", "same but last month", "only dresses" or "add your advice". For a report about something else use make_file.',
             'parameters' => ['type' => 'object', 'properties' => [
-                'format' => ['type' => 'string', 'enum' => ['pdf', 'excel']],
+                'format' => ['type' => 'string', 'enum' => array_keys(self::FORMATS)],
                 'period' => ['type' => 'string', 'description' => 'The new period, written as in make_file: this_month, last_month, last_week, month:YYYY-MM, or YYYY-MM-DD to YYYY-MM-DD.'],
                 'add_sections' => ['type' => 'array', 'items' => ['type' => 'string', 'enum' => array_keys(AssistantReportBuilder::SECTIONS)], 'description' => 'Parts to add. products_sold is the best sellers.'],
                 'remove_sections' => ['type' => 'array', 'items' => ['type' => 'string', 'enum' => array_keys(AssistantReportBuilder::SECTIONS)], 'description' => 'Parts to take out.'],
@@ -227,8 +230,8 @@ class AssistantChatFileMaker
             $format = $arguments['format'] ?? 'pdf';
             $report = $arguments['report'] ?? null;
 
-            if (! in_array($format, ['pdf', 'excel'], true)) {
-                throw new InvalidArgumentException('Files can only be PDF or Excel.');
+            if (! isset(self::FORMATS[$format])) {
+                throw new InvalidArgumentException('Files can only be PDF, Excel or Word.');
             }
 
             if (($arguments['with_notes'] ?? false) === true && isset(self::FIXED_AS_SECTIONS[$report])) {
@@ -236,8 +239,8 @@ class AssistantChatFileMaker
                 $report = 'custom';
             }
 
-            if ($format === 'excel' && $report === 'overview') {
-                throw new InvalidArgumentException('That report is only available as a PDF. Excel works for the custom, sales and stock reports.');
+            if ($format !== 'pdf' && $report === 'overview') {
+                throw new InvalidArgumentException('That report is only available as a PDF. Excel and Word work for the custom, sales and stock reports.');
             }
 
             if ($report === 'custom') {
@@ -255,9 +258,9 @@ class AssistantChatFileMaker
         }
 
         return [
-            'facts' => ['file_ready' => true, 'report' => $report, 'format' => $format === 'pdf' ? 'PDF' : 'Excel',
+            'facts' => ['file_ready' => true, 'report' => $report, 'format' => self::FORMATS[$format],
                 ...(isset(self::CONTENTS[$report]) ? ['contains' => self::CONTENTS[$report]] : []), ...$facts, 'notes_in_the_file' => self::NO_NOTES],
-            'file' => ['url' => $url, 'name' => $this->name($report, $arguments['period'] ?? null, $now), 'type' => $format === 'pdf' ? 'PDF' : 'Excel',
+            'file' => ['url' => $url, 'name' => $this->name($report, $arguments['period'] ?? null, $now), 'type' => self::FORMATS[$format],
                 'options' => ['report' => $report, 'format' => $format, 'period' => $report === 'overview' ? null : ($arguments['period'] ?? null)]],
             'lookup' => $report === 'sales' ? 'get_sales' : null, 'lacks_notes' => false, 'needs_notes' => false,
         ];
@@ -312,7 +315,7 @@ class AssistantChatFileMaker
     {
         $spec = $this->builder->specFrom($arguments, $now);
         $report = $this->builder->build($spec, $now);
-        $type = $format === 'pdf' ? 'PDF' : 'Excel';
+        $type = self::FORMATS[$format];
         $reads = array_values(array_unique(array_map(fn (string $section): string => match (true) {
             $section === 'unpaid' => 'get_unpaid',
             in_array($section, ['low_stock', 'stock_list'], true) => 'find_products',

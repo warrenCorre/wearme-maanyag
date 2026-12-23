@@ -102,7 +102,18 @@ class ReportChartImage
      */
     public function stockBars(Collection $products): string
     {
-        $height = max(220, 30 + $products->count() * 58);
+        return $this->pieceBars($products->pluck('product_name')->all(), $products->map(fn (Product $product): int => (int) $product->quantity)->all());
+    }
+
+    /**
+     * Lying bars with the number of pieces after each.
+     *
+     * @param  array<int, string>  $labels
+     * @param  array<int, int>  $values
+     */
+    public function pieceBars(array $labels, array $values): string
+    {
+        $height = max(220, 30 + count($labels) * 58);
         $image = imagecreatetruecolor(1600, $height);
         imagefill($image, 0, 0, imagecolorallocate($image, 255, 255, 255));
         $ink = imagecolorallocate($image, 36, 21, 29);
@@ -111,24 +122,25 @@ class ReportChartImage
         $font = resource_path('fonts/Inter-Regular.ttf');
         $bold = resource_path('fonts/Inter-Bold.ttf');
 
-        if ($products->isEmpty()) {
+        if ($labels === []) {
             imagettftext($image, 20, 0, 600, (int) ($height / 2), $ink, $font, 'No active products to graph.');
 
             return $this->encode($image);
         }
 
-        $max = max(1, (int) $products->max('quantity'));
+        $max = max(1, ...array_values($values));
 
-        foreach ($products as $index => $product) {
+        foreach (array_values($labels) as $index => $label) {
+            $pieces = array_values($values)[$index];
             $y = 14 + $index * 58;
-            imagettftext($image, 18, 0, 6, $y + 28, $ink, $font, mb_strimwidth($product->product_name, 0, 38, '…'));
+            imagettftext($image, 18, 0, 6, $y + 28, $ink, $font, mb_strimwidth($label, 0, 38, '…'));
             $this->bar($image, 520, $y, 1490, $y + 38, $track, 'right');
 
-            if ($product->quantity > 0) {
-                $this->bar($image, 520, $y, 520 + max(6, (int) round(970 * $product->quantity / $max)), $y + 38, $rose, 'right');
+            if ($pieces > 0) {
+                $this->bar($image, 520, $y, 520 + max(6, (int) round(970 * $pieces / $max)), $y + 38, $rose, 'right');
             }
 
-            imagettftext($image, 18, 0, 1512, $y + 28, $ink, $bold, number_format((int) $product->quantity));
+            imagettftext($image, 18, 0, 1512, $y + 28, $ink, $bold, number_format($pieces));
         }
 
         return $this->encode($image);

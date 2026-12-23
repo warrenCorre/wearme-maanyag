@@ -6,16 +6,8 @@
     @include('reports.exports._style')
 </head>
 @php
-    $display = fn (mixed $value, string $format): string => match ($format) {
-        'money' => '₱'.number_format((float) $value, 2),
-        'count' => number_format((int) $value),
-        'percent' => $value.'%',
-        'money_change' => ($value > 0 ? '+' : ($value < 0 ? '-' : '')).'₱'.number_format(abs((float) $value), 2),
-        'count_change' => ($value > 0 ? '+' : '').number_format((int) $value),
-        'percent_change' => ($value > 0 ? '+' : '').$value.'%',
-        default => (string) $value,
-    };
-    $class = fn (mixed $value, string $format): string => (in_array($format, ['text', 'date', 'datetime', 'status'], true) && $value !== '-' ? '' : 'num')
+    $display = \App\Services\ReportValue::show(...);
+    $class = fn (mixed $value, string $format): string => (in_array($format, \App\Services\ReportValue::LEFT_ALIGNED, true) && $value !== '-' ? '' : 'num')
         .(str_ends_with($format, '_change') && $value != 0 ? ($value > 0 ? ' up' : ' down') : '');
 @endphp
 <body>
@@ -71,7 +63,7 @@
                 <table class="report">
                     <thead><tr>
                         @foreach ($section['columns'] as $index => $column)
-                            <th class="{{ in_array($section['rows'][0][$index][1], ['text', 'date', 'datetime', 'status'], true) && ! str_ends_with($column, '%') ? '' : 'num' }}" @if (isset($section['widths'])) width="{{ round($section['widths'][$index] / array_sum($section['widths']) * 100) }}%" @elseif ($index === 0) width="26%" @endif>{{ $column }}</th>
+                            <th class="{{ in_array($section['rows'][0][$index][1], \App\Services\ReportValue::LEFT_ALIGNED, true) && ! str_ends_with($column, '%') ? '' : 'num' }}" @if (isset($section['widths'])) width="{{ round($section['widths'][$index] / array_sum($section['widths']) * 100) }}%" @elseif ($index === 0) width="26%" @endif>{{ $column }}</th>
                         @endforeach
                     </tr></thead>
                     <tbody>

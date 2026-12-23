@@ -19,7 +19,7 @@ class ReportWorkbook implements Export, WithMultipleSheets
     public function sheets(): array
     {
         $charts = $this->charts();
-        $cards = $this->report['cards'] ?? $this->cards();
+        $cards = $this->report['cards'] ?? self::salesCards($this->report);
         $points = count($this->report['sections']) > 1 ? $this->report['points'] : [];
         $sheets = array_map(fn (array $section): ReportSheet => new ReportSheet($this->report['title'], $section), $this->report['sections']);
 
@@ -51,12 +51,15 @@ class ReportWorkbook implements Export, WithMultipleSheets
         return $charts;
     }
 
-    /** @return list<array{string, mixed, string}> The sales figures, unless they are a comparison, which needs its table. */
-    private function cards(): array
+    /**
+     * @param  Report  $report
+     * @return list<array{string, mixed, string}> The sales figures, unless they are a comparison, which needs its table.
+     */
+    public static function salesCards(array $report): array
     {
-        $totals = array_values(array_filter($this->report['sections'], fn (array $section): bool => $section['name'] === 'sales_totals'))[0] ?? null;
+        $totals = array_values(array_filter($report['sections'], fn (array $section): bool => $section['name'] === 'sales_totals'))[0] ?? null;
 
-        if ($totals === null || $this->report['compared_with'] !== null) {
+        if ($totals === null || $report['compared_with'] !== null) {
             return [];
         }
 

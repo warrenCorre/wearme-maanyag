@@ -103,7 +103,7 @@ class StandardReportContent
                     'name' => 'stock_all', 'title' => 'All active products',
                     'scope' => 'Every active product and its stock when this file was made.'.($soldLabel === null ? '' : ' Sold covers '.$soldLabel.'.'),
                     'columns' => ['Code', 'Product', 'Category', 'Collection date', 'Price', 'Quantity', 'Alert at', ...($soldQuantities === null ? [] : ['Sold']), 'Status'],
-                    'widths' => [20, 34, 22, 19, 15, 13, 13, ...($soldQuantities === null ? [] : [11]), 16],
+                    'widths' => [20, 34, 22, 19, 15, 13, 13, ...($soldQuantities === null ? [] : [11]), 19],
                     'rows' => $products->map(fn (Product $product): array => [
                         ...$name($product), [(float) $product->price, 'money'], [(int) $product->quantity, 'count'], [(int) $product->low_stock_threshold, 'count'],
                         ...($soldQuantities === null ? [] : [[(int) ($soldQuantities[$product->id] ?? 0), 'count']]),
@@ -113,7 +113,7 @@ class StandardReportContent
                 ],
                 [
                     'name' => 'stock_history', 'title' => 'Stock adjustments', 'scope' => 'Stock changes that were not sales, including archived products, newest first.',
-                    'columns' => ['Recorded', 'Product', 'Change', 'Before', 'After', 'Reason', 'Owner'], 'widths' => [25, 34, 12, 12, 12, 46, 24],
+                    'columns' => ['Recorded', 'Product', 'Change', 'Before', 'After', 'Reason', 'Owner'], 'widths' => [31, 32, 12, 12, 12, 42, 24],
                     'rows' => $history,
                     'empty' => 'No non-sales stock adjustments recorded yet.',
                 ],

@@ -85,7 +85,7 @@ class AssistantAppGuide
         ],
         'reports' => [
             'all' => ['report|reports|export|excel|download|pdf', 'sales|sale|inventory|stock|report|reports|export|excel'],
-            'steps' => "1. Open **Reports** and choose Daily, Weekly, Monthly or Yearly, and a date.\n2. Use **PDF** or **Excel** above the table to download it. The **Inventory** tab has the stock report.\n\nYou can also ask me, for example: \"Sales PDF for this month\".",
+            'steps' => "1. Open **Reports** and choose Daily, Weekly, Monthly or Yearly, and a date.\n2. Use **PDF** or **Excel** above the table to download it. The **Inventory** tab has the stock report.\n\nYou can also ask me, for example: \"Sales PDF for this month\". Say \"make it Word\" after that for a file you can edit.",
             'link' => ['label' => 'Open Reports', 'route' => 'reports.index'],
         ],
         'password' => [

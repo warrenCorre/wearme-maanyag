@@ -300,6 +300,7 @@ class AssistantStoreChatTest extends TestCase
             'named month' => [['report' => 'sales', 'format' => 'pdf', 'period' => 'month:2026-10'], '/reports/sales/export?format=pdf&period=monthly&date=2026-10-01'],
             'this year' => [['report' => 'sales', 'format' => 'excel', 'period' => 'this_year'], '/reports/sales/export?format=excel&period=yearly&date=2026-01-01'],
             'stock' => [['report' => 'stock', 'format' => 'excel'], '/reports/inventory/export?format=excel'],
+            'sales in Word' => [['report' => 'sales', 'format' => 'word', 'period' => 'last_month'], '/reports/sales/export?format=word&period=monthly&date=2026-11-01'],
             'stock with pieces sold' => [['report' => 'stock', 'format' => 'pdf', 'period' => 'last_month'], '/reports/inventory/export?format=pdf&period=monthly&date=2026-11-01'],
             'overview' => [['report' => 'overview', 'format' => 'pdf'], '/assistant/store-overview.pdf?'],
             'chosen sections' => [['report' => 'custom', 'format' => 'pdf', 'sections' => ['low_stock', 'products_sold']], '/assistant/custom-report?'],
@@ -319,13 +320,14 @@ class AssistantStoreChatTest extends TestCase
     public static function refusedFiles(): array
     {
         return [
-            'Word' => [['report' => 'sales', 'format' => 'docx', 'period' => 'today']],
+            'an unknown format' => [['report' => 'sales', 'format' => 'csv', 'period' => 'today']],
             'no period' => [['report' => 'sales', 'format' => 'pdf']],
             'future month' => [['report' => 'sales', 'format' => 'pdf', 'period' => 'month:2027-01']],
             'rolling days' => [['report' => 'sales', 'format' => 'pdf', 'period' => 'last_30_days']],
             'customers' => [['report' => 'customers', 'format' => 'pdf']],
             'unknown section' => [['report' => 'custom', 'format' => 'pdf', 'sections' => ['customers']]],
             'overview in Excel' => [['report' => 'overview', 'format' => 'excel']],
+            'overview in Word' => [['report' => 'overview', 'format' => 'word']],
         ];
     }
 
@@ -398,7 +400,7 @@ class AssistantStoreChatTest extends TestCase
     }
 
     #[DataProvider('formatChanges')]
-    public function test_another_format_needs_no_gemini(string $message, bool $isLocal): void
+    public function test_another_format_needs_no_gemini(string $message, ?string $type): void
     {
         $this->product('Synthetic Tote', 280, 1);
         $file = app(AssistantChatFileMaker::class)->make(['report' => 'custom', 'format' => 'pdf', 'sections' => ['low_stock']], CarbonImmutable::now('Asia/Manila'))['file'];
@@ -406,20 +408,26 @@ class AssistantStoreChatTest extends TestCase
 
         $answer = app(AssistantAgenticTurnService::class)->answer($message, null, ['transcript' => [['role' => 'owner', 'text' => 'low stock pdf']], 'last_file' => [...$file, 'is_latest' => true]]);
 
-        $this->assertSame($isLocal ? 'Excel' : null, $answer['download_type'] ?? null);
-        Http::assertSentCount($isLocal ? 0 : 1);
+        $this->assertSame($type, $answer['download_type'] ?? null);
+        Http::assertSentCount($type === null ? 1 : 0);
     }
 
-    /** @return array<string, array{string, bool}> */
+    /** @return array<string, array{string, string|null}> */
     public static function formatChanges(): array
     {
         return [
-            'English' => ['make it Excel', true],
-            'polite' => ['Can you make it in Excel instead, please?', true],
-            'Bisaya' => ['himoa og excel', true],
-            'Taglish' => ['gawin mong Excel', true],
-            'with more in it' => ['make it Excel and add best sellers', false],
-            'the same format' => ['make it a PDF', false],
+            'English' => ['make it Excel', 'Excel'],
+            'polite' => ['Can you make it in Excel instead, please?', 'Excel'],
+            'Bisaya' => ['himoa og excel', 'Excel'],
+            'Taglish' => ['gawin mong Excel', 'Excel'],
+            'Word' => ['make it Word', 'Word'],
+            'a Word document' => ['can you make that a Word document please', 'Word'],
+            'DOCX' => ['docx instead', 'Word'],
+            'Word in Bisaya' => ['himoa og word', 'Word'],
+            'Word in Taglish' => ['gawin mong Word file', 'Word'],
+            'a word in a caption' => ['change the word', null],
+            'with more in it' => ['make it Excel and add best sellers', null],
+            'the same format' => ['make it a PDF', null],
         ];
     }
 
