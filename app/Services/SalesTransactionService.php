@@ -85,6 +85,8 @@ class SalesTransactionService
                 ];
             }
 
+            SaleLineChecks::rejectTooLargeTotal($totalCents, 'items');
+
             $transaction = SalesTransaction::create([
                 'transaction_no' => $this->generateTransactionNumber(),
                 'sale_type' => $data['sale_type'],

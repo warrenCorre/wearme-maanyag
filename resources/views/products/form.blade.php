@@ -80,7 +80,7 @@
                     </div>
                     <div class="md:col-span-2">
                         <label class="text-sm font-bold text-slate-700" for="description">Description</label>
-                        <textarea class="mt-2 block min-h-28 short:min-h-20 w-full rounded-xl border border-rose-200 bg-surface px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="description" name="description" required>{{ old('description', $product->description) }}</textarea>
+                        <textarea class="mt-2 block min-h-28 short:min-h-20 w-full rounded-xl border border-rose-200 bg-surface px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="description" name="description" maxlength="2000" required>{{ old('description', $product->description) }}</textarea>
                     </div>
                 </div>
 

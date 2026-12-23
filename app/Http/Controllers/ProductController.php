@@ -280,7 +280,7 @@ class ProductController extends Controller
                     $query->where('status', 'active');
                 }),
             ],
-            'description' => ['required', 'string'],
+            'description' => ['required', 'string', 'max:2000'],
             'collection_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.today('Asia/Manila')->toDateString()],
             'price' => ['required', 'decimal:0,2', 'min:0', 'max:99999999.99'],
             'quantity' => $product?->exists

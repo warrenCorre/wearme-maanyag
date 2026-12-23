@@ -18,7 +18,7 @@ class SaleRefundController extends Controller
             'items.*' => ['nullable', 'integer', 'min:0', 'max:100000'],
             'reason' => ['required', Rule::in(array_keys(SaleRefund::REASONS))],
             'restock' => ['required', 'boolean'],
-            'expected_total' => ['required', 'numeric', 'min:0'],
+            'expected_total' => ['required', 'decimal:0,2', 'min:0', 'max:99999999.99'],
         ], [
             'items.required' => 'Choose at least one item to refund.',
             'restock.required' => 'Choose whether the items go back into stock.',

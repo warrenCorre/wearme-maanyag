@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductInventoryRevision;
+use App\Models\SalesTransaction;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -30,6 +31,42 @@ class InputBoundsAndRevisionActorTest extends TestCase
         ])->assertSessionHasErrors('price');
 
         $this->assertSame('150.00', $product->fresh()->price);
+    }
+
+    public function test_a_description_longer_than_the_limit_gets_a_validation_message(): void
+    {
+        [$owner, $product] = $this->setUpProduct();
+        $form = [
+            'product_code' => $product->product_code, 'product_name' => $product->product_name, 'category_id' => $product->category_id,
+            'collection_date' => '2026-12-01', 'price' => '150.00', 'low_stock_threshold' => '1',
+        ];
+
+        $this->actingAs($owner)->put(route('products.update', $product), [...$form, 'description' => str_repeat('a', 2001)])->assertSessionHasErrors('description');
+        $this->put(route('products.update', $product), [...$form, 'description' => str_repeat('a', 2000)])->assertSessionHasNoErrors();
+
+        $this->assertSame(2000, mb_strlen($product->fresh()->description));
+    }
+
+    public function test_a_sale_total_beyond_what_the_database_holds_is_refused_and_changes_nothing(): void
+    {
+        [$owner, $product] = $this->setUpProduct();
+        $product->update(['price' => '50000000.00']);
+        $rows = [['product_id' => $product->id, 'quantity' => 2]];
+        $buyer = ['sale_type' => 'walk_in', 'customer_name' => 'Fictional Buyer', 'customer_contact' => '0000000001'];
+
+        $this->actingAs($owner)->post(route('sales.store'), ['sale_type' => 'walk_in', 'payment_status' => 'paid', 'items' => $rows])->assertSessionHasErrors('items');
+        $this->post(route('unpaid.store'), [...$buyer, 'products' => $rows, 'amount_paid' => '0'])->assertSessionHasErrors('products');
+        $this->assertDatabaseCount('tbl_sales_transactions', 0);
+        $this->assertSame(2, $product->fresh()->quantity);
+
+        $this->post(route('unpaid.store'), [...$buyer, 'products' => [['product_id' => $product->id, 'quantity' => 1]], 'amount_paid' => '0'])->assertSessionHasNoErrors();
+        $sale = SalesTransaction::query()->sole();
+        $this->patch(route('unpaid.transaction.update', $sale), [
+            ...$buyer, 'products' => [['product_id' => $product->id, 'quantity' => 1]], 'amount_paid' => '0',
+        ])->assertSessionHasErrors('products');
+
+        $this->assertSame('50000000.00', $sale->fresh()->total_amount);
+        $this->assertSame(1, $product->fresh()->quantity);
     }
 
     public function test_each_product_revision_records_who_made_the_change(): void

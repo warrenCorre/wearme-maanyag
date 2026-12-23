@@ -61,6 +61,7 @@ class UnpaidPaymentService
                 ];
             }
 
+            SaleLineChecks::rejectTooLargeTotal($totalCents, 'products');
             $amountPaidCents = $this->toCents($data['amount_paid'] ?? 0);
 
             if ($amountPaidCents < 0 || $amountPaidCents >= $totalCents) {
@@ -190,6 +191,7 @@ class UnpaidPaymentService
             }
 
             $totalCents = $this->toCents($transaction->items()->sum('subtotal'));
+            SaleLineChecks::rejectTooLargeTotal($totalCents, 'products');
             $previousPaidCents = $this->toCents($payment->amount_paid);
 
             if (isset($data['payment_amount'])) {
