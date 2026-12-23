@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Exports\AssistantReportExport;
+use App\Exports\ReportWorkbook;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\User;
@@ -145,7 +145,7 @@ class AssistantReportBuilderTest extends TestCase
         $builder = app(AssistantReportBuilder::class);
         $report = [...$this->report(['sections' => ['low_stock']]), 'notes' => $builder->openNotes($query['notes'])];
         $this->assertSame(['items' => $notes, 'written' => 'Dec 14, 2026, 3:00 PM'], $report['notes']);
-        $this->assertSame(['Notes by Maanyag', 'Low stock'], array_map(fn ($sheet): string => $sheet->title(), (new AssistantReportExport($report))->sheets()));
+        $this->assertSame(['Summary', 'Low stock'], array_map(fn ($sheet): string => $sheet->title(), (new ReportWorkbook($report))->sheets()));
 
         $html = view('reports.exports.custom-report', ['report' => $report, 'charts' => [], 'generatedAt' => CarbonImmutable::now('Asia/Manila')])->render();
         $this->assertStringContainsString('Written by AI from the figures in this file on Dec 14, 2026, 3:00 PM', $html);
@@ -317,11 +317,11 @@ class AssistantReportBuilderTest extends TestCase
 
     public function test_a_longer_excel_report_starts_with_its_main_points(): void
     {
-        $sheets = (new AssistantReportExport($this->report(['sections' => ['low_stock', 'unpaid']])))->sheets();
+        $sheets = (new ReportWorkbook($this->report(['sections' => ['low_stock', 'unpaid']])))->sheets();
 
-        $this->assertSame(['Main points', 'Low stock', 'Unpaid sales'], array_map(fn ($sheet): string => $sheet->title(), $sheets));
-        $this->assertSame(['1 product is low on stock.'], $sheets[0]->array()[5]);
-        $this->assertCount(1, (new AssistantReportExport($this->report(['sections' => ['low_stock']])))->sheets());
+        $this->assertSame(['Summary', 'Low stock', 'Unpaid sales'], array_map(fn ($sheet): string => $sheet->title(), $sheets));
+        $this->assertContains(['•  1 product is low on stock.'], $sheets[0]->array());
+        $this->assertCount(1, (new ReportWorkbook($this->report(['sections' => ['low_stock']])))->sheets());
     }
 
     public function test_the_card_and_the_reply_facts_come_from_the_finished_file(): void
@@ -375,7 +375,7 @@ class AssistantReportBuilderTest extends TestCase
     {
         $this->bag->update(['product_name' => '=1+1']);
         $path = 'report-builder-test.xlsx';
-        Excel::store(new AssistantReportExport($this->report(['sections' => ['low_stock']])), $path, 'local');
+        Excel::store(new ReportWorkbook($this->report(['sections' => ['low_stock']])), $path, 'local');
         $file = storage_path('app/private/'.$path);
         $sheet = IOFactory::load($file)->getActiveSheet();
         unlink($file);

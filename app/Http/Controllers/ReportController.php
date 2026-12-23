@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Exports\AssistantReportExport;
+use App\Exports\ReportWorkbook;
 use App\Services\AssistantReportBuilder;
 use App\Services\AssistantReportPdfRenderer;
 use App\Services\AssistantReportService;
@@ -198,7 +198,7 @@ class ReportController extends Controller
         $filename = Str::slug($report['title']);
 
         if ($validated['format'] === 'excel') {
-            $response = Excel::download(new AssistantReportExport($report), $filename.'.xlsx');
+            $response = Excel::download(new ReportWorkbook($report), $filename.'.xlsx');
         } else {
             $charts = [];
 

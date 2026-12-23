@@ -149,7 +149,7 @@ class RecordsBackupService
             'columns' => ['Sale no.', 'Date', 'Sold through', 'Status', 'Recorded by', 'Total'], 'widths' => [18, 24, 16, 26, 24, 16],
             'rows' => $sales->map(fn (SalesTransaction $sale): array => [
                 [$sale->transaction_no, 'text'],
-                [$this->time($sale->transaction_date), 'text'],
+                [$this->time($sale->transaction_date), 'datetime'],
                 [$sale->sale_type === 'online' ? ($sale->online_platform ?: 'Online') : 'Walk-in', 'text'],
                 [$this->status($sale), 'text'],
                 [$sale->user?->name ?? '-', 'text'],
@@ -200,7 +200,7 @@ class RecordsBackupService
             'columns' => ['Sale no.', 'Received', 'Kind', 'Recorded by', 'Amount', 'Balance left'], 'widths' => [18, 24, 18, 24, 16, 16],
             'rows' => $entries->map(fn (UnpaidPaymentEntry $entry): array => [
                 [$entry->unpaidPayment->salesTransaction->transaction_no, 'text'],
-                [$this->time($entry->created_at), 'text'],
+                [$this->time($entry->created_at), 'datetime'],
                 [self::PAYMENT_KINDS[$entry->entry_type] ?? 'Payment', 'text'],
                 [$entry->recordedBy?->name ?? '-', 'text'],
                 [(float) $entry->amount, 'money'],
@@ -220,7 +220,7 @@ class RecordsBackupService
             'columns' => ['Sale no.', 'Refunded', 'Product', 'Quantity', 'Reason', 'Back in stock', 'Refunded by', 'Amount'], 'widths' => [18, 22, 30, 11, 20, 13, 20, 14],
             'rows' => $refunds->flatMap(fn (SaleRefund $refund): array => $refund->items->map(fn (SaleRefundItem $item): array => [
                 [$refund->salesTransaction->transaction_no, 'text'],
-                [$this->time($refund->created_at), 'text'],
+                [$this->time($refund->created_at), 'datetime'],
                 [$item->product?->product_name ?? 'Removed product', 'text'],
                 [$item->quantity, 'count'],
                 [SaleRefund::REASONS[$refund->reason] ?? 'Other', 'text'],

@@ -2,8 +2,7 @@
 
 namespace App\Services;
 
-use App\Exports\InventoryReportExport;
-use App\Exports\SalesReportExport;
+use App\Exports\ReportWorkbook;
 use App\Models\Product;
 use Carbon\CarbonInterface;
 use Maatwebsite\Excel\Facades\Excel;
@@ -17,6 +16,7 @@ class ReportExportService
         private AssistantContextService $assistantContextService,
         private AssistantCurrentActivityService $currentActivityService,
         private ReportPdf $pdf,
+        private StandardReportContent $content,
     ) {}
 
     public function salesReport(CarbonInterface $date, string $format, ?string $period = null): Response
@@ -45,7 +45,7 @@ class ReportExportService
             ])->download($filename.'.pdf');
         }
 
-        return Excel::download(new SalesReportExport($reports, $date->toDateString()), $filename.'.xlsx');
+        return Excel::download(new ReportWorkbook($this->content->sales($reports)), $filename.'.xlsx');
     }
 
     public function salesPeriodPdf(string $period, CarbonInterface $date): Response
@@ -74,7 +74,7 @@ class ReportExportService
     {
         $products = $this->reportService->inventoryProducts();
         $soldQuantities = $period !== null && $date !== null ? $this->reportService->soldQuantities($period, $date) : null;
-        $soldLabel = $soldQuantities !== null ? ucfirst($period).' ('.$date->toDateString().')' : null;
+        $soldLabel = $soldQuantities !== null ? $this->content->soldLabel($period, $date) : null;
         $lowStockProducts = $products->filter(fn (Product $product): bool => $product->quantity <= $product->low_stock_threshold)->values();
         $stats = $this->reportService->inventoryStats();
         $filename = 'inventory-report-'.($period !== null ? $period.'-'.$date->toDateString() : now('Asia/Manila')->toDateString());
@@ -94,6 +94,6 @@ class ReportExportService
             ])->download($filename.'.pdf');
         }
 
-        return Excel::download(new InventoryReportExport($products, $this->reportService->lazyInventoryAdjustments(), $stats, $soldQuantities, $soldLabel), $filename.'.xlsx');
+        return Excel::download(new ReportWorkbook($this->content->stock($products, $this->reportService->lazyInventoryAdjustments(), $stats, $soldQuantities, $soldLabel)), $filename.'.xlsx');
     }
 }

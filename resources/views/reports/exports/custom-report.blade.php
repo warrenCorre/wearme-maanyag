@@ -15,7 +15,7 @@
         'percent_change' => ($value > 0 ? '+' : '').$value.'%',
         default => (string) $value,
     };
-    $class = fn (mixed $value, string $format): string => ($format === 'text' && $value !== '-' ? '' : 'num')
+    $class = fn (mixed $value, string $format): string => (in_array($format, ['text', 'date', 'datetime', 'status'], true) && $value !== '-' ? '' : 'num')
         .(str_ends_with($format, '_change') && $value != 0 ? ($value > 0 ? ' up' : ' down') : '');
 @endphp
 <body>
@@ -71,7 +71,7 @@
                 <table class="report">
                     <thead><tr>
                         @foreach ($section['columns'] as $index => $column)
-                            <th class="{{ $section['rows'][0][$index][1] === 'text' && ! str_ends_with($column, '%') ? '' : 'num' }}" @if (isset($section['widths'])) width="{{ round($section['widths'][$index] / array_sum($section['widths']) * 100) }}%" @elseif ($index === 0) width="26%" @endif>{{ $column }}</th>
+                            <th class="{{ in_array($section['rows'][0][$index][1], ['text', 'date', 'datetime', 'status'], true) && ! str_ends_with($column, '%') ? '' : 'num' }}" @if (isset($section['widths'])) width="{{ round($section['widths'][$index] / array_sum($section['widths']) * 100) }}%" @elseif ($index === 0) width="26%" @endif>{{ $column }}</th>
                         @endforeach
                     </tr></thead>
                     <tbody>

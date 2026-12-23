@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Exports\AssistantReportExport;
+use App\Exports\ReportWorkbook;
 use App\Services\RecordsBackupService;
 use App\Services\ReportPdf;
 use Carbon\CarbonImmutable;
@@ -30,7 +30,7 @@ class RecordsBackupController extends Controller
         $filename = 'records-backup-'.$validated['month'];
 
         if ($validated['format'] === 'excel') {
-            $response = Excel::download(new AssistantReportExport($report), $filename.'.xlsx');
+            $response = Excel::download(new ReportWorkbook($report), $filename.'.xlsx');
         } else {
             if (array_sum(array_map(fn (array $section): int => count($section['rows']), $report['sections'])) > self::MAX_PDF_ROWS) {
                 throw ValidationException::withMessages(['month' => $report['period'].' has too many records for a PDF. Use Excel for this month.']);

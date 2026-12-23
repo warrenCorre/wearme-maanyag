@@ -80,7 +80,7 @@ class RecordsBackupTest extends TestCase
         $excel = $this->download('2026-11', 'excel')->assertOk()->assertDownload('records-backup-2026-11.xlsx');
         $this->assertStringContainsString('no-store', (string) $excel->headers->get('Cache-Control'));
         $workbook = IOFactory::load($excel->baseResponse->getFile()->getPathname());
-        $this->assertSame(['Main points', 'Sales', 'Items sold', 'Unpaid sale payments', 'Refunds', 'Customers'], $workbook->getSheetNames());
+        $this->assertSame(['Summary', 'Sales', 'Items sold', 'Unpaid sale payments', 'Refunds', 'Customers'], $workbook->getSheetNames());
         $this->assertSame('=HYPERLINK("x")', $workbook->getSheetByName('Customers')->getCell('B6')->getValue());
         $this->assertSame('s', $workbook->getSheetByName('Customers')->getCell('B6')->getDataType());
         $this->assertEquals(200, $workbook->getSheetByName('Sales')->getCell('F7')->getValue());

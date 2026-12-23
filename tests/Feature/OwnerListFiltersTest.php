@@ -185,17 +185,12 @@ class OwnerListFiltersTest extends TestCase
 
         $inventory = $this->actingAs($owner)->get(route('reports.inventory.export', ['period' => 'daily', 'date' => '2026-12-10', 'format' => 'excel']));
         $inventory->assertOk();
-        $sheet = IOFactory::load($inventory->baseResponse->getFile()->getPathname())->getActiveSheet();
-        $found = false;
-        foreach ($sheet->toArray(null, true, false) as $row) {
-            if (($row[8] ?? null) === 'Sold Qty. - Daily (2026-12-10)') {
-                $found = true;
-            }
-            if (($row[1] ?? null) === 'Denim Jacket' && isset($row[8])) {
-                $this->assertSame(3, $row[8]);
-            }
-        }
-        $this->assertTrue($found);
+        $sheet = IOFactory::load($inventory->baseResponse->getFile()->getPathname())->getSheetByName('All active products');
+        $rows = $sheet->toArray(null, true, false);
+        $sold = array_search('Sold', $rows[4], true);
+        $this->assertIsInt($sold);
+        $this->assertStringContainsString('Sold covers Dec 10, 2026.', $rows[2][0]);
+        $this->assertSame(3, array_column(array_slice($rows, 5), $sold, 1)['Denim Jacket']);
     }
 
     public function test_dashboard_shows_week_product_and_unpaid_split_figures(): void
