@@ -21,7 +21,7 @@
     @endphp
 
     {{-- The one long page on purpose: people come here to find one thing, so it is grouped, roomy and scrolls. --}}
-    <div class="reveal mx-auto max-w-3xl space-y-8 short:pt-5">
+    <div class="reveal space-y-8 short:pt-5">
         <form class="space-y-8" id="settings-form" method="POST" action="{{ route('profile.settings.update') }}" data-guard-unsaved @if ($isOwner) data-confirm="Names, contact numbers and addresses on finished sales older than the time you chose will be erased tonight, and every night after. This cannot be undone. Sales and totals stay." data-confirm-title="Clear old customer details?" data-confirm-label="Turn on" data-confirm-choice="clear_customer_details" data-confirm-saved="{{ $clearCustomerDetails }}" @endif>
             @csrf
             @method('PATCH')
