@@ -286,6 +286,11 @@
          */
         const onTouchScreen = window.matchMedia('(pointer: coarse)');
         const visibleScreen = window.visualViewport;
+        // Always as tall as the page's own window. Chrome on Android hides its bottom bar when the keyboard opens, and only this notices.
+        const pageWindow = document.createElement('div');
+        pageWindow.className = 'chat-page-window';
+        pageWindow.setAttribute('aria-hidden', 'true');
+        document.body.append(pageWindow);
         let tallestScreen = 0;
         let screenWidth = 0;
         const fitAboveKeyboard = () => {
@@ -298,23 +303,36 @@
                 screenWidth = visibleScreen.width;
                 tallestScreen = 0;
             }
-            tallestScreen = Math.max(tallestScreen, visibleScreen.height);
+
+            // Android makes the page itself shorter; on iPhones the keyboard covers the page, and only the visible part tells.
+            const isCovered = pageWindow.offsetHeight - visibleScreen.height > 100;
+            const visibleHeight = isCovered ? visibleScreen.height : pageWindow.offsetHeight;
+            tallestScreen = Math.max(tallestScreen, visibleHeight);
 
             const root = document.documentElement;
             const isTyping = onTouchScreen.matches && document.activeElement === assistantQuestion;
             // The height before the keyboard is unknown after a turn of the phone, so the screen's own height helps out.
-            const isKeyboardOpen = isTyping && (tallestScreen - visibleScreen.height > 120 || visibleScreen.height < window.screen.height * 0.55);
+            const isKeyboardOpen = isTyping && (tallestScreen - visibleHeight > 120 || visibleHeight < window.screen.height * 0.55);
 
             root.toggleAttribute('data-keyboard', isKeyboardOpen);
-            root.toggleAttribute('data-keyboard-tight', isKeyboardOpen && visibleScreen.height < 380);
-            root.style.setProperty('--visible-height', `${Math.round(visibleScreen.height)}px`);
+            root.toggleAttribute('data-keyboard-tight', isKeyboardOpen && visibleHeight < 380);
+            root.style.setProperty('--visible-height', `${Math.round(visibleHeight)}px`);
             root.style.setProperty('--visible-top', isKeyboardOpen ? `${Math.round(visibleScreen.offsetTop)}px` : '0px');
             fitAssistantPanel();
         };
-        visibleScreen?.addEventListener('resize', fitAboveKeyboard);
+        /** The keyboard and the browser's bars slide for a moment, so measure now and again once they have settled. */
+        let settleTimers = [];
+        const followKeyboard = () => {
+            fitAboveKeyboard();
+            settleTimers.forEach(clearTimeout);
+            settleTimers = [150, 400, 800].map((delay) => setTimeout(fitAboveKeyboard, delay));
+        };
+        visibleScreen?.addEventListener('resize', followKeyboard);
         visibleScreen?.addEventListener('scroll', fitAboveKeyboard);
-        assistantQuestion.addEventListener('focus', fitAboveKeyboard);
-        assistantQuestion.addEventListener('blur', fitAboveKeyboard);
+        window.addEventListener('resize', followKeyboard);
+        assistantQuestion.addEventListener('focus', followKeyboard);
+        assistantQuestion.addEventListener('blur', followKeyboard);
+        new ResizeObserver(fitAboveKeyboard).observe(pageWindow);
         fitAboveKeyboard();
 
         /** When the keyboard makes the chat shorter, the newest message stays in view, unless the Owner scrolled up. */

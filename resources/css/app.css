@@ -259,7 +259,8 @@
 
     *,
     *::before,
-    *::after {
+    *::after,
+    *::backdrop {
         animation-duration: 0.01ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
@@ -274,6 +275,7 @@ html[data-motion='reduce'] {
     & *,
     & *::before,
     & *::after,
+    & *::backdrop,
     &::view-transition-group(*),
     &::view-transition-old(*),
     &::view-transition-new(*) {
@@ -2366,7 +2368,8 @@ dialog .maanyag-avatar :is(.mya-float, .mya-shadow, .mya-tag, .mya-sweat) { anim
         color: var(--color-slate-900);
         box-shadow: var(--shadow-lift);
         translate: 0 0;
-        transition: translate 320ms var(--ease-out-expo), display 320ms allow-discrete, overlay 320ms allow-discrete;
+        /* The same time and curve as the main menu (#app-sidebar). */
+        transition: translate 300ms cubic-bezier(0.32, 0.72, 0, 1), display 300ms allow-discrete, overlay 300ms allow-discrete;
     }
 
     [data-assistant-chats][popover]:not(:popover-open) {
@@ -2382,6 +2385,19 @@ dialog .maanyag-avatar :is(.mya-float, .mya-shadow, .mya-tag, .mya-sweat) { anim
 
     [data-assistant-chats][popover]::backdrop {
         background: rgb(13 7 10 / 0.4);
+        opacity: 0;
+        transition: opacity 300ms cubic-bezier(0.4, 0, 0.2, 1), display 300ms allow-discrete, overlay 300ms allow-discrete;
+    }
+
+    [data-assistant-chats][popover]:popover-open::backdrop {
+        opacity: 1;
+    }
+
+    /* After the rule above on purpose: the later rule wins here too. */
+    @starting-style {
+        [data-assistant-chats][popover]:popover-open::backdrop {
+            opacity: 0;
+        }
     }
 
     /* Before the script makes it a drawer, keep the list out of the way. */
@@ -2445,6 +2461,18 @@ dialog .maanyag-avatar :is(.mya-float, .mya-shadow, .mya-tag, .mya-sweat) { anim
 [data-keyboard] [data-app-bar],
 [data-keyboard] [data-assistant-layout] {
     translate: 0 var(--visible-top, 0);
+}
+
+.chat-page-window {
+    position: fixed;
+    inset: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+/* While the browser's bars are still moving, the strip under the chat has the chat's own colour. */
+[data-keyboard] body {
+    background: var(--color-surface);
 }
 
 [data-keyboard] .chat-note,
