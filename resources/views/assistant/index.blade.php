@@ -57,7 +57,7 @@
 
             <nav class="scroll-fade relative min-h-0 flex-1 overflow-y-auto px-2 pb-3 pt-2 [scrollbar-width:thin]" aria-label="Saved chats" data-chat-list data-scroll-fade>
                 <section class="{{ $savedReports->isEmpty() ? 'hidden' : '' }} mb-3" data-saved-reports>
-                    <h3 class="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">Saved reports</h3>
+                    <h3 class="chat-group-title px-3 pb-1.5 pt-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">Saved reports</h3>
                     <ul class="space-y-0.5" data-saved-report-list>
                         @foreach ($savedReports as $savedReport)
                             <x-assistant.saved-report :report="$savedReport" :conversation="$activeConversationId" />
@@ -66,7 +66,7 @@
                 </section>
                 @foreach ($chatGroups as $groupLabel => $groupChats)
                     <section class="mb-3 last:mb-0" data-chat-group="{{ $groupLabel }}">
-                        <h3 class="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">{{ $groupLabel }}</h3>
+                        <h3 class="chat-group-title px-3 pb-1.5 pt-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">{{ $groupLabel }}</h3>
                         <ul class="space-y-0.5" data-chat-group-list>
                             @foreach ($groupChats as $chat)
                                 <x-assistant.chat-item :id="$chat->id" :title="$chat->title" :url="route('assistant.chats.show', $chat, false)" :active="$chat->id === $activeConversationId" />
@@ -887,7 +887,7 @@
                 const group = document.createElement('section');
                 group.className = 'mb-3 last:mb-0';
                 group.dataset.chatGroup = 'Today';
-                group.innerHTML = '<h3 class="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">Today</h3><ul class="space-y-0.5" data-chat-group-list></ul>';
+                group.innerHTML = '<h3 class="chat-group-title px-3 pb-1.5 pt-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">Today</h3><ul class="space-y-0.5" data-chat-group-list></ul>';
                 chatList.querySelector('[data-saved-reports]').after(group);
                 today = group.querySelector('[data-chat-group-list]');
             }

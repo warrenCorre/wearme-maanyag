@@ -353,7 +353,7 @@
                     keptSalesChart.data.datasets[0].backgroundColor = salesColors;
                     keptSalesChart.update();
                 } else if (canvas && window.Chart && window.maanyagReportData) {
-                    new window.Chart(canvas, {
+                    window.playWhenSeen(new window.Chart(canvas, {
                         type: 'bar',
                         data: {
                             labels: window.maanyagReportData.labels,
@@ -380,7 +380,7 @@
                                 },
                             },
                         },
-                    });
+                    }));
                 }
 
                 let inventoryChart = null;
@@ -438,15 +438,24 @@
                     if (index === 1) { drawInventoryChart(); }
                 };
 
+                // Choosing a tab plays its graph again; a new period slides the bars to the new figures instead.
+                const chooseReport = function (index) {
+                    const isNew = tabs[index].button.getAttribute('aria-selected') !== 'true';
+                    showReport(index);
+                    const chart = isNew ? window.Chart.getChart(tabs[index].panel.querySelector('canvas')) : null;
+
+                    if (chart) { window.playWhenSeen(chart); }
+                };
+
                 tabs.forEach(function (tab, index) {
                     tab.button.addEventListener('click', function () {
                         window.glideHighlight?.(tabs[1 - index].button.getAttribute('aria-selected') === 'true' ? tabs[1 - index].button : null, tab.button);
-                        showReport(index);
+                        chooseReport(index);
                     });
                     tab.button.addEventListener('keydown', function (event) {
                         if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
                             event.preventDefault();
-                            showReport(1 - index);
+                            chooseReport(1 - index);
                             tabs[1 - index].button.focus();
                         }
                     });

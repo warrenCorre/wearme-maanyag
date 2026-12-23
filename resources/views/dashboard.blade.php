@@ -95,7 +95,7 @@
                         $askPhrases = ['Ask Maanyag!!', 'Need a hand?', "What's selling?", 'Running low?', 'Who still owes?', "I'm all ears!"];
                     @endphp
                     <span class="ask-text" data-ask-text data-phrases="{{ json_encode($askPhrases) }}">@foreach (mb_str_split('Ask Maanyag!!') as $index => $character)<span class="ask-letter {{ $character === '!' ? 'ask-bang' : '' }}" style="--c: {{ $index }}">{!! $character === ' ' ? '&nbsp;' : e($character) !!}</span>@endforeach</span>
-                    <svg class="ask-shape" data-ask-shape><path /></svg>
+                    <svg class="ask-shape" data-ask-shape><path class="ask-shape-shadow" /><path /></svg>
                     <svg class="ask-spark ask-spark-1" viewBox="0 0 24 24"><path d="M12 0 L14.6 9.4 L24 12 L14.6 14.6 L12 24 L9.4 14.6 L0 12 L9.4 9.4 Z" /></svg>
                     <svg class="ask-spark ask-spark-2" viewBox="0 0 24 24"><path d="M12 0 L14.6 9.4 L24 12 L14.6 14.6 L12 24 L9.4 14.6 L0 12 L9.4 9.4 Z" /></svg>
                 </span>
@@ -188,14 +188,15 @@
                     shape.setAttribute('width', w + 14);
                     shape.setAttribute('height', h);
                     shape.setAttribute('viewBox', '0 0 ' + (w + 14) + ' ' + h);
-                    shape.firstElementChild.setAttribute('d', [
+                    var outline = [
                         'M', 1 + r, 1, 'H', e - r, 'A', r, r, 0, 0, 1, e, top,
                         'C', e, top + 3, e + 6, mid - 0.5, e + 12, mid + 1,
                         'C', e + 6, mid + 2.5, e, bottom - 2, e, bottom,
                         'A', r, r, 0, 0, 1, e - r, h - 1, 'H', 1 + r,
                         'A', r, r, 0, 0, 1, 1, bottom, 'V', top,
                         'A', r, r, 0, 0, 1, 1 + r, 1, 'Z',
-                    ].join(' '));
+                    ].join(' ');
+                    shape.querySelectorAll('path').forEach(function (path) { path.setAttribute('d', outline); });
                     bubble.classList.add('has-shape');
                 }
 
@@ -496,6 +497,35 @@
                 let phraseIndex = 0;
                 let swapping = false;
                 let queued = null;
+                let swapTimer = 0;
+
+                /*
+                 * She keeps still while the page scrolls or while she is out of view, so a phone has the whole frame for
+                 * the scrolling itself. A phrase that was changing is simply finished.
+                 */
+                let isScrolling = false;
+                let isInView = true;
+                let scrollTimer = 0;
+                const syncStill = () => buddy.classList.toggle('is-still', isScrolling || !isInView);
+
+                window.addEventListener('scroll', () => {
+                    if (!isScrolling) {
+                        isScrolling = true;
+                        finishSwap();
+                        syncStill();
+                    }
+
+                    window.clearTimeout(scrollTimer);
+                    scrollTimer = window.setTimeout(() => {
+                        isScrolling = false;
+                        syncStill();
+                    }, 180);
+                }, { passive: true });
+
+                new IntersectionObserver(([entry]) => {
+                    isInView = entry.isIntersecting;
+                    syncStill();
+                }).observe(buddy);
 
                 const lettersFor = (phrase) => Array.from(phrase).map((character, index) => {
                     const letter = document.createElement('span');
@@ -505,6 +535,21 @@
 
                     return letter;
                 });
+
+                let nextPhrase = '';
+
+                const finishSwap = () => {
+                    if (!swapping) {
+                        return;
+                    }
+
+                    window.clearTimeout(swapTimer);
+                    askText.replaceChildren(...lettersFor(queued ?? nextPhrase));
+                    bubble.style.width = '';
+                    buddy.classList.remove('is-swapping', 'is-swapped', 'is-rippling');
+                    swapping = false;
+                    queued = null;
+                };
 
                 const say = (phrase) => {
                     if (!animated) {
@@ -522,11 +567,18 @@
                         return;
                     }
 
+                    if (isScrolling || !isInView) {
+                        askText.replaceChildren(...lettersFor(phrase));
+
+                        return;
+                    }
+
                     swapping = true;
+                    nextPhrase = phrase;
                     const outTime = 240 + letters().length * 18;
                     buddy.classList.add('is-swapping');
 
-                    window.setTimeout(() => {
+                    swapTimer = window.setTimeout(() => {
                         const from = bubble.offsetWidth;
                         askText.replaceChildren(...lettersFor(phrase));
                         const to = bubble.offsetWidth;
@@ -536,7 +588,7 @@
                         bubble.style.width = to + 'px';
                         buddy.classList.replace('is-swapping', 'is-swapped');
 
-                        window.setTimeout(() => {
+                        swapTimer = window.setTimeout(() => {
                             bubble.style.width = '';
                             buddy.classList.remove('is-swapped', 'is-rippling');
                             swapping = false;
@@ -551,7 +603,7 @@
                 };
 
                 window.setInterval(() => {
-                    const paused = document.hidden || isOpen() || swapping
+                    const paused = document.hidden || isOpen() || swapping || isScrolling || !isInView
                         || trigger.matches(':hover') || buddy.contains(document.activeElement)
                         || ['is-entering', 'is-greeting', 'is-sleeping'].some((state) => buddy.classList.contains(state));
 
@@ -577,8 +629,13 @@
                     }
                 };
 
-                ['pointermove', 'pointerdown', 'keydown', 'focusin'].forEach((type) => {
-                    noteCard.addEventListener(type, wakeUp, { passive: true });
+                ['pointermove', 'pointerdown', 'click', 'keydown', 'focusin'].forEach((type) => {
+                    noteCard.addEventListener(type, (event) => {
+                        // A finger on the card is usually the start of a scroll; only a finished tap wakes her.
+                        if (!type.startsWith('pointer') || event.pointerType !== 'touch') {
+                            wakeUp();
+                        }
+                    }, { passive: true });
                 });
 
                 document.addEventListener('visibilitychange', () => {
@@ -721,7 +778,7 @@
                 const totals = window.maanyagChartData.totals;
                 const lastIndex = totals.length - 1;
 
-                new window.Chart(trend, {
+                window.playWhenSeen(new window.Chart(trend, {
                     type: 'line',
                     data: {
                         labels: window.maanyagChartData.labels,
@@ -786,7 +843,7 @@
                             },
                         },
                     },
-                });
+                }));
             }
 
             const stock = document.getElementById('stockHealthChart');
@@ -808,7 +865,7 @@
 
                 stock.addEventListener('pointerleave', () => showSlice(null));
 
-                new window.Chart(stock, {
+                window.playWhenSeen(new window.Chart(stock, {
                     type: 'doughnut',
                     data: {
                         labels: ['Healthy', 'Low Stock', 'Out of Stock'],
@@ -836,7 +893,7 @@
                         },
                         plugins: { legend: { display: false }, tooltip: { enabled: false } },
                     },
-                });
+                }));
             }
         });
     </script>

@@ -563,6 +563,35 @@ dialog {
     transition: opacity 160ms ease-in, transform 160ms ease-in, display 160ms allow-discrete, overlay 160ms allow-discrete;
 }
 
+/*
+ * Behind every window, sheet and sliding menu: the page turns to frosted glass, softly dimmed. One look for all of
+ * them, so it also replaces the dimming named on the single windows.
+ */
+:root {
+    --glass-dim: rgb(24 10 17 / 0.34);
+    --glass-blur: blur(7px) saturate(1.25);
+}
+
+:root[data-scheme='dark'] {
+    --glass-dim: rgb(8 3 6 / 0.5);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+    :root {
+        --glass-dim: rgb(24 10 17 / 0.6);
+        --glass-blur: none;
+    }
+}
+
+dialog::backdrop,
+.action-sheet::backdrop,
+[data-assistant-chats][popover]::backdrop,
+[data-sidebar-overlay] {
+    background: var(--glass-dim);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+}
+
 dialog::backdrop {
     transition: opacity 160ms ease-in, display 160ms allow-discrete, overlay 160ms allow-discrete;
 }
@@ -1514,6 +1543,54 @@ dialog .maanyag-avatar :is(.mya-float, .mya-shadow, .mya-tag, .mya-sweat) { anim
     opacity: 0;
 }
 
+/*
+ * Five faces lie on top of each other; only the one on show moves. Everything rests while the page scrolls, while she
+ * is out of view (is-still) and behind an open window or menu.
+ */
+.ask-buddy:not(.is-entering, .is-greeting, .is-hopping) .ask-face:is(.ask-face-air, .ask-face-wave) *,
+.ask-buddy:not(.is-open, .is-swapping, .is-swapped) .ask-face-talk *,
+.ask-buddy:not(.is-sleeping) .ask-face-sleep *,
+.ask-buddy.is-sleeping .ask-face-rest *,
+.ask-buddy.is-still:not(.is-entering, .is-greeting) *,
+body:is(.overflow-hidden, :has(dialog[open])) .ask-buddy:not(.is-entering, .is-greeting) * {
+    animation-play-state: paused !important;
+}
+
+.ask-shape-shadow {
+    display: none;
+    fill: var(--ask-rose);
+    translate: 3px 3px;
+}
+
+/* Touch screens: the same solid shadow as a drawn shape, and letters without blur, which a phone cannot redraw in time. */
+@media (pointer: coarse) {
+    .ask-bubble.has-shape {
+        filter: none !important;
+    }
+
+    .ask-shape-shadow {
+        display: block;
+    }
+
+    .is-swapping .ask-letter,
+    .is-swapped .ask-letter {
+        filter: none !important;
+    }
+
+    .is-swapping .ask-letter { animation-name: ask-letter-out-touch; }
+    .is-swapped .ask-letter { animation-name: ask-letter-in-touch; }
+}
+
+@keyframes ask-letter-out-touch {
+    to { opacity: 0; transform: translateY(-10px) scale(0.8); }
+}
+
+@keyframes ask-letter-in-touch {
+    0% { opacity: 0; transform: translateY(12px) scale(0.6); }
+    55% { opacity: 1; }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
 /* Sticker-style speech bubble: white, rose outline, solid offset shadow, slight tilt. */
 .ask-bubble {
     display: block;
@@ -2363,17 +2440,17 @@ dialog .maanyag-avatar :is(.mya-float, .mya-shadow, .mya-tag, .mya-sweat) { anim
 }
 
 .action-sheet::backdrop {
-    background: rgb(13 7 10 / 0);
-    transition: background-color 340ms var(--ease-standard), display 340ms allow-discrete, overlay 340ms allow-discrete;
+    opacity: 0;
+    transition: opacity 340ms var(--ease-standard), display 340ms allow-discrete, overlay 340ms allow-discrete;
 }
 
 .action-sheet:popover-open::backdrop {
-    background: rgb(13 7 10 / 0.4);
+    opacity: 1;
 }
 
 @starting-style {
     .action-sheet:popover-open::backdrop {
-        background: rgb(13 7 10 / 0);
+        opacity: 0;
     }
 }
 
@@ -2453,7 +2530,6 @@ dialog .maanyag-avatar :is(.mya-float, .mya-shadow, .mya-tag, .mya-sweat) { anim
     }
 
     [data-assistant-chats][popover]::backdrop {
-        background: rgb(13 7 10 / 0.4);
         opacity: 0;
         transition: opacity 300ms cubic-bezier(0.4, 0, 0.2, 1), display 300ms allow-discrete, overlay 300ms allow-discrete;
     }
@@ -2722,6 +2798,20 @@ dialog .maanyag-avatar :is(.mya-float, .mya-shadow, .mya-tag, .mya-sweat) { anim
 
 .scroll-fade[data-more-below] {
     --fade-below: 1.75rem;
+}
+
+/* "Today" and "Recents" are signs, not chats: a small label with a line running to the edge. */
+.chat-group-title {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+
+    &::after {
+        content: "";
+        flex: 1;
+        height: 1px;
+        background: var(--color-rose-200);
+    }
 }
 
 /* The chat list also slides under a soft shadow from the part above it. */
