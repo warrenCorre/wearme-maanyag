@@ -24,7 +24,7 @@
             <p class="mt-5 text-sm font-medium text-slate-500"><a class="font-bold text-rose-600 transition hover:underline" href="{{ route('login') }}">Back to Login</a></p>
         </div>
     @else
-    <form class="mt-5 rounded-2xl border border-rose-200 bg-surface p-6 shadow-card" method="POST" action="{{ route('password.update') }}">
+    <form class="signin-card mt-5 rounded-2xl border border-rose-200 bg-surface p-6 shadow-card" method="POST" action="{{ route('password.update') }}">
         @csrf
 
         <input type="hidden" name="token" value="{{ $token }}">
@@ -61,7 +61,7 @@
             >
         </div>
 
-        <x-button class="mt-4 w-full" type="submit" size="lg">Save password</x-button>
+        <x-button class="mt-4 w-full" type="submit" size="lg" data-busy="Saving…">Save password</x-button>
 
         <p class="mt-4 text-center text-sm font-medium text-slate-500">
             <a class="font-bold text-rose-600 transition hover:text-rose-600 hover:underline" href="{{ route('login') }}">Back to Login</a>

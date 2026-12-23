@@ -153,6 +153,19 @@ class StoreEmailTest extends TestCase
         $this->get(route('login'))->assertDontSee('owner@example.test');
     }
 
+    public function test_sign_in_buttons_say_what_they_are_doing(): void
+    {
+        Notification::fake();
+        $reset = route('password.reset', ['token' => Password::createToken($this->owner), 'email' => 'owner@example.test']);
+
+        foreach ([route('login') => 'Logging in…', route('password.request') => 'Sending…', $reset => 'Saving…'] as $url => $label) {
+            $this->get($url)->assertOk()->assertSee('data-busy="'.$label.'"', false)->assertSee("querySelector('[data-busy]')", false);
+        }
+
+        $this->followingRedirects()->post(route('password.email'), ['email' => 'nobody@example.test'])
+            ->assertSee('data-busy="Sending…" data-send-again', false);
+    }
+
     public function test_an_expired_link_or_an_inactive_account_cannot_reset(): void
     {
         $token = Password::createToken($this->cashier);

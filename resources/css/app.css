@@ -1038,6 +1038,191 @@ dialog .maanyag-avatar :is(.mya-float, .mya-shadow, .mya-tag, .mya-sweat) { anim
 }
 
 /*
+ * Sign-in pages (layouts/auth). Arriving: the circles glide in, the logo pops, then the title and the card follow.
+ * Going from one to another ([data-signin='inside']) the logo stays and only the words and card change.
+ */
+.signin-content :is(button[type='submit'], a.rounded-full) {
+    transition: transform 160ms var(--ease-settle), background-color 150ms var(--ease-standard), border-color 150ms var(--ease-standard), color 150ms var(--ease-standard);
+}
+
+.signin-content :is(button[type='submit'], a.rounded-full):active:not(:disabled),
+.signin-content .is-busy {
+    transform: scale(0.98);
+}
+
+.signin-content .is-busy {
+    cursor: progress;
+    opacity: 0.85;
+}
+
+.signin-content .is-busy::before {
+    width: 1rem;
+    height: 1rem;
+    border: 2px solid currentColor;
+    border-top-color: transparent;
+    border-radius: 9999px;
+    content: '';
+    animation: signin-spin 700ms linear infinite;
+}
+
+/* Laptop screens: a message above the card still leaves everything on one screen. */
+@media (min-width: 640px) and (max-height: 800px) {
+    .signin-page {
+        padding-block: 1.25rem;
+    }
+
+    .signin-footer {
+        margin-top: 1.5rem;
+    }
+
+    .signin-content > [role='alert'],
+    .signin-content > [role='alert'] ~ .signin-card {
+        margin-top: 1rem;
+    }
+}
+
+/* Three happy hops, then Maanyag stands still. */
+.signin-content .maanyag-avatar :is(.mya-float, .mya-sparkles path) {
+    animation-iteration-count: 3;
+}
+
+.signin-content .maanyag-avatar :is(.mya-shadow, .mya-tag) {
+    animation-iteration-count: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .signin-logo {
+        view-transition-name: signin-logo;
+    }
+
+    .signin-content {
+        view-transition-name: signin-content;
+    }
+
+    .signin-footer {
+        view-transition-name: signin-footer;
+    }
+
+    ::view-transition-group(signin-logo),
+    ::view-transition-group(signin-content),
+    ::view-transition-group(signin-footer) {
+        animation-duration: 320ms;
+        animation-timing-function: var(--ease-out-expo);
+    }
+
+    ::view-transition-old(signin-content) {
+        animation: signin-leave 120ms var(--ease-standard) both;
+    }
+
+    ::view-transition-new(signin-content) {
+        animation: signin-rise 280ms 80ms var(--ease-out-expo) both;
+    }
+
+    :root:not([data-signin='inside']) {
+        & .signin-circle {
+            animation: signin-circle 900ms var(--ease-out-expo) backwards;
+        }
+
+        & .signin-logo {
+            animation: signin-pop 520ms 60ms var(--ease-settle) backwards;
+        }
+
+        & .signin-content > * {
+            animation: signin-rise 420ms 260ms var(--ease-out-expo) backwards;
+        }
+
+        & .signin-content > :first-child {
+            animation-delay: 170ms;
+        }
+
+        & .signin-footer {
+            animation: signin-fade 400ms 420ms var(--ease-standard) backwards;
+        }
+    }
+
+    [data-signin='inside'] .signin-content > [role='alert'] {
+        animation: signin-drop 320ms 200ms var(--ease-out-expo) backwards;
+    }
+
+    [data-signin='inside'] .signin-content > [role='alert'] ~ .signin-card {
+        animation: signin-shake 420ms 340ms var(--ease-standard);
+    }
+
+    .signin-pop {
+        animation: signin-pop 520ms 260ms var(--ease-settle) backwards;
+    }
+}
+
+@keyframes signin-spin {
+    to {
+        transform: rotate(1turn);
+    }
+}
+
+@keyframes signin-fade {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes signin-leave {
+    to {
+        opacity: 0;
+    }
+}
+
+@keyframes signin-rise {
+    from {
+        opacity: 0;
+        transform: translateY(14px);
+    }
+}
+
+@keyframes signin-drop {
+    from {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+}
+
+@keyframes signin-circle {
+    from {
+        opacity: 0;
+        transform: scale(0.8);
+    }
+}
+
+@keyframes signin-pop {
+    from {
+        opacity: 0;
+        transform: scale(0.6);
+    }
+
+    60% {
+        opacity: 1;
+        transform: scale(1.06);
+    }
+}
+
+@keyframes signin-shake {
+    20% {
+        transform: translateX(-7px);
+    }
+
+    40% {
+        transform: translateX(6px);
+    }
+
+    60% {
+        transform: translateX(-4px);
+    }
+
+    80% {
+        transform: translateX(2px);
+    }
+}
+
+/*
  * Maanyag's sidebar card. One pointer "light" drives everything: a soft spotlight, a gentle 3D tilt
  * with the avatar floating a layer above, and a light that orbits the border while you are on it.
  * A new line from Maanyag pops in from her side and is "spoken" word by word (ui.js initMaanyagCard).

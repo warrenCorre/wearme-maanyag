@@ -22,7 +22,7 @@
         </div>
     @endif
 
-    <form class="mt-6 rounded-2xl border border-rose-200 bg-surface p-6 shadow-card" method="POST" action="{{ route('login.authenticate') }}">
+    <form class="signin-card mt-6 rounded-2xl border border-rose-200 bg-surface p-6 shadow-card" method="POST" action="{{ route('login.authenticate') }}">
         @csrf
 
         <div>
@@ -52,7 +52,7 @@
             >
         </div>
 
-        <x-button class="mt-6 w-full" type="submit" size="lg">Login</x-button>
+        <x-button class="mt-6 w-full" type="submit" size="lg" data-busy="Logging in…">Login</x-button>
 
         <p class="mt-5 text-center text-sm font-medium text-slate-500">
             <a class="font-bold text-rose-600 transition hover:text-rose-600 hover:underline" href="{{ route('password.request') }}" data-carry-email>Forgot your password?</a>
