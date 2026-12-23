@@ -852,13 +852,10 @@
     @endif
 
     @if ($isHistory)
-        <style id="receipt-screen-style">
-            #receipt-print-root { display: none; }
+        {{-- app.css prints the open receipt alone; here it also fills the chosen paper width. --}}
+        <style>
             @media print {
-                body > *:not(#receipt-print-root) { display: none !important; }
-                #receipt-print-root { display: block !important; }
-                #receipt-print-root .receipt-print-area { max-width: none !important; width: 100% !important; margin: 0 !important; padding: 3mm !important; box-shadow: none !important; }
-                html, body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
+                .receipt-print-area { max-width: none !important; padding: 3mm !important; }
             }
         </style>
 
@@ -894,15 +891,12 @@
             </div>
         </dialog>
 
-        <div id="receipt-print-root" aria-hidden="true"></div>
-
         <script>
             (() => {
                 const modal = document.querySelector('[data-receipt-modal]');
                 const body = modal.querySelector('[data-receipt-body]');
                 const title = modal.querySelector('[data-receipt-title]');
                 const pdfLink = modal.querySelector('[data-receipt-pdf]');
-                const printRoot = document.getElementById('receipt-print-root');
                 let pdfBase = '';
 
                 const width = () => modal.querySelector('input[name="receipt_width"]:checked').value;
@@ -959,12 +953,8 @@
                     pageStyle.id = 'receipt-page-style';
                     pageStyle.textContent = '@page { size: ' + width() + 'mm auto; margin: 0; }';
                     document.head.appendChild(pageStyle);
-                    printRoot.innerHTML = body.innerHTML;
 
-                    window.addEventListener('afterprint', () => {
-                        pageStyle.remove();
-                        printRoot.innerHTML = '';
-                    }, { once: true });
+                    window.addEventListener('afterprint', () => pageStyle.remove(), { once: true });
 
                     window.print();
                 });

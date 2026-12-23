@@ -201,8 +201,11 @@
         animation-delay: calc(min(var(--i, 0), 5) * 35ms);
     }
 
-    /* In-page filter and tab changes update the list without a page load (see ui.js); it dims only when that is slow. */
-    [data-soft-region] [aria-busy='true'] {
+    /*
+     * In-page filter and tab changes update the list without a page load (see ui.js); it dims only when that is slow.
+     * Only on pages that do this: Maanyag's chat is also "busy" while answering, and must stay clear to read.
+     */
+    [data-soft-nav] [aria-busy='true'] {
         opacity: 0.6;
         transition: opacity 120ms linear;
     }
@@ -295,19 +298,40 @@ html[data-text-size='large'] {
 @source "../**/*.blade.php";
 @source "../**/*.js";
 
+/*
+ * Printing a page that shows a receipt prints the receipt alone. Everything else is taken out, not just made
+ * invisible, because invisible content keeps its height and prints as blank pages.
+ */
 @media print {
-    body * {
-        visibility: hidden !important;
+    body:has(.receipt-print-area) *:not(.receipt-print-area, .receipt-print-area *, :has(.receipt-print-area)) {
+        display: none !important;
     }
 
-    .receipt-print-area,
-    .receipt-print-area * {
-        visibility: visible !important;
+    html:has(.receipt-print-area),
+    body:has(.receipt-print-area),
+    body :has(.receipt-print-area) {
+        display: block !important;
+        position: static !important;
+        width: auto !important;
+        max-width: none !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+        border: 0 !important;
+        background: none !important;
+        box-shadow: none !important;
+        transform: none !important;
+        animation: none !important;
+    }
+
+    dialog::backdrop {
+        display: none !important;
     }
 
     .receipt-print-area {
-        position: absolute !important;
-        inset: 0 auto auto 0 !important;
         width: 100% !important;
         max-width: 420px !important;
         margin: 0 !important;
