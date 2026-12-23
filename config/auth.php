@@ -114,4 +114,20 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Starting Passwords
+    |--------------------------------------------------------------------------
+    |
+    | Used only by UserSeeder when it creates the first accounts of a new local
+    | copy. When one is empty, the seeder makes a random password and shows it
+    | once in the terminal.
+    |
+    */
+
+    'seed_passwords' => [
+        'owner' => env('SEED_OWNER_PASSWORD'),
+        'cashier' => env('SEED_CASHIER_PASSWORD'),
+    ],
+
 ];

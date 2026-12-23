@@ -289,7 +289,7 @@ wearme-maanyag/
    php artisan migrate --seed
    ```
 
-   The seeder creates a Store Owner and a Cashier account. Change their credentials before deploying.
+   The seeder creates a Store Owner (`owner@wearmemaanyag.com`) and a Cashier (`cashier@wearmemaanyag.com`). Set `SEED_OWNER_PASSWORD` and `SEED_CASHIER_PASSWORD` in `.env` first, or leave them empty: the seeder then makes random passwords and shows them once in the terminal.
 
 6. Create the public storage link for product images:
 
