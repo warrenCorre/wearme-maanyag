@@ -82,6 +82,10 @@
     </script>
     {{-- One answer for every script: the person's own setting, or their device's. --}}
     <script>window.prefersReducedMotion = () => document.documentElement.dataset.motion === 'reduce' || matchMedia('(prefers-reduced-motion: reduce)').matches;</script>
+    @if ($maanyagNudge)
+        {{-- Before first paint: if Maanyag's sidebar line is new since the last page, hold it back so ui.js can "speak" it word by word. --}}
+        <script>try { if (!prefersReducedMotion() && sessionStorage.getItem('maanyag.sidebar.line') !== {!! Js::from($maanyagGreeting.'! '.$maanyagNudge) !!}) { document.documentElement.classList.add('maanyag-speaking'); } } catch (error) {}</script>
+    @endif
 </head>
 
 <body class="min-h-screen text-slate-900">
@@ -169,33 +173,34 @@
 
                 </nav>
 
-                <div class="maanyag-slot my-auto px-4 pb-4 pt-3" data-maanyag-slot="center" @if ($isOwner) data-tip="Ask Maanyag" @endif>
+                <div class="my-auto px-4 pb-4 pt-3" data-maanyag-slot="center" @if ($isOwner) data-tip="Ask Maanyag" @endif>
                     @if ($isOwner)
-                        <div class="maanyag-card relative overflow-hidden rounded-2xl bg-gradient-to-br from-rose-700 via-rose-600 to-rose-400 p-2 text-white shadow-pop dark:from-berry-900 dark:via-berry-800 dark:to-berry-700 " data-maanyag-sidebar>
-                            <span class="pointer-events-none absolute -right-6 -top-10 h-24 w-24 rounded-full bg-white/10" aria-hidden="true"></span>
-                            <span class="pointer-events-none absolute -bottom-8 -left-6 h-20 w-20 rounded-full bg-white/[0.07]" aria-hidden="true"></span>
+                        <div class="maanyag-card relative overflow-hidden rounded-2xl bg-gradient-to-br from-rose-700 via-rose-600 to-rose-400 p-2 text-white shadow-pop dark:from-berry-900 dark:via-berry-800 dark:to-berry-700 {{ $onAssistant ? 'maanyag-card--active' : '' }}" data-maanyag-sidebar>
+                            <span class="maanyag-card__blob pointer-events-none absolute -right-6 -top-10 h-24 w-24 rounded-full bg-white/10" aria-hidden="true"></span>
+                            <span class="maanyag-card__blob maanyag-card__blob--low pointer-events-none absolute -bottom-8 -left-6 h-20 w-20 rounded-full bg-white/[0.07]" aria-hidden="true"></span>
+                            <span class="maanyag-card__glow" aria-hidden="true"></span>
                             <a class="group relative flex items-center gap-3 rounded-xl p-1.5 transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" href="{{ route('assistant.index') }}" title="Ask Maanyag about sales, inventory, unpaid balances and stock changes." @if ($onAssistant) aria-current="page" @endif>
                                 <span class="maanyag-card__avatar relative block h-10 w-10 shrink-0 [@media(min-height:700px)]:h-12 [@media(min-height:700px)]:w-12">
-                                    <x-maanyag-avatar class="h-full w-full group-hover:hidden group-focus-visible:hidden" size="48" :animated="false" framed />
+                                    <x-maanyag-avatar class="h-full w-full group-hover:hidden group-focus-visible:hidden" size="48" framed />
                                     <x-maanyag-avatar class="hidden h-full w-full group-hover:block group-focus-visible:block" mood="waving" size="48" framed />
-                                    <span class="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-emerald-300 ring-2 ring-rose-600" aria-hidden="true"></span>
+                                    <span class="maanyag-card__dot absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-emerald-300 ring-2 ring-rose-600" aria-hidden="true"></span>
                                 </span>
                                 <span class="maanyag-card__title rail-label min-w-0 flex-1">
                                     <span class="block font-display text-base font-extrabold leading-tight">Maanyag</span>
-                                    <span class="block text-xs font-medium text-rose-100 dark:text-rose-950">{{ $onAssistant ? 'Chatting now' : 'Assistant · online' }}</span>
+                                    <span class="block text-xs font-medium text-rose-100 dark:text-rose-950">{{ $onAssistant ? 'Chatting now' : 'Assistant · online' }}@if ($onAssistant)<span class="maanyag-chatting" aria-hidden="true"><i></i><i></i><i></i></span>@endif</span>
                                 </span>
-                                <svg class="rail-label h-4 w-4 shrink-0 text-rose-100 dark:text-rose-950" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+                                <svg class="maanyag-chevron rail-label h-4 w-4 shrink-0 text-rose-100 dark:text-rose-950 transition group-hover:translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
                             </a>
                             @if ($maanyagNudge)
-                                <p class="rail-fold relative mx-1.5 mt-1 rounded-2xl rounded-tl-sm bg-white/15 px-3 py-2 text-xs leading-snug text-white ring-1 ring-inset ring-white/25 {{ $assistantHint ? '[@media(max-height:799px)]:hidden' : '[@media(max-height:699px)]:hidden' }}" data-maanyag-nudge>
+                                <p class="maanyag-bubble rail-fold relative mx-1.5 mt-1 rounded-2xl rounded-tl-sm bg-white/15 px-3 py-2 text-xs leading-snug text-white ring-1 ring-inset ring-white/25 {{ $assistantHint ? '[@media(max-height:799px)]:hidden' : '[@media(max-height:699px)]:hidden' }}" data-maanyag-nudge data-maanyag-line="{{ $maanyagGreeting }}! {{ $maanyagNudge }}">
                                     <span class="font-bold">{{ $maanyagGreeting }}!</span> {{ $maanyagNudge }}
                                 </p>
                             @endif
                             @if ($assistantHint)
-                                <a class="rail-fold group relative mt-1.5 flex items-center gap-2 overflow-hidden rounded-xl bg-surface px-3 py-2 text-xs font-semibold text-rose-700 shadow-sm transition hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" href="{{ route('assistant.index', ['draft' => $assistantHint['question'], 'ask' => 1]) }}" data-maanyag-hint>
-                                    <span class="shrink-0 text-rose-500">{!! $icon($assistantHint['icon'], 'h-4 w-4') !!}</span>
+                                <a class="maanyag-chip rail-fold group relative mt-1.5 flex items-center gap-2 overflow-hidden rounded-xl bg-surface px-3 py-2 text-xs font-semibold text-rose-700 shadow-sm transition hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" href="{{ route('assistant.index', ['draft' => $assistantHint['question'], 'ask' => 1]) }}" data-maanyag-hint>
+                                    <span class="maanyag-chip__icon shrink-0 text-rose-500">{!! $icon($assistantHint['icon'], 'h-4 w-4') !!}</span>
                                     <span class="min-w-0 flex-1 truncate"><span class="sr-only">Ask Maanyag: </span>{{ $assistantHint['label'] }}</span>
-                                    <span class="shrink-0 text-rose-500" aria-hidden="true">&rarr;</span>
+                                    <span class="shrink-0 text-rose-500 transition group-hover:translate-x-0.5" aria-hidden="true">&rarr;</span>
                                 </a>
                             @endif
                         </div>

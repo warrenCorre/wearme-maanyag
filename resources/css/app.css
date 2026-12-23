@@ -994,6 +994,9 @@ dialog .maanyag-avatar :is(.mya-float, .mya-shadow, .mya-tag, .mya-sweat) { anim
             view-transition-name: nav-pill;
         }
 
+        [data-maanyag-sidebar] {
+            view-transition-name: maanyag-card;
+        }
     }
 
     ::view-transition-old(root),
@@ -1030,6 +1033,29 @@ dialog .maanyag-avatar :is(.mya-float, .mya-shadow, .mya-tag, .mya-sweat) { anim
 
     ::view-transition-old(nav-pill) {
         display: none;
+    }
+
+    /*
+     * Maanyag's card reshapes when its bubble and chip come or go. The box springs to its new size while the
+     * two snapshots keep their own proportions (pinned to the top, never stretched) and cross-fade additively.
+     */
+    ::view-transition-group(maanyag-card) {
+        animation-duration: 320ms;
+        animation-timing-function: var(--ease-out-expo);
+    }
+
+    ::view-transition-image-pair(maanyag-card) {
+        isolation: auto;
+    }
+
+    ::view-transition-old(maanyag-card),
+    ::view-transition-new(maanyag-card) {
+        height: 100%;
+        object-fit: none;
+        object-position: left top;
+        mix-blend-mode: plus-lighter;
+        animation-duration: 360ms;
+        animation-timing-function: var(--ease-standard);
     }
 }
 
@@ -1218,14 +1244,241 @@ dialog .maanyag-avatar :is(.mya-float, .mya-shadow, .mya-tag, .mya-sweat) { anim
     }
 }
 
-/* Maanyag's sidebar card stays still, so the highlight is the only thing that moves when the page changes. */
+/*
+ * Maanyag's sidebar card. One pointer "light" drives everything: a soft spotlight, a gentle 3D tilt
+ * with the avatar floating a layer above, and a light that orbits the border while you are on it.
+ * A new line from Maanyag pops in from her side and is "spoken" word by word (ui.js initMaanyagCard).
+ */
+@property --maanyag-angle {
+    syntax: '<angle>';
+    inherits: false;
+    initial-value: 0deg;
+}
+
 .maanyag-card {
-    transition: box-shadow 300ms var(--ease-standard);
+    --mx: 30%;
+    --my: 20%;
+    --tilt-x: 0deg;
+    --tilt-y: 0deg;
+    --shift-x: 0px;
+    --shift-y: 0px;
+    --press: 1;
+    transform: perspective(700px) rotateX(var(--tilt-y)) rotateY(var(--tilt-x)) scale(var(--press));
+    transition: transform 380ms var(--ease-settle), box-shadow 300ms var(--ease-standard);
+}
+
+.maanyag-card.is-tracking {
+    transition: transform 140ms var(--ease-out-expo), box-shadow 300ms var(--ease-standard);
 }
 
 .maanyag-card:hover,
 .maanyag-card:focus-within {
     box-shadow: 0 1px 2px rgb(204 42 100 / 0.12), 0 8px 16px -8px rgb(204 42 100 / 0.32);
+}
+
+.maanyag-card:has(a:active) {
+    --press: 0.99;
+}
+
+.maanyag-card__glow {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(10rem 10rem at var(--mx) var(--my), rgb(255 255 255 / 0.3), transparent 70%);
+    transition: opacity 300ms var(--ease-standard);
+}
+
+.maanyag-card:hover .maanyag-card__glow,
+.maanyag-card:focus-within .maanyag-card__glow {
+    opacity: 1;
+}
+
+.maanyag-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    padding: 1.5px;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    background: conic-gradient(from var(--maanyag-angle), transparent 0 52%, rgb(255 255 255 / 0.95) 68%, rgb(252 207 223 / 0.7) 78%, transparent 92%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    transition: opacity 300ms var(--ease-standard);
+}
+
+.maanyag-card__avatar {
+    transform: translate(var(--shift-x), var(--shift-y));
+    transition: transform 380ms var(--ease-settle);
+}
+
+.maanyag-card.is-tracking .maanyag-card__avatar {
+    transition-duration: 140ms;
+}
+
+.maanyag-card__blob {
+    transform: translate(calc(var(--shift-x) * -1.2), calc(var(--shift-y) * -1.2));
+    transition: transform 460ms var(--ease-settle);
+}
+
+.maanyag-chip::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(105deg, transparent 35%, rgb(252 207 223 / 0.75) 50%, transparent 65%);
+    transform: translateX(-120%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .maanyag-card:hover::before,
+    .maanyag-card:focus-within::before {
+        opacity: 1;
+        animation: maanyag-orbit 2.6s linear infinite;
+    }
+
+    .maanyag-card__dot::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: 9999px;
+        background: rgb(110 231 183);
+        animation: maanyag-ping 1.8s var(--ease-out-expo) 700ms 3;
+    }
+
+    .maanyag-chip:hover::after,
+    .maanyag-chip:focus-visible::after {
+        transform: translateX(120%);
+        transition: transform 750ms var(--ease-out-expo);
+    }
+
+    .maanyag-chip:hover .maanyag-chip__icon,
+    .maanyag-chip:focus-visible .maanyag-chip__icon {
+        animation: maanyag-wiggle 520ms var(--ease-standard);
+    }
+
+    .maanyag-bubble {
+        transform-origin: 0.75rem 0;
+    }
+
+    .maanyag-bubble.is-new {
+        animation: maanyag-bubble-pop 260ms var(--ease-settle) both;
+    }
+
+    .maanyag-word {
+        display: inline-block;
+        animation: maanyag-word 460ms var(--ease-out-expo) both;
+        animation-delay: calc(var(--i) * 45ms + 200ms);
+    }
+
+    /* Hold a new line back until ui.js starts speaking it; it shows on its own after 1.2s if scripts never run. */
+    .maanyag-speaking [data-maanyag-nudge]:not(.is-new) {
+        animation: maanyag-hold 1.2s;
+    }
+}
+
+/* Arriving on the Assistant page: a soft wave spreads from her avatar, she pops in, and her status slides up. */
+.maanyag-card--active::after {
+    content: '';
+    position: absolute;
+    left: 2.375rem;
+    top: 2.375rem;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 9999px;
+    background: rgb(255 255 255 / 0.4);
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.4);
+}
+
+.maanyag-chatting {
+    display: none;
+}
+
+.maanyag-card--active .maanyag-chatting {
+    display: inline-flex;
+    gap: 0.1875rem;
+    margin-left: 0.375rem;
+    vertical-align: middle;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .maanyag-card--active::after {
+        animation: maanyag-wave 900ms var(--ease-out-expo) 150ms both;
+    }
+
+    .maanyag-card--active .maanyag-card__avatar {
+        animation: maanyag-avatar-pop 320ms var(--ease-settle) 120ms both;
+    }
+
+    .maanyag-card--active .maanyag-card__title > * {
+        animation: maanyag-rise 560ms var(--ease-out-expo) both;
+    }
+
+    .maanyag-card--active .maanyag-card__title > :nth-child(1) { animation-delay: 240ms; }
+    .maanyag-card--active .maanyag-card__title > :nth-child(2) { animation-delay: 340ms; }
+
+    .maanyag-card--active .maanyag-chevron {
+        animation: maanyag-rise 560ms var(--ease-out-expo) 440ms both;
+    }
+
+    .maanyag-chatting i {
+        animation: typing-dot 1s ease-in-out infinite;
+    }
+}
+
+.maanyag-chatting i {
+    display: block;
+    width: 0.25rem;
+    height: 0.25rem;
+    border-radius: 9999px;
+    background: currentColor;
+}
+
+.maanyag-chatting i:nth-child(2) { animation-delay: 150ms; }
+.maanyag-chatting i:nth-child(3) { animation-delay: 300ms; }
+
+@keyframes maanyag-wave {
+    from { opacity: 0.55; transform: translate(-50%, -50%) scale(0.4); }
+    to { opacity: 0; transform: translate(-50%, -50%) scale(9); }
+}
+
+@keyframes maanyag-avatar-pop {
+    from { opacity: 0; transform: translate(var(--shift-x), var(--shift-y)) scale(0.9); }
+}
+
+@keyframes maanyag-rise {
+    from { opacity: 0; transform: translateY(8px); filter: blur(3px); }
+}
+
+@keyframes maanyag-orbit {
+    to { --maanyag-angle: 360deg; }
+}
+
+@keyframes maanyag-ping {
+    from { transform: scale(1); opacity: 0.85; }
+    to { transform: scale(2.8); opacity: 0; }
+}
+
+@keyframes maanyag-wiggle {
+    25% { transform: rotate(-14deg) scale(1.1); }
+    60% { transform: rotate(10deg) scale(1.1); }
+}
+
+@keyframes maanyag-bubble-pop {
+    from { opacity: 0; transform: translateY(-4px) scale(0.96); }
+}
+
+@keyframes maanyag-word {
+    from { opacity: 0; transform: translateY(6px); filter: blur(4px); }
+}
+
+@keyframes maanyag-hold {
+    from, to { opacity: 0; }
 }
 
 /* Dashboard motion: one entrance sequence, a logo watermark, and a pointer spotlight. */
@@ -2215,23 +2468,6 @@ body:is(.overflow-hidden, :has(dialog[open])) .ask-buddy:not(.is-entering, .is-g
         overflow: hidden;
     }
 
-    /* Room for Maanyag's tallest card, so the card stays at the same height on every page, whatever she says. */
-    .maanyag-slot:has(.maanyag-card) {
-        min-height: 8.375rem;
-
-        @media (min-height: 700px) {
-            min-height: 9.8125rem;
-        }
-
-        @media (min-height: 800px) {
-            min-height: 12.1875rem;
-        }
-    }
-
-    #app-sidebar.is-moving .maanyag-slot {
-        transition: min-height 180ms var(--rail-ease);
-    }
-
     /* No scrollbar flashing in while things change size: the panel only scrolls once it has settled. */
     #app-sidebar.is-moving {
         overflow-y: hidden;
@@ -2258,10 +2494,6 @@ body:is(.overflow-hidden, :has(dialog[open])) .ask-buddy:not(.is-entering, .is-g
     /* Folding: her message leaves first and fast, before the narrowing card can squeeze it into more lines. */
     #app-sidebar.is-moving .rail-fold {
         transition: height 180ms var(--rail-ease), margin 180ms var(--rail-ease), padding 180ms var(--rail-ease), opacity 60ms var(--ease-standard);
-    }
-
-    #app-sidebar.is-moving.is-opening .maanyag-slot {
-        transition-duration: var(--rail-time);
     }
 
     #app-sidebar.is-moving.is-opening .rail-label {
@@ -2312,11 +2544,6 @@ body:is(.overflow-hidden, :has(dialog[open])) .ask-buddy:not(.is-entering, .is-g
 
         & .sidebar-profile > a {
             gap: 0;
-        }
-
-        /* On the rail the card is the same small square everywhere. */
-        & .maanyag-slot:has(.maanyag-card) {
-            min-height: 0;
         }
 
         & .maanyag-card {
