@@ -49,6 +49,9 @@ class AssistantStoreChatService
     /** "Make it Excel", "himoa og excel", "gawin mong Word": nothing else is asked, so Gemini is not needed. */
     private const FORMAT_ONLY = '/^(?:(?:please|pls|can|could|you|make|turn|change|switch|give|send|put|me|it|that|this|now|in|into|to|as|an?|the|file|instead|format|version|himoa|himoang|himoi|ihimo|ko|kana|kini|ni|og|ug|na|nga|lang|pud|sad|gawin|gawing|gawan|mo|mong|ako|ng|yan|iyan|ito|yung|naman|din|sa)[\s,.!]+)*(?<format>excel|pdf|(?<!the )word|docx)(?:[\s,.!?]+(?:please|pls|instead|format|document|doc|version|file|now|na|lang|pud|sad|naman|din|nalang))*[\s,.!?]*$/iu';
 
+    /** "Generate me a PDF", "himoa kog report", "gawan mo ako ng Excel": a file, perhaps with its period, but not a word on what it is about. */
+    private const FILE_WITHOUT_TOPIC = '/^(?:(?:hi|hello|hey|ok|okay|maanyag|please|pls|can|could|would|will|you|i|d|want|need|like|to|make|generate|create|give|send|get|prepare|produce|export|download|print|have|do|me|us|my|a|an|the|one|some|new|another|just|now|file|report|as|in|pwede|pwedeng|puwede|puwedeng|ba|ka|ko|kog|ko\'g|akong|akoa|nako|himo|himoa|himoi|himoan|paghimo|buhati|buhat|hatagi|tagai|og|ug|na|nga|sa|gusto|ganahan|kailangan|gawa|gawan|gawin|gumawa|igawa|bigyan|mo|ako|akin|ng|nang|isang|usa|po|naman|this|last|month|week|year|today|yesterday|karong?|adlawa|bulana?|semanaha?|tuiga?|niaging|miaging|gahapon|ngayong?|araw|buwan|linggo|taon|nakaraang|kahapon)[\s,.!?\'’]+)*(?<format>pdf|excel|spreadsheet|word|docx|file|document|report)(?:[\s,.!?]+(?:please|pls|file|report|document|format|version|for|me|now|na|lang|ko|nako|ako|po|naman|ba|beh|bi|thanks|thank|you|salamat|of|sa|ng|para|this|last|month|week|year|today|yesterday|karong?|adlawa|bulana?|semanaha?|tuiga?|niaging|miaging|gahapon|ngayong?|araw|buwan|linggo|taon|nakaraang|kahapon))*[\s,.!?]*$/iu';
+
     /** One customer's sale is only ever shown on this page, never sent to Gemini. */
     private const SINGLE_UNPAID_SALE = '/(?<!\pL)(?:latest|last|newest|most recent|pinakabago|pinakaulahi)(?:\s+\pL+){0,3}\s+(?:unpaid|utang)/iu';
 
@@ -67,7 +70,7 @@ class AssistantStoreChatService
 
         HELP WITH WRITING. For captions, promo ideas, replies to buyers and similar, write the thing itself, ready to copy, in the tone and language asked for. Look up real products first when the Owner wants to promote what is in the store. When they ask for a change, return the whole new version, and keep every price and name correct. Write a message for buyers as if the Owner is sending it. A message to someone who has not paid is for one buyer at a time: leave [name] and [balance] for the Owner to fill in from Unpaid sales, and never put the total or the items of all unpaid sales in it.
 
-        MAKE REPORTS. When the Owner asks for a report, a PDF, Excel, Word, a file or something to print, call make_file, then say in one or two sentences which report it is, its period and its format, the main result if there is one, and that it is below, ready to download. Describe it only by the title, period, limits and contents that make_file returned, never by what was asked. Take the topic and period from the chat: after talking about last month's sales, "make that a PDF" is the sales report of last month; "now for November", "Excel instead" or "add best sellers" changes only that part of the last file: call change_last_file with just the change. If no topic was given, make the sales report of this month and say so. Every new or changed file needs a new call, one file per reply. When the Owner wants insights, advice or recommendations in the file, set with_notes and then send your notes as make_file asks. When asked what is in a file, describe only what make_file says it contains. Most specific requests fit the custom report, but never call a file "custom" to the Owner, use its title: choose its sections, dates, category, channel and comparison to match exactly what was asked. Only if part of it is impossible, make the closest one and say plainly what is missing. A question that only wants figures needs no file.
+        MAKE REPORTS. When the Owner asks for a report, a PDF, Excel, Word, a file or something to print, call make_file, then say in one or two sentences which report it is, its period and its format, the main result if there is one, and that it is below, ready to download. Describe it only by the title, period, limits and contents that make_file returned, never by what was asked. Take the topic and period from the chat: after talking about last month's sales, "make that a PDF" is the sales report of last month; "now for November", "Excel instead" or "add best sellers" changes only that part of the last file: call change_last_file with just the change. If neither the message nor the chat names a topic ("generate a PDF", "make me a report", also with only a format or a period), do not choose one and do not call make_file: ask in one short question which report they want, such as sales, best sellers, stock or unpaid sales. Every new or changed file needs a new call, one file per reply. When the Owner wants insights, advice or recommendations in the file, set with_notes and then send your notes as make_file asks. When asked what is in a file, describe only what make_file says it contains. Most specific requests fit the custom report, but never call a file "custom" to the Owner, use its title: choose its sections, dates, category, channel and comparison to match exactly what was asked. Only if part of it is impossible, make the closest one and say plainly what is missing. A question that only wants figures needs no file.
 
         LANGUAGE. Reply in the language of the Owner's latest message: English, Cebuano (Bisaya) or Taglish, the way people really chat. Tagalog words such as "walang benta", "magkano" or "ngayon" mean Taglish, not Bisaya; Bisaya sounds like "walay halin", "pila" or "karon". If that message is too short to tell, keep the language of the chat. Call the Owner "you"; never use ma'am, sir, boss or bro. If they share how they feel, respond to that first, warmly. If asked, say plainly that you are an AI.
 
@@ -153,6 +156,12 @@ class AssistantStoreChatService
             }
         }
 
+        $lacksTopic = ! ($lastFile['is_latest'] ?? false) && preg_match(self::FILE_WITHOUT_TOPIC, $turn) === 1;
+
+        if ($lacksTopic && $lastFile === null && ! $this->hasTopic($chat)) {
+            return $this->askWhichReport($turn, $context, $now);
+        }
+
         $file = null;
         $fileOptions = [];
         $isReminded = false;
@@ -169,7 +178,7 @@ class AssistantStoreChatService
 
                 if ($calls === [] && $round < self::LOOKUP_ROUNDS && $file === null && ! $isReminded && $this->claimsFile($this->textFrom($steps))) {
                     $isReminded = true;
-                    $input = [...$input, $this->message('maanyag', $this->textFrom($steps)), $this->message('owner', '[App check, not from the Owner] No file was prepared. Call make_file'.($lastFile === null ? '' : ' or change_last_file').' now if the Owner wants one. Otherwise write your last reply again without saying that a file is ready. Do not mention this check.')];
+                    $input = [...$input, $this->message('maanyag', $this->textFrom($steps)), $this->message('owner', '[App check, not from the Owner] No file was prepared. Call make_file'.($lastFile === null ? '' : ' or change_last_file').' now if the Owner wants one and said what it is about. Otherwise write your last reply again without saying that a file is ready. Do not mention this check.')];
 
                     continue;
                 }
@@ -277,6 +286,10 @@ class AssistantStoreChatService
             ]);
 
             return $file === null ? null : $this->fileAnswer($this->plainFileReply($this->parser->language($turn, $context), $lacksNotes), $turn, $used, $context, $now, $file);
+        }
+
+        if ($file === null && $lacksTopic && $used === []) {
+            return $this->askWhichReport($turn, $context, $now, $reply);
         }
 
         return $file === null ? $this->result($reply, $turn, $used, $context, $now) : $this->fileAnswer($reply, $turn, $used, $context, $now, $file);
@@ -513,6 +526,43 @@ class AssistantStoreChatService
         }
 
         return mb_substr($reply, 0, $start).preg_replace('/((?:balance|balanse|utang|unpaid)[^₱\n]{0,25}?)\*{0,2}₱\s?[\d,]+(?:\.\d+)?\*{0,2}/iu', '$1[balance]', mb_substr($reply, $start));
+    }
+
+    /**
+     * @param  list<array{role: string, text: string}>  $chat
+     */
+    private function hasTopic(array $chat): bool
+    {
+        return collect($chat)->contains(fn (array $message): bool => $message['role'] === 'owner' && $this->parser->parse($message['text'])['topics'] !== []);
+    }
+
+    /**
+     * A file without a topic is not guessed: ask, with the usual reports as one-tap answers.
+     *
+     * @param  array<string, mixed>|null  $context
+     * @param  string|null  $question  Gemini's own question, when it already asked.
+     * @return array<string, mixed>
+     */
+    private function askWhichReport(string $turn, ?array $context, CarbonImmutable $now, ?string $question = null): array
+    {
+        preg_match(self::FILE_WITHOUT_TOPIC, $turn, $match);
+        $format = match (mb_strtolower($match['format'])) {
+            'excel', 'spreadsheet' => 'Excel',
+            'word', 'docx' => 'Word',
+            default => 'PDF',
+        };
+        // A period the Owner already gave stays in the chat, so the choice must not name another one.
+        $hasPeriod = $this->parser->parse($turn, $context)['periods'] !== [];
+        [$ask, $choices] = match ($this->parser->language($turn, $context)) {
+            'ceb' => ['Sige! Unsa nga report ang gusto nimo sa '.$format.'? Pili sa ubos, o isulti lang nako kung unsa ang isulod.',
+                [$format.' sa halin'.($hasPeriod ? '' : ' karong bulana'), $format.' sa pinakahalin', $format.' sa stock', $format.' sa mga wala pa mabayri']],
+            'tl' => ['Sige! Anong report ang gusto mo sa '.$format.'? Pumili sa ibaba, o sabihin mo lang kung ano ang ilalagay.',
+                [$format.' ng benta'.($hasPeriod ? '' : ' ngayong buwan'), $format.' ng pinakamabenta', $format.' ng stock', $format.' ng mga hindi pa bayad']],
+            default => ['Sure! Which report do you want in the '.$format.'? Pick one below, or tell me what to put in it.',
+                [$format.' of sales'.($hasPeriod ? '' : ' this month'), $format.' of best sellers', $format.' of my stock', $format.' of unpaid sales']],
+        };
+
+        return [...$this->result($question ?? $ask, $turn, [], $context, $now), 'suggestions' => $choices];
     }
 
     private function claimsFile(string $reply): bool

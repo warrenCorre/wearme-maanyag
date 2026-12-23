@@ -559,6 +559,53 @@ class AssistantStoreChatTest extends TestCase
         $this->assertArrayNotHasKey('download', $answer);
     }
 
+    #[DataProvider('filesWithoutTopic')]
+    public function test_a_file_without_a_topic_is_asked_about_and_not_guessed(string $question, string $format, string $words): void
+    {
+        $this->gemini([]);
+        $answer = $this->ask($question);
+
+        Http::assertNothingSent();
+        $this->assertSame('general_chat', $answer['status']);
+        $this->assertArrayNotHasKey('download', $answer);
+        $this->assertStringContainsString($words, $answer['message']);
+        $this->assertCount(4, $answer['suggestions']);
+        $this->assertStringStartsWith($format.' ', $answer['suggestions'][0]);
+        $this->assertSame(! str_contains($question, 'month') && ! str_contains($question, 'bulana'), preg_match('/month|bulana|buwan/', $answer['suggestions'][0]) === 1);
+    }
+
+    /** @return array<string, array{string, string, string}> */
+    public static function filesWithoutTopic(): array
+    {
+        return [
+            'the words the Owner used' => ['generate me a pdf', 'PDF', 'Which report do you want in the PDF?'],
+            'a report' => ['Can you make me a report please?', 'PDF', 'Which report'],
+            'Excel' => ['I need an excel file', 'Excel', 'in the Excel?'],
+            'only a period' => ['make a report for last month', 'PDF', 'Which report'],
+            'Bisaya with a period' => ['himoi ko og report karong bulana', 'PDF', 'Unsa nga report'],
+            'Bisaya' => ['himoi ko og pdf beh', 'PDF', 'Unsa nga report'],
+            'Taglish' => ['gawan mo ako ng report', 'PDF', 'Anong report'],
+        ];
+    }
+
+    public function test_the_answer_to_which_report_goes_to_the_chat_with_the_question(): void
+    {
+        $this->gemini([[$this->looksUp('make_file', ['report' => 'stock', 'format' => 'pdf'], 'a')], $this->says('Your stock report is below, ready to download.')]);
+        $this->postJson(route('assistant.ask'), ['question' => 'generate me a pdf'])->assertOk();
+        $this->postJson(route('assistant.ask'), ['question' => 'PDF of my stock', 'conversation' => AssistantConversation::query()->sole()->id])
+            ->assertOk()->assertJsonPath('result.download_type', 'PDF');
+
+        $this->assertStringContainsString('Which report do you want', Http::recorded()[0][0]->body());
+    }
+
+    public function test_a_file_still_follows_the_topic_of_the_chat(): void
+    {
+        $this->gemini([[$this->looksUp('make_file', ['report' => 'custom', 'format' => 'pdf', 'sections' => ['products_sold'], 'period' => 'this_month'], 'a')], $this->says('Your best sellers are below, ready to download.')]);
+        $this->postJson(route('assistant.ask'), ['question' => 'What sells best?'])->assertOk();
+        $this->postJson(route('assistant.ask'), ['question' => 'generate me a pdf', 'conversation' => AssistantConversation::query()->sole()->id])
+            ->assertOk()->assertJsonPath('result.download_type', 'PDF');
+    }
+
     #[DataProvider('refusedLookups')]
     public function test_a_lookup_refuses_what_it_cannot_read(string $name, array $arguments): void
     {
