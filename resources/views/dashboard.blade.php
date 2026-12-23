@@ -883,7 +883,7 @@
                         onHover: (event, elements) => {
                             const hovered = hasData && elements.length ? elements[0].index : null;
 
-                            event.native.target.style.cursor = hovered === null ? 'default' : 'pointer';
+                            event.native.target.style.cursor = hovered === null ? '' : 'var(--cursor-hand)';
                             showSlice(hovered);
                         },
                         onClick: (event, elements) => {
