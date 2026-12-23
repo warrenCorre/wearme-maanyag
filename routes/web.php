@@ -81,6 +81,10 @@ Route::middleware(['auth', 'role:store_owner,cashier'])->group(function (): void
         ->whereIn('purpose', ['email', 'password'])->middleware('throttle:5,1,profile-send:')->name('profile.verification.send');
     Route::patch('/profile/change/{purpose}', [ProfileVerificationController::class, 'confirm'])
         ->whereIn('purpose', ['email', 'password'])->middleware('throttle:10,1,profile-confirm:')->name('profile.verification.confirm');
+    Route::get('/profile/change/{purpose}/code', [ProfileVerificationController::class, 'code'])
+        ->whereIn('purpose', ['email', 'password'])->name('profile.verification.code');
+    Route::delete('/profile/change/{purpose}', [ProfileVerificationController::class, 'cancel'])
+        ->whereIn('purpose', ['email', 'password'])->name('profile.verification.cancel');
 });
 
 Route::post('/profile/photo', [ProfilePhotoController::class, 'update'])

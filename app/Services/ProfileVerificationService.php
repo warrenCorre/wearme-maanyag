@@ -30,6 +30,20 @@ class ProfileVerificationService
         return ['email' => $challenge['email'], 'expires' => $challenge['expires']];
     }
 
+    /** Leaving the code step ends it, so the next change starts at the current password again. */
+    public function cancel(User $user, string $session): void
+    {
+        if ($this->pending($user, $session, 'password') !== null || $this->pending($user, $session, 'email') !== null) {
+            Cache::forget($this->key($user));
+        }
+    }
+
+    /** Seconds until this account may be sent another code. */
+    public function wait(User $user): int
+    {
+        return max(0, (int) Cache::get($this->key($user).':cooldown') - now()->timestamp);
+    }
+
     /** One outstanding request per account. A failed delivery cannot be confirmed. */
     public function send(User $user, string $session, string $purpose, ?string $newEmail): ?string
     {
@@ -38,7 +52,7 @@ class ProfileVerificationService
         }
 
         $key = $this->key($user);
-        if (! Cache::add($key.':cooldown', true, 60)) {
+        if (! Cache::add($key.':cooldown', now()->addMinute()->timestamp, 60)) {
             return 'Please wait one minute between code requests.';
         }
 

@@ -71,7 +71,7 @@ class ProfileVerificationTest extends TestCase
     {
         $token = Password::createToken($this->cashier);
         $code = $this->start();
-        $this->get(route('profile.verification.show', 'password'))->assertOk()->assertSee('Check your email')->assertDontSee($code)
+        $this->get(route('profile.verification.code', 'password'))->assertOk()->assertSee('Check your email')->assertDontSee($code)
             ->assertSeeInOrder(['data-password-new data-password-strength', 'data-password-rules', 'data-password-match="password"'], false);
         $this->patch(route('profile.verification.confirm', 'password'), [
             'code' => $code, 'password' => 'abc', 'password_confirmation' => 'abc',
@@ -90,7 +90,7 @@ class ProfileVerificationTest extends TestCase
         $this->cashier->update(['role' => 'store_owner']);
         $code = $this->start('email');
         Notification::assertCount(1);
-        $this->get(route('profile.verification.show', 'email'))->assertSee('Code sent to new@example.test')->assertDontSee('Code sent to cashier@example.test');
+        $this->get(route('profile.verification.code', 'email'))->assertSee('Code sent to new@example.test')->assertDontSee('Code sent to cashier@example.test');
         $confirm = route('profile.verification.confirm', 'email');
         $this->patch($confirm, [])->assertSessionHasErrors('code');
         $this->patch($confirm, ['code' => $code === '000000' ? '111111' : '000000'])->assertSessionHasErrors('code')->assertSessionMissing('_old_input.code');
@@ -119,12 +119,41 @@ class ProfileVerificationTest extends TestCase
         $this->cashier->update(['role' => 'store_owner']);
         $code = $this->start();
         $this->post(route('profile.verification.send', 'password'), ['current_password' => 'old-password-123'])
+            ->assertRedirect(route('profile.verification.code', 'password'))->assertSessionHasNoErrors();
+        $this->post(route('profile.verification.send', 'email'), ['current_password' => 'old-password-123', 'new_email' => 'new@example.test'])
             ->assertSessionHasErrors('verification');
         Notification::assertCount(1);
         $this->travel(61)->seconds();
         $this->start('email');
         $this->patch(route('profile.verification.confirm', 'password'), $this->credentials($code))
             ->assertSessionHasErrors('code');
+        $this->assertDatabaseCount('tbl_store_activity_events', 0);
+    }
+
+    public function test_opening_a_change_again_asks_for_the_current_password_and_ends_the_code(): void
+    {
+        $this->freezeSecond();
+        $code = $this->start();
+        $step = route('profile.verification.code', 'password');
+        $this->get($step)->assertOk()->assertSee('Check your email')->assertSee('data-code-time="600"', false)->assertHeader('Cache-Control', 'no-store, private');
+        $this->travel(20)->seconds();
+        $this->get($step)->assertOk()->assertSee('data-code-time="580"', false);
+
+        $this->get(route('profile.verification.show', 'password'))->assertOk()->assertSee('Confirm your identity')->assertSee('data-wait="40"', false);
+        $this->get($step)->assertRedirect(route('profile.verification.show', 'password'))->assertSessionHasErrors('verification');
+        $this->patch(route('profile.verification.confirm', 'password'), $this->credentials($code))->assertRedirect($step)->assertSessionHasErrors('code');
+        $this->followRedirects($this->get($step))->assertSee('Confirm your identity')->assertSee('This verification has expired or been replaced.');
+        $this->assertTrue(Hash::check('old-password-123', $this->cashier->refresh()->password));
+    }
+
+    public function test_leaving_the_code_page_ends_the_code_only_for_that_browser(): void
+    {
+        $code = $this->start();
+        $session = session()->getId();
+        $this->withCookie(config('session.cookie'), str_repeat('a', 40))->delete(route('profile.verification.cancel', 'password'))->assertNoContent();
+        $this->withCookie(config('session.cookie'), $session)->get(route('profile.verification.code', 'password'))->assertOk();
+        $this->delete(route('profile.verification.cancel', 'password'))->assertNoContent();
+        $this->patch(route('profile.verification.confirm', 'password'), $this->credentials($code))->assertSessionHasErrors('code');
         $this->assertDatabaseCount('tbl_store_activity_events', 0);
     }
 
@@ -174,7 +203,7 @@ class ProfileVerificationTest extends TestCase
     {
         $this->actingAs($this->cashier)->post(route('profile.verification.send', $purpose), [
             'current_password' => 'old-password-123', 'new_email' => 'new@example.test',
-        ])->assertRedirect(route('profile.verification.show', $purpose))->assertSessionHasNoErrors();
+        ])->assertRedirect(route('profile.verification.code', $purpose))->assertSessionHasNoErrors();
         $this->withCookie(config('session.cookie'), session()->getId());
 
         return $this->codeFor($purpose === 'email' ? 'new@example.test' : 'cashier@example.test');

@@ -42,6 +42,8 @@ class RouteAuthorizationMatrixTest extends TestCase
         'profile.verification.show' => self::BOTH,
         'profile.verification.send' => self::BOTH,
         'profile.verification.confirm' => self::BOTH,
+        'profile.verification.code' => self::BOTH,
+        'profile.verification.cancel' => self::BOTH,
         'profile.photo.update' => self::BOTH,
         'profile.photo.destroy' => self::BOTH,
         'profile.settings.edit' => self::BOTH,

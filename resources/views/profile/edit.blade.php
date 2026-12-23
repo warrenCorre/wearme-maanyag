@@ -54,19 +54,19 @@
                         </div>
                         <x-form-actions>
                             <x-button variant="outline" :href="$back">Cancel</x-button>
-                            <x-button type="submit" icon="mail">Send code</x-button>
+                            <x-button class="tabular-nums" type="submit" icon="mail" data-send-code data-wait="{{ $wait }}"><span>Send code</span></x-button>
                         </x-form-actions>
                     </form>
                 @else
                     <h2 class="font-display text-xl font-extrabold text-slate-900">Check your email</h2>
-                    <p class="mt-1 text-sm leading-relaxed text-slate-600 sm:mt-2">The code works for 10 minutes, up to five tries.</p>
+                    <p class="mt-1 text-sm leading-relaxed text-slate-600 sm:mt-2">The code works for <span class="font-bold text-slate-900 tabular-nums" data-code-time="{{ max(0, $pending['expires'] - now()->timestamp) }}">10 minutes</span>, up to five tries.</p>
                     <form method="POST" action="{{ route('profile.verification.confirm', $purpose) }}" class="mt-4 space-y-4 sm:mt-6 sm:space-y-5 short:mt-5">
                         @csrf
                         @method('PATCH')
                         <div>
                             <label class="text-sm font-bold wrap-anywhere text-slate-700" for="code">Code sent to {{ $pending['email'] ?? $user->email }}</label>
                             <input class="code-field mt-2" id="code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" aria-describedby="code-help" required autofocus>
-                            <p class="mt-2 text-xs font-medium text-slate-500" id="code-help">Can't find it? Check your spam folder, or <a class="font-bold text-rose-700 underline decoration-rose-300 underline-offset-4 hover:decoration-rose-700" href="{{ route('profile.verification.show', ['purpose' => $purpose, 'restart' => 1]) }}">start again</a>.</p>
+                            <p class="mt-2 text-xs font-medium text-slate-500" id="code-help">Can't find it? Check your spam folder, or <a class="font-bold text-rose-700 underline decoration-rose-300 underline-offset-4 hover:decoration-rose-700" href="{{ route('profile.verification.show', $purpose) }}">start again</a>.</p>
                         </div>
                         @if ($purpose === 'password')
                             <div class="grid gap-4 sm:grid-cols-2 sm:gap-5">
@@ -89,6 +89,67 @@
                 @endif
             </div>
         </section>
+        @if ($available)
+        <script>
+            (() => {
+                // A page the browser kept from before may show a step that has ended.
+                window.addEventListener('pageshow', (event) => event.persisted && window.location.reload());
+
+                const countdown = (seconds, show, done) => {
+                    const end = Date.now() + seconds * 1000;
+                    const tick = () => {
+                        const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+                        show(left);
+
+                        if (left === 0) {
+                            done();
+                        } else {
+                            window.setTimeout(tick, 250);
+                        }
+                    };
+                    tick();
+                };
+
+                const send = document.querySelector('[data-send-code]');
+
+                if (send && Number(send.dataset.wait) > 0) {
+                    const label = send.querySelector('span');
+                    send.disabled = true;
+                    countdown(Number(send.dataset.wait), (left) => { label.textContent = `Send in ${left}s`; }, () => {
+                        send.disabled = false;
+                        label.textContent = 'Send code';
+                    });
+                }
+
+                const time = document.querySelector('[data-code-time]');
+
+                if (!time) {
+                    return;
+                }
+
+                // Any page of the system ends this step; a refresh, another tab or another app does not.
+                const step = @js(route('profile.verification.cancel', $purpose));
+                document.addEventListener('click', (event) => {
+                    const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+
+                    if (link && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey
+                        && link.target !== '_blank' && link.origin === window.location.origin && link.pathname !== window.location.pathname) {
+                        const data = new FormData();
+                        data.append('_token', @js(csrf_token()));
+                        data.append('_method', 'DELETE');
+                        navigator.sendBeacon(step, data);
+                    }
+                });
+
+                countdown(Number(time.dataset.codeTime), (left) => {
+                    time.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+                }, () => {
+                    document.querySelectorAll('[data-second-step] input:not([type="hidden"])').forEach((input) => { input.value = ''; });
+                    window.location.replace(window.location.href);
+                });
+            })();
+        </script>
+        @endif
     @else
         @php
             $tile = 'profile-row flex min-w-0 items-start gap-3 rounded-2xl border border-rose-100 bg-rose-50/40 px-4 py-2.5';
