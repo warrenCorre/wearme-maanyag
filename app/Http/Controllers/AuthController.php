@@ -199,6 +199,12 @@ class AuthController extends Controller
         ])->onlyInput('email');
     }
 
+    /** Someone is still using an open page. Any request keeps the session, so this one does nothing else. */
+    public function touch(): Response
+    {
+        return response()->noContent();
+    }
+
     public function logout(Request $request)
     {
         Auth::logout();

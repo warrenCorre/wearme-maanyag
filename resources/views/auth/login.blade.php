@@ -12,6 +12,10 @@
         <div class="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800" role="status">{{ session('status') }}</div>
     @endif
 
+    @if (request()->boolean('timeout') && $errors->isEmpty())
+        <div class="mt-6 rounded-xl border border-rose-200 bg-surface px-4 py-3 text-center text-sm font-semibold text-slate-700" role="status">You were logged out because nobody was using the page.</div>
+    @endif
+
     @if ($errors->any())
         <div class="mt-6 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800" role="alert">
             <ul class="list-disc space-y-1 pl-5">

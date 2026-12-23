@@ -385,6 +385,7 @@
 
     {{-- Fixed bars and panels a page adds outside its animated content (a moving parent would carry them along). --}}
     @stack('overlays')
+    <x-idle-logout />
     <template id="maanyag-confirm-avatar"><x-maanyag-avatar mood="concerned" size="72" framed aria-hidden="true" /></template>
     @stack('scripts')
     <x-password-toggle />

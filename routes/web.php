@@ -62,6 +62,10 @@ Route::post('/logout', [AuthController::class, 'logout'])
     ->middleware('auth')
     ->name('logout');
 
+Route::get('/still-here', [AuthController::class, 'touch'])
+    ->middleware('auth')
+    ->name('session.touch');
+
 Route::get('/profile', [ProfileController::class, 'show'])
     ->middleware(['auth', 'role:store_owner,cashier'])
     ->name('profile.show');

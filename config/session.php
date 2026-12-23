@@ -32,7 +32,8 @@ return [
     |
     */
 
-    'lifetime' => (int) env('SESSION_LIFETIME', 120),
+    // One hour at most, whatever the environment says: the store computer is shared (see x-idle-logout).
+    'lifetime' => min(60, (int) env('SESSION_LIFETIME', 60)),
 
     'expire_on_close' => env('SESSION_EXPIRE_ON_CLOSE', false),
 

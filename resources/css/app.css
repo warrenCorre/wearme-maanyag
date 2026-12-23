@@ -1092,8 +1092,8 @@ dialog .maanyag-avatar :is(.mya-float, .mya-shadow, .mya-tag, .mya-sweat) { anim
         margin-top: 1.5rem;
     }
 
-    .signin-content > [role='alert'],
-    .signin-content > [role='alert'] ~ .signin-card {
+    .signin-content > :is([role='alert'], [role='status']):not(:first-child),
+    .signin-content > :is([role='alert'], [role='status']):not(:first-child) ~ .signin-card {
         margin-top: 1rem;
     }
 }

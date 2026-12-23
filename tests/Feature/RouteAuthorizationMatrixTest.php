@@ -36,6 +36,7 @@ class RouteAuthorizationMatrixTest extends TestCase
         'password.update' => self::PUBLIC,
         'password.changed' => self::PUBLIC,
         'logout' => self::SIGNED_IN,
+        'session.touch' => self::SIGNED_IN,
         'profile.show' => self::BOTH,
         'profile.edit' => self::BOTH,
         'profile.update' => self::BOTH,

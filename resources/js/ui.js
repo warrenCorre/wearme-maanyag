@@ -1030,7 +1030,151 @@ function initPhoneSubmitBars() {
     });
 }
 
+/**
+ * Logs out a page nobody uses, for the shared store computer. The server ends an idle session after the same time
+ * (config/session.php), so this only warns first and leaves a clean Login page behind. Moving, typing and scrolling
+ * count, in any tab of the system; while the question is open, only an answer does.
+ */
+function initIdleLogout() {
+    const dialog = document.querySelector('dialog[data-idle-logout]');
+
+    if (!dialog || typeof dialog.showModal !== 'function') {
+        return;
+    }
+
+    const limit = Number(dialog.dataset.limit) * 1000;
+    const warnFor = Math.min(120000, limit / 2);
+    const touchEvery = Math.min(60000, limit / 4);
+    const time = dialog.querySelector('[data-idle-time]');
+    const title = document.title;
+    let lastActive = Date.now();
+    let lastTouch = Date.now();
+    let touchTimer = null;
+    let leaving = false;
+
+    const remember = () => {
+        lastActive = Date.now();
+
+        try {
+            localStorage.setItem('wm.active', String(lastActive));
+        } catch {
+            // Without storage each tab keeps its own time.
+        }
+    };
+    const idleFor = () => {
+        let shared = 0;
+
+        try {
+            shared = Number(localStorage.getItem('wm.active')) || 0;
+        } catch {
+            shared = 0;
+        }
+
+        return Date.now() - Math.max(lastActive, Math.min(shared, Date.now()));
+    };
+
+    const leave = async (timedOut) => {
+        if (leaving) {
+            return;
+        }
+
+        leaving = true;
+        hasUnsavedWork = () => false;
+
+        try {
+            await fetch(dialog.dataset.logout, {
+                method: 'POST',
+                headers: { 'X-CSRF-TOKEN': dialog.dataset.token, 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' },
+                signal: AbortSignal.timeout(5000),
+            });
+        } catch {
+            // Offline or already ended: the server ends the session by itself.
+        }
+
+        window.location.replace(dialog.dataset.login + (timedOut ? '?timeout=1' : ''));
+    };
+
+    const touch = async () => {
+        window.clearTimeout(touchTimer);
+        touchTimer = null;
+        lastTouch = Date.now();
+
+        try {
+            const response = await fetch(dialog.dataset.touch, { headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' } });
+
+            if (response.status === 401) {
+                leave(true);
+            }
+        } catch {
+            // Offline for a moment; the next activity tries again.
+        }
+    };
+
+    const check = () => {
+        const left = limit - idleFor();
+
+        if (left <= 0) {
+            leave(true);
+        } else if (left <= warnFor) {
+            const seconds = Math.ceil(left / 1000);
+            time.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+
+            if (!dialog.open) {
+                dialog.showModal();
+                document.title = 'Still there?';
+            }
+        } else if (dialog.open) {
+            dialog.close();
+        }
+    };
+
+    const stay = () => {
+        remember();
+        dialog.close();
+        touch();
+    };
+
+    const active = () => {
+        if (leaving || dialog.open || Date.now() - lastActive < 1000) {
+            return;
+        }
+
+        // A laptop that was asleep past the limit wakes up here first.
+        if (idleFor() >= limit - warnFor) {
+            check();
+            return;
+        }
+
+        remember();
+        touchTimer ??= window.setTimeout(touch, Math.max(0, lastTouch + touchEvery - Date.now()));
+    };
+
+    remember();
+    // "input" is for words that arrive without a key press, such as voice typing.
+    ['pointerdown', 'pointermove', 'keydown', 'input', 'wheel', 'touchmove'].forEach((type) => document.addEventListener(type, active, { capture: true, passive: true }));
+    dialog.querySelector('[data-idle-stay]').addEventListener('click', stay);
+    dialog.querySelector('[data-idle-leave]').addEventListener('click', () => leave(false));
+    dialog.addEventListener('close', () => { document.title = title; });
+    dialog.addEventListener('cancel', (event) => {
+        event.preventDefault();
+        stay();
+    });
+
+    // Saving a form refreshes the session by itself; a touch at the same moment could lose its message.
+    document.addEventListener('submit', () => {
+        window.clearTimeout(touchTimer);
+        touchTimer = null;
+        lastTouch = Date.now();
+    });
+
+    window.setInterval(check, 1000);
+    window.addEventListener('focus', check);
+    window.addEventListener('pageshow', check);
+    document.addEventListener('visibilitychange', check);
+}
+
 document.addEventListener('DOMContentLoaded', () => {
+    initIdleLogout();
     initPressFor();
     initPhoneSubmitBars();
     initSoftNavigation(initNavigationFeedback());
