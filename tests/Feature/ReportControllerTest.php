@@ -13,6 +13,7 @@ use App\Services\AssistantContextService;
 use App\Services\AssistantCurrentActivityService;
 use App\Services\AssistantDailySnapshotService;
 use App\Services\ReportChartImage;
+use App\Services\ReportPdf;
 use App\Services\ReportService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -724,7 +725,8 @@ class ReportControllerTest extends TestCase
 
         $this->assertStringContainsString('Monthly sales, November 2026', $html);
         $this->assertStringContainsString('₱250.00', $html);
-        $this->assertStringContainsString('<h1>Sales report, November 2026</h1>', $html);
+        $this->assertStringContainsString('<h1>Sales report</h1>', $html);
+        $this->assertStringContainsString('<p class="when">November 2026</p>', $html);
         $this->assertStringNotContainsString('These periods overlap', $html);
         $this->assertStringNotContainsString('Yearly sales', $html);
     }
@@ -885,6 +887,24 @@ class ReportControllerTest extends TestCase
         $this->assertSame(4, $emptyMessages);
     }
 
+    public function test_report_pdfs_carry_the_store_fonts_and_number_every_page(): void
+    {
+        [$owner] = $this->createProductsWithRecordedAndUnknownDates();
+
+        foreach (['reports.sales.export', 'reports.inventory.export'] as $route) {
+            $pdf = $this->actingAs($owner)->get(route($route, ['date' => '2026-11-14', 'format' => 'pdf']))->assertOk()->getContent();
+
+            foreach (['Inter-Regular', 'Inter-Bold', 'Montserrat-ExtraBold'] as $font) {
+                $this->assertStringContainsString($font, $pdf);
+            }
+        }
+
+        // Four periods, each on its own page.
+        $reports = collect(['daily', 'weekly', 'monthly', 'yearly'])->mapWithKeys(fn (string $period): array => [$period => app(ReportService::class)->salesReport($period, CarbonImmutable::parse('2026-11-14'))])->all();
+        $document = app(ReportPdf::class)->make('reports.exports.sales', ['reports' => $reports, 'date' => '2026-11-14']);
+        $this->assertSame(4, $document->getDomPDF()->getCanvas()->get_page_count());
+    }
+
     public function test_inventory_pdf_view_includes_recorded_and_unknown_collection_dates(): void
     {
         [, $datedProduct, $legacyProduct] = $this->createProductsWithRecordedAndUnknownDates();
@@ -897,7 +917,7 @@ class ReportControllerTest extends TestCase
             'lowStockCount' => 0,
         ])->render();
 
-        $this->assertStringContainsString('Collection Date', $html);
+        $this->assertStringContainsString('Collection date', $html);
         $this->assertStringContainsString('Oct 15, 2026', $html);
         $this->assertStringContainsString('Not recorded', $html);
     }
@@ -934,7 +954,7 @@ class ReportControllerTest extends TestCase
             'lowStockCount' => 0,
         ])->render();
 
-        $this->assertStringContainsString('Stock Adjustment History', $html);
+        $this->assertStringContainsString('Stock adjustment history', $html);
         $this->assertStringContainsString('Synthetic Pants', $html);
         $this->assertStringContainsString('Dec 3, 2026 12:30 AM', $html);
         $this->assertStringContainsString('&lt;script&gt;', $html);
@@ -958,8 +978,8 @@ class ReportControllerTest extends TestCase
         ])->render();
 
         $this->assertStringContainsString('Low stock details', $html);
-        $this->assertStringContainsString('All Active Products', $html);
-        $this->assertStringContainsString('Stock Adjustment History', $html);
+        $this->assertStringContainsString('All active products', $html);
+        $this->assertStringContainsString('Stock adjustment history', $html);
         $this->assertStringContainsString('Synthetic damage', $html);
         $this->assertStringContainsString('Oct 15, 2026', $html);
 
@@ -1180,7 +1200,7 @@ class ReportControllerTest extends TestCase
             'lowStockCount' => 0,
             'stockChartImage' => app(ReportChartImage::class)->stockBars(ReportChartImage::topStockProducts(app(ReportService::class)->inventoryProducts())),
         ])->render();
-        $this->assertStringContainsString('Top 10 Active Products by Units in Stock', $html);
+        $this->assertStringContainsString('Top 10 active products by units in stock', $html);
         $this->assertSame(1, substr_count($html, 'class="stock-chart" src="data:image/png;base64,'));
     }
 
@@ -1207,7 +1227,7 @@ class ReportControllerTest extends TestCase
         $pdf->assertOk();
         $this->assertSame(2, substr_count($pdf->getContent(), '/Subtype /Image'), 'The graph and the logo.');
         $image = app(ReportChartImage::class)->stockBars(ReportChartImage::topStockProducts(collect()));
-        $this->assertSame([1000, 160], array_slice(getimagesizefromstring(base64_decode($image)), 0, 2));
+        $this->assertSame([1600, 220], array_slice(getimagesizefromstring(base64_decode($image)), 0, 2));
     }
 
     /**

@@ -19,29 +19,35 @@
         .(str_ends_with($format, '_change') && $value != 0 ? ($value > 0 ? ' up' : ' down') : '');
 @endphp
 <body>
-    @include('reports.exports._header', ['title' => $report['title']])
+    @include('reports.exports._header', ['title' => $report['title'], 'when' => $report['period'] === null ? $generatedAt->format('M j, Y') : $report['period'].($report['compared_with'] === null ? '' : ' vs '.$report['compared_with'])])
 
-    @if ($report['points'] !== [])
-        <div class="points">
-            <p class="heading">Main points</p>
-            <table>
-                @foreach ($report['points'] as $point)
-                    <tr><td class="dot">&bull;</td><td>{{ $point }}</td></tr>
-                @endforeach
-            </table>
-        </div>
-    @endif
-
-    @if ($report['notes'] ?? null)
-        <div class="notes">
-            <p class="heading">Maanyag's notes</p>
-            <table>
-                @foreach ($report['notes']['items'] as $note)
-                    <tr><td class="dot">{{ $loop->iteration }}.</td><td>{{ $note }}</td></tr>
-                @endforeach
-            </table>
-            <p class="by">Written by AI from the figures in this file on {{ $report['notes']['written'] }}. Use your own judgement before acting on them.</p>
-        </div>
+    @if ($report['points'] !== [] || ($report['notes'] ?? null))
+        <table class="pair"><tr>
+            @if ($report['points'] !== [])
+                <td class="half" @if ($report['notes'] ?? null) width="50%" style="padding-right: 5px;" @endif>
+                    <div class="box">
+                        <p class="heading">Main points</p>
+                        <table>
+                            @foreach ($report['points'] as $point)
+                                <tr><td class="dot">&bull;</td><td>{{ $point }}</td></tr>
+                            @endforeach
+                        </table>
+                    </div>
+                </td>
+            @endif
+            @if ($report['notes'] ?? null)
+                <td class="half" @if ($report['points'] !== []) width="50%" style="padding-left: 5px;" @endif>
+                    <div class="box pinkbox">
+                        <img class="bag" src="{{ \App\Services\ReportPdf::picture('report-maanyag.png') }}" alt="">
+                        <p class="heading">Maanyag's notes</p>
+                        @foreach ($report['notes']['items'] as $note)
+                            <p style="margin-bottom: 4px; font-size: 9.5px;"><b style="color: #cc2a64;">{{ $loop->iteration }}.</b> {{ $note }}</p>
+                        @endforeach
+                        <p class="by">Written by AI from the figures in this file on {{ $report['notes']['written'] }}. Use your own judgement before acting on them.</p>
+                    </div>
+                </td>
+            @endif
+        </tr></table>
     @endif
 
     @foreach ($report['sections'] as $section)
@@ -55,12 +61,12 @@
             @elseif ($section['name'] === 'sales_totals' && ! $report['compared_with'])
                 <table class="cards"><tr>
                     @foreach ($section['rows'] as [[$label], [$value, $format]])
-                        <td width="25%"><p class="label">{{ $label }}</p><p class="value">{{ $display($value, $format) }}</p></td>
+                        <td width="25%"><div class="card"><p class="label">{{ $label }}</p><p class="value">{{ $display($value, $format) }}</p></div></td>
                     @endforeach
                 </tr></table>
             @else
                 @isset($charts[$section['name']])
-                    <img class="chart" src="data:image/png;base64,{{ $charts[$section['name']] }}" alt="">
+                    <div class="chart-box"><img class="chart" src="data:image/png;base64,{{ $charts[$section['name']] }}" alt=""></div>
                 @endisset
                 <table class="report">
                     <thead><tr>
@@ -72,7 +78,7 @@
                         @foreach ($section['rows'] as $row)
                             <tr>
                                 @foreach ($row as [$value, $format])
-                                    <td class="{{ $class($value, $format) }}">{{ $display($value, $format) }}@if ($format === 'percent')<div class="track"><div style="width: {{ (int) $value }}%"></div></div>@endif</td>
+                                    <td class="{{ $class($value, $format) }}">@if ($section['name'] === 'low_stock' && $loop->index === 2 && $value === 0)<span class="pill out">Sold out</span>&nbsp; @endif {{ $display($value, $format) }}@if ($format === 'percent')<div class="track"><div style="width: {{ (int) $value }}%"></div></div>@endif</td>
                                 @endforeach
                             </tr>
                         @endforeach

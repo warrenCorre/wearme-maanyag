@@ -1,13 +1,13 @@
-@inject('images', 'App\Services\ReportChartImage')
-<table class="foot"><tr><td>Calculated from the store records of Wear Me Maanyag</td><td class="num page"></td></tr></table>
+{{-- The title without its dates, which stand on their own line. --}}
+@php($heading = \Illuminate\Support\Str::replaceLast(', '.$when, '', $title))
+<div class="foot">Calculated from the store records of Wear Me Maanyag</div>
 
-<table class="header">
-    <tr>
-        <td class="logo"><img src="data:image/png;base64,{{ $images->logo() }}" alt=""></td>
-        <td>
-            <p class="store">Wear Me Maanyag</p>
-            <h1>{{ $title }}</h1>
-        </td>
-        <td class="meta">Made on<br>{{ $generatedAt->format('M j, Y') }}<br>{{ $generatedAt->format('g:i A') }}</td>
-    </tr>
-</table>
+<div class="header">
+    <img class="back" src="{{ \App\Services\ReportPdf::picture('report-header.jpg') }}" alt="">
+    <div @class(['title', 'long' => mb_strlen($heading) > 34])>
+        <p class="store">Wear Me Maanyag</p>
+        <h1>{{ $heading }}</h1>
+        <p class="when">{{ ucfirst($when) }}</p>
+    </div>
+    <p class="meta">Made on<br>{{ $generatedAt->format('M j, Y') }}<br>{{ $generatedAt->format('g:i A') }}</p>
+</div>

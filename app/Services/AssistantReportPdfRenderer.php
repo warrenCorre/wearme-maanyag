@@ -2,11 +2,12 @@
 
 namespace App\Services;
 
-use Barryvdh\DomPDF\Facade\Pdf;
 use Symfony\Component\HttpFoundation\Response;
 
 class AssistantReportPdfRenderer
 {
+    public function __construct(private ReportPdf $pdf) {}
+
     /** @param array{date: string, sections: list<array<string, mixed>>} $report */
     public function render(AssistantReportSpec $spec, array $report): Response
     {
@@ -28,9 +29,9 @@ class AssistantReportPdfRenderer
             $sections[] = $section;
         }
 
-        return Pdf::loadView('reports.exports.assistant-report', [
+        return $this->pdf->make('reports.exports.assistant-report', [
             'date' => $report['date'], 'sections' => $sections, 'generatedAt' => now('Asia/Manila'),
-        ])->setOption('isFontSubsettingEnabled', true)->stream('maanyag-report-'.$report['date'].'.'.$spec->format);
+        ])->stream('maanyag-report-'.$report['date'].'.'.$spec->format);
     }
 
     private function display(mixed $value, string $format): string

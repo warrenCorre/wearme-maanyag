@@ -1,0 +1,1 @@
+<span @class(['pill', 'out' => $quantity <= 0, 'low' => $quantity > 0 && $quantity <= $alert, 'ok' => $quantity > $alert && $quantity > 0])>{{ $quantity <= 0 ? 'Out of stock' : ($quantity <= $alert ? 'Low stock' : 'Available') }}</span>

@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exports\AssistantReportExport;
 use App\Services\RecordsBackupService;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Services\ReportPdf;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -18,7 +18,7 @@ class RecordsBackupController extends Controller
     /** A longer PDF takes too much time and memory for one request, while Excel stays light. */
     private const MAX_PDF_ROWS = 1000;
 
-    public function __invoke(Request $request, RecordsBackupService $backups): Response
+    public function __invoke(Request $request, RecordsBackupService $backups, ReportPdf $pdf): Response
     {
         $validated = $request->validate([
             'month' => ['required', 'string', Rule::in(array_keys($backups->months()))],
@@ -45,8 +45,7 @@ class RecordsBackupController extends Controller
 
             set_time_limit(90);
 
-            $response = Pdf::loadView('reports.exports.custom-report', ['report' => $report, 'charts' => [], 'generatedAt' => CarbonImmutable::now('Asia/Manila')])
-                ->setOption('isFontSubsettingEnabled', true)
+            $response = $pdf->make('reports.exports.custom-report', ['report' => $report, 'charts' => [], 'generatedAt' => CarbonImmutable::now('Asia/Manila')])
                 ->download($filename.'.pdf');
         }
 

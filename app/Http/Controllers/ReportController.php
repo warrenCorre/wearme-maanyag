@@ -10,8 +10,8 @@ use App\Services\AssistantReportSpec;
 use App\Services\AssistantSalesCalendarDate;
 use App\Services\ReportChartImage;
 use App\Services\ReportExportService;
+use App\Services\ReportPdf;
 use App\Services\ReportService;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -172,7 +172,7 @@ class ReportController extends Controller
     }
 
     /** The report the Owner described to Maanyag. The signed link holds only the chosen options. */
-    public function assistantCustomReport(Request $request, AssistantReportBuilder $builder, ReportChartImage $chartImage): Response
+    public function assistantCustomReport(Request $request, AssistantReportBuilder $builder, ReportChartImage $chartImage, ReportPdf $pdf): Response
     {
         $validated = $request->validate([
             'format' => ['required', Rule::in(['pdf', 'excel'])],
@@ -208,9 +208,9 @@ class ReportController extends Controller
                 }
             }
 
-            $response = Pdf::loadView('reports.exports.custom-report', [
+            $response = $pdf->make('reports.exports.custom-report', [
                 'report' => $report, 'charts' => $charts, 'generatedAt' => $now,
-            ])->setOption('isFontSubsettingEnabled', true)->stream($filename.'.pdf');
+            ])->stream($filename.'.pdf');
         }
 
         $response->headers->set('Cache-Control', 'private, no-store');
