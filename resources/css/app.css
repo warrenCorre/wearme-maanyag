@@ -202,12 +202,31 @@
     }
 
     /*
-     * In-page filter and tab changes update the list without a page load (see ui.js); it dims only when that is slow.
+     * In-page filter and tab changes update the list without a page load (see ui.js). Only when that is slow, the
+     * words in it turn into soft bars in the same places, and the pictures wait.
      * Only on pages that do this: Maanyag's chat is also "busy" while answering, and must stay clear to read.
      */
     [data-soft-nav] [aria-busy='true'] {
-        opacity: 0.6;
-        transition: opacity 120ms linear;
+        pointer-events: none;
+        animation: skeleton-pulse 1.4s ease-in-out infinite;
+
+        & * {
+            color: transparent !important;
+        }
+
+        & :is(p, h2, h3, h4, dt, dd, th, td, li, span, strong, time, a, button, label):not(:has(*)) {
+            background: linear-gradient(var(--bone), var(--bone)) left center / min(100%, 9rem) min(100%, 0.8em) no-repeat !important;
+            border-color: transparent !important;
+            box-shadow: none !important;
+        }
+
+        & .text-right:not(:has(*)) {
+            background-position: right center !important;
+        }
+
+        & :is(img, svg, canvas) {
+            opacity: 0.15;
+        }
     }
 
     html[data-soft-swapped] [data-soft-region] .page-enter,
@@ -231,6 +250,56 @@
     .nav-progress.is-loading {
         opacity: 1;
         animation: nav-progress 8s cubic-bezier(0.1, 0.6, 0.2, 1) forwards;
+    }
+}
+
+/* The outline of a page that is slow to arrive (initPageSkeleton in ui.js). */
+:root {
+    --bone: color-mix(in srgb, var(--color-rose-200) 55%, var(--color-slate-200));
+}
+
+.page-skeleton {
+    position: fixed;
+    bottom: 0;
+    z-index: 20;
+    overflow: hidden;
+    /* The page's own backdrop, so only the content seems to change. */
+    background: inherit;
+    animation: backdrop-in 180ms ease-out backwards;
+
+    /* One light passes over all the bars together. */
+    &::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(100deg, transparent 35%, rgb(255 255 255 / 0.55) 50%, transparent 65%);
+        translate: -100% 0;
+        animation: skeleton-light 1.6s ease-in-out infinite;
+        pointer-events: none;
+    }
+}
+
+:root[data-scheme='dark'] .page-skeleton::after {
+    background: linear-gradient(100deg, transparent 35%, rgb(255 255 255 / 0.06) 50%, transparent 65%);
+}
+
+@layer components {
+    .bone {
+        display: block;
+        border-radius: 0.5rem;
+        background: var(--bone);
+    }
+}
+
+@keyframes skeleton-light {
+    to {
+        translate: 100% 0;
+    }
+}
+
+@keyframes skeleton-pulse {
+    50% {
+        opacity: 0.55;
     }
 }
 
@@ -2688,8 +2757,13 @@ main[data-fit] {
         --page-room: calc(100dvh - 7.5rem);
     }
 
-    main[data-fit] > [data-soft-region] {
+    main[data-fit] > [data-soft-region],
+    .page-skeleton > .is-fit {
         padding-block: 1.25rem 1rem;
+    }
+
+    .page-skeleton > .is-fit > div + div {
+        margin-top: 1.25rem;
     }
 
     main[data-fit] .page-enter {

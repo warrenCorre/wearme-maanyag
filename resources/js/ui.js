@@ -504,6 +504,143 @@ function initNavigationFeedback() {
 }
 
 /**
+ * A page that takes longer than 300ms shows its own outline (components/page-skeletons.blade.php) over the content
+ * area, and a menu item lights up the moment it is pressed. The page underneath stays as it is, so everything can
+ * be taken back when the visit is stopped, fails, or the person comes back with the Back button.
+ */
+function initPageSkeleton() {
+    const main = document.getElementById('main-content');
+    const barTitle = document.querySelector('[data-bar-title]');
+    const pages = Array.from(document.querySelectorAll('template[data-page-skeleton]')).flatMap((template) => JSON.parse(template.dataset.pages)
+        .map(({ pattern, title }) => ({ template, title, pattern: new RegExp(pattern) })));
+
+    if (!main || pages.length === 0) {
+        return;
+    }
+
+    let timer = null;
+    let layer = null;
+    let undoHighlight = null;
+    let oldBarTitle = null;
+
+    const reset = () => {
+        window.clearTimeout(timer);
+        layer?.remove();
+        layer = null;
+        undoHighlight?.();
+        undoHighlight = null;
+
+        if (oldBarTitle !== null) {
+            barTitle.innerHTML = oldBarTitle;
+            oldBarTitle = null;
+        }
+    };
+
+    const show = ({ template, title }) => {
+        const area = main.getBoundingClientRect();
+        const bar = document.querySelector('[data-app-bar]')?.getBoundingClientRect();
+        const shape = template.dataset.pageSkeleton;
+        const isChat = shape === 'chat';
+
+        layer = document.createElement('div');
+        layer.className = 'page-skeleton';
+        layer.style.insetInlineStart = `${Math.max(0, area.left)}px`;
+        layer.style.width = `${area.width}px`;
+        layer.style.top = `${Math.max(0, bar?.bottom ?? 0)}px`;
+
+        const page = document.createElement('div');
+        page.className = isChat ? 'mx-auto h-full max-w-7xl sm:px-8 sm:py-5 lg:px-6 lg:py-8 xl:px-10' : 'mx-auto max-w-7xl px-4 py-5 sm:px-8 lg:px-6 lg:py-8 xl:px-10';
+        // Short laptop screens: the pages that fit the screen start higher (main[data-fit] in app.css).
+        page.classList.toggle('is-fit', !isChat && shape !== 'dashboard');
+        page.setAttribute('aria-hidden', 'true');
+        page.append(template.content.cloneNode(true));
+        page.querySelector('[data-skeleton-title]')?.append(title);
+
+        const status = document.createElement('p');
+        status.className = 'sr-only';
+        status.setAttribute('role', 'status');
+        layer.append(page, status);
+        document.body.append(layer);
+        status.textContent = title === '' ? 'Loading page' : `Loading ${title}`;
+
+        if (barTitle) {
+            oldBarTitle = barTitle.innerHTML;
+            barTitle.textContent = title;
+        }
+
+        // On phones the open menu would cover it.
+        if (document.querySelector('[data-sidebar-open]')?.getAttribute('aria-expanded') === 'true') {
+            document.querySelector('[data-sidebar-close]')?.click();
+        }
+    };
+
+    const highlight = (link) => {
+        const current = document.querySelector('.sidebar-nav a[aria-current="page"]');
+
+        if (!link.matches('.sidebar-nav a') || link === current) {
+            return;
+        }
+
+        const pill = current?.querySelector('[data-nav-pill]');
+
+        if (!pill) {
+            return;
+        }
+
+        const swap = (from, to) => {
+            const start = pill.getBoundingClientRect();
+            const [fromIcon, toIcon] = [from, to].map((item) => item.querySelector(':scope > span:not([data-nav-pill], .rail-label)'));
+            [from.className, to.className] = [to.className, from.className];
+            [fromIcon.className, toIcon.className] = [toIcon.className, fromIcon.className];
+            from.removeAttribute('aria-current');
+            to.setAttribute('aria-current', 'page');
+            to.prepend(pill);
+
+            return start.top - pill.getBoundingClientRect().top;
+        };
+        const distance = swap(current, link);
+
+        if (!window.prefersReducedMotion()) {
+            pill.animate([{ translate: `0 ${distance}px` }, { translate: '0 0' }], { duration: 260, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+        }
+
+        undoHighlight = () => swap(link, current);
+    };
+
+    document.addEventListener('click', (event) => {
+        const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+
+        if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
+            || link.target === '_blank' || link.hasAttribute('download') || link.origin !== window.location.origin) {
+            return;
+        }
+
+        const next = new URL(link.href);
+        const page = pages.find(({ pattern }) => pattern.test(next.pathname));
+
+        if (!page || (next.hash !== '' && next.pathname === window.location.pathname && next.search === window.location.search)) {
+            return;
+        }
+
+        // After every other handler, which may keep the person here (unsaved work, a filter on this page).
+        window.setTimeout(() => {
+            if (event.defaultPrevented) {
+                return;
+            }
+
+            reset();
+            highlight(link);
+            timer = window.setTimeout(() => show(page), 300);
+        });
+    });
+
+    window.addEventListener('pageshow', reset);
+    // The visit was stopped, or turned out to be a file.
+    window.navigation?.addEventListener('navigateerror', reset);
+    document.addEventListener('keydown', (event) => event.key === 'Escape' && layer && reset());
+}
+
+/**
  * In-page filters, tabs, search and pagination on opted-in pages ([data-soft-nav]) change only what is
  * different (see patch.js) instead of reloading everything: the rest of the page, the scroll position and
  * the focus stay put, and the back button still works. Pointing at a filter already starts loading it, and
@@ -897,6 +1034,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initPressFor();
     initPhoneSubmitBars();
     initSoftNavigation(initNavigationFeedback());
+    initPageSkeleton();
     initToasts();
     initConfirmations();
     initUnsavedGuard();

@@ -98,7 +98,7 @@
                 {!! $icon('sidebar', 'h-6 w-6') !!}
             </button>
             {{-- A page can give the bar a shorter name ("bar_title") when its own title is long. --}}
-            <p class="min-w-0 flex-1 truncate font-display text-lg font-extrabold tracking-tight text-slate-900" aria-hidden="true">@hasSection('bar_title') @yield('bar_title') @else @yield('page_title') @endif</p>
+            <p class="min-w-0 flex-1 truncate font-display text-lg font-extrabold tracking-tight text-slate-900" aria-hidden="true" data-bar-title>@hasSection('bar_title') @yield('bar_title') @else @yield('page_title') @endif</p>
             <a class="shrink-0 rounded-full p-1 focus-visible:outline-2 focus-visible:outline-rose-500" href="{{ request()->fullUrl() }}" title="Reload this page" data-logo-refresh>
                 <img class="h-9 w-9 rounded-full ring-2 ring-surface dark:ring-rose-300" src="{{ asset('images/wear-me-maanyag-logo-200.webp') }}" alt="Wear Me Maanyag logo, reload this page" width="36" height="36">
             </a>
@@ -308,6 +308,8 @@
             </div>
         </main>
     </div>
+
+    <x-page-skeletons />
 
     <script>
         (function () {
