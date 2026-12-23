@@ -127,6 +127,25 @@ class StoreEmailTest extends TestCase
         $this->assertTrue(Hash::check('synthetic-password-123', $this->cashier->fresh()->password));
     }
 
+    public function test_the_code_email_attaches_nothing_and_shows_the_logo_only_from_a_public_address(): void
+    {
+        config(['mail.default' => 'array', 'app.url' => 'https://store.example.test']);
+        Notification::route('mail', 'owner@example.test')->notifyNow(new ProfileVerificationCode('200640', 'email'));
+        $email = Mail::mailer('array')->getSymfonyTransport()->messages()->sole()->getOriginalMessage();
+
+        $this->assertSame([], $email->getAttachments());
+        $this->assertStringContainsString("url('https://store.example.test/images/email-logo.png')", $email->getHtmlBody());
+        $this->assertStringNotContainsString('<img', $email->getHtmlBody());
+        $this->assertFileExists(public_path('images/email-logo.png'));
+        // Every digit stays plain text, so the code can be selected and copied; each zero carries a slash.
+        $this->assertStringContainsString('200640', strip_tags($email->getHtmlBody()));
+        $this->assertSame(3, substr_count($email->getHtmlBody(), 'linear-gradient('));
+        $this->assertStringContainsString('200640', $email->getTextBody());
+
+        config(['app.url' => 'http://localhost:8000']);
+        $this->assertStringNotContainsString('url(', (string) (new ProfileVerificationCode('123456', 'email'))->toMail(new AnonymousNotifiable)->render());
+    }
+
     public function test_a_changed_email_is_told_to_the_old_address(): void
     {
         Notification::fake();
@@ -164,7 +183,7 @@ class StoreEmailTest extends TestCase
 
     public function test_every_email_has_the_store_name_a_logo_and_a_plain_version(): void
     {
-        config(['mail.default' => 'array']);
+        config(['mail.default' => 'array', 'app.url' => 'https://store.example.test']);
         $link = new ResetPasswordLink('synthetic-token', 'owner@example.test');
 
         foreach ([$link, new ProfileVerificationCode('012345', 'password'), new AccountChanged('email', 'December 23, 2026, 9:00 AM'), new TestEmail] as $notice) {
@@ -176,8 +195,8 @@ class StoreEmailTest extends TestCase
 
         foreach ($messages as $message) {
             $this->assertSame('Wear Me Maanyag', $message->getFrom()[0]->getName());
-            $this->assertStringContainsString('cid:', $message->getHtmlBody());
-            $this->assertCount(1, $message->getAttachments());
+            $this->assertStringContainsString('https://store.example.test/images/email-logo.png', $message->getHtmlBody());
+            $this->assertCount(0, $message->getAttachments());
             $this->assertStringNotContainsString('Laravel', $message->getHtmlBody().$message->getTextBody().$message->getSubject());
             $this->assertStringNotContainsString('<', $message->getTextBody());
         }

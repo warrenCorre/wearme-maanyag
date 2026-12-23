@@ -2026,6 +2026,7 @@ body:is(.overflow-hidden, :has(dialog[open])) .ask-buddy:not(.is-entering, .is-g
     border-radius: 0;
     outline: none;
     font: 700 1.5rem/1 ui-monospace, 'Cascadia Mono', Consolas, monospace;
+    font-variant-numeric: slashed-zero;
     letter-spacing: calc(var(--slot) + var(--gap) - 1ch);
     color: var(--color-slate-900);
     background: repeating-linear-gradient(90deg, var(--color-rose-50) 0 var(--slot), transparent 0 calc(var(--slot) + var(--gap))),

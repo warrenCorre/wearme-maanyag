@@ -1,4 +1,3 @@
-@inject('images', 'App\Services\ReportChartImage')
 {{-- Email apps ignore most CSS, so this uses tables and inline styles only. --}}
 <!DOCTYPE html>
 <html lang="en">
@@ -15,10 +14,16 @@
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width: 480px; background-color: #ffffff; border: 1px solid #fccfdf; border-radius: 20px; font-family: Arial, Helvetica, sans-serif; color: #24151d;">
                     <tr>
                         <td align="center" style="padding: 28px 28px 0;">
-                            @isset($message)
-                                <img src="{{ $message->embedData(base64_decode($images->logo()), 'wear-me-maanyag.png', 'image/png') }}" alt="Wear Me Maanyag" width="84" height="84" style="display: block; border: 0;">
-                            @endisset
-                            <h1 style="margin: 18px 0 0; font-size: 22px; line-height: 1.3; color: #24151d;">{{ $heading }}</h1>
+                            {{-- Loaded from the store's site and not attached, or Gmail offers it as a file. As a background it leaves no broken picture where images are blocked, such as in Spam. --}}
+                            @if ($logo)
+                                <table role="presentation" cellpadding="0" cellspacing="0" style="margin: 0 auto 12px;">
+                                    <tr>
+                                        <td width="88" height="88" style="width: 88px; height: 88px; font-size: 0; line-height: 0; background-image: url('{{ $logo }}'); background-position: center; background-repeat: no-repeat; background-size: 88px 88px;">&nbsp;</td>
+                                    </tr>
+                                </table>
+                            @endif
+                            <p style="margin: 0; font-size: 17px; line-height: 1.3; font-weight: bold; color: #cc2a64;">Wear Me Maanyag</p>
+                            <h1 style="margin: 14px 0 0; font-size: 22px; line-height: 1.3; color: #24151d;">{{ $heading }}</h1>
                         </td>
                     </tr>
                     <tr>
@@ -28,7 +33,8 @@
                             @endforeach
 
                             @if ($code)
-                                <p style="margin: 22px 0 0; padding: 16px 10px; background-color: #ffe7ef; border-radius: 14px; font-size: 32px; line-height: 1.2; font-weight: bold; letter-spacing: 8px; color: #a81f52;">{{ $code }}</p>
+                                {{-- The same space on both sides of every digit keeps the code centred. A zero gets a slash drawn inside it, and is still copied as a plain 0. --}}
+                                <p style="margin: 22px 0 0; padding: 16px 10px; background-color: #ffe7ef; border-radius: 14px; font-size: 32px; line-height: 1.2; font-weight: bold; text-align: center; white-space: nowrap; color: #a81f52;">@foreach (str_split($code) as $digit)<span style="padding: 0 5px;{{ $digit === '0' ? ' background-image: linear-gradient(to bottom right, transparent 43%, #a81f52 43%, #a81f52 57%, transparent 57%); background-position: center 47%; background-repeat: no-repeat; background-size: 9px 15px;' : '' }}">{{ $digit }}</span>@endforeach</p>
                             @endif
 
                             @if ($action)

@@ -66,7 +66,8 @@
                         @method('PATCH')
                         <div>
                             <label class="text-sm font-bold wrap-anywhere text-slate-700" for="code">Code sent to {{ $pending['email'] ?? $user->email }}</label>
-                            <input class="code-field mt-2" id="code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required autofocus>
+                            <input class="code-field mt-2" id="code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" aria-describedby="code-help" required autofocus>
+                            <p class="mt-2 text-xs font-medium text-slate-500" id="code-help">Can't find it? Check your spam folder too.</p>
                         </div>
                         @if ($purpose === 'password')
                             <div>
