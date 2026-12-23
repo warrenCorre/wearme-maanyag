@@ -91,7 +91,7 @@ class UnpaidPaymentController extends Controller
         $transaction = $this->settledTransaction($transaction);
         $widthMillimetres = $request->query('width') === '58' ? 58 : 80;
         $widthPoints = $widthMillimetres * 72 / 25.4;
-        $heightPoints = 330 + ($transaction->items->count() * 42);
+        $heightPoints = 330 + ($transaction->items->count() * 42) + ($transaction->refunds->count() * 48);
 
         return Pdf::loadView('unpaid.receipt-pdf', ['transaction' => $transaction])
             ->setPaper([0, 0, $widthPoints, $heightPoints])
@@ -105,7 +105,7 @@ class UnpaidPaymentController extends Controller
             404
         );
 
-        return $transaction->load(['user', 'items.product', 'unpaidPayment']);
+        return $transaction->load(['user', 'items.product', 'unpaidPayment', 'refunds.items.product']);
     }
 
     /**

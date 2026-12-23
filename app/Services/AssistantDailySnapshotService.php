@@ -194,7 +194,7 @@ class AssistantDailySnapshotService
         [$start, $end] = $this->reportService->salesRangeUtc('daily', $day);
 
         $row = DB::table('tbl_sales_transactions')
-            ->where('payment_status', '!=', SalesTransaction::CANCELLED)
+            ->whereNotIn('payment_status', SalesTransaction::NOT_COUNTED)
             ->where('transaction_date', '>=', $start)
             ->where('transaction_date', '<', $end)
             ->selectRaw('COUNT(*) as transaction_count')

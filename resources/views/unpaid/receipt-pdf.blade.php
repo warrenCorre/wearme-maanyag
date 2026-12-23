@@ -51,6 +51,9 @@
     <div class="rule"></div>
     <table>
         <tr><td class="strong">TOTAL</td><td class="right strong">{{ $money($transaction->total_amount) }}</td></tr>
+        @foreach ($transaction->refunds as $refund)
+            <tr><td class="muted">Refunded {{ $refund->created_at->copy()->setTimezone('Asia/Manila')->format('M d, Y') }}<br>{{ $refund->itemSummary() }}</td><td class="right">{{ $money($refund->amount) }}</td></tr>
+        @endforeach
         <tr><td class="muted">Paid</td><td class="right">{{ $money($payment?->amount_paid ?? 0) }}</td></tr>
         <tr><td class="muted">Balance</td><td class="right">{{ $money($payment?->balance ?? 0) }}</td></tr>
     </table>

@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Models\SaleRefund;
+use App\Models\SaleRefundItem;
 use App\Models\SalesTransaction;
 use App\Models\SalesTransactionItem;
 use App\Models\StoreActivity;
@@ -77,7 +79,7 @@ class RecordsBackupService
         [$start, $end] = $this->window($month);
         $name = $month->format('F Y');
         $sales = $this->sales()
-            ->with(['items' => fn ($query) => $query->orderBy('id'), 'items.product' => fn ($query) => $query->withTrashed(), 'unpaidPayment', 'user'])
+            ->with(['items' => fn ($query) => $query->orderBy('id'), 'items.product' => fn ($query) => $query->withTrashed(), 'unpaidPayment', 'user', 'refunds'])
             ->where('transaction_date', '>=', $start)
             ->where('transaction_date', '<', $end)
             ->orderBy('transaction_date')
@@ -91,6 +93,8 @@ class RecordsBackupService
             ->orderBy('created_at')
             ->orderBy('id')
             ->get();
+        $refunds = SaleRefund::query()->with(['items.product', 'salesTransaction', 'refundedBy'])
+            ->where('created_at', '>=', $start)->where('created_at', '<', $end)->orderBy('created_at')->orderBy('id')->get();
         $customers = $sales->filter(fn (SalesTransaction $sale): bool => filled($sale->customer_name) || filled($sale->customer_contact) || filled($sale->delivery_address));
 
         return [
@@ -98,11 +102,12 @@ class RecordsBackupService
             'period' => $name,
             'compared_with' => null,
             'filter' => null,
-            'points' => $this->points($sales, $customers->isNotEmpty(), CarbonImmutable::now('UTC')->lessThan($end)),
+            'points' => $this->points($sales, (float) $refunds->sum('amount'), $customers->isNotEmpty(), CarbonImmutable::now('UTC')->lessThan($end)),
             'sections' => [
                 $this->salesSection($sales, $name),
                 $this->itemsSection($sales, $name),
                 $this->paymentsSection($entries, $name),
+                $this->refundsSection($refunds, $name),
                 [
                     'name' => 'backup_customers', 'title' => 'Customers',
                     'scope' => 'Details given for the sales of '.$name.'. Keep this part private',
@@ -117,15 +122,16 @@ class RecordsBackupService
     }
 
     /** @return list<string> */
-    private function points(Collection $sales, bool $hasCustomers, bool $isUnfinished): array
+    private function points(Collection $sales, float $refunded, bool $hasCustomers, bool $isUnfinished): array
     {
-        $counted = $sales->reject(fn (SalesTransaction $sale): bool => $this->isCancelled($sale));
-        $cancelled = $sales->count() - $counted->count();
+        $counted = $sales->reject(fn (SalesTransaction $sale): bool => in_array($sale->payment_status, SalesTransaction::NOT_COUNTED, true));
+        $cancelled = $sales->filter(fn (SalesTransaction $sale): bool => $this->isCancelled($sale))->count();
         $unpaid = $counted->sum(fn (SalesTransaction $sale): float => $sale->unpaidPayment?->status === 'pending' ? (float) $sale->unpaidPayment->balance : 0);
 
         return array_values(array_filter([
             sprintf('%s %s worth ₱%s', number_format($counted->count()), $counted->count() === 1 ? 'sale' : 'sales', number_format((float) $counted->sum('total_amount'), 2))
                 .($cancelled > 0 ? sprintf(', not counting %d cancelled.', $cancelled) : '.'),
+            $refunded > 0 ? sprintf('₱%s was refunded in this month.', number_format($refunded, 2)) : null,
             $unpaid > 0 ? sprintf('₱%s of it was still unpaid when this file was made.', number_format($unpaid, 2)) : null,
             $isUnfinished ? 'The month was not over yet when this file was made. Download it again after the month ends.' : null,
             $hasCustomers ? 'This file has customer names, contact numbers and addresses. Keep it private.' : null,
@@ -135,11 +141,11 @@ class RecordsBackupService
     /** @return array<string, mixed> */
     private function salesSection(Collection $sales, string $month): array
     {
-        $counted = $sales->reject(fn (SalesTransaction $sale): bool => $this->isCancelled($sale));
+        $counted = $sales->reject(fn (SalesTransaction $sale): bool => in_array($sale->payment_status, SalesTransaction::NOT_COUNTED, true));
 
         return [
             'name' => 'backup_sales', 'title' => 'Sales',
-            'scope' => 'Every sale recorded in '.$month.'. The total does not count cancelled sales',
+            'scope' => 'Every sale recorded in '.$month.'. Refunded items are already taken off, and cancelled sales are not counted',
             'columns' => ['Sale no.', 'Date', 'Sold through', 'Status', 'Recorded by', 'Total'], 'widths' => [18, 24, 16, 26, 24, 16],
             'rows' => $sales->map(fn (SalesTransaction $sale): array => [
                 [$sale->transaction_no, 'text'],
@@ -205,10 +211,33 @@ class RecordsBackupService
         ];
     }
 
+    /** @return array<string, mixed> */
+    private function refundsSection(Collection $refunds, string $month): array
+    {
+        return [
+            'name' => 'backup_refunds', 'title' => 'Refunds',
+            'scope' => 'Items that came back in '.$month.', from sales of any month',
+            'columns' => ['Sale no.', 'Refunded', 'Product', 'Quantity', 'Reason', 'Back in stock', 'Refunded by', 'Amount'], 'widths' => [18, 22, 30, 11, 20, 13, 20, 14],
+            'rows' => $refunds->flatMap(fn (SaleRefund $refund): array => $refund->items->map(fn (SaleRefundItem $item): array => [
+                [$refund->salesTransaction->transaction_no, 'text'],
+                [$this->time($refund->created_at), 'text'],
+                [$item->product?->product_name ?? 'Removed product', 'text'],
+                [$item->quantity, 'count'],
+                [SaleRefund::REASONS[$refund->reason] ?? 'Other', 'text'],
+                [$refund->restocked ? 'Yes' : 'No', 'text'],
+                [$refund->refundedBy?->name ?? '-', 'text'],
+                [(float) $item->subtotal, 'money'],
+            ])->all())->all(),
+            'total' => [['Total', 'text'], ['', 'text'], ['', 'text'], [(int) $refunds->sum(fn (SaleRefund $refund): int => (int) $refund->items->sum('quantity')), 'count'], ['', 'text'], ['', 'text'], ['', 'text'], [(float) $refunds->sum('amount'), 'money']],
+            'empty' => 'Nothing was refunded in this month.',
+        ];
+    }
+
     private function status(SalesTransaction $sale): string
     {
         return match ($sale->payment_status) {
-            'paid' => $sale->unpaidPayment instanceof UnpaidPayment ? 'Paid later' : 'Paid',
+            'paid' => ($sale->unpaidPayment instanceof UnpaidPayment ? 'Paid later' : 'Paid').($sale->refunds->isNotEmpty() ? ', partly refunded' : ''),
+            SalesTransaction::REFUNDED => 'Refunded',
             'partially_paid' => 'Partly paid',
             SalesTransaction::CANCELLED => 'Cancelled'.(isset(SalesTransaction::CANCEL_REASONS[$sale->unpaidPayment?->cancel_reason]) ? ': '.lcfirst(SalesTransaction::CANCEL_REASONS[$sale->unpaidPayment->cancel_reason]) : ''),
             default => 'Unpaid',

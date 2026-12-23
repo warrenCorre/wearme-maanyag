@@ -11,12 +11,18 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class SalesTransaction extends Model
 {
     /**
-     * Name of the global scope that hides cancelled sales from every Eloquent query,
-     * so totals, lists and Maanyag answers never count a cancelled sale.
+     * Name of the global scope that hides cancelled and fully refunded sales from every Eloquent query,
+     * so totals, lists and Maanyag answers never count them.
      */
     public const NOT_CANCELLED_SCOPE = 'not_cancelled';
 
     public const CANCELLED = 'cancelled';
+
+    /** Every item came back. A partly refunded sale stays paid, with only what the customer kept. */
+    public const REFUNDED = 'refunded';
+
+    /** Statuses that no total counts. Raw queries must leave these out themselves. */
+    public const NOT_COUNTED = [self::CANCELLED, self::REFUNDED];
 
     /**
      * Reasons an Owner may give when cancelling an unpaid sale.
@@ -49,7 +55,7 @@ class SalesTransaction extends Model
     protected static function booted(): void
     {
         static::addGlobalScope(self::NOT_CANCELLED_SCOPE, function (Builder $builder): void {
-            $builder->where($builder->qualifyColumn('payment_status'), '!=', self::CANCELLED);
+            $builder->whereNotIn($builder->qualifyColumn('payment_status'), self::NOT_COUNTED);
         });
     }
 
@@ -61,6 +67,35 @@ class SalesTransaction extends Model
         ];
     }
 
+    /** The status to show: a paid sale with something refunded says so. Load `refunds` first. */
+    public function displayStatus(): string
+    {
+        return $this->payment_status === 'paid' && $this->refunds->isNotEmpty() ? 'partly_refunded' : $this->payment_status;
+    }
+
+    /**
+     * What the refund window needs. Load `items.product`, `refunds.items.product` and `refunds.refundedBy` first.
+     *
+     * @return array{number: string, url: string, total: string, items: list<array{id: int, name: string, quantity: int, cents: int}>, refunds: list<array{title: string, items: string, detail: string}>}
+     */
+    public function refundDetails(): array
+    {
+        return [
+            'number' => $this->transaction_no,
+            'url' => route('sales.refund', $this),
+            'total' => (string) $this->total_amount,
+            'items' => $this->payment_status !== 'paid' ? [] : $this->items->map(fn (SalesTransactionItem $item): array => [
+                'id' => $item->id, 'name' => $item->product?->product_name ?? 'Removed product',
+                'quantity' => $item->quantity, 'cents' => (int) round((float) $item->unit_price * 100),
+            ])->values()->all(),
+            'refunds' => $this->refunds->map(fn (SaleRefund $refund): array => [
+                'title' => '₱'.number_format((float) $refund->amount, 2).' · '.$refund->created_at->copy()->setTimezone('Asia/Manila')->format('M j, Y g:i A'),
+                'items' => $refund->itemSummary(),
+                'detail' => (SaleRefund::REASONS[$refund->reason] ?? 'Other').' · '.($refund->restocked ? 'Back in stock' : 'Not back in stock').' · '.($refund->refundedBy?->name ?? '-'),
+            ])->values()->all(),
+        ];
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'recorded_by')->withTrashed();
@@ -69,6 +104,11 @@ class SalesTransaction extends Model
     public function items(): HasMany
     {
         return $this->hasMany(SalesTransactionItem::class, 'transaction_id');
+    }
+
+    public function refunds(): HasMany
+    {
+        return $this->hasMany(SaleRefund::class, 'transaction_id')->orderBy('id');
     }
 
     public function unpaidPayment(): HasOne

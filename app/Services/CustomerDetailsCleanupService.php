@@ -52,7 +52,8 @@ class CustomerDetailsCleanupService
             ->withoutGlobalScope(SalesTransaction::NOT_CANCELLED_SCOPE)
             ->where(fn (Builder $sale) => $sale->whereNotNull('customer_name')->orWhereNotNull('customer_contact')->orWhereNotNull('delivery_address'))
             ->where(fn (Builder $sale) => $sale
-                ->where(fn (Builder $paid) => $paid->where('payment_status', 'paid')->where('transaction_date', '<', $cutoff)->whereDoesntHave('unpaidPayment'))
+                ->where(fn (Builder $refunded) => $refunded->where('payment_status', SalesTransaction::REFUNDED)->whereDoesntHave('refunds', fn (Builder $refund) => $refund->where('created_at', '>=', $cutoff)))
+                ->orWhere(fn (Builder $paid) => $paid->where('payment_status', 'paid')->where('transaction_date', '<', $cutoff)->whereDoesntHave('unpaidPayment'))
                 ->orWhere(fn (Builder $settled) => $settled->where('payment_status', 'paid')->whereHas('unpaidPayment', $closedBefore('settled', 'payment_date')))
                 ->orWhere(fn (Builder $cancelled) => $cancelled->where('payment_status', SalesTransaction::CANCELLED)->whereHas('unpaidPayment', $closedBefore(SalesTransaction::CANCELLED, 'cancelled_at'))));
     }

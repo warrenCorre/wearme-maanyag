@@ -51,7 +51,7 @@ class RecordsBackupTest extends TestCase
         $this->product->delete();
 
         $report = $this->report('2026-11');
-        [$sales, $items, $payments, $customers] = $report['sections'];
+        [$sales, $items, $payments, , $customers] = $report['sections'];
 
         $this->assertSame(['WM-FIRST', 'WM-CANCELLED', 'WM-PENDING', 'WM-LAST'], array_map(fn (array $row): string => $row[0][0], $sales['rows']));
         $this->assertSame(['Paid', 'Cancelled: returned to sender', 'Partly paid', 'Paid'], array_map(fn (array $row): string => $row[3][0], $sales['rows']));
@@ -80,7 +80,7 @@ class RecordsBackupTest extends TestCase
         $excel = $this->download('2026-11', 'excel')->assertOk()->assertDownload('records-backup-2026-11.xlsx');
         $this->assertStringContainsString('no-store', (string) $excel->headers->get('Cache-Control'));
         $workbook = IOFactory::load($excel->baseResponse->getFile()->getPathname());
-        $this->assertSame(['Main points', 'Sales', 'Items sold', 'Unpaid sale payments', 'Customers'], $workbook->getSheetNames());
+        $this->assertSame(['Main points', 'Sales', 'Items sold', 'Unpaid sale payments', 'Refunds', 'Customers'], $workbook->getSheetNames());
         $this->assertSame('=HYPERLINK("x")', $workbook->getSheetByName('Customers')->getCell('B6')->getValue());
         $this->assertSame('s', $workbook->getSheetByName('Customers')->getCell('B6')->getDataType());
         $this->assertEquals(200, $workbook->getSheetByName('Sales')->getCell('F7')->getValue());

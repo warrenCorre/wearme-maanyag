@@ -51,6 +51,7 @@
                 <a class="{{ $pillBase }} {{ $activeRange === 'week' ? $pillOn : $pillOff }}" href="{{ route('sales', $baseQuery + ['range' => 'week']) }}">This week</a>
                 <a class="{{ $pillBase }} {{ $activeRange === 'month' ? $pillOn : $pillOff }}" href="{{ route('sales', $baseQuery + ['range' => 'month']) }}">This month</a>
                 <a class="{{ $pillBase }} {{ $activeRange === 'custom' ? $pillOn : $pillOff }}" href="{{ route('sales', $baseQuery + ['range' => 'custom']) }}">Custom range</a>
+                <a class="{{ $pillBase }} {{ $activeRange === 'refunded' ? $pillOn : $pillOff }}" href="{{ route('sales', $baseQuery + ['range' => 'refunded']) }}">Refunded</a>
                 </div>
                 <x-search-field :value="$filters['q'] ?? ''" placeholder="Search sales..." label="Search sales" />
             </div>
@@ -87,19 +88,19 @@
                     @php($soldAt = $transaction->transaction_date?->copy()?->setTimezone('Asia/Manila'))
                     @php($itemCount = $transaction->items->sum('quantity'))
                     @php($saleType = $transaction->sale_type === 'walk_in' ? 'Walk-in' : 'Online')
-                    @php($statusTone = ['paid' => 'text-emerald-700', 'partially_paid' => 'text-blue-700', 'unpaid' => 'text-amber-800'][$transaction->payment_status] ?? 'text-slate-600')
+                    @php($statusTone = ['paid' => 'text-emerald-700', 'partially_paid' => 'text-blue-700', 'unpaid' => 'text-amber-800'][$transaction->displayStatus()] ?? 'text-slate-600')
                     <x-list-row :sheet="'sale-sheet-'.$transaction->id">
                         {{ $transaction->transaction_no }}
                         <x-slot:subtitle>{{ $soldAt?->format('M d, g:i A') }} · {{ $saleType }} · {{ $itemCount }} {{ Str::plural('item', $itemCount) }}</x-slot:subtitle>
                         <x-slot:aside>
                             <span class="text-sm font-extrabold tabular-nums text-slate-900">₱{{ number_format((float) $transaction->total_amount, 2) }}</span>
-                            <span class="text-[11px] font-bold {{ $statusTone }}">{{ str_replace('_', ' ', ucfirst($transaction->payment_status)) }}</span>
+                            <span class="text-[11px] font-bold {{ $statusTone }}">{{ str_replace('_', ' ', ucfirst($transaction->displayStatus())) }}</span>
                         </x-slot:aside>
                         <x-slot:sheet_content>
                             <x-action-sheet :id="'sale-sheet-'.$transaction->id" :title="$transaction->transaction_no" :subtitle="$soldAt?->format('M d, Y g:i A')">
                                 <x-slot:details>
                                     <div><dt class="text-xs font-semibold text-slate-500">Total</dt><dd class="font-bold text-slate-800">₱{{ number_format((float) $transaction->total_amount, 2) }}</dd></div>
-                                    <div><dt class="text-xs font-semibold text-slate-500">Status</dt><dd class="mt-0.5"><x-status-badge :status="$transaction->payment_status" /></dd></div>
+                                    <div><dt class="text-xs font-semibold text-slate-500">Status</dt><dd class="mt-0.5"><x-status-badge :status="$transaction->displayStatus()" /></dd></div>
                                     <div><dt class="text-xs font-semibold text-slate-500">Sale type</dt><dd class="font-bold text-slate-800">{{ $saleType }}@if ($transaction->online_platform)<span class="block text-xs font-medium text-slate-500">{{ $transaction->online_platform }}</span>@endif</dd></div>
                                     <div><dt class="text-xs font-semibold text-slate-500">Items</dt><dd class="font-bold text-slate-800">{{ $itemCount }}</dd></div>
                                     <div class="col-span-2"><dt class="text-xs font-semibold text-slate-500">Recorded by</dt><dd class="font-bold text-slate-800">{{ $transaction->user->name }}</dd></div>
@@ -107,6 +108,9 @@
                                 @if ($isOwner && $transaction->payment_status === 'paid')
                                     <x-button class="w-full" size="lg" variant="outline" icon="printer" :data-receipt-open="$transaction->id" :data-receipt-download="route('receipts.download', $transaction)">Receipt</x-button>
                                     <x-button class="w-full" size="lg" variant="outline" icon="download" :href="route('receipts.download', $transaction)">Download</x-button>
+                                    <x-button class="w-full" size="lg" variant="outline" icon="restore" :data-refund-open="json_encode($transaction->refundDetails())">Refund</x-button>
+                                @elseif ($isOwner && $transaction->payment_status === 'refunded')
+                                    <x-button class="w-full" size="lg" variant="outline" icon="restore" :data-refund-open="json_encode($transaction->refundDetails())">Refund details</x-button>
                                 @elseif ($isOwner)
                                     <p class="text-center text-xs font-semibold text-slate-500">The receipt is ready once this sale is paid.</p>
                                 @endif
@@ -128,7 +132,7 @@
                             <th class="px-3 py-3">Sale type</th>
                             <th class="px-3 py-3">Status</th>
                             @if ($isOwner)
-                                <th class="px-3 py-3">Receipt</th>
+                                <th class="px-3 py-3">Actions</th>
                             @endif
                         </tr>
                     </thead>
@@ -147,20 +151,23 @@
                                     @endif
                                 </td>
                                 <td data-label="Status" class="px-3 py-4">
-                                    <x-status-badge :status="$transaction->payment_status" />
+                                    <x-status-badge :status="$transaction->displayStatus()" />
                                 </td>
                                 @if ($isOwner)
-                                    <td data-label="Receipt" class="px-3 py-4">
+                                    <td data-label="Actions" class="px-3 py-4">
                                         @if ($transaction->payment_status === 'paid')
                                             <div class="flex items-center gap-1">
                                                 <x-icon-button icon="printer" label="Print" :context="$transaction->transaction_no" :data-receipt-open="$transaction->id" :data-receipt-download="route('receipts.download', $transaction)" />
                                                 <x-icon-button icon="download" label="Download" :context="$transaction->transaction_no" :href="route('receipts.download', $transaction)" />
+                                                <x-icon-button icon="restore" label="Refund" :context="$transaction->transaction_no" :data-refund-open="json_encode($transaction->refundDetails())" />
                                             </div>
                                             <template id="receipt-template-{{ $transaction->id }}">
                                                 @include('receipts.partials.document', ['transaction' => $transaction])
                                             </template>
+                                        @elseif ($transaction->payment_status === 'refunded')
+                                            <x-icon-button icon="restore" label="Refund details" :context="$transaction->transaction_no" :data-refund-open="json_encode($transaction->refundDetails())" />
                                         @else
-                                            <span class="text-xs font-semibold text-slate-500">Ready once paid</span>
+                                            <span class="text-xs font-semibold text-slate-500">Receipt ready once paid</span>
                                         @endif
                                     </td>
                                 @endif
@@ -174,6 +181,8 @@
     </section>
 
     @if ($isOwner && $transactions->isNotEmpty())
+        @include('sales.refund-dialog')
+
         <dialog class="sheet-dialog m-auto w-full max-w-xl overflow-visible border-0 bg-transparent p-0 backdrop:bg-slate-950/70" data-receipt-modal aria-labelledby="receipt-modal-title">
             <div class="sheet-dialog__panel max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-3xl border border-rose-100 bg-surface p-5 shadow-lift sm:p-6">
                 <div class="flex items-start justify-between gap-4 border-b border-rose-100 pb-4">

@@ -13,6 +13,12 @@ class InventoryAdjustment extends Model
      */
     public const REASON_SALE_CANCELLED = 'sale_cancelled';
 
+    /** Restock written when the Owner refunds a paid sale and puts the items back. */
+    public const REASON_SALE_REFUNDED = 'sale_refunded';
+
+    /** Stock that came back from a sale, which is not a "non-sales adjustment". */
+    public const SALE_REVERSALS = [self::REASON_SALE_CANCELLED, self::REASON_SALE_REFUNDED];
+
     protected $table = 'tbl_inventory_adjustments';
 
     protected $fillable = [

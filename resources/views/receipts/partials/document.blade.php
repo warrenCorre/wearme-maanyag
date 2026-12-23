@@ -36,6 +36,16 @@
         <span class="font-black" style="font-weight: 900;">₱{{ number_format((float) $transaction->total_amount, 2) }}</span>
     </div>
 
+    @foreach ($transaction->refunds as $refund)
+        <div class="mt-3 text-xs" style="font-size: 0.75rem; margin-top: 0.75rem;" data-receipt-refund>
+            <div class="flex justify-between gap-4" style="display: flex; justify-content: space-between; gap: 1rem;"><span class="font-bold text-slate-500" style="color: #64748b; font-weight: 700;">Refunded {{ $refund->created_at->copy()->setTimezone('Asia/Manila')->format('M d, Y') }}</span><span class="font-bold" style="font-weight: 700;">₱{{ number_format((float) $refund->amount, 2) }}</span></div>
+            <div class="font-medium text-slate-500" style="color: #64748b;">{{ $refund->itemSummary() }}</div>
+        </div>
+    @endforeach
+    @if ($transaction->refunds->isNotEmpty())
+        <p class="mt-1 text-xs font-medium text-slate-500" style="color: #64748b; font-size: 0.75rem; margin: 0.25rem 0 0;">The total above is what remains after the refund.</p>
+    @endif
+
     @if ($transaction->unpaidPayment)
         <div class="mt-3 space-y-1 text-xs" style="font-size: 0.75rem; margin-top: 0.75rem;">
             <div class="flex justify-between gap-4" style="display: flex; justify-content: space-between; gap: 1rem;"><span class="font-bold text-slate-500" style="color: #64748b; font-weight: 700;">Customer</span><span class="font-bold" style="font-weight: 700;">{{ $transaction->customer_name ?? '-' }}</span></div>

@@ -81,6 +81,7 @@ class RouteAuthorizationMatrixTest extends TestCase
         'assistant.report.custom' => self::OWNER,
         'sales' => self::OWNER,
         'sales.create' => self::BOTH,
+        'sales.refund' => self::OWNER,
         'sales.store' => self::BOTH,
         'receipts.index' => self::BOTH,
         'receipts.download' => self::BOTH,
