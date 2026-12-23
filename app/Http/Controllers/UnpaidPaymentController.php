@@ -221,6 +221,7 @@ class UnpaidPaymentController extends Controller
                 }),
             ],
             'products.*.quantity' => ['required', 'integer', 'min:1', 'max:100000'],
+            'products.*.expected_price' => ['nullable', 'decimal:0,2', 'min:0', 'max:99999999.99'],
 
             'customer_name' => ['required', 'string', 'max:150'],
             'customer_contact' => ['required', 'string', 'max:20'],

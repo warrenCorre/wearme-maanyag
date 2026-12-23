@@ -154,6 +154,7 @@ class SalesTransactionController extends Controller
                 }),
             ],
             'items.*.quantity' => ['nullable', 'required_with:items.*.product_id', 'integer', 'min:1', 'max:100000'],
+            'items.*.expected_price' => ['nullable', 'decimal:0,2', 'min:0', 'max:99999999.99'],
             'customer_name' => ['nullable', 'required_if:sale_type,online', 'exclude_unless:sale_type,online', 'string', 'max:150'],
             'customer_contact' => ['nullable', 'required_if:sale_type,online', 'exclude_unless:sale_type,online', 'string', 'max:20'],
             'delivery_address' => ['nullable', 'required_if:sale_type,online', 'exclude_unless:sale_type,online', 'string', 'max:255'],

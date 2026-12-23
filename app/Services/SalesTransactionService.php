@@ -79,12 +79,14 @@ class SalesTransactionService
 
                 $preparedItems[] = [
                     'product' => $product,
+                    'expected_price' => $item['expected_price'] ?? null,
                     'quantity' => $quantity,
                     'unit_price' => number_format($unitPriceCents / 100, 2, '.', ''),
                     'subtotal' => number_format($subtotalCents / 100, 2, '.', ''),
                 ];
             }
 
+            SaleLineChecks::rejectChangedPrices($preparedItems, 'items');
             SaleLineChecks::rejectTooLargeTotal($totalCents, 'items');
 
             $transaction = SalesTransaction::create([

@@ -55,12 +55,14 @@ class UnpaidPaymentService
 
                 $items[] = [
                     'product' => $product,
+                    'expected_price' => $row['expected_price'] ?? null,
                     'quantity' => $quantity,
                     'unit_price_cents' => $unitPriceCents,
                     'subtotal_cents' => $subtotalCents,
                 ];
             }
 
+            SaleLineChecks::rejectChangedPrices($items, 'products');
             SaleLineChecks::rejectTooLargeTotal($totalCents, 'products');
             $amountPaidCents = $this->toCents($data['amount_paid'] ?? 0);
 
