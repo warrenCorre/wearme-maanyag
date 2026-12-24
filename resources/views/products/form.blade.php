@@ -43,12 +43,12 @@
                                     <label class="text-sm font-bold text-slate-700" for="category_id">Category</label>
                                     <a class="inline-flex items-center gap-1 text-xs font-bold text-rose-700 hover:underline" href="{{ route('categories.index') }}"><x-icon name="plus" class="h-3.5 w-3.5" /> Categories</a>
                                 </div>
-                        <select class="mt-2 w-full rounded-xl border border-rose-200 bg-surface px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="category_id" name="category_id" required {{ $categories->isEmpty() ? 'disabled' : '' }}>
+                        <x-select class="mt-2 w-full rounded-xl border border-rose-200 bg-surface px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="category_id" name="category_id" required :disabled="$categories->isEmpty()">
                             <option value="">Select a category</option>
                             @foreach ($categories as $category)
                                 <option value="{{ $category->id }}" @selected((string) old('category_id', $product->category_id) === (string) $category->id)>{{ $category->category_name }}</option>
                             @endforeach
-                        </select>
+                        </x-select>
                     </div>
                     <div>
                         <label class="text-sm font-bold text-slate-700" for="collection_date">Collection date</label>

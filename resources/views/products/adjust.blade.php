@@ -43,11 +43,11 @@
             </div>
             <div>
                 <label class="text-sm font-bold text-slate-700" for="reason_kind">Reason type</label>
-                <select class="mt-2 w-full rounded-xl border border-rose-200 bg-surface px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="reason_kind" name="reason_kind" required>
+                <x-select class="mt-2 w-full rounded-xl border border-rose-200 bg-surface px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="reason_kind" name="reason_kind" required>
                     <option value="">Select reason type</option>
                     <option value="damaged" @selected(old('reason_kind') === 'damaged')>Damaged item (decrease only)</option>
                     <option value="other" @selected(old('reason_kind') === 'other')>Other non-sales reason</option>
-                </select>
+                </x-select>
             </div>
             <div class="rounded-2xl border border-rose-100 bg-rose-50/60 px-4 py-3 text-sm font-semibold text-slate-700 md:col-span-2 short:py-2" data-stock-preview data-current-stock="{{ $product->quantity }}" aria-live="polite">
                 Stock after this adjustment: <span class="font-display text-lg font-extrabold text-rose-700" data-stock-preview-value>{{ $product->quantity }}</span>

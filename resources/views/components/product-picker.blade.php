@@ -18,12 +18,12 @@
         </div>
         <div class="w-full sm:w-52">
             <label class="sr-only" for="product-category">Category</label>
-            <select class="{{ $fieldClass }} py-2.5" id="product-category">
+            <x-select class="{{ $fieldClass }} py-2.5" id="product-category">
                 <option value="">All categories</option>
                 @foreach ($categories as $category)
                     <option value="{{ $category->id }}">{{ $category->category_name }}</option>
                 @endforeach
-            </select>
+            </x-select>
         </div>
     </div>
 

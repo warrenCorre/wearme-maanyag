@@ -26,12 +26,12 @@
                 {{-- Phones: the person on one row, both dates side by side below. --}}
                 <div class="grid w-full grid-cols-2 items-center gap-x-3 gap-y-2 text-sm font-bold text-slate-700 sm:flex sm:w-auto sm:flex-wrap sm:gap-2">
                     <label class="max-xl:sr-only" for="filter_person">Person</label>
-                    <select class="{{ $fieldClass }} max-sm:col-span-2 sm:w-40" id="filter_person" name="person">
+                    <x-select class="{{ $fieldClass }} max-sm:col-span-2 sm:w-40" id="filter_person" name="person">
                         <option value="">Everyone</option>
                         @foreach ($people as $id => $name)
                             <option value="{{ $id }}" @selected((int) ($filters['person'] ?? 0) === $id)>{{ $name }}</option>
                         @endforeach
-                    </select>
+                    </x-select>
                     <div class="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
                         <label for="filter_from">From</label>
                         <input class="{{ $fieldClass }} w-full min-w-0 sm:w-auto" type="date" id="filter_from" name="from" value="{{ $filters['from'] ?? '' }}">

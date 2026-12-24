@@ -138,11 +138,11 @@
                         </div>
                         <form class="flex flex-wrap items-center gap-2 sm:shrink-0" method="POST" action="{{ route('profile.settings.backup') }}" data-download>
                             @csrf
-                            <select class="{{ $inputClass }} sm:w-44" id="backup_month" name="month" aria-describedby="backup_month_hint">
+                            <x-select class="{{ $inputClass }} sm:w-44" id="backup_month" name="month" aria-describedby="backup_month_hint">
                                 @foreach ($backupMonths as $value => $label)
                                     <option value="{{ $value }}" @selected(old('month', $missingBackupMonth === null ? null : array_search($missingBackupMonth, $backupMonths, true)) === $value)>{{ $label }}</option>
                                 @endforeach
-                            </select>
+                            </x-select>
                             <x-button class="flex-1 sm:flex-none" type="submit" name="format" value="excel" size="sm" variant="outline" icon="sheet" aria-label="Download records backup in Excel">Excel</x-button>
                             <x-button class="flex-1 sm:flex-none" type="submit" name="format" value="pdf" size="sm" variant="outline" icon="file-text" aria-label="Download records backup in PDF">PDF</x-button>
                         </form>
