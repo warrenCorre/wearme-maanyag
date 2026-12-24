@@ -523,6 +523,12 @@ input[readonly]:not([type="hidden"]) {
     color: var(--color-slate-600);
 }
 
+@keyframes select-list-in {
+    from {
+        opacity: 0;
+    }
+}
+
 /*
  * Dropdowns: the open list in the store's own look. They stay real select fields, so the keyboard, screen readers,
  * required checks and our scripts keep working. Browsers without this feature show their usual list.
@@ -585,18 +591,8 @@ input[readonly]:not([type="hidden"]) {
             background-color: var(--color-surface);
             color: var(--color-slate-700);
             box-shadow: var(--shadow-lift);
-            opacity: 0;
-            transition: opacity 140ms var(--ease-standard), overlay 140ms allow-discrete, display 140ms allow-discrete;
-        }
-
-        ::picker(select):popover-open {
-            opacity: 1;
-        }
-
-        @starting-style {
-            ::picker(select):popover-open {
-                opacity: 0;
-            }
+            /* Visible unless the animation runs. The production build drops ::picker(select):popover-open, so never hide it here. */
+            animation: select-list-in 140ms var(--ease-standard);
         }
 
         option {
