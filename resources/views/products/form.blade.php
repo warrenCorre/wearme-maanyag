@@ -31,8 +31,16 @@
             <div class="mt-6 grid gap-6 short:mt-4 xl:grid-cols-[minmax(0,1fr)_17rem]">
                 <div class="grid content-start gap-5 md:grid-cols-2 short:gap-4">
                     <div>
-                        <label class="text-sm font-bold text-slate-700" for="product_code">Product code / SKU</label>
-                        <input class="mt-2 w-full rounded-xl border border-rose-200 bg-surface px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="text" id="product_code" name="product_code" value="{{ old('product_code', $product->product_code) }}" maxlength="50" required>
+                        <div class="flex min-h-6 items-center justify-between gap-3">
+                            <label class="text-sm font-bold text-slate-700" for="product_code">Product code / SKU</label>
+                            @unless ($product->exists)
+                                <span class="text-xs font-medium text-slate-500" id="product_code_hint">Filled in for you</span>
+                            @endunless
+                        </div>
+                        @unless ($product->exists)
+                            <input type="hidden" name="suggested_code" value="{{ old('suggested_code', $nextCode) }}">
+                        @endunless
+                        <input class="mt-2 w-full rounded-xl border border-rose-200 bg-surface px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="text" id="product_code" name="product_code" value="{{ old('product_code', $product->product_code ?? $nextCode ?? '') }}" maxlength="50" required @unless ($product->exists) aria-describedby="product_code_hint" @endunless>
                     </div>
                     <div>
                         <label class="text-sm font-bold text-slate-700" for="product_name">Product name</label>

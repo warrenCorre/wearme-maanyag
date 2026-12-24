@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Services\StoreActivityRecorder;
 use App\Services\StoreSettingsService;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -15,10 +16,14 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Number;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class ProductController extends Controller
 {
+    /** How many times a new product may look for a free automatic code when several people save at once. */
+    private const CODE_ATTEMPTS = 5;
+
     public function __construct(private StoreActivityRecorder $activities) {}
 
     public function index(Request $request): View
@@ -114,31 +119,66 @@ class ProductController extends Controller
         return view('products.form', [
             'product' => new Product(['low_stock_threshold' => $settings->defaultLowStockThreshold()]),
             'categories' => $this->activeCategories(),
+            'nextCode' => Product::nextCode(),
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
-        $validated = $this->validateProduct($request);
+        // The code is still the one the form filled in, so the system may move it to the next free number.
+        $hasAutomaticCode = $request->filled('product_code') && $request->input('product_code') === $request->input('suggested_code');
+        $validated = $this->validateProduct($request, hasAutomaticCode: $hasAutomaticCode);
         $validated['image'] = $request->file('image')->store('products', 'public');
         $validated['status'] = 'active';
         $validated['created_by'] = Auth::id();
         $validated['updated_by'] = Auth::id();
 
-        DB::transaction(function () use ($validated): void {
-            $product = Product::create($validated);
-            $this->activities->record('product_created', 'product', $product->id, (int) Auth::id());
-        });
+        $product = $this->createProduct($validated, $hasAutomaticCode);
 
         // Items from one collection usually share these, so the next form starts with them filled in.
         if ($request->boolean('add_another')) {
             return redirect()->route('products.create')
                 ->withInput($request->only(['category_id', 'collection_date', 'low_stock_threshold']))
-                ->with('status', "{$validated['product_name']} was added. You can add the next one now.");
+                ->with('status', "{$product->product_name} was added as {$product->product_code}. You can add the next one now.");
         }
 
         return redirect()->route('products.index')
-            ->with('status', 'Product created successfully.');
+            ->with('status', "{$product->product_name} was added as {$product->product_code}.");
+    }
+
+    /**
+     * Save a new product. When somebody else took its automatic code first, it gets the next free one. When the
+     * product holding that code has the same name, the same form was sent twice, so nothing more is added.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    private function createProduct(array $validated, bool $hasAutomaticCode): Product
+    {
+        for ($attempt = 1; ; $attempt++) {
+            try {
+                return DB::transaction(function () use ($validated): Product {
+                    $product = Product::create($validated);
+                    $this->activities->record('product_created', 'product', $product->id, (int) Auth::id());
+
+                    return $product;
+                });
+            } catch (UniqueConstraintViolationException) {
+                $code = $validated['product_code'];
+                $isSameProduct = Product::withTrashed()->where('product_code', $code)->value('product_name') === $validated['product_name'];
+
+                if (! $hasAutomaticCode || $isSameProduct || $attempt >= self::CODE_ATTEMPTS) {
+                    Storage::disk('public')->delete($validated['image']);
+
+                    throw ValidationException::withMessages([
+                        'product_code' => $isSameProduct
+                            ? "{$validated['product_name']} was already added as {$code}. To add another one like it, type a different code."
+                            : 'The product code has already been taken.',
+                    ]);
+                }
+
+                $validated['product_code'] = Product::nextCode();
+            }
+        }
     }
 
     public function edit(Product $product): View
@@ -260,7 +300,7 @@ class ProductController extends Controller
             ->get();
     }
 
-    private function validateProduct(Request $request, ?Product $product = null): array
+    private function validateProduct(Request $request, ?Product $product = null, bool $hasAutomaticCode = false): array
     {
         $imageRule = $product?->exists
             ? ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048']
@@ -271,7 +311,8 @@ class ProductController extends Controller
                 'required',
                 'string',
                 'max:50',
-                Rule::unique('tbl_products', 'product_code')->ignore($product?->id),
+                // An automatic code that is taken moves to the next one while saving.
+                ...($hasAutomaticCode ? [] : [Rule::unique('tbl_products', 'product_code')->ignore($product?->id)]),
             ],
             'product_name' => ['required', 'string', 'max:150'],
             'category_id' => [
