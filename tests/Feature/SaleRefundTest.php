@@ -8,11 +8,11 @@ use App\Models\Product;
 use App\Models\SalesTransaction;
 use App\Models\UnpaidPayment;
 use App\Models\User;
-use App\Services\AssistantAppGuide;
-use App\Services\AssistantDailySnapshotService;
-use App\Services\AssistantPrivacyFilter;
-use App\Services\AssistantStockAdjustmentService;
-use App\Services\AssistantStoreFactsService;
+use App\Services\Assistant\AssistantAppGuide;
+use App\Services\Assistant\AssistantDailySnapshotService;
+use App\Services\Assistant\AssistantPrivacyFilter;
+use App\Services\Assistant\AssistantStockAdjustmentService;
+use App\Services\Assistant\AssistantStoreFactsService;
 use App\Services\CustomerDetailsCleanupService;
 use App\Services\RecordsBackupService;
 use App\Services\ReportService;
@@ -94,7 +94,7 @@ class SaleRefundTest extends TestCase
 
         foreach ([
             ['items' => [$item->id => 2]], ['items' => [$item->id => 0]], ['items' => [$item->id => -1]], ['items' => []],
-            ['items' => [$other->items()->sole()->id => 1]], ['reason' => 'changed_mind'], ['restock' => ''], ['expected_total' => '300.00'],
+            ['items' => [$other->items()->sole()->id => 1]], ['reason' => 'changed_mind'], ['restock' => ''], ['expected_total' => '300.00'], ['expected_total' => '1e999'],
         ] as $change) {
             $this->actingAs($this->owner)->from(route('sales'))->post(route('sales.refund', $sale), [...$valid, ...$change])->assertSessionHasErrors();
         }

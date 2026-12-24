@@ -18,12 +18,12 @@
         </div>
         <div class="w-full sm:w-52">
             <label class="sr-only" for="product-category">Category</label>
-            <select class="{{ $fieldClass }} py-2.5" id="product-category">
+            <x-select class="{{ $fieldClass }} py-2.5" id="product-category">
                 <option value="">All categories</option>
                 @foreach ($categories as $category)
                     <option value="{{ $category->id }}">{{ $category->category_name }}</option>
                 @endforeach
-            </select>
+            </x-select>
         </div>
     </div>
 
@@ -65,6 +65,8 @@
                         <td class="hidden px-3 py-3 text-right font-semibold tabular-nums text-slate-700 sm:table-cell xl:max-2xl:px-1.5">{{ $product->quantity }}</td>
                         <td class="px-3 py-3 sm:px-4 xl:max-2xl:px-2">
                             <input type="hidden" name="{{ $name }}[{{ $product->id }}][product_id]" value="{{ $product->id }}" data-product-input @disabled($quantity < 1)>
+                            {{-- The price on screen, never an old one, so the server can tell when it changed since. --}}
+                            <input type="hidden" name="{{ $name }}[{{ $product->id }}][expected_price]" value="{{ $product->price }}" data-product-input @disabled($quantity < 1)>
                             <div class="flex items-center justify-center gap-1.5">
                                 <button class="flex h-8 w-8 items-center justify-center rounded-full border border-rose-200 bg-surface text-base font-bold text-rose-700 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40" type="button" data-step="-1" aria-label="Remove one {{ $product->product_name }}">−</button>
                                 <label class="sr-only" for="quantity_{{ $product->id }}">Quantity of {{ $product->product_name }}</label>
@@ -137,7 +139,7 @@
                 const clamped = Math.min(Math.max(0, quantity), stock);
                 const input = row.querySelector('[data-quantity-input]');
                 input.value = clamped;
-                row.querySelector('[data-product-input]').disabled = clamped < 1;
+                row.querySelectorAll('[data-product-input]').forEach((field) => { field.disabled = clamped < 1; });
                 row.querySelector('[data-step="-1"]').disabled = clamped < 1;
                 row.querySelector('[data-step="1"]').disabled = clamped >= stock;
                 row.toggleAttribute('data-selected', clamped > 0);

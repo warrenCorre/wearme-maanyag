@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Services\AssistantConversationService;
+use App\Services\Assistant\AssistantConversationService;
 use App\Services\GeminiClient;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;

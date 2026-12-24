@@ -78,7 +78,10 @@ class AssistantBrowserDemoSeeder extends Seeder
 
                 $settled = $unpaid->recordPendingItems($this->pendingSale('walk_in', [[$scarf, 1]], 'DEMO Settled One', '0.00'), $owner);
                 $this->labelSale($settled, 'WM-DEMO-SETTLED');
-                $unpaid->updateCumulativePayment($settled->unpaidPayment, 10000, $owner);
+                $unpaid->updateTransaction($settled, [
+                    ...$settled->only(['customer_name', 'customer_contact', 'delivery_address']),
+                    'payment_amount' => '100.00', 'expected_amount_paid' => '0.00',
+                ], $owner);
 
                 $partial = $unpaid->recordPendingItems($this->pendingSale('online', [[$scarf, 1], [$blouse, 1]], 'DEMO Partial One', '100.00'), $owner);
                 $this->labelSale($partial, 'WM-DEMO-PARTIAL');

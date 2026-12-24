@@ -6,7 +6,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\SalesTransaction;
 use App\Models\User;
-use App\Services\AssistantLatestUnpaidSaleService;
+use App\Services\Assistant\AssistantLatestUnpaidSaleService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 

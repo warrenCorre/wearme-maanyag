@@ -2,9 +2,9 @@
 
 namespace Tests\Feature;
 
-use App\Services\AssistantSafeChatService;
-use App\Services\AssistantSafeTurnScreen;
-use App\Services\AssistantStoreTurnScreen;
+use App\Services\Assistant\AssistantSafeChatService;
+use App\Services\Assistant\AssistantSafeTurnScreen;
+use App\Services\Assistant\AssistantStoreTurnScreen;
 use App\Services\GeminiClient;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;

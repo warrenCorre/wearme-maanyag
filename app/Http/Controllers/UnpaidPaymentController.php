@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Product;
 use App\Models\SalesTransaction;
 use App\Models\UnpaidPayment;
+use App\Services\SaleFormGuard;
 use App\Services\UnpaidPaymentService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
@@ -198,9 +199,10 @@ class UnpaidPaymentController extends Controller
         return view('unpaid.create', compact('products', 'categories'));
     }
 
-    public function store(Request $request, UnpaidPaymentService $unpaidPaymentService): RedirectResponse
+    public function store(Request $request, UnpaidPaymentService $unpaidPaymentService, SaleFormGuard $saleForms): RedirectResponse
     {
         $validated = $request->validate([
+            'form_key' => ['nullable', 'uuid'],
             'sale_type' => ['required', Rule::in(['walk_in', 'online'])],
             'online_platform' => [
                 'nullable',
@@ -219,6 +221,7 @@ class UnpaidPaymentController extends Controller
                 }),
             ],
             'products.*.quantity' => ['required', 'integer', 'min:1', 'max:100000'],
+            'products.*.expected_price' => ['nullable', 'decimal:0,2', 'min:0', 'max:99999999.99'],
 
             'customer_name' => ['required', 'string', 'max:150'],
             'customer_contact' => ['required', 'string', 'max:20'],
@@ -231,36 +234,17 @@ class UnpaidPaymentController extends Controller
             'online_platform' => 'online platform',
         ]);
 
-        $transaction = $unpaidPaymentService->recordPendingItems(
-            $validated,
-            Auth::user()
+        ['sale' => $transaction, 'repeated' => $repeated] = $saleForms->record(
+            $validated, $validated['products'], Auth::user(),
+            fn (): SalesTransaction => $unpaidPaymentService->recordPendingItems($validated, Auth::user()),
         );
 
         return redirect()->route('unpaid.index')
             ->with(
                 'status',
-                "Unpaid transaction for {$this->customerLabel($request, $transaction->customer_name)} recorded successfully."
+                "Unpaid transaction for {$this->customerLabel($request, $transaction->customer_name)} "
+                    .($repeated ? 'was already recorded, so it was not saved twice.' : 'recorded successfully.')
             );
-    }
-
-    public function updatePayment(Request $request, UnpaidPayment $unpaidPayment, UnpaidPaymentService $unpaidPaymentService): RedirectResponse
-    {
-        $validated = $request->validate([
-            'amount_paid' => ['required', 'decimal:0,2', 'min:0', 'max:99999999.99'],
-        ]);
-
-        $payment = $unpaidPaymentService->updateCumulativePayment(
-            $unpaidPayment,
-            (int) round(((float) $validated['amount_paid']) * 100),
-            Auth::user(),
-        );
-
-        $customer = $this->customerLabel($request, $payment->salesTransaction->customer_name);
-
-        return redirect()->route('unpaid.index')
-            ->with('status', $payment->status === 'settled'
-                ? "Payment for {$customer} is settled."
-                : "Payment for {$customer} was updated.");
     }
 
     public function updateTransaction(
@@ -276,37 +260,16 @@ class UnpaidPaymentController extends Controller
             'customer_contact' => [$customerRule, 'string', 'max:20'],
             'delivery_address' => ['nullable', 'string', 'max:255'],
 
-            'products' => [$isOwner ? 'nullable' : 'prohibited', 'array'],
-            'products.*.product_id' => [
-                'required',
-                'integer',
-                Rule::exists('tbl_products', 'id')->where(function ($query) {
-                    $query->where('status', 'active');
-                }),
-            ],
-            'products.*.quantity' => ['required', 'integer', 'min:1', 'max:100000'],
-
-            'amount_paid' => ['nullable', 'decimal:0,2', 'min:0', 'max:99999999.99', 'required_without:expected_amount_paid'],
-            'expected_amount_paid' => ['nullable', 'decimal:0,2', 'min:0', 'max:99999999.99', 'required_without:amount_paid', 'required_with:payment_amount'],
+            'expected_amount_paid' => ['nullable', 'decimal:0,2', 'min:0', 'max:99999999.99', 'required_with:payment_amount'],
             'payment_amount' => ['nullable', 'decimal:0,2', 'min:0.01', 'max:99999999.99'],
         ], [], [
-            'products.*.product_id' => 'product',
-            'products.*.quantity' => 'quantity',
             'customer_contact' => 'contact number',
-            'online_platform' => 'online platform',
         ]);
 
         if (! $isOwner) {
             $validated['customer_name'] = $transaction->customer_name;
             $validated['customer_contact'] = $transaction->customer_contact;
             $validated['delivery_address'] = $transaction->delivery_address;
-        }
-
-        if (isset($validated['payment_amount'])) {
-            unset($validated['amount_paid']);
-        } else {
-            unset($validated['payment_amount']);
-            $validated['amount_paid'] ??= $validated['expected_amount_paid'];
         }
 
         $updatedTransaction = $unpaidPaymentService->updateTransaction(

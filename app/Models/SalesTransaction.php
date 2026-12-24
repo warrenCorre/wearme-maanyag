@@ -2,11 +2,13 @@
 
 namespace App\Models;
 
+use App\Services\Money;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Str;
 
 class SalesTransaction extends Model
 {
@@ -48,6 +50,11 @@ class SalesTransaction extends Model
         'payment_status',
         'recorded_by',
         'transaction_date',
+        'form_key',
+    ];
+
+    protected $hidden = [
+        'form_key',
     ];
 
     public $timestamps = false;
@@ -65,6 +72,16 @@ class SalesTransaction extends Model
             'total_amount' => 'decimal:2',
             'transaction_date' => 'datetime',
         ];
+    }
+
+    /** A number that no other sale has, cancelled and refunded ones included. */
+    public static function newNumber(): string
+    {
+        do {
+            $number = 'WM'.now()->format('ymdHis').Str::upper(Str::random(3));
+        } while (self::withoutGlobalScope(self::NOT_CANCELLED_SCOPE)->where('transaction_no', $number)->exists());
+
+        return $number;
     }
 
     /** The status to show: a paid sale with something refunded says so. Load `refunds` first. */
@@ -86,7 +103,7 @@ class SalesTransaction extends Model
             'total' => (string) $this->total_amount,
             'items' => $this->payment_status !== 'paid' ? [] : $this->items->map(fn (SalesTransactionItem $item): array => [
                 'id' => $item->id, 'name' => $item->product?->product_name ?? 'Removed product',
-                'quantity' => $item->quantity, 'cents' => (int) round((float) $item->unit_price * 100),
+                'quantity' => $item->quantity, 'cents' => Money::toCents($item->unit_price),
             ])->values()->all(),
             'refunds' => $this->refunds->map(fn (SaleRefund $refund): array => [
                 'title' => '₱'.number_format((float) $refund->amount, 2).' · '.$refund->created_at->copy()->setTimezone('Asia/Manila')->format('M j, Y g:i A'),

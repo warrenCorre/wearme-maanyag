@@ -8,7 +8,6 @@ use App\Models\SalesTransaction;
 use App\Models\UnpaidPayment;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class UnpaidPaymentService
@@ -48,20 +47,23 @@ class UnpaidPaymentService
                     ]);
                 }
 
-                $unitPriceCents = $this->toCents($product->price);
+                $unitPriceCents = Money::toCents($product->price);
                 $subtotalCents = $unitPriceCents * $quantity;
 
                 $totalCents += $subtotalCents;
 
                 $items[] = [
                     'product' => $product,
+                    'expected_price' => $row['expected_price'] ?? null,
                     'quantity' => $quantity,
                     'unit_price_cents' => $unitPriceCents,
                     'subtotal_cents' => $subtotalCents,
                 ];
             }
 
-            $amountPaidCents = $this->toCents($data['amount_paid'] ?? 0);
+            SaleLineChecks::rejectChangedPrices($items, 'products');
+            SaleLineChecks::rejectTooLargeTotal($totalCents, 'products');
+            $amountPaidCents = Money::toCents($data['amount_paid'] ?? 0);
 
             if ($amountPaidCents < 0 || $amountPaidCents >= $totalCents) {
                 throw ValidationException::withMessages([
@@ -70,18 +72,19 @@ class UnpaidPaymentService
             }
 
             $transaction = SalesTransaction::create([
-                'transaction_no' => $this->generateTransactionNumber(),
+                'transaction_no' => SalesTransaction::newNumber(),
                 'sale_type' => $data['sale_type'],
                 'online_platform' => $data['online_platform'] ?? '',
                 'customer_name' => $data['customer_name'],
                 'customer_contact' => $data['customer_contact'],
                 'delivery_address' => $data['delivery_address'] ?? null,
-                'total_amount' => $this->formatCents($totalCents),
+                'total_amount' => Money::fromCents($totalCents),
                 'payment_status' => $amountPaidCents > 0
                     ? 'partially_paid'
                     : 'unpaid',
                 'recorded_by' => $updatedBy->id,
                 'transaction_date' => now(),
+                'form_key' => $data['form_key'] ?? null,
             ]);
 
             foreach ($items as $item) {
@@ -97,14 +100,14 @@ class UnpaidPaymentService
                 $transaction->items()->create([
                     'product_id' => $product->id,
                     'quantity' => $quantity,
-                    'unit_price' => $this->formatCents($item['unit_price_cents']),
-                    'subtotal' => $this->formatCents($itemTotalCents),
+                    'unit_price' => Money::fromCents($item['unit_price_cents']),
+                    'subtotal' => Money::fromCents($itemTotalCents),
                 ]);
             }
 
             $unpaidPayment = $transaction->unpaidPayment()->create([
-                'amount_paid' => $this->formatCents($amountPaidCents),
-                'balance' => $this->formatCents($totalCents - $amountPaidCents),
+                'amount_paid' => Money::fromCents($amountPaidCents),
+                'balance' => Money::fromCents($totalCents - $amountPaidCents),
                 'payment_date' => null,
                 'status' => 'pending',
                 'updated_by' => $updatedBy->id,
@@ -124,6 +127,11 @@ class UnpaidPaymentService
         }, self::DEADLOCK_ATTEMPTS);
     }
 
+    /**
+     * Record a new payment, correct the customer's details, or both. The items and the total never change here.
+     *
+     * @param  array{customer_name: ?string, customer_contact: ?string, delivery_address?: ?string, payment_amount?: string|int|float|null, expected_amount_paid?: string|int|float|null}  $data
+     */
     public function updateTransaction(
         SalesTransaction $transaction,
         array $data,
@@ -142,85 +150,37 @@ class UnpaidPaymentService
 
             $payment = $transaction->unpaidPayment()->lockForUpdate()->firstOrFail();
 
-            if ($payment->status !== 'pending' || $this->toCents($payment->amount_paid) + $this->toCents($payment->balance) !== $this->toCents($transaction->total_amount)) {
+            if ($payment->status !== 'pending' || Money::toCents($payment->amount_paid) + Money::toCents($payment->balance) !== Money::toCents($transaction->total_amount)) {
                 throw ValidationException::withMessages([
                     'transaction' => 'The sale balance does not match its unpaid record. Please review this sale.',
                 ]);
             }
 
-            $newProductRows = $data['products'] ?? [];
-            $this->rejectDuplicateProducts($newProductRows);
-
-            foreach ($this->inLockOrder($newProductRows) as $row) {
-                $product = Product::query()
-                    ->whereKey($row['product_id'])
-                    ->where('status', 'active')
-                    ->lockForUpdate()
-                    ->first();
-
-                if (! $product) {
-                    throw ValidationException::withMessages([
-                        'products' => 'One of the selected products is no longer available.',
-                    ]);
-                }
-
-                $quantity = (int) $row['quantity'];
-
-                if ($quantity > $product->quantity) {
-                    throw ValidationException::withMessages([
-                        'products' => "Not enough stock for {$product->product_name}. Available quantity: {$product->quantity}.",
-                    ]);
-                }
-
-                $unitPriceCents = $this->toCents($product->price);
-                $subtotalCents = $unitPriceCents * $quantity;
-
-                $product->update([
-                    'quantity' => $product->quantity - $quantity,
-                    'updated_by' => $updatedBy->id,
-                ]);
-
-                $transaction->items()->create([
-                    'product_id' => $product->id,
-                    'quantity' => $quantity,
-                    'unit_price' => $this->formatCents($unitPriceCents),
-                    'subtotal' => $this->formatCents($subtotalCents),
-                ]);
-            }
-
-            $totalCents = $this->toCents($transaction->items()->sum('subtotal'));
-            $previousPaidCents = $this->toCents($payment->amount_paid);
+            $totalCents = Money::toCents($transaction->total_amount);
+            $previousPaidCents = Money::toCents($payment->amount_paid);
+            $paymentCents = 0;
 
             if (isset($data['payment_amount'])) {
-                if ($this->toCents($data['expected_amount_paid'] ?? null) !== $previousPaidCents) {
+                if (Money::toCents($data['expected_amount_paid'] ?? null) !== $previousPaidCents) {
                     throw ValidationException::withMessages([
                         'payment_amount' => 'This balance changed since the form was opened. Reload and try again.',
                     ]);
                 }
 
-                $paymentCents = $this->toCents($data['payment_amount']);
+                $paymentCents = Money::toCents($data['payment_amount']);
 
                 if ($paymentCents <= 0 || $previousPaidCents + $paymentCents > $totalCents) {
                     throw ValidationException::withMessages([
                         'payment_amount' => 'The payment must be more than zero and cannot exceed the remaining balance.',
                     ]);
                 }
-
-                $amountPaidCents = $previousPaidCents + $paymentCents;
-            } else {
-                $amountPaidCents = $this->toCents($data['amount_paid']);
             }
 
-            if ($amountPaidCents < $previousPaidCents || $amountPaidCents > $totalCents) {
-                throw ValidationException::withMessages([
-                    'amount_paid' => 'The cumulative payment cannot decrease or exceed the transaction total.',
-                ]);
-            }
-
+            $amountPaidCents = $previousPaidCents + $paymentCents;
             $settled = $amountPaidCents === $totalCents;
             $payment->update([
-                'amount_paid' => $this->formatCents($amountPaidCents),
-                'balance' => $this->formatCents($totalCents - $amountPaidCents),
+                'amount_paid' => Money::fromCents($amountPaidCents),
+                'balance' => Money::fromCents($totalCents - $amountPaidCents),
                 'payment_date' => $settled ? now() : null,
                 'status' => $settled ? 'settled' : 'pending',
                 'updated_by' => $updatedBy->id,
@@ -230,19 +190,16 @@ class UnpaidPaymentService
                 'customer_name' => $data['customer_name'],
                 'customer_contact' => $data['customer_contact'],
                 'delivery_address' => $data['delivery_address'] ?? null,
-                'total_amount' => $this->formatCents($totalCents),
                 'payment_status' => $settled
                     ? 'paid'
                     : ($amountPaidCents > 0 ? 'partially_paid' : 'unpaid'),
             ]);
 
-            if ($newProductRows !== [] || $transaction->wasChanged([
-                'customer_name', 'customer_contact', 'delivery_address', 'total_amount',
-            ])) {
+            if ($transaction->wasChanged(['customer_name', 'customer_contact', 'delivery_address'])) {
                 $this->activities->record('sale_updated', 'sale', $transaction->id, $updatedBy->id);
             }
-            if ($amountPaidCents > $previousPaidCents) {
-                $this->recordEntry($payment, $amountPaidCents - $previousPaidCents, $totalCents - $amountPaidCents, 'payment', $updatedBy);
+            if ($paymentCents > 0) {
+                $this->recordEntry($payment, $paymentCents, $totalCents - $amountPaidCents, 'payment', $updatedBy);
                 $this->activities->record($settled ? 'payment_settled' : 'payment_partial', 'sale', $transaction->id, $updatedBy->id);
             }
 
@@ -251,69 +208,6 @@ class UnpaidPaymentService
                 'user',
                 'unpaidPayment.updatedBy',
             ]);
-        }, self::DEADLOCK_ATTEMPTS);
-    }
-
-    public function updateCumulativePayment(UnpaidPayment $unpaidPayment, int $amountPaidCents, User $updatedBy): UnpaidPayment
-    {
-        return DB::transaction(function () use ($unpaidPayment, $amountPaidCents, $updatedBy) {
-            $transaction = SalesTransaction::query()->lockForUpdate()->findOrFail($unpaidPayment->transaction_id);
-
-            $payment = UnpaidPayment::query()
-                ->whereKey($unpaidPayment->id)
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            if ((int) $payment->transaction_id !== $transaction->id) {
-                throw ValidationException::withMessages([
-                    'amount_paid' => 'The linked sale has changed. Please reload and try again.',
-                ]);
-            }
-
-            if ($transaction->payment_status === 'paid') {
-                throw ValidationException::withMessages([
-                    'amount_paid' => 'This unpaid transaction is already settled.',
-                ]);
-            }
-
-            $currentPaidCents = $this->toCents($payment->amount_paid);
-            $totalCents = $this->toCents($transaction->total_amount);
-
-            if ($currentPaidCents + $this->toCents($payment->balance) !== $totalCents) {
-                throw ValidationException::withMessages([
-                    'amount_paid' => 'The sale balance does not match its total. Please review this sale.',
-                ]);
-            }
-
-            if ($amountPaidCents < $currentPaidCents || $amountPaidCents > $totalCents) {
-                throw ValidationException::withMessages([
-                    'amount_paid' => 'Enter a cumulative payment from the current amount up to the original total.',
-                ]);
-            }
-
-            $balanceCents = $totalCents - $amountPaidCents;
-            $settled = $balanceCents === 0;
-
-            $payment->update([
-                'amount_paid' => $this->formatCents($amountPaidCents),
-                'balance' => $this->formatCents($balanceCents),
-                'payment_date' => $settled ? now() : null,
-                'status' => $settled ? 'settled' : 'pending',
-                'updated_by' => $updatedBy->id,
-            ]);
-
-            $transaction->update([
-                'payment_status' => $settled
-                    ? 'paid'
-                    : ($amountPaidCents > 0 ? 'partially_paid' : 'unpaid'),
-            ]);
-
-            if ($amountPaidCents > $currentPaidCents) {
-                $this->recordEntry($payment, $amountPaidCents - $currentPaidCents, $balanceCents, 'payment', $updatedBy);
-                $this->activities->record($settled ? 'payment_settled' : 'payment_partial', 'sale', $transaction->id, $updatedBy->id);
-            }
-
-            return $payment->load(['salesTransaction', 'updatedBy']);
         }, self::DEADLOCK_ATTEMPTS);
     }
 
@@ -335,7 +229,7 @@ class UnpaidPaymentService
             $payment = $transaction->unpaidPayment()->lockForUpdate()->first();
 
             if ($transaction->payment_status !== 'unpaid' || $payment === null || $payment->status !== 'pending'
-                || $this->toCents($payment->amount_paid) !== 0 || $payment->entries()->where('amount', '>', 0)->exists()) {
+                || Money::toCents($payment->amount_paid) !== 0 || $payment->entries()->where('amount', '>', 0)->exists()) {
                 throw ValidationException::withMessages([
                     'reason' => 'Only an unpaid sale with no payment received can be cancelled.',
                 ]);
@@ -381,8 +275,8 @@ class UnpaidPaymentService
     private function recordEntry(UnpaidPayment $payment, int $amountCents, int $balanceAfterCents, string $type, User $recordedBy): void
     {
         $payment->entries()->create([
-            'amount' => $this->formatCents($amountCents),
-            'balance_after' => $this->formatCents($balanceAfterCents),
+            'amount' => Money::fromCents($amountCents),
+            'balance_after' => Money::fromCents($balanceAfterCents),
             'entry_type' => $type,
             'recorded_by' => $recordedBy->id,
             'created_at' => now(),
@@ -409,27 +303,8 @@ class UnpaidPaymentService
 
         if (count($productIds) !== count(array_unique($productIds))) {
             throw ValidationException::withMessages([
-                'products' => 'A product can only be selected once per update.',
+                'products' => 'A product can only be selected once per sale.',
             ]);
         }
-    }
-
-    private function generateTransactionNumber(): string
-    {
-        do {
-            $transactionNumber = 'WM'.now()->format('ymdHis').Str::upper(Str::random(3));
-        } while (SalesTransaction::withoutGlobalScope(SalesTransaction::NOT_CANCELLED_SCOPE)->where('transaction_no', $transactionNumber)->exists());
-
-        return $transactionNumber;
-    }
-
-    private function toCents(string|int|float|null $amount): int
-    {
-        return (int) round(((float) ($amount ?? 0)) * 100);
-    }
-
-    private function formatCents(int $amountCents): string
-    {
-        return number_format($amountCents / 100, 2, '.', '');
     }
 }

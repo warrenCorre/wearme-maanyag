@@ -6,7 +6,6 @@ use App\Models\Product;
 use App\Models\SalesTransaction;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class SalesTransactionService
@@ -73,29 +72,34 @@ class SalesTransactionService
                     ]);
                 }
 
-                $unitPriceCents = (int) round(((float) $product->price) * 100);
+                $unitPriceCents = Money::toCents($product->price);
                 $subtotalCents = $unitPriceCents * $quantity;
                 $totalCents += $subtotalCents;
 
                 $preparedItems[] = [
                     'product' => $product,
+                    'expected_price' => $item['expected_price'] ?? null,
                     'quantity' => $quantity,
-                    'unit_price' => number_format($unitPriceCents / 100, 2, '.', ''),
-                    'subtotal' => number_format($subtotalCents / 100, 2, '.', ''),
+                    'unit_price' => Money::fromCents($unitPriceCents),
+                    'subtotal' => Money::fromCents($subtotalCents),
                 ];
             }
 
+            SaleLineChecks::rejectChangedPrices($preparedItems, 'items');
+            SaleLineChecks::rejectTooLargeTotal($totalCents, 'items');
+
             $transaction = SalesTransaction::create([
-                'transaction_no' => $this->generateTransactionNumber(),
+                'transaction_no' => SalesTransaction::newNumber(),
                 'sale_type' => $data['sale_type'],
                 'online_platform' => $data['online_platform'] ?? '',
                 'customer_name' => $data['customer_name'] ?? null,
                 'customer_contact' => $data['customer_contact'] ?? null,
                 'delivery_address' => $data['delivery_address'] ?? null,
-                'total_amount' => number_format($totalCents / 100, 2, '.', ''),
+                'total_amount' => Money::fromCents($totalCents),
                 'payment_status' => 'paid',
                 'recorded_by' => $recordedBy->id,
                 'transaction_date' => now(),
+                'form_key' => $data['form_key'] ?? null,
             ]);
 
             foreach ($preparedItems as $preparedItem) {
@@ -118,14 +122,5 @@ class SalesTransactionService
 
             return $transaction->load('items.product');
         }, self::DEADLOCK_ATTEMPTS);
-    }
-
-    private function generateTransactionNumber(): string
-    {
-        do {
-            $transactionNumber = 'WM'.now()->format('ymdHis').Str::upper(Str::random(3));
-        } while (SalesTransaction::withoutGlobalScope(SalesTransaction::NOT_CANCELLED_SCOPE)->where('transaction_no', $transactionNumber)->exists());
-
-        return $transactionNumber;
     }
 }

@@ -2,8 +2,8 @@
 
 namespace Tests\Feature;
 
-use App\Services\AssistantPromptBuilder;
-use App\Services\AssistantVerifiedFallback;
+use App\Services\Assistant\AssistantPromptBuilder;
+use App\Services\Assistant\AssistantVerifiedFallback;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 

@@ -193,7 +193,7 @@ class ProductControllerTest extends TestCase
 
         $this->actingAs($this->createOwner())->followingRedirects()->post(route('products.store'), $payload)
             ->assertOk()
-            ->assertSee($payload['product_name'].' was added. You can add the next one now.')
+            ->assertSee($payload['product_name'].' was added as SYN-001. You can add the next one now.')
             ->assertSee('value="2026-10-15"', false)
             ->assertSee('value="'.$category->id.'" selected', false)
             ->assertDontSee('value="'.$payload['product_code'].'"', false);
@@ -424,6 +424,72 @@ class ProductControllerTest extends TestCase
             ->assertSee('https://photos.example.test/profile-photos/owner.webp', false);
 
         $this->assertNull($product->replicate()->fill(['image' => ''])->imageUrl());
+    }
+
+    public function test_the_add_form_fills_in_the_next_code_and_the_edit_form_keeps_its_own(): void
+    {
+        Storage::fake('public');
+        $category = Category::query()->create(['category_name' => 'Pants', 'status' => 'active']);
+        $this->actingAs($this->createOwner());
+        $this->get(route('products.create'))->assertOk()->assertSee('name="product_code" value="WM-0001"', false);
+
+        foreach (['WM-0011', 'WM-DEMO', 'WM-12', 'OTHER-9999'] as $code) {
+            $this->post(route('products.store'), $this->automaticPayload($category, $code, 'Item '.$code))->assertSessionHasNoErrors();
+        }
+        Product::query()->where('product_code', 'WM-0011')->firstOrFail()->delete();
+
+        $this->assertSame('WM-0012', Product::nextCode());
+        $this->get(route('products.create'))->assertSee('name="product_code" value="WM-0012"', false)->assertSee('Filled in for you');
+        $this->get(route('products.edit', Product::query()->where('product_code', 'OTHER-9999')->firstOrFail()))
+            ->assertSee('value="OTHER-9999"', false)->assertDontSee('suggested_code')->assertDontSee('Filled in for you');
+    }
+
+    public function test_an_automatic_code_that_was_just_taken_moves_to_the_next_free_one(): void
+    {
+        Storage::fake('public');
+        $category = Category::query()->create(['category_name' => 'Pants', 'status' => 'active']);
+        $this->actingAs($this->createOwner());
+
+        $this->post(route('products.store'), $this->automaticPayload($category, 'WM-0001', 'Blue Jeans'))
+            ->assertSessionHas('status', 'Blue Jeans was added as WM-0001.');
+        $this->post(route('products.store'), $this->automaticPayload($category, 'WM-0001', 'Red Skirt'))
+            ->assertSessionHasNoErrors()->assertSessionHas('status', 'Red Skirt was added as WM-0002.');
+
+        $this->assertSame(['WM-0001' => 'Blue Jeans', 'WM-0002' => 'Red Skirt'], Product::query()->pluck('product_name', 'product_code')->all());
+    }
+
+    public function test_sending_the_same_form_twice_adds_the_product_once(): void
+    {
+        Storage::fake('public');
+        $category = Category::query()->create(['category_name' => 'Pants', 'status' => 'active']);
+        $this->actingAs($this->createOwner());
+
+        $this->post(route('products.store'), $this->automaticPayload($category, 'WM-0001', 'Blue Jeans'))->assertSessionHasNoErrors();
+        $this->post(route('products.store'), $this->automaticPayload($category, 'WM-0001', 'Blue Jeans'))
+            ->assertSessionHasErrors(['product_code' => 'Blue Jeans was already added as WM-0001. To add another one like it, type a different code.']);
+
+        $this->assertSame(1, Product::query()->count());
+        $this->assertDatabaseCount('tbl_store_activity_events', 1);
+        $this->assertCount(1, Storage::disk('public')->allFiles('products'));
+    }
+
+    public function test_a_code_typed_by_hand_is_kept_and_is_never_changed_when_taken(): void
+    {
+        Storage::fake('public');
+        $category = Category::query()->create(['category_name' => 'Pants', 'status' => 'active']);
+        $this->actingAs($this->createOwner());
+        $typed = [...$this->automaticPayload($category, 'WM-0001', 'Blue Jeans'), 'product_code' => 'MY-CODE'];
+
+        $this->post(route('products.store'), $typed)->assertSessionHas('status', 'Blue Jeans was added as MY-CODE.');
+        $this->post(route('products.store'), [...$typed, 'product_name' => 'Red Skirt', 'image' => UploadedFile::fake()->image('other.jpg')])->assertSessionHasErrors('product_code');
+
+        $this->assertSame(1, Product::query()->count());
+    }
+
+    /** @return array<string, mixed> What the form sends when its filled-in code was left as it is. */
+    private function automaticPayload(Category $category, string $code, string $name): array
+    {
+        return [...$this->productPayload($category, '2026-01-15'), 'product_code' => $code, 'suggested_code' => $code, 'product_name' => $name];
     }
 
     private function createOwner(): User

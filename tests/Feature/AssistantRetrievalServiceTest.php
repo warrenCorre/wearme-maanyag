@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Services\AssistantRetrievalService;
+use App\Services\Assistant\AssistantRetrievalService;
 use InvalidArgumentException;
 use Tests\TestCase;
 

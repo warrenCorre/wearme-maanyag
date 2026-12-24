@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AssistantSavedReport;
-use App\Services\AssistantSavedReportService;
+use App\Services\Assistant\AssistantSavedReportService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;

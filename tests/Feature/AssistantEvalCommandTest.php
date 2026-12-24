@@ -3,8 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\User;
-use App\Services\AssistantAnswerService;
-use App\Services\AssistantContextService;
+use App\Services\Assistant\AssistantAnswerService;
+use App\Services\Assistant\AssistantContextService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;

@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Services\AssistantPromptBuilder;
+use App\Services\Assistant\AssistantPromptBuilder;
 use Tests\TestCase;
 
 class AssistantPromptBuilderTest extends TestCase

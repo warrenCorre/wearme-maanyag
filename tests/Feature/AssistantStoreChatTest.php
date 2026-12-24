@@ -6,14 +6,14 @@ use App\Models\AssistantConversation;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\User;
-use App\Services\AssistantAgenticTurnService;
-use App\Services\AssistantChatFileMaker;
-use App\Services\AssistantFigureCheck;
-use App\Services\AssistantQuickIntentParser;
-use App\Services\AssistantSafeChatService;
-use App\Services\AssistantSavedChatService;
-use App\Services\AssistantStoreChatService;
-use App\Services\AssistantStoreChatTools;
+use App\Services\Assistant\AssistantAgenticTurnService;
+use App\Services\Assistant\AssistantChatFileMaker;
+use App\Services\Assistant\AssistantFigureCheck;
+use App\Services\Assistant\AssistantQuickIntentParser;
+use App\Services\Assistant\AssistantSafeChatService;
+use App\Services\Assistant\AssistantSavedChatService;
+use App\Services\Assistant\AssistantStoreChatService;
+use App\Services\Assistant\AssistantStoreChatTools;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterval;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -82,6 +82,20 @@ class AssistantStoreChatTest extends TestCase
                 && str_contains($input[1]['content'][0]['text'], '₱350.00')
                 && $input[2]['content'][0]['text'] === 'which items are those?';
         });
+    }
+
+    public function test_only_a_chat_without_earlier_messages_tells_gemini_that_nothing_was_said_before(): void
+    {
+        $this->gemini([$this->says('I do not see an earlier message in this chat.'), $this->says('You asked what you asked before.')]);
+
+        $this->postJson(route('assistant.ask'), ['question' => 'what did I ask you just before this?'])->assertOk();
+        $conversation = AssistantConversation::query()->sole();
+        $this->postJson(route('assistant.ask'), ['question' => 'and what did I ask you now?', 'conversation' => $conversation->id])->assertOk();
+
+        $sent = Http::recorded()->map(fn (array $pair): string => $pair[0]['system_instruction']);
+        $this->assertCount(2, $sent);
+        $this->assertStringContainsString('NOTHING EARLIER.', $sent[0]);
+        $this->assertStringNotContainsString('NOTHING EARLIER.', $sent[1]);
     }
 
     public function test_one_question_can_use_several_lookups(): void

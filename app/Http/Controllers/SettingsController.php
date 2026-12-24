@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\AccountSessionService;
-use App\Services\AssistantSavedChatService;
+use App\Services\Assistant\AssistantSavedChatService;
 use App\Services\RecordsBackupService;
 use App\Services\StoreActivityRecorder;
 use App\Services\StoreMailer;

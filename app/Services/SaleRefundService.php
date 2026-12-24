@@ -9,6 +9,7 @@ use App\Models\SaleRefund;
 use App\Models\SalesTransaction;
 use App\Models\SalesTransactionItem;
 use App\Models\User;
+use App\Services\Assistant\AssistantDailySnapshotService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
@@ -43,7 +44,7 @@ class SaleRefundService
                 throw ValidationException::withMessages(['items' => 'Only a paid sale can be refunded.']);
             }
 
-            if ($this->toCents($sale->total_amount) !== $this->toCents($expectedTotal)) {
+            if (Money::toCents($sale->total_amount) !== Money::toCents($expectedTotal)) {
                 throw ValidationException::withMessages(['items' => 'This sale has changed since you opened it. Check it, then try again.']);
             }
 
@@ -56,9 +57,9 @@ class SaleRefundService
             }
 
             $returned = $saleItems->only(array_keys($quantities))->sortBy('product_id');
-            $amountCents = $returned->sum(fn (SalesTransactionItem $item): int => $this->toCents($item->unit_price) * $quantities[$item->id]);
+            $amountCents = $returned->sum(fn (SalesTransactionItem $item): int => Money::toCents($item->unit_price) * $quantities[$item->id]);
             $refund = SaleRefund::query()->create([
-                'transaction_id' => $sale->id, 'amount' => $this->formatCents($amountCents),
+                'transaction_id' => $sale->id, 'amount' => Money::fromCents($amountCents),
                 'reason' => $reason, 'restocked' => $restock, 'refunded_by' => $owner->id,
             ]);
 
@@ -66,7 +67,7 @@ class SaleRefundService
                 $quantity = $quantities[$item->id];
                 $refund->items()->create([
                     'product_id' => $item->product_id, 'quantity' => $quantity, 'unit_price' => $item->unit_price,
-                    'subtotal' => $this->formatCents($this->toCents($item->unit_price) * $quantity),
+                    'subtotal' => Money::fromCents(Money::toCents($item->unit_price) * $quantity),
                 ]);
 
                 if ($restock) {
@@ -76,9 +77,9 @@ class SaleRefundService
                 $this->lowerItem($item, $quantity);
             }
 
-            $keptCents = $this->toCents($sale->items()->sum('subtotal'));
+            $keptCents = Money::toCents($sale->items()->sum('subtotal'));
             $sale->update([
-                'total_amount' => $this->formatCents($keptCents),
+                'total_amount' => Money::fromCents($keptCents),
                 'payment_status' => $sale->items()->exists() ? 'paid' : SalesTransaction::REFUNDED,
             ]);
             $this->activities->record('sale_refunded', 'sale', $sale->id, $owner->id);
@@ -115,7 +116,7 @@ class SaleRefundService
             return;
         }
 
-        $item->update(['quantity' => $kept, 'subtotal' => $this->formatCents($this->toCents($item->unit_price) * $kept)]);
+        $item->update(['quantity' => $kept, 'subtotal' => Money::fromCents(Money::toCents($item->unit_price) * $kept)]);
     }
 
     /** Maanyag's saved figures for that past day follow the refund instead of being set aside as outdated. */
@@ -134,15 +135,5 @@ class SaleRefundService
         } catch (Throwable $exception) {
             Log::warning('Daily snapshot was not refreshed after a refund', ['date' => $date, 'exception' => $exception::class]);
         }
-    }
-
-    private function toCents(mixed $amount): int
-    {
-        return (int) round((float) $amount * 100);
-    }
-
-    private function formatCents(int $cents): string
-    {
-        return number_format($cents / 100, 2, '.', '');
     }
 }

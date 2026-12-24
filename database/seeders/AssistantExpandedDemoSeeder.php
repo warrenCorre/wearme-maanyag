@@ -107,7 +107,10 @@ class AssistantExpandedDemoSeeder extends Seeder
                 $sale = $unpaid->recordPendingItems($this->pendingSale($saleType, $items, $products, $number, $amountPaid), $owner);
                 $this->labelSale($sale, $number, $daysAgo);
                 if ($number === 'WM-DEMO2-SETTLED') {
-                    $unpaid->updateCumulativePayment($sale->unpaidPayment, 19000, $owner);
+                    $unpaid->updateTransaction($sale, [
+                        ...$sale->only(['customer_name', 'customer_contact', 'delivery_address']),
+                        'payment_amount' => '190.00', 'expected_amount_paid' => '0.00',
+                    ], $owner);
                 }
             }
 

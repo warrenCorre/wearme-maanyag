@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Services\AssistantKnowledgeRecordBuilder;
+use App\Services\Assistant\AssistantKnowledgeRecordBuilder;
 use Tests\TestCase;
 
 class AssistantKnowledgeRecordBuilderTest extends TestCase

@@ -67,28 +67,8 @@ class User extends Authenticatable
         return $this->preferences[$key] ?? self::PREFERENCE_DEFAULTS[$key];
     }
 
-    public function createdProducts(): HasMany
-    {
-        return $this->hasMany(Product::class, 'created_by');
-    }
-
-    public function updatedProducts(): HasMany
-    {
-        return $this->hasMany(Product::class, 'updated_by');
-    }
-
     public function salesTransactions(): HasMany
     {
         return $this->hasMany(SalesTransaction::class, 'recorded_by');
-    }
-
-    public function unpaidPayments(): HasMany
-    {
-        return $this->hasMany(UnpaidPayment::class, 'updated_by');
-    }
-
-    public function aiAssistantLogs(): HasMany
-    {
-        return $this->hasMany(AIAssistantLog::class, 'user_id');
     }
 }

@@ -139,8 +139,8 @@ class AuthController extends Controller
     public function login(Request $request)
     {
         $credentials = $request->validate([
-            'email' => ['required', 'email'],
-            'password' => ['required'],
+            'email' => ['required', 'string', 'email'],
+            'password' => ['required', 'string'],
         ]);
 
         $throttleKey = Str::lower($credentials['email']).'|'.$request->ip();
@@ -156,6 +156,8 @@ class AuthController extends Controller
         $user = User::where('email', $credentials['email'])->first();
 
         if (! $user) {
+            // As slow as checking a real password, so the wait does not tell which emails have an account.
+            Hash::make('no such account');
             RateLimiter::hit($throttleKey, self::LOGIN_LOCKOUT_SECONDS);
 
             return back()->withErrors([

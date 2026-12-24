@@ -5,7 +5,7 @@ namespace Tests\Feature;
 use App\Models\AssistantDailySnapshot;
 use App\Models\ProductInventoryRevision;
 use App\Models\User;
-use App\Services\AssistantToolRegistry;
+use App\Services\Assistant\AssistantToolRegistry;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;

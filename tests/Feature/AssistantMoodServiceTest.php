@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Services\AssistantMoodService;
+use App\Services\Assistant\AssistantMoodService;
 use Tests\TestCase;
 
 class AssistantMoodServiceTest extends TestCase

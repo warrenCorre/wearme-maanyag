@@ -3,7 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\AssistantDailySnapshot;
-use App\Services\AssistantDailySnapshotService;
+use App\Services\Assistant\AssistantDailySnapshotService;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;

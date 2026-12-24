@@ -4,9 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\AssistantDailySnapshot;
 use App\Models\Embedding;
-use App\Services\AssistantEmbeddingRetrievalService;
-use App\Services\AssistantRetrievalService;
-use App\Services\AssistantStructuredRetrievalService;
+use App\Services\Assistant\AssistantEmbeddingRetrievalService;
+use App\Services\Assistant\AssistantRetrievalService;
+use App\Services\Assistant\AssistantStructuredRetrievalService;
 use App\Services\GeminiClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Mockery;

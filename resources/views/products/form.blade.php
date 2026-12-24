@@ -31,8 +31,16 @@
             <div class="mt-6 grid gap-6 short:mt-4 xl:grid-cols-[minmax(0,1fr)_17rem]">
                 <div class="grid content-start gap-5 md:grid-cols-2 short:gap-4">
                     <div>
-                        <label class="text-sm font-bold text-slate-700" for="product_code">Product code / SKU</label>
-                        <input class="mt-2 w-full rounded-xl border border-rose-200 bg-surface px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="text" id="product_code" name="product_code" value="{{ old('product_code', $product->product_code) }}" maxlength="50" required>
+                        <div class="flex min-h-6 items-center justify-between gap-3">
+                            <label class="text-sm font-bold text-slate-700" for="product_code">Product code / SKU</label>
+                            @unless ($product->exists)
+                                <span class="text-xs font-medium text-slate-500" id="product_code_hint">Filled in for you</span>
+                            @endunless
+                        </div>
+                        @unless ($product->exists)
+                            <input type="hidden" name="suggested_code" value="{{ old('suggested_code', $nextCode) }}">
+                        @endunless
+                        <input class="mt-2 w-full rounded-xl border border-rose-200 bg-surface px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" type="text" id="product_code" name="product_code" value="{{ old('product_code', $product->product_code ?? $nextCode ?? '') }}" maxlength="50" required @unless ($product->exists) aria-describedby="product_code_hint" @endunless>
                     </div>
                     <div>
                         <label class="text-sm font-bold text-slate-700" for="product_name">Product name</label>
@@ -43,12 +51,12 @@
                                     <label class="text-sm font-bold text-slate-700" for="category_id">Category</label>
                                     <a class="inline-flex items-center gap-1 text-xs font-bold text-rose-700 hover:underline" href="{{ route('categories.index') }}"><x-icon name="plus" class="h-3.5 w-3.5" /> Categories</a>
                                 </div>
-                        <select class="mt-2 w-full rounded-xl border border-rose-200 bg-surface px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="category_id" name="category_id" required {{ $categories->isEmpty() ? 'disabled' : '' }}>
+                        <x-select class="mt-2 w-full rounded-xl border border-rose-200 bg-surface px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="category_id" name="category_id" required :disabled="$categories->isEmpty()">
                             <option value="">Select a category</option>
                             @foreach ($categories as $category)
                                 <option value="{{ $category->id }}" @selected((string) old('category_id', $product->category_id) === (string) $category->id)>{{ $category->category_name }}</option>
                             @endforeach
-                        </select>
+                        </x-select>
                     </div>
                     <div>
                         <label class="text-sm font-bold text-slate-700" for="collection_date">Collection date</label>
@@ -80,7 +88,7 @@
                     </div>
                     <div class="md:col-span-2">
                         <label class="text-sm font-bold text-slate-700" for="description">Description</label>
-                        <textarea class="mt-2 block min-h-28 short:min-h-20 w-full rounded-xl border border-rose-200 bg-surface px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="description" name="description" required>{{ old('description', $product->description) }}</textarea>
+                        <textarea class="mt-2 block min-h-28 short:min-h-20 w-full rounded-xl border border-rose-200 bg-surface px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100" id="description" name="description" maxlength="2000" required>{{ old('description', $product->description) }}</textarea>
                     </div>
                 </div>
 

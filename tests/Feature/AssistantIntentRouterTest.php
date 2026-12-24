@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Services\AssistantIntentRouter;
+use App\Services\Assistant\AssistantIntentRouter;
 use Tests\TestCase;
 
 class AssistantIntentRouterTest extends TestCase

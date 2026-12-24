@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Services\AssistantSalesCalendarDate;
+use App\Services\Assistant\AssistantSalesCalendarDate;
 use Carbon\CarbonImmutable;
 use Tests\TestCase;
 

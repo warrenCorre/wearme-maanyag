@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Product;
 use App\Models\SalesTransaction;
 use App\Services\QuickPickService;
+use App\Services\SaleFormGuard;
 use App\Services\SalesTransactionService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -137,9 +138,10 @@ class SalesTransactionController extends Controller
         return view('sales.create', compact('products', 'categories', 'recordedSale', 'picks'));
     }
 
-    public function store(Request $request, SalesTransactionService $salesTransactionService): RedirectResponse
+    public function store(Request $request, SalesTransactionService $salesTransactionService, SaleFormGuard $saleForms): RedirectResponse
     {
         $validated = $request->validate([
+            'form_key' => ['nullable', 'uuid'],
             'sale_type' => ['required', Rule::in(['walk_in', 'online'])],
             'online_platform' => ['nullable', 'required_if:sale_type,online', 'string', 'max:50', Rule::in(['TikTok', 'Facebook'])],
             'payment_status' => ['required', Rule::in(['paid'])],
@@ -152,6 +154,7 @@ class SalesTransactionController extends Controller
                 }),
             ],
             'items.*.quantity' => ['nullable', 'required_with:items.*.product_id', 'integer', 'min:1', 'max:100000'],
+            'items.*.expected_price' => ['nullable', 'decimal:0,2', 'min:0', 'max:99999999.99'],
             'customer_name' => ['nullable', 'required_if:sale_type,online', 'exclude_unless:sale_type,online', 'string', 'max:150'],
             'customer_contact' => ['nullable', 'required_if:sale_type,online', 'exclude_unless:sale_type,online', 'string', 'max:20'],
             'delivery_address' => ['nullable', 'required_if:sale_type,online', 'exclude_unless:sale_type,online', 'string', 'max:255'],
@@ -164,10 +167,15 @@ class SalesTransactionController extends Controller
             'delivery_address' => 'delivery address',
         ]);
 
-        $transaction = $salesTransactionService->createPaidSale($validated, Auth::user());
+        ['sale' => $transaction, 'repeated' => $repeated] = $saleForms->record(
+            $validated, $validated['items'], Auth::user(),
+            fn (): SalesTransaction => $salesTransactionService->createPaidSale($validated, Auth::user()),
+        );
 
         return redirect()->route('sales.create')
             ->with('recorded_sale', $transaction->id)
-            ->with('status', "Sale {$transaction->transaction_no} recorded successfully.");
+            ->with('status', $repeated
+                ? "Sale {$transaction->transaction_no} was already recorded, so it was not saved twice."
+                : "Sale {$transaction->transaction_no} recorded successfully.");
     }
 }

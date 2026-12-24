@@ -5,7 +5,7 @@
 @php
     $pages = [
         'dashboard' => ['dashboard' => 'Dashboard'],
-        'list' => ['products.index' => 'Products', 'products.archive.index' => 'Archived products', 'sales' => 'Sales', 'unpaid.index' => 'Unpaid sales', 'cashiers.index' => 'Cashiers'],
+        'list' => ['products.index' => 'Products', 'products.archive.index' => 'Archived products', 'sales' => 'Sales', 'unpaid.index' => 'Unpaid sales', 'cashiers.index' => 'Cashiers', 'profile.activity' => 'Activity'],
         'split' => ['categories.index' => 'Categories', 'receipts.index' => 'Receipt Generation'],
         'report' => ['reports.index' => 'Reports'],
         'form' => [

@@ -40,6 +40,16 @@ class Product extends Model
         ];
     }
 
+    /** The next automatic code, such as WM-0012. Archived products keep theirs, and codes typed by hand are ignored. */
+    public static function nextCode(): string
+    {
+        $highest = self::withTrashed()->where('product_code', 'like', 'WM-%')->pluck('product_code')
+            ->map(fn (string $code): int => preg_match('/^WM-(\d{4,9})$/i', $code, $match) === 1 ? (int) $match[1] : 0)
+            ->max() ?? 0;
+
+        return sprintf('WM-%04d', $highest + 1);
+    }
+
     /** The photo's web address on the public disk (local storage or a Cloud bucket), or null when there is none. */
     public function imageUrl(): ?string
     {
@@ -49,11 +59,6 @@ class Product extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class, 'category_id');
-    }
-
-    public function createdBy(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'created_by');
     }
 
     public function updatedBy(): BelongsTo
